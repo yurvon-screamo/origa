@@ -165,7 +165,10 @@ npm run shots -- capture --scenario home --label issue-808  # разовый л�
 `--base origin/master --proof docs/store-screenshots/proofs/issue-<задача>.json`.
 `capture --base` сам пишет изменившиеся кадры в `end2end/documentation/features/<фича>/screenshots/`;
 команда `shots -- store` для гейт-PR не нужна — она копирует весь прогон и
-переписывает неизменённые кадры новыми печатями. Контракт — в
+переписывает неизменённые кадры новыми печатями. Proof-файл коммитится с PR;
+`store_screenshots.py prepare --proof` после записи манифеста удаляет старые
+proof-файлы, все вердикты которых перекрыты более новыми (uwuwu#3324), поэтому
+папка `proofs/` не растёт с каждой задачей. Контракт — в
 `docs/store-screenshots/README.md`.
 
 Новый экран = строка состояния в `end2end/documentation/inventory.toml`

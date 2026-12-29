@@ -10,7 +10,9 @@ Published assets keep living in the CDN under ``docs/media/store-assets.json``
 
 ``prepare`` copies one frame per catalog slot from a shots run, from a proof
 or from the tracked baseline frames into ``docs/store-screenshots/<store>/``
-and writes the manifest. ``validate`` checks that files, manifest and registry
+and writes the manifest. Both ``prepare`` paths then compact ``proofs/``:
+a proof file whose every verdict is superseded by a later verdict for the
+same frame is deleted (task #3324), so the folder stops growing. ``validate`` checks that files, manifest and registry
 agree and that no frame is a copy of a legacy CDN asset. ``check`` adds the PR
 gate: a UI change needs a full proof, and the committed frames, registry rows
 and manifest are compared with that proof's verdicts instead of requiring a
@@ -32,6 +34,7 @@ from copy import deepcopy
 
 from _store_screenshots_contract import (
     MANIFEST_RELPATH,
+    PROOFS_DIR,
     STORE_DIR,
     base_manifest_entries,
     fragment_relpath,
@@ -50,7 +53,7 @@ from _store_screenshots_contract import (
 )
 from _store_screenshots_git import git_show_bytes, head_commit
 from _store_screenshots_png import pixel_digest, read_proof
-from _store_screenshots_proof import read_proof_file
+from _store_screenshots_proof import read_proof_file, redundant_proofs
 
 
 def repo_root() -> Path:
@@ -180,7 +183,20 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     source = "harness-run" if run else "repo-baseline"
     write_manifest_fragments(root, records)
     print(f"Prepared {len(records)} store frames from {source} ({label})")
+    compact_proofs(root)
     return 0
+
+
+def compact_proofs(root: Path) -> int:
+    """Delete superseded proof files; returns how many were removed."""
+    removed = redundant_proofs(root)
+    for path in removed:
+        path.unlink()
+    directory = root / PROOFS_DIR
+    if directory.is_dir() and not any(directory.iterdir()):
+        directory.rmdir()
+    print(f"Compacted proofs ({len(removed)} removed)")
+    return len(removed)
 
 
 def proof_slot_record(root: Path, slot: dict, proof: dict, ctx: dict) -> dict:
@@ -262,6 +278,7 @@ def prepare_with_proof(
     write_manifest_fragments(root, records)
     changed = sum(1 for verdict in proof["frames"].values() if verdict["changed"])
     print(f"Prepared {len(records)} store frames from proof ({changed} changed)")
+    compact_proofs(root)
     return 0
 
 
@@ -361,6 +378,11 @@ def main(argv: list[str] | None = None) -> int:
 
     commands.add_parser("validate", help="check the carrier against the catalog")
 
+    commands.add_parser(
+        "compact-proofs",
+        help="delete proof files whose every verdict a later proof supersedes",
+    )
+
     commands.add_parser("scenarios", help="list scenario ids needed by the catalog")
 
     check_parser = commands.add_parser("check", help="validate and apply the PR gate")
@@ -368,6 +390,9 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     root = repo_root()
+    if args.command == "compact-proofs":
+        compact_proofs(root)
+        return 0
     if args.command == "scenarios":
         catalog = load_catalog(root)
         print(

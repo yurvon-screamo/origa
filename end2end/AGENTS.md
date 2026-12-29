@@ -116,6 +116,7 @@ Do not force `serve-handler` onto `minimatch` 11.x with a global override. `serv
 npm run shots -- list                                     # the catalog of screens
 npm run shots -- capture --scenario home --label issue-808 [--upload]
 npm run shots -- capture --scenario <ids> --label <label> --base origin/master --proof docs/store-screenshots/proofs/issue-<task>.json
+#   the proof file is committed with the PR; `store_screenshots.py prepare --proof` then deletes the older proof files whose every verdict a later proof supersedes (uwuwu#3324)
 npm run shots -- gen-inventory                            # regenerate inventory.generated.ts from documentation/inventory.toml
 npm run shots -- drop-published --frame <key>[,<key>...]   # proof prologue: drop stale published links before the anchor
 npm run shots -- coverage                                 # inventory rows: covered, gap, excluded

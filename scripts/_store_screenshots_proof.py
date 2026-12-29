@@ -7,7 +7,10 @@ an empty verdict must never look like an honest "nothing changed".
 
 Schema 2 (task #2834) carries the verdict per frame: each frame names its
 own capture/base commits and the pixel digest of the frame at its base, so
-a proof survives the master moving between capture rounds. Legacy schema 1
+a proof survives the master moving between capture rounds. Compaction (task #3324): ``prepare`` deletes the proof files whose every
+verdict is superseded — another file holds a later verdict for the same
+frame — because the reproducibility anchor of a frame is its latest
+verdict across all files. Legacy schema 1
 proofs normalize into the same per-frame shape on read (top-level commits
 fan out to every verdict; ``basePixelDigest`` stays ``None`` until the gate
 computes it from the base tree).
@@ -20,6 +23,8 @@ import re
 from pathlib import Path
 from typing import Final
 
+from _store_screenshots_deletion import PROOFS_DIR
+
 COMMIT_RE: Final[re.Pattern[str]] = re.compile(r"^[0-9a-f]{40}$")
 DIGEST_RE: Final[re.Pattern[str]] = re.compile(r"^[0-9a-f]{64}$")
 SCOPES: Final[tuple[str, ...]] = ("full", "partial")
@@ -31,6 +36,43 @@ def proof_relpath(task: str | int, suffix: int | None = None) -> str:
     if suffix is not None:
         name = f"{name}-{suffix}"
     return f"docs/store-screenshots/proofs/{name}.json"
+
+
+def verdict_anchor_key(
+    verdict: dict, proof: dict, relpath: str
+) -> tuple[str, str, str]:
+    """Order key of a frame verdict: capturedAt, captureCommit, then path.
+
+    ``slot_anchor`` and compaction share this key, so what compaction keeps
+    is exactly the file the anchor resolution would pick.
+    """
+    return (
+        str(verdict.get("capturedAt") or proof.get("capturedAt", "")),
+        str(verdict.get("captureCommit") or proof.get("captureCommit", "")),
+        relpath,
+    )
+
+
+def redundant_proofs(root: Path) -> list[Path]:
+    """Proof files whose no verdict is the anchor of its frame.
+
+    Damaged files are a loud error (they are read through ``read_proof_file``);
+    the result is sorted by path so the output is stable.
+    """
+    directory = root / PROOFS_DIR
+    if not directory.is_dir():
+        return []
+    records = [
+        (path.name, read_proof_file(path)) for path in sorted(directory.glob("*.json"))
+    ]
+    latest: dict[str, tuple[str, str, str]] = {}
+    for name, proof in records:
+        for frame, verdict in proof["frames"].items():
+            key = verdict_anchor_key(verdict, proof, name)
+            if frame not in latest or key > latest[frame]:
+                latest[frame] = key
+    keep = {key[2] for key in latest.values()}
+    return [directory / name for name, _ in records if name not in keep]
 
 
 def _is_commit(value: object) -> bool:
