@@ -266,6 +266,65 @@ test("capture against a base rewrites only the changed frame and proof", async (
   }
 });
 
+test("a scoped frame with stale carrier digest is restamped when its pixels did not move", async () => {
+  const root = await mkdtemp(join(tmpdir(), "selective-capture-"));
+  const out = await mkdtemp(join(tmpdir(), "selective-run-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf-8" }).trim();
+  try {
+    git("init", "-q", "-b", "master");
+    git("config", "user.name", "Capture Test");
+    git("config", "user.email", "capture@test.local");
+    const key = "home--home--desktop--ru-RU";
+    const frameDir = join(
+      root,
+      "end2end/documentation/features/home/screenshots",
+    );
+    const proofPath = "docs/store-screenshots/proofs/issue-3235.json";
+    const stale = stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: "a".repeat(40),
+      screen: "home",
+      sourceDigest: "a".repeat(64),
+    });
+    await mkdir(frameDir, { recursive: true });
+    await writeFile(join(frameDir, `${key}.png`), stale);
+    git("add", "end2end");
+    git("commit", "-q", "-m", "base");
+    const baseCommit = git("rev-parse", "HEAD");
+
+    const fresh = stampProof(minimalPng(1, 1), {
+      schema: 1,
+      commit: CAPTURE,
+      screen: "home",
+      sourceDigest: "b".repeat(64),
+    });
+    const freshFile = join(out, "fresh.png");
+    await writeFile(freshFile, fresh);
+
+    const result = await applySelectiveCapture({
+      repoRoot: root,
+      baseRef: "HEAD",
+      baseCommit,
+      captureCommit: CAPTURE,
+      proofPath,
+      scope: "full",
+      entries: [entry("home", freshFile)],
+    });
+
+    assert.deepEqual(result.restamps, [key]);
+    assert.deepEqual(result.changed, [key]);
+    assert.deepEqual(result.unchanged, []);
+    assert.deepEqual(await readFile(join(frameDir, `${key}.png`)), fresh);
+    const proof = await readStoreProof(join(root, proofPath));
+    assert.equal(proof?.frames[key]?.changed, true);
+    assert.equal(proof?.frames[key]?.pixelDigest, pixelDigest(stale));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
 function entryAt(
   screen: string,
   file: string,

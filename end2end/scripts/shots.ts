@@ -392,7 +392,13 @@ async function writeCaptureEntries(
     console.log(
       `\nProof: ${options.proof} — изменено кадров ${result.changed.length}, без изменений ${result.unchanged.length}`,
     );
-    for (const key of result.changed) console.log(`  + ${key}`);
+    for (const key of result.changed) {
+      console.log(
+        result.restamps.includes(key)
+          ? `  + ${key} (рестамп дайджеста, пиксели прежние)`
+          : `  + ${key}`,
+      );
+    }
     // Bytes differ from the base, pixels do not (see png-pixels.ts).
     for (const line of result.noise) console.log(`  ~ ${line}`);
     // mergeFrame may have updated published links in inventory.toml;
