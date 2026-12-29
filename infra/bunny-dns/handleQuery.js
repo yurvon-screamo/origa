@@ -1,10 +1,12 @@
 /**
- * Geo-steering + RF failover for Origa (.net zone) — Bunny DNS script 91629
+ * Geo-steering + RF failover for Origa — Bunny DNS script 91629
  * "origa-s3-geo".
  *
- * Live topology (ADR-072, 2026-11-06): the script is attached ONLY to
- * s3.origa and content.origa (SCRIPT records, TTL 60). Everything else in
- * the zone stays out of the script:
+ * Live topology (ADR-072, 2026-11-06; origa.jp branch origa#3235): the script
+ * is attached ONLY to s3.origa.uwuwu.net, s3.origa.jp (the CDN name since the
+ * origa.jp move; same answers on both names) and content.origa.uwuwu.net
+ * (SCRIPT records, TTL 60). Everything else in both zones stays out of the
+ * script:
  *  - origa / app.origa / umami.origa are plain CNAMEs to the Railway edge —
  *    script-attached names break LE-issuance paths that resolve through
  *    Google resolvers (ADR-072), so never re-attach them;
@@ -13,7 +15,7 @@
  * everyone (fail-loud by design), never silently resolves to another
  * name's record.
  *
- * s3.origa (ADR-061 RF delivery branch):
+ * s3.origa.<uwuwu.net|origa.jp> (ADR-061 RF delivery branch):
  *  - RF resolvers -> A 193.233.217.243 (RF VM, nginx SNI-demux -> Tigris),
  *    but ONLY while Bunny's built-in background monitoring sees the VM
  *    online (Monitoring.getStatus, ICMP-based);
@@ -37,7 +39,7 @@
  * converges up to ~5 minutes after Bunny sees the VM alive again. See
  * infra/bunny-dns/README.md for the drill procedure and measured numbers.
  *
- * content.origa: CNAME to the direct Tigris custom domain for everyone
+ * content.origa.uwuwu.net: CNAME to the direct Tigris custom domain for everyone
  * (diagnostic name, no RF branch).
  */
 
@@ -65,6 +67,7 @@ export default function handleQuery(query) {
   // Guard: answer only the names attached to this script (see header).
   if (
     hostname !== "s3.origa.uwuwu.net" &&
+    hostname !== "s3.origa.jp" &&
     hostname !== "content.origa.uwuwu.net"
   ) {
     return undefined; // not ours — do NOT fall through to any record

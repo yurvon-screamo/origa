@@ -23,7 +23,7 @@ This strategy defines: (a) per-market keyword targets, (b) concrete content rewr
 ## 2. Market & Product Context
 
 - **Product:** Origa — all-in-one Japanese learning (vocabulary, kanji, grammar, listening, 200K+ native phrases, JLPT prep). FSRS, OCR/STT, offline-first, local AI, content-driven learning. Stack: Rust + Leptos 0.8 + Tauri v2.
-- **Stage:** Pre-launch. GitHub: 1 star, 0 forks, 0 backlinks. Domain `origa.uwuwu.net` behind Cloudflare (ADR-007), indexable by Google/Yandex/Bing.
+- **Stage:** Pre-launch. GitHub: 1 star, 0 forks, 0 backlinks. Domain `origa.jp` (moved from `origa.uwuwu.net`, which now answers 301), indexable by Google/Yandex/Bing.
 - **Constraint:** Zero domain authority → cannot compete for head terms ("learn japanese", "японский язык", "học tiếng nhật", "일본어"). Must win **long-tail + branded-adjacent + wedge keywords** where intent matches Origa's unique features.
 
 ### Why these 4 markets (and not others)

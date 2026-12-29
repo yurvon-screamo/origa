@@ -71,7 +71,7 @@ class DesiredMonitor:
 DESIRED_MONITORS: Final[list[DesiredMonitor]] = [
     DesiredMonitor(
         name="origa-landing",
-        target="https://origa.uwuwu.net/",
+        target="https://origa.jp/",
         keyword="Learn Japanese",
         ssl_expiry_reminder=True,
         domain_expiry_reminder=True,
@@ -84,7 +84,7 @@ DESIRED_MONITORS: Final[list[DesiredMonitor]] = [
     ),
     DesiredMonitor(
         name="s3-manifest",
-        target="https://s3.origa.uwuwu.net/manifest.json",
+        target="https://s3.origa.jp/manifest.json",
         keyword="generated_at",
         ssl_expiry_reminder=True,
     ),
@@ -92,6 +92,21 @@ DESIRED_MONITORS: Final[list[DesiredMonitor]] = [
         name="content-tigris",
         target="https://content.origa.uwuwu.net/",
         keyword="",
+        ssl_expiry_reminder=True,
+    ),
+    # Soft fallbacks of the previous domain (origa#3235): the landing
+    # answers 301, the CDN name serves older releases.
+    DesiredMonitor(
+        name="origa-landing-fallback",
+        target="https://origa.uwuwu.net/",
+        keyword="",
+        ssl_expiry_reminder=True,
+        domain_expiry_reminder=True,
+    ),
+    DesiredMonitor(
+        name="s3-manifest-fallback",
+        target="https://s3.origa.uwuwu.net/manifest.json",
+        keyword="generated_at",
         ssl_expiry_reminder=True,
     ),
 ]

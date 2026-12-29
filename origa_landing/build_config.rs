@@ -11,7 +11,7 @@
 //! be dead code in the `origa_ui` build binary, and the project forbids
 //! dead-code allow attributes (`AGENTS.md`). The same value also lives in
 //! `tauri/build_config.rs` (used for CSP injection); both are pinned to the
-//! canonical `https://origa.uwuwu.net` and guarded by drift-detection tests.
+//! canonical `https://origa.jp` and guarded by drift-detection tests.
 //! See ADR-024 for the generalized principle and this constraint.
 
 /// Production landing base URL. Emitted via `cargo:rustc-env` and consumed at
@@ -19,7 +19,7 @@
 /// every canonical URL, Open Graph tag, and JSON-LD `url`/`logo`. An empty
 /// value would make all of those relative — an SEO catastrophe — so empty is
 /// treated as "use default" rather than passed through.
-pub(crate) const DEFAULT_LANDING: &str = "https://origa.uwuwu.net";
+pub(crate) const DEFAULT_LANDING: &str = "https://origa.jp";
 
 /// Resolve a build-script env var to a non-empty value, falling back to
 /// `default` when the var is unset OR set to an empty string.

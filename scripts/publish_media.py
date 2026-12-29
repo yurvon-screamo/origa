@@ -56,7 +56,7 @@ from _media_registry import (
 )
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
-DEFAULT_CDN_BASE: Final[str] = "https://s3.origa.uwuwu.net"
+DEFAULT_CDN_BASE: Final[str] = "https://s3.origa.jp"
 UI_PATHSPEC: Final[str] = "origa_ui/src/**"
 HTTP_TIMEOUT_SECONDS: Final[int] = 60
 

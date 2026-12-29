@@ -89,11 +89,10 @@ tauri_trailbase_value() {
 }
 
 # Landing build base (root AGENTS.md; origa_landing/build.rs panics without
-# it): ORIGA_APP_BASE_URL alone, or the ORIGA_BASE_URI + ORIGA_APP_URI_PREFIX
-# pair — the build script accepts either form.
+# it): ORIGA_APP_BASE_URL. The app host lives on its own domain since
+# origa#3235, so no prefix+base pair derives it any more.
 landing_base_present() {
-	[ -n "$1" ] && return 0
-	[ -n "$2" ] && [ -n "$3" ]
+	[ -n "$1" ]
 }
 
 # One listener's verdict; exit 0 = the run may proceed, 1 = refuse.
@@ -363,14 +362,14 @@ guard_trailbase() {
 
 guard_cdn_env() {
 	[ -n "${ORIGA_CDN_BASE_URL:-}" ] || guard_fail "ORIGA_CDN_BASE_URL не задана.
-  Remedy: export ORIGA_CDN_BASE_URL=https://s3.origa.uwuwu.net  (прод-CDN read-only — документированный путь локальной разработки)."
+  Remedy: export ORIGA_CDN_BASE_URL=https://s3.origa.jp  (прод-CDN read-only — документированный путь локальной разработки)."
 }
 
 guard_landing_base() {
-	if landing_base_present "${ORIGA_APP_BASE_URL:-}" "${ORIGA_BASE_URI:-}" "${ORIGA_APP_URI_PREFIX:-}"; then
+	if landing_base_present "${ORIGA_APP_BASE_URL:-}"; then
 		return 0
 	fi
-	guard_fail "ORIGA_APP_BASE_URL не задана (и пары ORIGA_BASE_URI + ORIGA_APP_URI_PREFIX нет) — origa_landing/build.rs паникует.
+	guard_fail "ORIGA_APP_BASE_URL не задана — origa_landing/build.rs паникует.
   Remedy: export ORIGA_APP_BASE_URL=https://app.origa.uwuwu.net"
 }
 
@@ -489,14 +488,14 @@ env_check() {
 		printf 'OK   ORIGA_CDN_BASE_URL=%s\n' "$ORIGA_CDN_BASE_URL"
 	else
 		_ec_holes=$((_ec_holes + 1))
-		printf 'HOLE ORIGA_CDN_BASE_URL не задана — export ORIGA_CDN_BASE_URL=https://s3.origa.uwuwu.net (прод-CDN read-only, документированный путь)\n'
+		printf 'HOLE ORIGA_CDN_BASE_URL не задана — export ORIGA_CDN_BASE_URL=https://s3.origa.jp (прод-CDN read-only, документированный путь)\n'
 	fi
 
-	if landing_base_present "${ORIGA_APP_BASE_URL:-}" "${ORIGA_BASE_URI:-}" "${ORIGA_APP_URI_PREFIX:-}"; then
-		printf 'OK   база лендинга: ORIGA_APP_BASE_URL (или пара ORIGA_BASE_URI + ORIGA_APP_URI_PREFIX)\n'
+	if landing_base_present "${ORIGA_APP_BASE_URL:-}"; then
+		printf 'OK   база лендинга: ORIGA_APP_BASE_URL\n'
 	else
 		_ec_holes=$((_ec_holes + 1))
-		printf 'HOLE ORIGA_APP_BASE_URL не задана (и пары ORIGA_BASE_URI + ORIGA_APP_URI_PREFIX нет) — origa_landing/build.rs паникует; export ORIGA_APP_BASE_URL=https://app.origa.uwuwu.net\n'
+		printf 'HOLE ORIGA_APP_BASE_URL не задана — origa_landing/build.rs паникует; export ORIGA_APP_BASE_URL=https://app.origa.uwuwu.net\n'
 	fi
 
 	if trailbase_is_local "${TRAILBASE_URL:-}"; then

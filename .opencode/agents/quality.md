@@ -123,7 +123,7 @@ Python scripts, Tigris CDN.
   `--functions` — пофункционно; `--upstream <ref>` — дифф-режим для
   PR-ревью; `qlty coverage` — мост lcov для цикла покрытия.
 - `cargo clippy --workspace --all-targets` и `cargo test` — только с env
-  `ORIGA_CDN_BASE_URL=https://s3.origa.uwuwu.net` и
+  `ORIGA_CDN_BASE_URL=https://s3.origa.jp` и
   `ORIGA_APP_BASE_URL=https://app.origa.uwuwu.net` (иначе build.rs паникует).
   Долгие прогоны запускать в фоне, логи в `/tmp/opencode/`.
 - Покрытие по слоям: `cargo llvm-cov -p origa --summary-only` (ядро);

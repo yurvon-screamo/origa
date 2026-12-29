@@ -19,6 +19,7 @@ use tower_http::services::{ServeDir, ServeFile};
 
 use crate::app::{App, shell};
 use crate::content::{LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE_SECS, Locale};
+use crate::legacy_host::redirect_legacy_host;
 
 /// HTML pages: short edge cache so users pick up content/nav changes within
 /// 5 minutes, while still letting Cloudflare absorb most origin traffic.
@@ -225,6 +226,7 @@ pub fn build_router(leptos_options: LeptosOptions) -> Router {
         .layer(middleware::from_fn(enforce_cache_policy))
         .layer(middleware::from_fn(negotiate_locale))
         .layer(middleware::from_fn(strip_trailing_slash))
+        .layer(middleware::from_fn(redirect_legacy_host))
         .layer(middleware::from_fn(security_headers))
         .with_state(leptos_options)
 }

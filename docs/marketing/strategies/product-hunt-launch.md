@@ -63,7 +63,7 @@ Vocabulary, kanji, grammar, listening and OCR capture in one free app, with a na
 
 ### Ссылки
 
-- Website: `https://origa.uwuwu.net/?utm_source=producthunt` (лендинг обязан соответствовать теглайну — наш H1 «The app to learn Japanese in your own language» совпадает дословно ✓)
+- Website: `https://origa.jp/?utm_source=producthunt` (лендинг обязан соответствовать теглайну — наш H1 «The app to learn Japanese in your own language» совпадает дословно ✓)
 - Демо-путь: web-версия `https://app.origa.uwuwu.net` — реиграбельна без установки (решает требование «try it»)
 - Сторы: App Store (iOS + macOS): `https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532` · RuStore: `https://www.rustore.ru/catalog/app/net.uwuwu.origa` · Google Play — по ADR-033, URL листинга сверить перед сабмитом (в репо ссылки нет)
 - Соцсети: GitHub (важно для trust: открытый код)
@@ -167,7 +167,7 @@ YouTube-ссылка, 45 секунд, автоплей без звука — п
 ## 8. Слабые места и заготовки ответов
 
 - **«iOS-версия только вышла?»** — «Да, недавно — и релизы идут часто. Фидбек с PH попадает в приоритеты следующих билдов» — темп релизов как сила, без единого слова о недостатках 
-- **«Чем лучше Anki/Duolingo?»** — без агрессии: «Anki — лучший SRS, мы его не заменяем, мы добавляем словарь/кандзи/грамматику/OCR вокруг расписания. Сравнение: origa.uwuwu.net/compare»
+- **«Чем лучше Anki/Duolingo?»** — без агрессии: «Anki — лучший SRS, мы его не заменяем, мы добавляем словарь/кандзи/грамматику/OCR вокруг расписания. Сравнение: origa.jp/compare»
 - **«Где данные хранятся?»** — офлайн-фристайл: «локально у вас; аккаунт — только синхронизация»
 - **«Free? В чём подвох?»** — open source, репозиторий прилагается
 
