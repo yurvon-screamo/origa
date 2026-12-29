@@ -2553,7 +2553,9 @@ jobs:
         # single uploader; CI only validates the build path.
         needs: [changes, version, e2e-build]
         # Temporarily skipped on pull_request: GitHub arm64 runner capacity is short; restore when the queue normalizes.
-        if: needs.changes.outputs.run_build_macos == 'true' && github.event_name != 'pull_request'
+        if: >-
+            needs.changes.outputs.run_build_macos == 'true' &&
+            github.event_name != 'pull_request'
         # Same as build-tauri: caller jobs cannot carry timeout-minutes,
         # the ceiling lives in the reusable workflow itself.
         uses: ./.github/workflows/_build-tauri-apple.yml
