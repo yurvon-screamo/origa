@@ -602,8 +602,7 @@ jobs:
     # Compile gate for macOS-only native code (tauri-plugin-aswebauth,
     # device-ai commands): the workspace clippy job runs on Linux and never
     # sees `cfg(target_os = "macos")` code, so without this check such code
-    # would first compile on a release tag. Apple-silicon only — Intel Macs
-    # are legacy. Public repo — macos runners are free; check/clippy (no
+    # would first compile on a release tag. Temporarily Intel (macos-26-intel, Xcode 26 instead of 27) while GitHub arm64 runner capacity is short; return to xcode-27 when the queue normalizes. Public repo — macos runners are free; check/clippy (no
     # bundling) keeps the job in minutes.
     macos-check:
         name: Check (aarch64 macOS)
@@ -611,7 +610,7 @@ jobs:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_macos_check == 'true'
-        runs-on: xcode-27
+        runs-on: macos-26-intel
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
@@ -622,7 +621,7 @@ jobs:
             - name: Setup Rust
               uses: ./.github/actions/setup-rust
               with:
-                  targets: aarch64-apple-darwin
+                  targets: aarch64-apple-darwin,x86_64-apple-darwin
 
             - name: Check tauri app + aswebauth plugin
               run: |
@@ -637,22 +636,21 @@ jobs:
             - name: Test tauri-plugin-aswebauth (darwin)
               run: |
                   cargo test --locked -p tauri-plugin-aswebauth \
-                    --target aarch64-apple-darwin
+                    --target x86_64-apple-darwin
 
     # Compile gate for iOS-only native code (share intake objc2 bridge,
     # aswebauth iOS commands): Linux CI never sees `cfg(target_os = "ios")`
     # code and macos-check only covers `aarch64-apple-darwin`, so without
     # this check such code first compiled on a release tag — v0.8.0-rc24
     # failed exactly this way (E0308/E0599 in share_intake.rs). iOS has no
-    # simulator test path here, so this is check/clippy only. Apple-silicon
-    # only — Intel Macs are legacy. Public repo — macos runners are free.
+    # simulator test path here, so this is check/clippy only. Temporarily Intel (macos-26-intel, Xcode 26 instead of 27) while GitHub arm64 runner capacity is short; return to xcode-27 when the queue normalizes. Public repo — macos runners are free.
     ios-check:
         name: Check (aarch64 iOS)
         permissions:
             contents: read
         needs: [changes]
         if: needs.changes.outputs.run_ios_check == 'true'
-        runs-on: xcode-27
+        runs-on: macos-26-intel
         timeout-minutes: 30
         env:
             ORIGA_CDN_BASE_URL: "https://${{ vars.ORIGA_CDN_URI_PREFIX }}.${{ vars.ORIGA_BASE_URI }}"
