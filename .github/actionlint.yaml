@@ -1,4 +1,6 @@
-# actionlint's built-in label list does not include GitHub's Xcode 27 image.
+# actionlint's built-in label list does not include GitHub's Xcode 27
+# and macOS 26 Intel images.
 self-hosted-runner:
     labels:
         - xcode-27
+        - macos-26-intel
