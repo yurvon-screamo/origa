@@ -6,4 +6,6 @@ pub mod docs;
 pub mod pages;
 
 #[cfg(feature = "ssr")]
+pub mod legacy_host;
+#[cfg(feature = "ssr")]
 pub mod server;

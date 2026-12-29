@@ -17,23 +17,9 @@ fn main() {
     let app_base_url = std::env::var("ORIGA_APP_BASE_URL")
         .ok()
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| {
-            let base_uri = std::env::var("ORIGA_BASE_URI").ok();
-            let app_prefix = std::env::var("ORIGA_APP_URI_PREFIX").ok();
-            match (app_prefix, base_uri) {
-                (Some(prefix), Some(base)) => format!("https://{prefix}.{base}"),
-                _ => panic!(
-                    "ORIGA_APP_BASE_URL or (ORIGA_APP_URI_PREFIX + ORIGA_BASE_URI) env vars must be set"
-                ),
-            }
-        });
+        .unwrap_or_else(|| panic!("ORIGA_APP_BASE_URL env var must be set"));
     println!("cargo:rustc-env=ORIGA_APP_BASE_URL={app_base_url}");
-    // Tracked unconditionally: ORIGA_BASE_URI/ORIGA_APP_URI_PREFIX are read
-    // only on the fallback branch above, but cargo must invalidate the
-    // emitted app address when either changes.
     println!("cargo:rerun-if-env-changed=ORIGA_APP_BASE_URL");
-    println!("cargo:rerun-if-env-changed=ORIGA_BASE_URI");
-    println!("cargo:rerun-if-env-changed=ORIGA_APP_URI_PREFIX");
 
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR not set");
 

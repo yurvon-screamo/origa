@@ -9,7 +9,7 @@ The script is zero-dependency (Python standard library only) so the CI runner
 can execute it directly after checkout.
 
 Key handling: the IndexNow key is not a secret — it is publicly served at
-``https://origa.uwuwu.net/<key>.txt`` to prove domain ownership. The key
+``https://origa.jp/<key>.txt`` to prove domain ownership. The key
 constant must stay in sync with ``origa_landing/public/<key>.txt``; rotating
 the key means updating both in the same commit.
 
@@ -35,7 +35,7 @@ from collections.abc import Iterator
 
 INDEXNOW_ENDPOINT = "https://api.indexnow.org/IndexNow"
 INDEXNOW_KEY = "e7825074-6888-4e03-a9ad-91459e4c9940"
-INDEXNOW_HOST = "origa.uwuwu.net"
+INDEXNOW_HOST = "origa.jp"
 KEY_LOCATION = f"https://{INDEXNOW_HOST}/{INDEXNOW_KEY}.txt"
 
 DEFAULT_SITEMAP_URL = f"https://{INDEXNOW_HOST}/sitemap.xml"

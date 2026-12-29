@@ -59,6 +59,8 @@ ok "tb loopback https scheme" trailbase_is_local "https://localhost:4000"
 ko "tb empty" trailbase_is_local ""
 ko "tb prod host (the incident value)" trailbase_is_local "https://app.origa.uwuwu.net"
 ko "tb prod cdn host" trailbase_is_local "https://s3.origa.uwuwu.net"
+ko "tb prod cdn host, main name (origa#3235)" trailbase_is_local "https://s3.origa.jp"
+ko "tb prod landing host, main name" trailbase_is_local "https://origa.jp"
 ko "tb lookalike subdomain" trailbase_is_local "http://localhost.evil.example"
 ko "tb lan ip" trailbase_is_local "http://192.168.1.10:4000"
 # review round 1 (common 2): brackets OUTSIDE the authority are data, not
@@ -87,13 +89,10 @@ eq "td explicit loopback passes" "http://localhost:4000" "$(tauri_trailbase_valu
 ko "td explicit prod refuses" tauri_trailbase_value "https://app.origa.uwuwu.net"
 ko "td empty-scheme value refuses" tauri_trailbase_value "localhost:4000"
 
-# ---- landing base: L1 pair contract ----
-ok "landing app base alone" landing_base_present "https://app.origa.uwuwu.net" "" ""
-ok "landing pair uri+prefix" landing_base_present "" "origa.uwuwu.net" "app"
-ok "landing app base and pair both" landing_base_present "https://app" "o" "a"
-ko "landing nothing" landing_base_present "" "" ""
-ko "landing half pair (prefix missing)" landing_base_present "" "origa.uwuwu.net" ""
-ko "landing half pair (uri missing)" landing_base_present "" "" "app"
+# ---- landing base: ORIGA_APP_BASE_URL alone (origa#3235: no prefix+base pair) ----
+ok "landing app base set" landing_base_present "https://app.origa.uwuwu.net"
+ko "landing base empty" landing_base_present ""
+ko "landing prefix pair no longer counts" landing_base_present "" "origa.jp" "app"
 
 # ---- listener verdict table (C3: serve-ui refuses ANY listener; e2e per env) ----
 ko "serve-ui app own" listener_verdict serve-ui app own local

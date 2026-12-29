@@ -124,7 +124,7 @@ fn locale_prefix(code: &str) -> &'static str {
 /// Strip the locale prefix from a `<loc>`, leaving the shared page path.
 fn page_path(loc: &str) -> &str {
     let path = loc
-        .strip_prefix("https://origa.uwuwu.net")
+        .strip_prefix("https://origa.jp")
         .unwrap_or_else(|| panic!("unexpected sitemap origin: {loc}"));
     let first = path.trim_start_matches('/').split('/').next().unwrap_or("");
     let prefix = SITEMAP_LOCALES
@@ -171,12 +171,12 @@ fn expected_coverage(page: &str) -> (&'static [&'static str], &'static str) {
 fn alternate_href(code: &str, page: &str) -> String {
     if page == "/" {
         if code == "en" {
-            "https://origa.uwuwu.net/".to_string()
+            "https://origa.jp/".to_string()
         } else {
-            format!("https://origa.uwuwu.net{}", locale_prefix(code))
+            format!("https://origa.jp{}", locale_prefix(code))
         }
     } else {
-        format!("https://origa.uwuwu.net{}{page}", locale_prefix(code))
+        format!("https://origa.jp{}{page}", locale_prefix(code))
     }
 }
 
@@ -314,25 +314,25 @@ fn article_urls_carry_frontmatter_lastmod() {
     let cases = [
         (
             "blog/ru/yaponskiy-s-nulya.md",
-            "https://origa.uwuwu.net/ru/blog/yaponskiy-s-nulya",
+            "https://origa.jp/ru/blog/yaponskiy-s-nulya",
         ),
         (
             "blog/en/anki-alternative-japanese.md",
-            "https://origa.uwuwu.net/blog/anki-alternative-japanese",
+            "https://origa.jp/blog/anki-alternative-japanese",
         ),
-        ("docs/ru/fsrs.md", "https://origa.uwuwu.net/ru/docs/fsrs"),
-        ("docs/ko/fsrs.md", "https://origa.uwuwu.net/ko/docs/fsrs"),
+        ("docs/ru/fsrs.md", "https://origa.jp/ru/docs/fsrs"),
+        ("docs/ko/fsrs.md", "https://origa.jp/ko/docs/fsrs"),
         (
             "blog/en/how-many-kanji-to-learn.md",
-            "https://origa.uwuwu.net/blog/how-many-kanji-to-learn",
+            "https://origa.jp/blog/how-many-kanji-to-learn",
         ),
         (
             "blog/vi/jft-basic-test-vietnam.md",
-            "https://origa.uwuwu.net/vi/blog/jft-basic-test-vietnam",
+            "https://origa.jp/vi/blog/jft-basic-test-vietnam",
         ),
         (
             "blog/ja/anki-alternative-japanese.md",
-            "https://origa.uwuwu.net/ja/blog/anki-alternative-japanese",
+            "https://origa.jp/ja/blog/anki-alternative-japanese",
         ),
     ];
     for (content_path, url) in cases {
@@ -403,9 +403,9 @@ fn sitemap_covers_every_content_file() {
                     .and_then(|s| s.to_str())
                     .expect("md file must have a stem");
                 let loc = if stem == "index" && dir == "docs" {
-                    format!("https://origa.uwuwu.net{prefix}/{dir}")
+                    format!("https://origa.jp{prefix}/{dir}")
                 } else {
-                    format!("https://origa.uwuwu.net{prefix}/{dir}/{stem}")
+                    format!("https://origa.jp{prefix}/{dir}/{stem}")
                 };
                 assert!(
                     xml.contains(&format!("<loc>{loc}</loc>")),
@@ -438,7 +438,7 @@ fn every_sitemap_article_url_has_content_file() {
             .unwrap_or_else(|| panic!("sitemap <loc> without closing tag: {url_block}"));
         let url = &after[..loc_end];
         let path = url
-            .strip_prefix("https://origa.uwuwu.net")
+            .strip_prefix("https://origa.jp")
             .unwrap_or_else(|| panic!("sitemap <loc> outside the landing origin: {url}"));
         if INDEX_URLS.contains(&path) {
             continue;

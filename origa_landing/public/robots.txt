@@ -4,4 +4,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://origa.uwuwu.net/sitemap.xml
+Sitemap: https://origa.jp/sitemap.xml
