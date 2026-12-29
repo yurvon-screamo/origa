@@ -2772,7 +2772,7 @@ jobs:
                   # Apple workflow (dependabot[bot] never builds macOS), so
                   # for dependabot PRs the whole job is intentionally skipped
                   # — mirror that filter here to keep the skip legal. Temporarily also
-            # skipped on pull_request (arm64 capacity short); restore with the job.
+                    # skipped on pull_request (arm64 capacity short); restore with the job.
                   gate "build-macos" "${{ needs.build-macos.result }}" "${{ needs.changes.outputs.run_build_macos == 'true' && github.actor != 'dependabot[bot]' && github.event_name != 'pull_request' }}"
                   gate "docker-build-landing" "${{ needs.docker-build-landing.result }}" "${{ needs.changes.outputs.run_docker_landing }}"
                   gate "docker-build-ui" "${{ needs.docker-build-ui.result }}" "${{ needs.changes.outputs.run_docker_ui }}"
