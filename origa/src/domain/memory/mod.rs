@@ -204,6 +204,12 @@ impl MemoryHistory {
         self.current_state.is_none()
     }
 
+    /// Сид руки знакомства поставлен, ни одного рейтинга ещё не было:
+    /// первое ревью ждёт своего срока.
+    pub fn is_first_review_pending(&self) -> bool {
+        !self.is_new() && self.reps == 0
+    }
+
     /// Карточка которая имеет высокую сложность
     pub fn is_high_difficulty(&self) -> bool {
         self.difficulty()

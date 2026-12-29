@@ -9,7 +9,7 @@
 //! ambient (явные `FixedOffset`/`today_start`), инвариант-тесты
 //! согласованы с прод-кодом через общий ambient-источник.
 
-use chrono::{DateTime, FixedOffset, NaiveDate, TimeZone, Timelike, Utc};
+use chrono::{DateTime, FixedOffset, NaiveDate, Timelike, Utc};
 
 /// UTC-инстант полуночи локальных суток, содержащих `now`, в зоне `offset`.
 /// Чистая функция: детерминирована, тестируема с фиксированным офсетом.
