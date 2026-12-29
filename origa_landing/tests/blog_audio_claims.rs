@@ -586,37 +586,51 @@ async fn rendered_articles_disclose_the_platform_asr_matrix() {
 /// uwuwu#3330: the canonical numbers (corpus count: ~99K words in four
 /// languages, 675 grammar rules; 200K+ phrases by the owner's word) and the
 /// scoped offline promise live in llms.txt and every README. The retired
-/// wiki numbers (97.5K, 720 rules) must not come back.
+/// wiki numbers (97.5K, 720 rules) must not come back. By the owner's word
+/// of 2026-12-29 the opening is the product (learn Japanese from what you
+/// read, watch and listen to); the dictionaries and numbers are proof and
+/// come after it.
 #[test]
 fn llms_txt_and_readmes_carry_the_canon_numbers() {
-    let cases: &[(&str, &[&str], &str)] = &[
+    // (path, corpus numbers, scoped offline, product lead, dictionary word)
+    let cases: &[(&str, &[&str], &str, &str, &str)] = &[
         (
             "public/llms.txt",
             &["~99k words", "675 grammar", "200k+ phrases"],
             "review and dictionaries work offline",
+            "learning japanese from what you read",
+            "dictionar",
         ),
         (
             "../README.md",
             &["~99k words", "675 grammar rules", "200k+ phrases"],
             "review and dictionaries work offline",
+            "learning japanese from what you read",
+            "dictionar",
         ),
         (
             "../README.ru.md",
             &["~99 тыс. слов", "675 правил", "200 000+ фраз"],
             "повторение и словари работают офлайн",
+            "учить японский из того",
+            "словар",
         ),
         (
             "../README.ko.md",
             &["약 9만 9천", "675개 문법 규칙", "20만+ 문장"],
             "복습과 사전은 오프라인",
+            "읽고, 보고, 듣는 것으로",
+            "사전",
         ),
         (
             "../README.vi.md",
             &["~99 nghìn", "675 quy tắc", "200k+ câu"],
             "ôn tập và từ điển hoạt động ngoại tuyến",
+            "học tiếng nhật từ những gì",
+            "từ điển",
         ),
     ];
-    for (path, numbers, offline) in cases {
+    for (path, numbers, offline, lead, dictionary) in cases {
         let text = read_rel(path).to_lowercase();
         for marker in *numbers {
             assert!(text.contains(marker), "{path} must carry {marker:?}");
@@ -624,6 +638,14 @@ fn llms_txt_and_readmes_carry_the_canon_numbers() {
         assert!(
             text.contains(offline),
             "{path} must scope offline to review and dictionaries"
+        );
+        let (product_at, dictionary_at) = match (text.find(lead), text.find(dictionary)) {
+            (Some(p), Some(d)) => (p, d),
+            _ => panic!("{path} must name the product lead {lead:?} and its dictionaries"),
+        };
+        assert!(
+            product_at < dictionary_at,
+            "{path} must open with the product, dictionaries after it"
         );
         for stale in ["720 rules", "720 правил", "720개", "97.5k", "97,5 тыс"] {
             assert!(

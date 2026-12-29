@@ -11,7 +11,7 @@
 
 **Learn Japanese without an English middleman.**
 
-オリガ is an app for learning Japanese and preparing for the JLPT exam: built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases, FSRS spaced repetition. Review and dictionaries work offline; no setup is required. 7 platforms.
+オリガ is an app for learning Japanese from what you read, watch and listen to, in your own language: on-device OCR and speech recognition turn what you meet into FSRS-scheduled cards. Inside: built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases. Review and dictionaries work offline; no setup is required. 7 platforms.
 
 Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. OCR and audio-file transcription run on your device (except on macOS, which uses the system speech recognition service); live speech recognition uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere. An internet connection is needed for sign-in, content download and sync.
 

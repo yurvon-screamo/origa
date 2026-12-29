@@ -1,8 +1,9 @@
 # Origa
 
-Origa is an app for learning Japanese: built-in dictionaries with ~99K words in English, Russian,
-Korean and Vietnamese, 675 grammar rules N5–N1, kanji, 200K+ phrases, FSRS spaced repetition.
-Review and dictionaries work offline; no setup is required. Audio playback and speech recognition are built in.
+Origa is an app for learning Japanese from what you read, watch and listen to, in your own language:
+on-device OCR and speech recognition turn what you meet into FSRS-scheduled cards.
+Inside: built-in dictionaries with ~99K words in English, Russian, Korean and Vietnamese, 675 grammar rules
+N5–N1, kanji, 200K+ phrases. Review and dictionaries work offline; no setup is required. Audio playback and speech recognition are built in.
 On macOS audio transcription uses the system speech service, live microphone uses Apple or Google on macOS/iOS/Android and transcribes locally elsewhere.
 
 It is designed for learners who want to study in their own language. The interface
