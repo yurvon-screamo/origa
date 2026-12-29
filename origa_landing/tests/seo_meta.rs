@@ -1056,6 +1056,17 @@ async fn home_surfaces_lead_with_the_product_not_dictionaries() {
         );
         let body = get_body(uri).await;
         assert!(
+            body.contains(&format!("<title>{}</title>", c.home_meta_title)),
+            "rendered <title> on {uri} must be the gated home title"
+        );
+        assert!(
+            body.contains(&format!(
+                "name=\"description\" content=\"{}\"",
+                c.home_meta_description
+            )),
+            "rendered meta description on {uri} must be the gated description"
+        );
+        assert!(
             body.contains(c.home_hero_subtitle),
             "rendered home on {uri} must show the hero subtitle the gate reads"
         );

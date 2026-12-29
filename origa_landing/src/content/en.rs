@@ -30,7 +30,7 @@ pub static CONTENT: Content = Content {
     footer_resources: "Resources",
     footer_license: "License",
 
-    home_meta_title: "Origa — Learn Japanese from What You Read, Watch and Listen to",
+    home_meta_title: "Origa — Learn Japanese from What You Read and Watch",
     home_meta_description: "Learn Japanese from what you read, watch and listen to, in your language: OCR and speech recognition make FSRS cards. ~99K words, 675 grammar rules N5–N1, 200K+ phrases.",
     home_schema_feature_list: "Japanese from your own content, on-device OCR, speech recognition, FSRS cards and review, kanji, 675 grammar rules N5–N1, ~99K words in 4 languages, 200K+ phrases, JLPT analytics, audio, offline review and dictionaries",
     home_hero_title: "The app to learn Japanese in your own language",
