@@ -74,7 +74,7 @@ impl RefreshGate {
 
     /// The failure of `flight`, when it is the one that finished last.
     fn failure_of(&self, flight: u64) -> Option<AuthError> {
-        let guard = self.last_outcome.lock().ok()?;
+        let guard = self.last_outcome.lock().unwrap_or_else(|e| e.into_inner());
         let outcome = guard.clone();
         (outcome.flight == flight)
             .then_some(outcome.failure)
@@ -95,12 +95,11 @@ impl RefreshGate {
     /// Ends the flight and records its outcome for the callers that are
     /// waiting on it.
     fn release(&self, result: &Result<TrailBaseSession, AuthError>) {
-        if let Ok(mut slot) = self.last_outcome.lock() {
-            *slot = FlightOutcome {
-                flight: self.current_flight(),
-                failure: result.as_ref().err().cloned(),
-            };
-        }
+        let mut slot = self.last_outcome.lock().unwrap_or_else(|e| e.into_inner());
+        *slot = FlightOutcome {
+            flight: self.current_flight(),
+            failure: result.as_ref().err().cloned(),
+        };
         self.flights.fetch_add(1, Ordering::SeqCst);
         self.in_progress.store(false, Ordering::SeqCst);
     }
