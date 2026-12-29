@@ -30,7 +30,7 @@ pub static CONTENT: Content = Content {
     footer_resources: "리소스",
     footer_license: "라이선스",
 
-    home_meta_title: "Origa — 일본어 학습 앱: 한자, 문법, JLPT",
+    home_meta_title: "Origa — 읽고, 보고, 듣는 것으로 배우는 일본어",
     home_meta_description: "읽고, 보고, 듣는 것으로 일본어를 배우세요: OCR과 음성 인식이 FSRS 카드를 만듭니다. 약 9만 9천 단어, N5–N1 675개 문법 규칙, 한자, 20만+ 문장이 들어 있습니다.",
     home_schema_feature_list: "내 콘텐츠로 배우는 일본어, 기기 내 OCR, 음성 인식, FSRS 카드와 복습, 한자, N5–N1 675개 문법 규칙, 4개 언어 약 9만 9천 단어, 20만+ 문장, JLPT 분석, 오디오, 오프라인 복습과 사전",
     home_hero_title: "모국어로 일본어를 배우는 앱",
@@ -209,7 +209,7 @@ pub static CONTENT: Content = Content {
     compare_bridge_label: "상세 비교",
     compare_score: "커버리지",
 
-    download_meta_title: "Origa 다운로드 — 오프라인 일본어 학습 앱",
+    download_meta_title: "Origa 다운로드 — 내 콘텐츠로 배우는 일본어",
     download_meta_description: "Windows, Linux, macOS, Android, iOS용 Origa를 무료로 다운로드하세요: 내 콘텐츠로 배우는 일본어, FSRS 카드. 복습과 사전은 오프라인으로 작동합니다.",
     download_h1: "Origa 받기",
     download_windows: "Windows",

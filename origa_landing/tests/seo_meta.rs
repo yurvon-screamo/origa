@@ -109,7 +109,9 @@ async fn ru_home_schema_description_is_russian_not_english() {
         .and_then(|v| v.as_str())
         .expect("SoftwareApplication schema must have a description");
     assert!(
-        description.contains("лексика") || description.contains("кандзи"),
+        description.contains("лексика")
+            || description.contains("кандзи")
+            || description.contains("японск"),
         "RU description should be Russian; got: {description}"
     );
 }
@@ -1028,6 +1030,34 @@ async fn home_surfaces_lead_with_the_product_not_dictionaries() {
         assert!(
             !feature_list.to_lowercase().starts_with(dictionary),
             "featureList on {uri} must not open with dictionaries: {feature_list}"
+        );
+    }
+    // Titles of the home and download pages: the product, no dictionary
+    // list, no unscoped offline (the old download titles promised it).
+    let offline = |uri: &str| match uri {
+        "/ru" => "офлайн",
+        "/ko" => "오프라인",
+        "/ja" => "オフライン",
+        _ => "offline",
+    };
+    for (uri, lead, dictionary) in cases {
+        let c = locale_of(uri).content();
+        let title = c.home_meta_title.to_lowercase();
+        assert!(
+            title.contains(&lead.to_lowercase()) && !title.contains(dictionary),
+            "home title on {uri} must lead with the product: {}",
+            c.home_meta_title
+        );
+        let download_title = c.download_meta_title.to_lowercase();
+        assert!(
+            !download_title.contains(offline(uri)) && !download_title.contains(dictionary),
+            "download title on {uri} must not promise offline or open with dictionaries: {}",
+            c.download_meta_title
+        );
+        let body = get_body(uri).await;
+        assert!(
+            body.contains(c.home_hero_subtitle),
+            "rendered home on {uri} must show the hero subtitle the gate reads"
         );
     }
     for (uri, _, dictionary) in cases {

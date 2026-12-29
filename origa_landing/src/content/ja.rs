@@ -48,7 +48,7 @@ pub static CONTENT: Content = Content {
     footer_resources: "リソース",
     footer_license: "ライセンス",
 
-    home_meta_title: "Origa — 読んで・見て・聞いたものから日本語を学ぶアプリ",
+    home_meta_title: "Origa — 読んだ・見た・聞いたものから日本語を学ぶアプリ",
     home_meta_description: "読んだ・見た・聞いたものから日本語を学ぶ:OCRと音声認識がFSRSカードを作ります。約9万9千語、N5–N1の675の文法規則、漢字、20万以上のフレーズを収録。",
     home_schema_feature_list: "自分のコンテンツから学ぶ日本語, 端末内OCR, 音声認識, FSRSカードと復習, 漢字, N5–N1の675の文法規則, 4言語対応の約9万9千語, 20万以上のフレーズ, JLPT分析, 音声, オフラインの復習と辞書",
     home_hero_title: "自分の言語で日本語を学べるアプリ",
@@ -227,7 +227,7 @@ pub static CONTENT: Content = Content {
     compare_bridge_label: "詳細比較",
     compare_score: "カバレッジ",
 
-    download_meta_title: "Origaをダウンロード — オフライン日本語学習アプリ",
+    download_meta_title: "Origaをダウンロード — 自分のコンテンツから学ぶ日本語",
     download_meta_description: "Windows、Linux、macOS、Android、iOS向けのOrigaを無料でダウンロード。自分のコンテンツから学ぶ日本語、FSRSカード。復習と辞書はオフラインで動作します。",
     download_h1: "Origaを手に入れる",
     download_windows: "Windows",

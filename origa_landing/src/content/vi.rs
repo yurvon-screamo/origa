@@ -30,7 +30,7 @@ pub static CONTENT: Content = Content {
     footer_resources: "Tài nguyên",
     footer_license: "Giấy phép",
 
-    home_meta_title: "Origa — Ứng dụng học tiếng Nhật: Hán tự, Ngữ pháp, JLPT",
+    home_meta_title: "Origa — Học tiếng Nhật từ những gì bạn đọc, xem và nghe",
     home_meta_description: "Học tiếng Nhật từ những gì bạn đọc, xem và nghe: OCR và nhận dạng giọng nói tạo thẻ FSRS. Bên trong có ~99 nghìn từ, 675 quy tắc ngữ pháp N5–N1, hán tự, 200K+ câu.",
     home_schema_feature_list: "Tiếng Nhật từ nội dung của bạn, OCR trên thiết bị, nhận dạng giọng nói, thẻ và ôn tập FSRS, hán tự, 675 quy tắc ngữ pháp N5–N1, ~99 nghìn từ trong 4 ngôn ngữ, 200.000+ câu, phân tích JLPT, âm thanh, ôn tập và từ điển ngoại tuyến",
     home_hero_title: "Ứng dụng học tiếng Nhật bằng tiếng mẹ đẻ",
@@ -209,7 +209,7 @@ pub static CONTENT: Content = Content {
     compare_bridge_label: "So sánh chi tiết",
     compare_score: "Độ phủ",
 
-    download_meta_title: "Tải Origa — ứng dụng học tiếng Nhật offline",
+    download_meta_title: "Tải Origa — tiếng Nhật từ nội dung của bạn",
     download_meta_description: "Tải Origa miễn phí cho Windows, Linux, macOS, Android hoặc iOS: tiếng Nhật từ nội dung của bạn, thẻ FSRS. Ôn tập và từ điển hoạt động ngoại tuyến, không cần cài đặt.",
     download_h1: "Tải Origa",
     download_windows: "Windows",

@@ -31,7 +31,7 @@ pub static CONTENT: Content = Content {
     footer_license: "License",
 
     home_meta_title: "Origa — Learn Japanese from What You Read, Watch and Listen to",
-    home_meta_description: "Learn Japanese from what you read, watch and listen to, in your own language: OCR and speech recognition make FSRS cards. Inside: ~99K words, 675 grammar rules N5–N1, kanji, 200K+ phrases.",
+    home_meta_description: "Learn Japanese from what you read, watch and listen to, in your language: OCR and speech recognition make FSRS cards. ~99K words, 675 grammar rules N5–N1, 200K+ phrases.",
     home_schema_feature_list: "Japanese from your own content, on-device OCR, speech recognition, FSRS cards and review, kanji, 675 grammar rules N5–N1, ~99K words in 4 languages, 200K+ phrases, JLPT analytics, audio, offline review and dictionaries",
     home_hero_title: "The app to learn Japanese in your own language",
     home_hero_subtitle: "Learn Japanese from what you read, watch and listen to. Catch a word or phrase: OCR and speech recognition turn it into cards, reviewed by FSRS. All in your own language, no English required. Inside: ~99K words, 675 grammar rules N5–N1, kanji, 200K+ phrases.",
@@ -209,7 +209,7 @@ pub static CONTENT: Content = Content {
     compare_bridge_label: "Detailed comparison",
     compare_score: "Coverage",
 
-    download_meta_title: "Download Origa — Offline Japanese Learning App",
+    download_meta_title: "Download Origa — Japanese from Your Own Content",
     download_meta_description: "Download Origa free for Windows, Linux, macOS, Android, or iOS: Japanese from your own content, FSRS cards. Review and dictionaries work offline, no setup required.",
     download_h1: "Get Origa",
     download_windows: "Windows",
