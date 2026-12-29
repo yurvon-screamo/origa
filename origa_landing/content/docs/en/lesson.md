@@ -39,7 +39,7 @@ Each card has two actions: **Next** (space) and **Already know**. "Already know"
 
 Once every card has been shown, the group moves to a short training round. The cards cycle through the group: you see one side, reveal the answer, and rate it **Remember** or **Don't remember**.
 
-Words are trained in both directions: first "Japanese → your language", and once you recall it confidently, "your language → Japanese". "Don't remember" resets that card's progress: the streak of correct answers starts over. Kanji and grammar train until recall is stable.
+Words are trained in both directions: first "Japanese → your language", and once you recall it confidently, "your language → Japanese". "Don't remember" removes one correct answer from that card's count. Kanji and grammar train until recall is stable.
 
 The strip in the header shows how many cards of the group are closed. When all are closed, the "Acquaintance complete" screen appears. The "To reviews" button returns you to the regular part of the lesson.
 
@@ -70,7 +70,7 @@ Not every card has every shape. A vocabulary card can be recognition or recall; 
 
 Which pair of buttons you see depends on the part of the lesson: in acquaintance training it is **Remember** / **Don't remember**, in a regular review it is **Don't know** / **Know**. Both are a single binary signal for the scheduler.
 
-- **Don't remember / Don't know** schedules the card to come back soon. "Don't remember" in acquaintance training also resets that card's progress.
+- **Don't remember / Don't know** schedules the card to come back soon. "Don't remember" in acquaintance training also removes one correct answer from that card's count.
 - **Remember / Know** moves the card forward: in training it brings the group closer to completion; in review it extends the interval before the next showing. The longer the streak, the longer the interval.
 
 The scheduler behind this is FSRS, the same family of algorithms used by modern spaced-repetition systems. It adapts to your memory curve per card.

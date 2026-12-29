@@ -42,57 +42,72 @@ fn success_counts_forward_progress_until_criterion() {
 }
 
 #[test]
-fn failed_answer_resets_progress_in_current_subphase() {
+fn failed_answer_removes_one_success_in_current_subphase() {
     // Arrange: слово набрало 2/3 forward и 1/3 reverse
     let [word] = ids();
     let mut hand = AcquaintanceHand::new_test(
         vec![(word, CardType::Vocabulary, 2, 1)],
-        Some(AcquaintanceSubphase::Reverse),
+        Some(AcquaintanceSubphase::Forward),
     );
 
-    // Act: ошибка в Reverse
+    // Act: ошибка в Forward
     let outcome = hand.record_answer(word, false).unwrap();
 
-    // Assert: исход Failed, reverse-прогресс сброшен в ноль (шкала
-    // в полосе честно уходит в 0), forward не тронут.
+    // Assert: исход Failed, forward потерял один успех, reverse не тронут.
     assert!(matches!(outcome, AnswerOutcome::Failed));
+    let entry = hand.entry(word).unwrap();
     assert_eq!(
-        hand.entry(word)
-            .unwrap()
-            .progress_in(Some(AcquaintanceSubphase::Reverse)),
-        0,
-        "ошибка сбрасывает прогресс текущей подфазы"
+        entry.progress_in(Some(AcquaintanceSubphase::Forward)),
+        1,
+        "ошибка снимает один успех текущей подфазы"
     );
     assert_eq!(
-        hand.entry(word)
-            .unwrap()
-            .progress_in(Some(AcquaintanceSubphase::Forward)),
-        2,
+        entry.progress_in(Some(AcquaintanceSubphase::Reverse)),
+        1,
         "прогресс другой подфазы не трогается"
     );
 }
 
 #[test]
-fn failed_answer_in_forward_resets_forward_progress() {
-    // Arrange
+fn failed_answer_in_forward_removes_one_forward_success() {
+    // Arrange: слово с одним успехом forward
     let [word] = ids();
     let mut hand = AcquaintanceHand::new_test(
-        vec![(word, CardType::Vocabulary, 2, 0)],
+        vec![(word, CardType::Vocabulary, 1, 0)],
         Some(AcquaintanceSubphase::Forward),
     );
 
     // Act
     let outcome = hand.record_answer(word, false).unwrap();
 
-    // Assert: набор forward-критерия начинается заново.
+    // Assert: forward потерял один успех, до нуля.
     assert!(matches!(outcome, AnswerOutcome::Failed));
     assert_eq!(
         hand.entry(word)
             .unwrap()
             .progress_in(Some(AcquaintanceSubphase::Forward)),
         0,
-        "ошибка в Forward сбрасывает forward-прогресс"
+        "ошибка в Forward снимает один успех"
     );
+}
+
+#[test]
+fn failed_answer_on_zero_successes_stays_at_zero() {
+    // Arrange: слово без успехов в обеих подфазах
+    let [word] = ids();
+    let mut hand = AcquaintanceHand::new_test(
+        vec![(word, CardType::Vocabulary, 0, 0)],
+        Some(AcquaintanceSubphase::Reverse),
+    );
+
+    // Act
+    let outcome = hand.record_answer(word, false).unwrap();
+
+    // Assert: ниже нуля счётчик не уходит
+    assert!(matches!(outcome, AnswerOutcome::Failed));
+    let entry = hand.entry(word).unwrap();
+    assert_eq!(entry.progress_in(Some(AcquaintanceSubphase::Reverse)), 0);
+    assert_eq!(entry.progress_in(Some(AcquaintanceSubphase::Forward)), 0);
 }
 
 #[test]
@@ -109,7 +124,7 @@ fn success_beyond_criterion_is_frozen() {
 }
 
 #[test]
-fn failed_answer_on_fully_closed_word_resets_current_subphase() {
+fn failed_answer_on_fully_closed_word_reopens_current_subphase() {
     // Arrange: слово закрыло обе подфазы
     let [word] = ids();
     let mut hand = AcquaintanceHand::new_test(
@@ -121,15 +136,15 @@ fn failed_answer_on_fully_closed_word_resets_current_subphase() {
     let outcome = hand.record_answer(word, false).unwrap();
 
     // Assert: «Не помню» переоткрывает даже закрывшую критерий карту —
-    // шкала текущей подфазы уходит в ноль, закрытая ранее подфаза
+    // шкала текущей подфазы теряет один успех, закрытая ранее подфаза
     // не регрессирует
     assert!(matches!(outcome, AnswerOutcome::Failed));
     assert_eq!(
         hand.entry(word)
             .unwrap()
             .progress_in(Some(AcquaintanceSubphase::Reverse)),
-        0,
-        "провал закрывшей критерий карты сбрасывает шкалу текущей подфазы"
+        2,
+        "провал закрывшей критерий карты снимает один успех"
     );
     assert_eq!(
         hand.entry(word)
@@ -155,16 +170,15 @@ fn failed_answer_on_word_closed_in_forward_reopens_it() {
     // Act: «Не помню» по закрывшей критерий карте
     let outcome = hand.record_answer(a, false).unwrap();
 
-    // Assert: карта переоткрыта — набор критерия подфазы начинается
-    // заново, соседка не затронута (баг-репорт: сброс не срабатывал
-    // для достигших порога карт)
+    // Assert: карта переоткрыта — один успех снят, соседка не затронута
+    // (баг-репорт: провал не срабатывал для достигших порога карт)
     assert!(matches!(outcome, AnswerOutcome::Failed));
     assert_eq!(
         hand.entry(a)
             .unwrap()
             .progress_in(Some(AcquaintanceSubphase::Forward)),
-        0,
-        "шкала закрывшей критерий карты сброшена в ноль"
+        2,
+        "шкала закрывшей критерий карты потеряла один успех"
     );
     assert_eq!(
         hand.entry(b)
@@ -176,7 +190,7 @@ fn failed_answer_on_word_closed_in_forward_reopens_it() {
 }
 
 #[test]
-fn failed_answer_on_nonword_closed_card_resets_shared_criterion() {
+fn failed_answer_on_nonword_closed_card_removes_one_success() {
     // Arrange: кандзи закрыл общий критерий (рука без подфаз)
     let [kanji] = ids();
     let mut hand = AcquaintanceHand::new_test(vec![(kanji, CardType::Kanji, 3, 0)], None);
@@ -184,13 +198,13 @@ fn failed_answer_on_nonword_closed_card_resets_shared_criterion() {
     // Act
     let outcome = hand.record_answer(kanji, false).unwrap();
 
-    // Assert: единый счётчик несловесной карты обнулён — карта
-    // переоткрыта, рука снова ждёт её критерия
+    // Assert: единый счётчик несловесной карты потерял один успех —
+    // карта переоткрыта, рука снова ждёт её критерия
     assert!(matches!(outcome, AnswerOutcome::Failed));
     assert_eq!(
         hand.entry(kanji).unwrap().progress_in(None),
-        0,
-        "общий критерий несловесной карты сбрасывается целиком"
+        2,
+        "общий критерий несловесной карты теряет один успех"
     );
 }
 

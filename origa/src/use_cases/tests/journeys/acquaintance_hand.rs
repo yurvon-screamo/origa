@@ -2,6 +2,7 @@
 //! прерывание, «Уже знаю» и учёт дневного лимита.
 
 use crate::domain::RatingContext;
+use crate::domain::local_day::{first_review_due, local_offset};
 use crate::domain::{
     Card, DailyBudget, JlptContent, LessonRandomizer, NativeLanguage, NewCardPolicy, OrigaError,
     RateMode, Rating, User,
@@ -11,7 +12,7 @@ use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_test_voca
 use crate::use_cases::{
     CompleteAcquaintanceHandUseCase, MarkCardAsKnownUseCase, SelectAcquaintanceHandUseCase,
 };
-use chrono::{Duration, Utc};
+use chrono::{Duration, NaiveTime, Utc};
 use ulid::Ulid;
 
 fn user_with_new_vocab_cards(count: usize) -> User {
@@ -459,7 +460,7 @@ async fn select_keeps_hand_when_only_due_phrases_are_pending() {
 }
 
 #[tokio::test]
-async fn completed_hand_seeds_first_review_for_tomorrow_and_spends_limit_once() {
+async fn completed_hand_seeds_first_review_at_four_am_next_day_and_spends_limit_once() {
     // Arrange: 5 новых слов → рука ровно из 5 карт
     let repo = InMemoryUserRepository::with_user(user_with_new_vocab_cards(5));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
@@ -475,11 +476,15 @@ async fn completed_hand_seeds_first_review_for_tomorrow_and_spends_limit_once() 
     let complete = CompleteAcquaintanceHandUseCase::new(&repo);
 
     // Act
+    let before = Utc::now();
     complete.execute(card_ids.clone()).await.unwrap();
+    let after = Utc::now();
 
-    // Assert: каждой карте сидировано состояние с ревью ~завтра,
-    // журналы повторений не тронуты, лимит списан одной операцией
-    let now = Utc::now();
+    // Assert: каждой карте сидировано состояние с первым ревью в 04:00
+    // локального времени не позже чем через сутки, журналы повторений
+    // не тронуты, лимит списан одной операцией. Формула монотонна по
+    // `now`: сид между значениями на моменты до и после вызова.
+    let offset = local_offset();
     let user = repo.get_current_user().await.unwrap().unwrap();
     assert_eq!(user.knowledge_set().new_cards_studied_today(), 5);
     for card_id in &card_ids {
@@ -487,15 +492,15 @@ async fn completed_hand_seeds_first_review_for_tomorrow_and_spends_limit_once() 
         assert!(!memory.is_new(), "seeded card must leave the New state");
         assert_eq!(memory.reps(), 0, "сидирование не является ревью");
         assert_eq!(memory.last_review_date(), None);
-        let due = memory.next_review_date().unwrap();
-        let delta = due.signed_duration_since(now);
+        let due = *memory.next_review_date().unwrap();
         assert!(
-            delta > Duration::days(1) - Duration::hours(1),
-            "первое ревью должно быть завтра, got {delta:?}"
+            first_review_due(offset, before) <= due && due <= first_review_due(offset, after),
+            "первое ревью сидируется на 04:00 следующего учебного дня, got {due}"
         );
-        assert!(
-            delta <= Duration::days(1) + Duration::hours(1),
-            "первое ревью не должно улетать дальше завтра, got {delta:?}"
+        assert_eq!(
+            due.with_timezone(&offset).time(),
+            NaiveTime::from_hms_opt(4, 0, 0).unwrap(),
+            "первое ревью стоит на 04:00 локального времени"
         );
     }
 }

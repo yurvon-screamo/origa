@@ -9,7 +9,7 @@
 //! ambient (явные `FixedOffset`/`today_start`), инвариант-тесты
 //! согласованы с прод-кодом через общий ambient-источник.
 
-use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
+use chrono::{DateTime, FixedOffset, NaiveDate, Timelike, Utc};
 
 /// UTC-инстант полуночи локальных суток, содержащих `now`, в зоне `offset`.
 /// Чистая функция: детерминирована, тестируема с фиксированным офсетом.
@@ -19,6 +19,28 @@ pub fn start_of_day(offset: FixedOffset, now: DateTime<Utc>) -> DateTime<Utc> {
         .and_hms_opt(0, 0, 0)
         .expect("midnight is a valid naive time");
     midnight
+        .and_local_timezone(offset)
+        .single()
+        .expect("fixed offsets have no DST ambiguity")
+        .with_timezone(&Utc)
+}
+
+/// Час границы учебного дня: рука, закрытая раньше четырёх утра
+/// локально, относится к прошлому учебному дню.
+const DAY_BOUNDARY_HOUR: u32 = 4;
+
+/// UTC-инстант первого ревью карты закрытой руки знакомства: 04:00
+/// локальных суток, когда рука уже «вчера». Локальное время `now` раньше
+/// 04:00 относится к прошлому учебному дню — сид на 04:00 этих же суток;
+/// иначе — 04:00 следующих локальных суток. Чистая функция.
+pub fn first_review_due(offset: FixedOffset, now: DateTime<Utc>) -> DateTime<Utc> {
+    let local_now = now.with_timezone(&offset);
+    let mut day = local_now.date_naive();
+    if local_now.hour() >= DAY_BOUNDARY_HOUR {
+        day = day.succ_opt().expect("a date after `now` exists");
+    }
+    day.and_hms_opt(DAY_BOUNDARY_HOUR, 0, 0)
+        .expect("04:00 is a valid naive time")
         .and_local_timezone(offset)
         .single()
         .expect("fixed offsets have no DST ambiguity")
@@ -79,7 +101,7 @@ mod tests {
     }
 
     use super::*;
-    use chrono::{Duration, TimeZone, Timelike};
+    use chrono::{Duration, NaiveTime, TimeZone, Timelike};
     use rstest::rstest;
 
     fn instant(date: &str, h: u32, min: u32) -> DateTime<Utc> {
@@ -122,6 +144,57 @@ mod tests {
         #[case] expected: DateTime<Utc>,
     ) {
         assert_eq!(start_of_day(offset, now), expected);
+    }
+
+    #[rstest]
+    // +09: 23:00 локально 28-го (14:00Z) → 04:00 29-го (19:00Z 28-го)
+    #[case::evening_hand(offset(9), instant("2026-12-28", 14, 0), instant("2026-12-28", 19, 0))]
+    // +09: 09:00 локально 28-го (00:00Z) → 04:00 29-го, не 28-го
+    #[case::morning_hand(offset(9), instant("2026-12-28", 0, 0), instant("2026-12-28", 19, 0))]
+    // +09: 01:00 локально 29-го (16:00Z 28-го) → 04:00 29-го (19:00Z 28-го)
+    #[case::past_midnight_hand(
+        offset(9),
+        instant("2026-12-28", 16, 0),
+        instant("2026-12-28", 19, 0)
+    )]
+    // +09: 04:00 ровно — уже сегодняшний учебный день → 04:00 29-го
+    #[case::at_boundary(offset(9), instant("2026-12-27", 19, 0), instant("2026-12-28", 19, 0))]
+    // Москва +3: 03:59 локально 29-го (00:59Z) → 04:00 29-го (01:00Z)
+    #[case::moscow_just_before_boundary(
+        offset(3),
+        instant("2026-12-29", 0, 59),
+        instant("2026-12-29", 1, 0)
+    )]
+    // Самоа −11: 20:00 локально 31-го (07:00Z) → 04:00 1 января (15:00Z 31-го)
+    #[case::westernmost_zone(offset(-11), instant("2026-12-31", 7, 0), instant("2026-12-31", 15, 0))]
+    // UTC: 12:00Z 28-го → 04:00Z 29-го
+    #[case::utc_zone(offset(0), instant("2026-12-28", 12, 0), instant("2026-12-29", 4, 0))]
+    fn first_review_due_is_four_am_of_the_next_study_day(
+        #[case] offset: FixedOffset,
+        #[case] now: DateTime<Utc>,
+        #[case] expected: DateTime<Utc>,
+    ) {
+        assert_eq!(first_review_due(offset, now), expected);
+    }
+
+    #[rstest]
+    #[case::moscow(offset(3))]
+    #[case::kiribati(offset(14))]
+    #[case::samoa(offset(-11))]
+    #[case::utc(offset(0))]
+    fn first_review_due_is_local_four_am_within_a_day(#[case] offset: FixedOffset) {
+        let now = Utc::now();
+
+        let due = first_review_due(offset, now);
+
+        let local_due = due.with_timezone(&offset);
+        assert!(due > now, "first review never lies in the past");
+        assert!(
+            due - now <= Duration::hours(24),
+            "first review waits at most a day, got {}",
+            due - now
+        );
+        assert_eq!(local_due.time(), NaiveTime::from_hms_opt(4, 0, 0).unwrap());
     }
 
     #[rstest]

@@ -68,22 +68,15 @@ impl AcquaintanceEntry {
         }
     }
 
-    /// «Не помню»: набор критерия текущей подфазы начинается заново —
-    /// шкала карты в полосе честно уходит в ноль (I-итерация: баг был в
-    /// отображении бара, сброс прогресса — правильная логика тренировки).
-    pub(super) fn reset_progress(&mut self, subphase: Option<AcquaintanceSubphase>) {
+    /// «Не помню»: снимает один успех текущей подфазы (не ниже нуля);
+    /// вторая сторона слова не трогается. Закрывшая критерий карта
+    /// переоткрывается: один успех снят, рука снова ждёт его.
+    pub(super) fn record_failure(&mut self, subphase: Option<AcquaintanceSubphase>) {
         match subphase {
             Some(AcquaintanceSubphase::Reverse) if self.is_word() => {
-                self.reverse_successes = 0;
+                self.reverse_successes = self.reverse_successes.saturating_sub(1);
             },
-            Some(AcquaintanceSubphase::Forward) if self.is_word() => {
-                self.forward_successes = 0;
-            },
-            // Несловесные карты (и руки без подфаз): общий критерий.
-            _ => {
-                self.forward_successes = 0;
-                self.reverse_successes = 0;
-            },
+            _ => self.forward_successes = self.forward_successes.saturating_sub(1),
         }
     }
 }

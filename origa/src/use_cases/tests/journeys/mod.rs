@@ -4,6 +4,7 @@ mod card_lifecycle;
 mod complete_onboarding_scoring;
 mod create_cards_from_analysis;
 mod create_vocabulary_card;
+mod first_review_gate;
 mod ghost_lifecycle;
 mod grammar;
 mod import_anki_pack;

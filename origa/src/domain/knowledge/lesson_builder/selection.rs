@@ -6,6 +6,7 @@ use super::*;
 /// `add_phrases`.
 ///
 /// Priorities within the `MAX_LESSON_SIZE` budget: favorites (pinned) →
+/// first review of yesterday's acquaintance hand (seeded, no rating yet) →
 /// ghost hand (active добивания with an open window, most overdue first,
 /// no separate daily cap — «старое прежде нового») → high-difficulty due →
 /// new cards (daily limit) → due in-progress/known → high-difficulty
@@ -42,10 +43,14 @@ pub(crate) fn build_lesson_core(
 
     let favorite_ids: HashSet<Ulid> = favorite_cards.iter().map(|(id, _)| **id).collect();
 
-    // Рука добиваний — первый резидент ядра: следующие сборщики считают
-    // её в бюджете (selected_cards.len()) и не добирают её карты
-    // повторно (is_core_candidate исключает активные добивания).
-    let mut selected_cards = collect_ghost_hand(&all_cards, &favorite_ids, now);
+    // Избранное закреплено; следом идёт вчерашняя рука знакомства (сид
+    // первого ревью без рейтинга) — она ждёт урок самой первой. Рука
+    // добиваний идёт после неё. Каждый следующий сборщик считает
+    // выбранные карты в бюджете (selected_cards.len()) и не добирает их
+    // повторно.
+    let mut selected_cards = collect_core_first_review(&all_cards, &favorite_ids, now);
+    let ghost_hand = collect_ghost_hand(&all_cards, &selected_cards, &favorite_ids, now);
+    selected_cards.extend(ghost_hand);
 
     collect_core_high_difficulty(&all_cards, &mut selected_cards, &favorite_ids, now);
     if policy == NewCardPolicy::Inject {
@@ -108,15 +113,48 @@ pub(super) fn is_core_candidate(
 }
 
 /// Рука добиваний [GhostHand]: карты с активным добиванием и открытым
-/// окном, наиболее просроченные первыми. Без отдельного дневного лимита —
+/// окном, наиболее просроченные первыми. Идёт после вчерашней руки
+/// знакомства (`selected_cards`) и делит с ней бюджет. Без отдельного дневного лимита —
 /// ограничитель общий бюджет урока (`MAX_LESSON_SIZE` минус избранное);
 /// переполнение переносится на следующий урок без потери состояния.
-pub(super) fn collect_ghost_hand<'a>(
+/// Id карт, уже выбранных предыдущими сборщиками ядра: карта входит в
+/// урок один раз, каким бы сборщиком она ни подошла.
+fn selected_id_set(selected_cards: &[(&Ulid, &StudyCard)]) -> HashSet<Ulid> {
+    selected_cards.iter().map(|(id, _)| **id).collect()
+}
+
+/// Вчерашняя рука знакомства: карты с сидом первого ревью и ни одним
+/// рейтингом, срок уже наступил. Идёт выше руки добиваний: без урока на
+/// следующий день рука не попадает в SRS. Лимит — бюджет урока минус
+/// избранное; избранное не вытесняется (слово владельца 29.12.2026).
+pub(super) fn collect_core_first_review<'a>(
     all_cards: &[(&'a Ulid, &'a StudyCard)],
     favorite_ids: &HashSet<Ulid>,
     now: DateTime<Utc>,
 ) -> Vec<(&'a Ulid, &'a StudyCard)> {
     let limit = MAX_LESSON_SIZE.saturating_sub(favorite_ids.len());
+    all_cards
+        .iter()
+        .filter(|(id, card)| {
+            is_core_candidate(id, card, favorite_ids, now)
+                && card.memory().is_first_review_pending()
+                && match card.card() {
+                    Card::Counter(_) => counter_is_review_due(card),
+                    _ => card.memory().is_due(),
+                }
+        })
+        .take(limit)
+        .copied()
+        .collect()
+}
+
+pub(super) fn collect_ghost_hand<'a>(
+    all_cards: &[(&'a Ulid, &'a StudyCard)],
+    selected_cards: &[(&'a Ulid, &'a StudyCard)],
+    favorite_ids: &HashSet<Ulid>,
+    now: DateTime<Utc>,
+) -> Vec<(&'a Ulid, &'a StudyCard)> {
+    let limit = MAX_LESSON_SIZE.saturating_sub(selected_cards.len() + favorite_ids.len());
     let mut hand: Vec<_> = all_cards
         .iter()
         .filter(|(id, card)| !favorite_ids.contains(id) && card.memory().ghost_hand_ready(now))
@@ -141,11 +179,13 @@ pub(super) fn collect_core_high_difficulty<'a>(
     if limit == 0 {
         return;
     }
+    let selected_ids = selected_id_set(selected_cards);
     selected_cards.extend(
         all_cards
             .iter()
             .filter(|(id, card)| {
                 is_core_candidate(id, card, favorite_ids, now)
+                    && !selected_ids.contains(*id)
                     && card.memory().is_due()
                     && card.memory().is_high_difficulty()
             })
@@ -207,10 +247,11 @@ pub(super) fn fill_core_due_known<'a>(
         return;
     }
 
+    let selected_ids = selected_id_set(selected_cards);
     let due_known: Vec<_> = all_cards
         .iter()
         .filter(|(id, card)| {
-            if !is_core_candidate(id, card, favorite_ids, now) {
+            if !is_core_candidate(id, card, favorite_ids, now) || selected_ids.contains(*id) {
                 return false;
             }
             match card.card() {

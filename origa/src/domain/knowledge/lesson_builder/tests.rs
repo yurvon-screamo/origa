@@ -2209,6 +2209,197 @@ fn ghost_card_enters_once_via_hand_not_via_core() {
     assert_eq!(count, 1, "ghost card must appear exactly once (via hand)");
 }
 
+// --- Первое ревью после руки знакомства [FirstReview] ---
+//
+// Карта закрытой руки: сид поставлен, ни одного рейтинга (`!is_new()`,
+// `reps == 0`). Вчерашняя рука входит в урок выше добиваний, сложных due
+// и новой руки: приоритет означает попадание в лимит ядра, не порядок
+// показа (ядро перемешивается).
+
+/// Карта закрытой руки знакомства: сид первого ревью (`reps == 0`),
+/// срок — `days_ago` дней назад.
+fn seed_hand_first_review(ks: &mut KnowledgeSet, card_id: &Ulid, days_ago: i64) {
+    let state = crate::domain::acquaintance::build_seeded_memory_state(
+        Utc::now() - Duration::days(days_ago),
+    )
+    .expect("seeded state");
+    let sc = ks.study_cards_mut_for_test().get_mut(card_id).unwrap();
+    sc.seed_first_review(state);
+}
+
+/// Карта с одним рейтингом Good на первом ревью (`reps == 1`).
+fn rate_once_good(ks: &mut KnowledgeSet, card_id: &Ulid, difficulty: f64) {
+    let state = MemoryState::new(
+        Stability::new(5.0).unwrap(),
+        Difficulty::new(difficulty).unwrap(),
+        Utc::now() - Duration::days(1),
+    );
+    ks.study_cards_mut_for_test()
+        .get_mut(card_id)
+        .unwrap()
+        .memory_history_mut_for_test()
+        .apply_review(state, Rating::Good);
+}
+
+fn create_hand_cards(ks: &mut KnowledgeSet, prefix: &str, count: usize) -> Vec<StudyCard> {
+    (0..count)
+        .map(|i| {
+            let sc = ks
+                .create_card(vocab_card(&format!("{prefix}{i}")))
+                .expect("create hand card");
+            seed_hand_first_review(ks, sc.card_id(), 1);
+            sc
+        })
+        .collect()
+}
+
+#[test]
+fn yesterday_hand_enters_lesson_before_full_queue() {
+    // Arrange: 30 сложных due с рейтингом, 3 открытых добивания, 7 карт
+    // вчерашней руки, политика знакомства (новые в ядро не входят)
+    let mut ks = KnowledgeSet::new();
+    let mut hard: Vec<_> = Vec::new();
+    for i in 0..30 {
+        let sc = ks
+            .create_card(vocab_card(&format!("hard{i}")))
+            .expect("create");
+        rate_once_good(&mut ks, sc.card_id(), 9.5);
+        hard.push(sc);
+    }
+    let mut ghosts: Vec<_> = Vec::new();
+    for i in 0..3 {
+        let sc = ks
+            .create_card(vocab_card(&format!("ghost{i}")))
+            .expect("create");
+        rate_once_good(&mut ks, sc.card_id(), 5.0);
+        set_ghost(&mut ks, sc.card_id(), open_ghost(GhostRung::First));
+        ghosts.push(sc);
+    }
+    let hand = create_hand_cards(&mut ks, "hand", 7);
+
+    // Act
+    let lesson = build_lesson(&ks, NewCardPolicy::Exclude);
+
+    // Assert: вся вчерашняя рука в уроке, добивания в уроке, остаток
+    // бюджета у сложных due, лимит ядра не нарушен
+    let ids = lesson_card_ids(&lesson);
+    for sc in &hand {
+        assert!(
+            ids.contains(sc.card_id()),
+            "fresh first review must enter first"
+        );
+    }
+    for sc in &ghosts {
+        assert!(
+            ids.contains(sc.card_id()),
+            "ghost hand enters after fresh cards"
+        );
+    }
+    let hard_in = hard.iter().filter(|sc| ids.contains(sc.card_id())).count();
+    assert_eq!(hand.len() + ghosts.len() + hard_in, lesson.core_count);
+    assert!(
+        lesson.core_count <= MAX_LESSON_SIZE,
+        "core respects MAX_LESSON_SIZE, got {}",
+        lesson.core_count
+    );
+}
+
+#[test]
+fn favorites_stay_pinned_and_fresh_cards_take_the_rest() {
+    // Arrange: 20 избранных due карт, 5 сложных due и 7 карт вчерашней руки:
+    // свободны только два слота ядра
+    let mut ks = KnowledgeSet::new();
+    let mut favorites: Vec<_> = Vec::new();
+    for i in 0..20 {
+        let sc = ks
+            .create_card(vocab_card(&format!("fav{i}")))
+            .expect("create");
+        rate_once_good(&mut ks, sc.card_id(), 5.0);
+        ks.toggle_favorite(*sc.card_id()).expect("favorite");
+        favorites.push(sc);
+    }
+    let mut hard: Vec<_> = Vec::new();
+    for i in 0..5 {
+        let sc = ks
+            .create_card(vocab_card(&format!("hard{i}")))
+            .expect("create");
+        rate_once_good(&mut ks, sc.card_id(), 9.5);
+        hard.push(sc);
+    }
+    let hand = create_hand_cards(&mut ks, "hand", 7);
+
+    // Act
+    let lesson = build_lesson(&ks, NewCardPolicy::Exclude);
+
+    // Assert: избранное не вытесняется, свежие берут остаток бюджета раньше
+    // сложных due
+    let ids = lesson_card_ids(&lesson);
+    for sc in &favorites {
+        assert!(ids.contains(sc.card_id()), "favorite stays pinned");
+    }
+    let fresh_in = hand.iter().filter(|sc| ids.contains(sc.card_id())).count();
+    assert_eq!(fresh_in, MAX_LESSON_SIZE - favorites.len());
+    assert_eq!(lesson.core_count, MAX_LESSON_SIZE);
+    for sc in &hard {
+        assert!(
+            !ids.contains(sc.card_id()),
+            "hard due waits for the next lesson"
+        );
+    }
+}
+
+#[test]
+fn seeded_due_card_is_due_debt_and_stays_in_lesson_under_exclude() {
+    // Arrange: вчерашняя рука из двух карт, политика знакомства
+    let mut ks = KnowledgeSet::new();
+    let hand = create_hand_cards(&mut ks, "hand", 2);
+
+    // Act
+    let lesson = build_lesson(&ks, NewCardPolicy::Exclude);
+
+    // Assert: карта не новая и остаётся в ядре; долг закрывает руку
+    // только при глубокой очереди
+    let ids = lesson_card_ids(&lesson);
+    for sc in &hand {
+        assert!(
+            ids.contains(sc.card_id()),
+            "seeded card stays in core under Exclude"
+        );
+        let memory = ks.study_cards()[sc.card_id()].memory();
+        assert!(!memory.is_new());
+        assert!(memory.is_due());
+    }
+    assert_eq!(crate::domain::knowledge::due_debt_count(&ks), 2);
+    assert!(
+        crate::domain::knowledge::hand_fits_due_queue(crate::domain::knowledge::due_debt_count(
+            &ks
+        )),
+        "a short tail defers no hand"
+    );
+}
+
+#[test]
+fn first_review_pending_ends_with_the_first_rating() {
+    // Arrange: карта руки получила рейтинг на первом ревью, соседняя ещё нет
+    let mut ks = KnowledgeSet::new();
+    let rated = ks.create_card(vocab_card("rated")).expect("create");
+    seed_hand_first_review(&mut ks, rated.card_id(), 1);
+    rate_once_good(&mut ks, rated.card_id(), 5.0);
+    let fresh = create_hand_cards(&mut ks, "fresh", 1);
+
+    // Assert: приоритет руки — только у карты без рейтингов
+    assert!(
+        !ks.study_cards()[rated.card_id()]
+            .memory()
+            .is_first_review_pending()
+    );
+    assert!(
+        ks.study_cards()[fresh[0].card_id()]
+            .memory()
+            .is_first_review_pending()
+    );
+}
+
 #[test]
 fn favorite_and_ghost_deduped_to_single_showing() {
     // Arrange: избранная карта с открытым окном добивания
