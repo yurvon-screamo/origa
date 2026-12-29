@@ -1,12 +1,13 @@
 use crate::domain::OrigaError;
+use crate::domain::local_day::{first_review_due, local_offset};
 use crate::traits::UserRepository;
-use chrono::{Duration, Utc};
+use chrono::Utc;
 use tracing::{debug, info};
 use ulid::Ulid;
 
 /// Закрытие руки знакомства: единственный
 /// момент планирования для карт руки — каждой ещё новой карте сидируется
-/// состояние памяти с первым ревью назавтра, дневной лимит списывается
+/// состояние памяти с первым ревью на 04:00 следующего учебного дня, дневной лимит списывается
 /// одной операцией за все карты руки. Тренировочные ответы этот путь
 /// не проходят.
 pub struct CompleteAcquaintanceHandUseCase<'a, R: UserRepository> {
@@ -27,7 +28,7 @@ impl<'a, R: UserRepository> CompleteAcquaintanceHandUseCase<'a, R> {
 
         debug!(user_id = %user.id(), cards = card_ids.len(), "Completing acquaintance hand");
 
-        let first_due = Utc::now() + Duration::days(1);
+        let first_due = first_review_due(local_offset(), Utc::now());
         user.complete_acquaintance_hand(&card_ids, first_due)?;
 
         self.repository.save(&user).await?;
@@ -35,7 +36,7 @@ impl<'a, R: UserRepository> CompleteAcquaintanceHandUseCase<'a, R> {
         info!(
             user_id = %user.id(),
             cards = card_ids.len(),
-            "Acquaintance hand completed, first review scheduled for tomorrow"
+            "Acquaintance hand completed, first review scheduled for 04:00 next local day"
         );
         Ok(())
     }
