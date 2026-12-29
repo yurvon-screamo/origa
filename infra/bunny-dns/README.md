@@ -1,14 +1,15 @@
 # Bunny Scriptable DNS: s3 geo-steering + RF failover (script ID 91629)
 
 `handleQuery.js` is deployed as Bunny DNS script `origa-s3-geo` (ID 91629) and
-attached (SCRIPT records, TTL 60) to **two** names in the `uwuwu.net` zone
-(873317):
+attached (SCRIPT records, TTL 60) to **three** names in two zones:
 
-- `s3.origa`      → RF: A 193.233.217.243 while the RF VM is online (nginx
-  SNI-demux → Tigris); world — and RF during VM death — CNAME
+- `s3.origa.uwuwu.net` → RF: A 193.233.217.243 while the RF VM is online
+  (nginx SNI-demux → Tigris); world — and RF during VM death — CNAME
   `d3gbi3wo8j4c2w.cloudfront.net` (CloudFront in front of the public Tigris
-  bucket)
-- `content.origa` → CNAME `origa.t3.tigrisbucket.io` for everyone
+  bucket). Zone `uwuwu.net` (873317); the soft fallback CDN name (origa#3235).
+- `s3.origa.jp` → the same answers as `s3.origa.uwuwu.net`. Zone `origa.jp`
+  (1100689); the main CDN name since origa#3235.
+- `content.origa.uwuwu.net` → CNAME `origa.t3.tigrisbucket.io` for everyone
   (diagnostic name, no RF branch)
 
 Everything else in the zone is plain records and stays out of the script:
@@ -16,7 +17,8 @@ Everything else in the zone is plain records and stays out of the script:
 since ADR-072 (2026-11-06) — script-attached names break LE-issuance paths
 that resolve through Google resolvers, so never re-attach Railway-LE names;
 `pass` is a plain A record (85.192.63.249) and was never in the blast
-radius. The script answers only the two attached names (hostname guard) and
+radius. In the `origa.jp` zone only `s3.origa` is attached; the apex
+`origa.jp` (CNAME to the Railway edge) stays unattached for the same reason. The script answers only the three attached names (hostname guard) and
 returns `undefined` for anything else — a newly attached name without a
 branch fails loudly (grey answer) instead of silently resolving elsewhere.
 
@@ -70,7 +72,7 @@ nohup sh -c 'sleep 240 && iptables -D INPUT -p icmp --icmp-type echo-request -j 
 Then watch, from anywhere:
 
 ```bash
-watch -n 15 'dig +short s3.origa.uwuwu.net @77.88.8.8; echo ---; dig +short s3.origa.uwuwu.net @1.1.1.1'
+watch -n 15 'for h in s3.origa.jp s3.origa.uwuwu.net; do dig +short $h @77.88.8.8; echo ---; dig +short $h @1.1.1.1; echo ===; done'
 ```
 
 Expected: the RU resolver flips to the CloudFront CNAME within the failover
