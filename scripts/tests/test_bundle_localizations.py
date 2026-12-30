@@ -274,3 +274,49 @@ def test_gate_refuses_ipa_members_escaping_the_destination(tmp_path: Path) -> No
     assert code == 2
     assert "../escape.txt" in log
     assert not (tmp_path.parent / "escape.txt").exists()
+
+
+def _binarize_strings(root: Path) -> None:
+    """Xcode's CopyStringsFile turns every `.strings` into a binary plist
+    (`builtin-copyStrings --outputencoding binary`), as seen in the iOS job
+    of run 52742320225."""
+    for path in root.rglob("InfoPlist.strings"):
+        text = path.read_text(encoding="utf-8")
+        entries = dict(re.findall(r'^"([^"]+)"\s*=\s*"(.*)"\s*;', text, re.MULTILINE))
+        path.write_bytes(plistlib.dumps(entries, fmt=plistlib.FMT_BINARY))
+
+
+def _rezip_ipa(root: Path) -> Path:
+    ipa = root / "Origa.ipa"
+    with zipfile.ZipFile(ipa, "w") as archive:
+        for path in sorted((root / "payload").rglob("*")):
+            if path.is_file():
+                archive.write(path, path.relative_to(root))
+    return ipa
+
+
+def test_gate_accepts_binary_strings_in_an_ipa(tmp_path: Path) -> None:
+    _make_ipa(tmp_path)
+    _binarize_strings(tmp_path / "payload")
+    ipa = _rezip_ipa(tmp_path)
+    code, log = _run(["--ipa", str(ipa)])
+    assert code == 0, log
+
+
+def test_gate_accepts_binary_strings_in_a_mac_app(tmp_path: Path) -> None:
+    app = _make_mac_app(tmp_path)
+    _binarize_strings(app)
+    code, log = _run(["--app", str(app)])
+    assert code == 0, log
+
+
+def test_gate_still_names_a_missing_key_in_binary_strings(tmp_path: Path) -> None:
+    ipa = _make_ipa(tmp_path)
+    _binarize_strings(tmp_path / "payload")
+    target = tmp_path / "payload" / "Origa.app" / "en.lproj" / "InfoPlist.strings"
+    entries = plistlib.loads(target.read_bytes())
+    del entries["NSCameraUsageDescription"]
+    target.write_bytes(plistlib.dumps(entries, fmt=plistlib.FMT_BINARY))
+    code, log = _run(["--ipa", str(_rezip_ipa(tmp_path))])
+    assert code == 1, log
+    assert "NSCameraUsageDescription is missing or empty" in log, log
