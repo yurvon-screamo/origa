@@ -20,6 +20,8 @@ tags:
 
 # Origa Judge v3 — translation quality ranker
 
+> **Historical page (v3, October 2026).** This card describes the first judge: InfoNCE heads over `multilingual-e5-base`. It is no longer the production judge. The production judge is `d1_2b_judge_v62`, a LoRA adapter over `LiquidAI/d1-2B` with a raw generative readout, run by `translator/judge/scan_prod.py` (six locales). The v62 weights are not published here. Everything below applies to the v3 heads only.
+
 InfoNCE heads over `intfloat/multilingual-e5-base` (mean-pooling, `query:`/`passage:` prefixes) that score JA→X translation pairs for the Origa content pipeline.
 
 **Ranking first, grading behind calibration.** The training objective is InfoNCE: scores compare candidates within one call (Best-of-N selection). A bare score across calls is not a pass/fail signal. Absolute per-locale go/no-go is available through the calibration layer in [scripts/judge_api.py](https://github.com/yurvon-screamo/origa/blob/master/translator/scripts/judge_api.py) — `Judge.verdict()` applies thresholds fitted on labeled pairs with [scripts/calibrate_judge.py](https://github.com/yurvon-screamo/origa/blob/master/translator/scripts/calibrate_judge.py). Thresholds (all four locales) are committed in [translator/calibration/](https://github.com/yurvon-screamo/origa/tree/master/translator/calibration), audit-calibrated on golden_v4c author labels. A labeled production-flow wave (200 pairs/locale, [issue #713](https://github.com/yurvon-screamo/origa/issues/713)) quantified the residual blind spot: subtle failures score inside the good distribution (per-locale `wave_v1` blocks), so production scans keep the double-confirmation rule. Locales without a fitted calibration fail loudly.
@@ -120,7 +122,7 @@ The standalone content scanners that pair this judge with the double-confirmatio
 
 ## Production record
 
-Deployed in Origa's production content pipeline for dictionary and phrase quality control.
+The v3 heads were the production judge for the four original locales until the d1-2B LoRA judge (`d1_2b_judge_v62`) replaced them.
 - False negatives on phonetic loanwords. A calibrated `verdict()` threshold does not remove this class: scans keep the double-confirmation rule (score percentile × algorithmic flag); `verdict()` itself is for auto-pipeline accept decisions on fresh translations.
 - Trained and evaluated on ja→{en,ru,ko,vi} pairs from one domain (learning content). Out-of-domain behavior is untested.
 

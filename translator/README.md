@@ -11,8 +11,11 @@ This is the code and evaluation harness. Model weights live on Hugging Face; tra
 **Translator — `ep1`** ([HF: origa-translator-ep1](https://huggingface.co/yurvon-screamo/origa-translator-ep1))
 LoRA adapter (r=16 α=32, 24.16M trainable, 205 text-stack modules) over `google/gemma-4-E2B-it-qat-w4a16-ct`. Trained for 1 epoch on 600k phrase pairs (150k × 4 locales), val_loss 0.6720.
 
-**Judge** ([HF: origa-judge](https://huggingface.co/yurvon-screamo/origa-judge))
-`intfloat/multilingual-e5-base` (mean-pooling) + InfoNCE heads. Trained on 60,004 pairs (v3 + 32 labeled production failures). Internal eval: 82.8% on golden_v4c (662 pairs, 7 audit iterations). The judge ranks candidates (Best-of-N). Absolute per-locale thresholds ship as a calibration layer: `judge_api.Judge.verdict()` gives a go/no-go from thresholds fitted on labeled pairs (`calibrate_judge.py`). Thresholds are audit-calibrated (golden_v4c author labels); an LLM-labeled production-flow wave (200/locale, #713) quantified the residual blind spot: subtle failures score inside the good distribution (per-locale `wave_v1` blocks), so scans keep the double-confirmation rule — [#713](https://github.com/yurvon-screamo/origa/issues/713).
+**Judge**
+Production judge: `d1_2b_judge_v62`, a LoRA adapter (r=16 α=32) over `LiquidAI/d1-2B`, scored by a raw generative readout. It covers six locales and is the version that `judge/scan_prod.py` runs; the registry `eval_results_summary.json` marks it as chosen (0.779 on golden_v4c, zh 1.0). Training and scanning: [judge/README.md](judge/README.md). The v62 adapter is machine-local and is not published on Hugging Face.
+
+**Judge v3 — historical** ([HF: origa-judge](https://huggingface.co/yurvon-screamo/origa-judge))
+`intfloat/multilingual-e5-base` (mean-pooling) + InfoNCE heads. The first judge (four locales), no longer the production judge; kept for the record. Trained on 60,004 pairs (v3 + 32 labeled production failures). Internal eval: 82.8% on golden_v4c (662 pairs, 7 audit iterations). The judge ranks candidates (Best-of-N). Absolute per-locale thresholds ship as a calibration layer: `judge_api.Judge.verdict()` gives a go/no-go from thresholds fitted on labeled pairs (`calibrate_judge.py`). Thresholds are audit-calibrated (golden_v4c author labels); an LLM-labeled production-flow wave (200/locale, #713) quantified the residual blind spot: subtle failures score inside the good distribution (per-locale `wave_v1` blocks), so scans keep the double-confirmation rule — [#713](https://github.com/yurvon-screamo/origa/issues/713).
 
 
 ## Chinese locales (2026-10)
@@ -71,7 +74,7 @@ tok = AutoTokenizer.from_pretrained(BASE)
 
 Without `low_cpu_mem_usage=False` + `CompressedTensorsConfig(run_compressed=False)` the layers load as skeletons without packed weights and PEFT fails.
 
-Judge inference: serve `intfloat/multilingual-e5-base` through vLLM pooling with `--pooler-config '{"pooling_type":"MEAN"}'` (the default LAST pooling breaks head compatibility) and `--attention-backend TRITON_ATTN`. Call it through `scripts/judge_api.py`, a typed-question API (noul/choice/score) over the heads; `verdict()` adds a calibrated per-locale go/no-go once thresholds are fitted.
+Judge v3 inference (historical e5 heads; the production v62 judge runs through `judge/scan_prod.py`): serve `intfloat/multilingual-e5-base` through vLLM pooling with `--pooler-config '{"pooling_type":"MEAN"}'` (the default LAST pooling breaks head compatibility) and `--attention-backend TRITON_ATTN`. Call it through `scripts/judge_api.py`, a typed-question API (noul/choice/score) over the heads; `verdict()` adds a calibrated per-locale go/no-go once thresholds are fitted.
 
 ## Scripts
 
