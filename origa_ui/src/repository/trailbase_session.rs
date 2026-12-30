@@ -55,6 +55,36 @@ struct FlightOutcome {
     failure: Option<AuthError>,
 }
 
+/// RAII holder of an acquired [`RefreshGate`]. The flight ends with
+/// [`GateGuard::release`]; a flight dropped before that (its task was
+/// cancelled between the acquire and the release) ends in `Drop`, so the
+/// gate is never left busy until the end of the process.
+struct GateGuard<'a> {
+    gate: &'a RefreshGate,
+    held: bool,
+}
+
+impl<'a> GateGuard<'a> {
+    fn new(gate: &'a RefreshGate) -> Self {
+        Self { gate, held: true }
+    }
+
+    fn release(mut self, result: &Result<TrailBaseSession, AuthError>) {
+        self.held = false;
+        self.gate.finish(result.as_ref().err().cloned());
+    }
+}
+
+impl Drop for GateGuard<'_> {
+    fn drop(&mut self) {
+        if self.held {
+            tracing::warn!("Session refresh flight dropped before completion");
+            self.gate
+                .finish(Some(AuthError::ApiError("Refresh cancelled".to_string())));
+        }
+    }
+}
+
 impl RefreshGate {
     pub(crate) const fn new() -> Self {
         Self {
@@ -92,13 +122,13 @@ impl RefreshGate {
             .is_ok()
     }
 
-    /// Ends the flight and records its outcome for the callers that are
-    /// waiting on it.
-    fn release(&self, result: &Result<TrailBaseSession, AuthError>) {
+    /// Ends the flight and records its failure, if any, for the callers
+    /// that are waiting on it.
+    fn finish(&self, failure: Option<AuthError>) {
         let mut slot = self.last_outcome.lock().unwrap_or_else(|e| e.into_inner());
         *slot = FlightOutcome {
             flight: self.current_flight(),
-            failure: result.as_ref().err().cloned(),
+            failure,
         };
         self.flights.fetch_add(1, Ordering::SeqCst);
         self.in_progress.store(false, Ordering::SeqCst);
@@ -218,9 +248,10 @@ where
         }
 
         if gate.try_acquire() {
+            let flight = GateGuard::new(gate);
             let token = session.refresh_token.clone();
             let result = refresh(token).await;
-            gate.release(&result);
+            flight.release(&result);
             return result;
         }
         // Lost the acquire race — loop, wait for the winner, adopt.
@@ -700,6 +731,56 @@ mod tests {
 
         assert_eq!(session.refresh_token, "fresh-token");
         assert_eq!(*refreshes_started.lock().unwrap(), 2);
+    }
+
+    /// A flight dropped between the acquire and the release (the task
+    /// that owns it is cancelled) frees the gate: the next caller runs
+    /// its own refresh instead of waiting out the coordination timeout.
+    #[test]
+    fn dropped_flight_frees_the_gate() {
+        let gate = RefreshGate::new();
+        let started = Arc::new(Mutex::new(0usize));
+        let parked = Arc::clone(&started);
+        let winner = refresh_under_single_flight(
+            &gate,
+            || Some(stale_session()),
+            move |_| {
+                let parked = Arc::clone(&parked);
+                Box::pin(async move {
+                    *parked.lock().unwrap() += 1;
+                    std::future::pending::<Result<TrailBaseSession, AuthError>>().await
+                })
+            },
+        );
+        let mut winner = Box::pin(winner);
+        let mut context = std::task::Context::from_waker(futures::task::noop_waker_ref());
+        while *started.lock().unwrap() == 0 {
+            assert!(winner.as_mut().poll(&mut context).is_pending());
+            futures::executor::block_on(yield_once());
+        }
+        drop(winner);
+        assert!(
+            !gate.is_in_progress(),
+            "a dropped flight must leave the gate free"
+        );
+
+        let read_sessions = Arc::new(Mutex::new(stale_session()));
+        let started = Arc::new(Mutex::new(1usize));
+        let started_after = Arc::clone(&started);
+        let session = futures::executor::block_on(refresh_under_single_flight(
+            &gate,
+            move || Some(read_sessions.lock().unwrap().clone()),
+            move |_| {
+                let started = Arc::clone(&started_after);
+                Box::pin(async move {
+                    *started.lock().unwrap() += 1;
+                    Ok(fresh_session())
+                })
+            },
+        ))
+        .expect("the next caller runs its own refresh");
+        assert_eq!(session.refresh_token, "fresh-token");
+        assert_eq!(*started.lock().unwrap(), 2);
     }
 
     /// A caller arriving while the gate is idle and the session already
