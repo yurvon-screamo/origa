@@ -15,7 +15,7 @@ Read this file first. Each crate directory adds its own rules in its `AGENTS.md`
 | Desktop and mobile | `tauri/`: Tauri v2 (Windows, Linux, macOS, Android, iOS) |
 | E2E and screenshots | `end2end/`: Playwright, TypeScript |
 | Client storage | IndexedDB and OPFS (`idb`); `rusqlite` for the Anki import |
-| CDN | Tigris (S3-compatible), bucket `origa`, served by CloudFront |
+| CDN | Tigris (S3-compatible), bucket `origa-content` on its custom domain `s3.origa.jp`; the old bucket `origa` behind CloudFront for `s3.origa.uwuwu.net` |
 
 Key dependencies: `rs-fsrs`, `lindera` with SudachiDict, `ort` with NDLOCR-Lite (OCR) and Whisper (STT), `serde`/`bincode`/`rkyv`, `leptos_router`, `leptos-use`, `leptos_i18n`, `sha2`/`hmac` (TrailBase auth), `tracing`.
 
@@ -138,7 +138,7 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 
 ## CDN / S3
 
-Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`, bucket `origa`) and served through CloudFront at `https://s3.origa.jp` and `https://s3.origa.uwuwu.net` (ADR-058); `build.rs` bakes the URL, the main name is `s3.origa.jp`. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
+Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`). The main bucket `origa-content` is served at `https://s3.origa.jp` through its own Tigris custom domain and certificate (2026-12-30; no CloudFront, no ACM). The bucket `origa` of the lost Tigris account keeps the old name `https://s3.origa.uwuwu.net` behind CloudFront (ADR-058) for older releases; `deploy_cdn.py` and the other CDN scripts target `origa-content` by default, `ORIGA_CDN_BUCKET=origa` selects the old one. `build.rs` bakes the URL, the main name is `s3.origa.jp`. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
 
 **Credentials.** AWS profile `origa-t3` in `~/.aws/credentials`, used by `deploy_cdn.py`, `refresh_cache_control.py` and `publish_media.py`. `AWS_ACCESS_KEY_ID` in the environment wins over the profile (CI passes scoped keys this way). The `origa` profile belongs to the retired Railway bucket: do not use it.
 

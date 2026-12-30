@@ -64,6 +64,7 @@ readonly APP_CNAME="9fmm6y4e.up.railway.app."
 readonly UMAMI_CNAME="07wyrdxw.up.railway.app."
 readonly CONTENT_CNAME="origa.t3.tigrisbucket.io."
 readonly S3_WORLD_CNAME="d3gbi3wo8j4c2w.cloudfront.net."
+readonly S3_JP_WORLD_CNAME="origa-content.t3.tigrisbucket.io."
 readonly ORIGA_JP_CNAME="xynjyzc3.up.railway.app."
 
 log() { printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
@@ -178,9 +179,11 @@ check_dns_world() {
 	local failures=0 detail="" host expected
 
 	for host in "${S3_HOSTS[@]}"; do
-		if ! cname_matches "$WORLD_RESOLVER" "$host" "$S3_WORLD_CNAME"; then
+		expected="$S3_WORLD_CNAME"
+		[[ $host == "$S3_JP_HOST" ]] && expected="$S3_JP_WORLD_CNAME"
+		if ! cname_matches "$WORLD_RESOLVER" "$host" "$expected"; then
 			failures=$((failures + 1))
-			detail+="${host}@world!=${S3_WORLD_CNAME}; "
+			detail+="${host}@world!=${expected}; "
 		fi
 	done
 

@@ -7,8 +7,11 @@ attached (SCRIPT records, TTL 60) to **three** names in two zones:
   (nginx SNI-demux → Tigris); world — and RF during VM death — CNAME
   `d3gbi3wo8j4c2w.cloudfront.net` (CloudFront in front of the public Tigris
   bucket). Zone `uwuwu.net` (873317); the soft fallback CDN name (origa#3235).
-- `s3.origa.jp` → the same answers as `s3.origa.uwuwu.net`. Zone `origa.jp`
-  (1100689); the main CDN name since origa#3235.
+- `s3.origa.jp` → RF: the RF VM's A record while the VM is online (same
+  gate as above); world — and RF during VM death — CNAME
+  `origa-content.t3.tigrisbucket.io` (the Tigris bucket `origa-content`
+  behind its own custom domain and certificate, no CloudFront), TTL 60.
+  Zone `origa.jp` (1100689); the main CDN name since origa#3235.
 - `content.origa.uwuwu.net` → CNAME `origa.t3.tigrisbucket.io` for everyone
   (diagnostic name, no RF branch)
 

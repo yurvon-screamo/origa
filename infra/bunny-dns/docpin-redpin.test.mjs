@@ -109,6 +109,15 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
     assertRed("README s3 section must carry the RF VM IP");
   });
 
+  it("README s3.origa.jp target drift fails the target pin", () => {
+    mutate(
+      "README.md",
+      "origa-content.t3.tigrisbucket.io",
+      "drifted.tigrisbucket.io",
+    );
+    assertRed("README s3.origa.jp section must carry the Tigris CNAME");
+  });
+
   it("README content-target drift fails the target pin", () => {
     mutate("README.md", "origa.t3.tigrisbucket.io", "drifted.tigrisbucket.io");
     assertRed("README content section must carry the Tigris CNAME");

@@ -24,6 +24,7 @@ import { after, before, describe, it } from "node:test";
 
 const RF_VM_IP = "193.233.217.243";
 const S3_WORLD_CNAME = "d3gbi3wo8j4c2w.cloudfront.net";
+const S3_JP_WORLD_CNAME = "origa-content.t3.tigrisbucket.io";
 const CONTENT_CNAME = "origa.t3.tigrisbucket.io";
 
 class ARecord {
@@ -189,7 +190,7 @@ describe("handleQuery (Bunny script 91629)", () => {
       assert.equal(answer.ttl, 300);
     });
 
-    it("answers s3.origa.jp with the same failover CNAME while the VM is dead", async () => {
+    it("answers s3.origa.jp with its own failover CNAME while the VM is dead", async () => {
       const handleQuery = await import("./handleQuery.js").then(
         (m) => m.default,
       );
@@ -197,8 +198,8 @@ describe("handleQuery (Bunny script 91629)", () => {
       const answer = handleQuery(query("s3.origa.jp.", "RU"));
 
       assert.ok(answer instanceof CnameRecord);
-      assert.equal(answer.hostname, S3_WORLD_CNAME);
-      assert.equal(answer.ttl, 300);
+      assert.equal(answer.hostname, S3_JP_WORLD_CNAME);
+      assert.equal(answer.ttl, 60);
     });
   });
 
@@ -374,7 +375,12 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
     const jpWorldAnswer = handleQuery(query("s3.origa.jp", "US"));
     const jpRfAnswer = handleQuery(query("s3.origa.jp", "RU"));
     assert.ok(jpWorldAnswer instanceof CnameRecord);
-    assert.equal(jpWorldAnswer.hostname, worldAnswer.hostname);
+    assert.equal(jpWorldAnswer.hostname, S3_JP_WORLD_CNAME);
+    assert.equal(jpWorldAnswer.ttl, 60);
+    assert.ok(
+      s3jp.text.includes(jpWorldAnswer.hostname),
+      "README s3.origa.jp section must carry the Tigris CNAME",
+    );
     assert.ok(jpRfAnswer instanceof ARecord);
     assert.equal(jpRfAnswer.ip, rfAnswer.ip);
 

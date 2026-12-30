@@ -15,7 +15,8 @@
  * everyone (fail-loud by design), never silently resolves to another
  * name's record.
  *
- * s3.origa.<uwuwu.net|origa.jp> (ADR-061 RF delivery branch):
+ * s3.origa.<uwuwu.net|origa.jp> (ADR-061 RF delivery branch; the world
+ * path differs per name since 2026-12-30, see below):
  *  - RF resolvers -> A 193.233.217.243 (RF VM, nginx SNI-demux -> Tigris),
  *    but ONLY while Bunny's built-in background monitoring sees the VM
  *    online (Monitoring.getStatus, ICMP-based);
@@ -45,6 +46,10 @@
 
 var RF_VM_IP = "193.233.217.243";
 var S3_WORLD_CNAME = "d3gbi3wo8j4c2w.cloudfront.net";
+// The main name serves the new-account bucket directly (Tigris custom
+// domain with its own certificate, 2026-12-30): no CloudFront, no ACM.
+var S3_JP_WORLD_CNAME = "origa-content.t3.tigrisbucket.io";
+var S3_JP_WORLD_TTL = 60;
 var CONTENT_CNAME = "origa.t3.tigrisbucket.io";
 
 /**
@@ -84,6 +89,10 @@ export default function handleQuery(query) {
   }
 
   // ...otherwise the world path: world clients always, RF clients while
-  // the VM is dead (failover).
+  // the VM is dead (failover). The old name goes through CloudFront, the
+  // main name to the Tigris bucket behind its custom domain.
+  if (hostname === "s3.origa.jp") {
+    return new CnameRecord(S3_JP_WORLD_CNAME, S3_JP_WORLD_TTL);
+  }
   return new CnameRecord(S3_WORLD_CNAME, 300);
 }

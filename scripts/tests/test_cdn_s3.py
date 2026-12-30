@@ -753,7 +753,10 @@ def test_download_object_streams_body_and_returns_sha256(
 
     class FakeDownloadClient:
         def get_object(self, **kwargs: object) -> dict[str, object]:
-            assert kwargs == {"Bucket": "origa", "Key": "dictionary/kanji.json"}
+            assert kwargs == {
+                "Bucket": _cdn_s3.S3_BUCKET,
+                "Key": "dictionary/kanji.json",
+            }
             return {"Body": Body()}
 
     monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: FakeDownloadClient())
@@ -763,3 +766,19 @@ def test_download_object_streams_body_and_returns_sha256(
 
     assert target.read_bytes() == payload
     assert digest == hashlib.sha256(payload).hexdigest()
+
+
+def test_bucket_follows_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The bucket is an input, not a constant: the old-account bucket stays
+    reachable for the fallback name through ``ORIGA_CDN_BUCKET``."""
+    import importlib
+
+    monkeypatch.setenv("ORIGA_CDN_BUCKET", "origa")
+    reloaded = importlib.reload(_cdn_s3)
+    assert reloaded.S3_BUCKET == "origa"
+    assert reloaded.s3_uri("manifest.json") == "s3://origa/manifest.json"
+    monkeypatch.delenv("ORIGA_CDN_BUCKET")
+    monkeypatch.setenv("ORIGA_CDN_BUCKET", "")
+    reloaded = importlib.reload(_cdn_s3)
+    assert reloaded.S3_BUCKET == "origa-content"
+    importlib.reload(_cdn_s3)
