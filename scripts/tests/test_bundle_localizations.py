@@ -298,8 +298,7 @@ def _rezip_ipa(root: Path) -> Path:
 def test_gate_accepts_binary_strings_in_an_ipa(tmp_path: Path) -> None:
     _make_ipa(tmp_path)
     _binarize_strings(tmp_path / "payload")
-    ipa = _rezip_ipa(tmp_path)
-    code, log = _run(["--ipa", str(ipa)])
+    code, log = _run(["--ipa", str(_rezip_ipa(tmp_path))])
     assert code == 0, log
 
 
