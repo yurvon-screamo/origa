@@ -310,7 +310,7 @@ def test_gate_accepts_binary_strings_in_a_mac_app(tmp_path: Path) -> None:
 
 
 def test_gate_still_names_a_missing_key_in_binary_strings(tmp_path: Path) -> None:
-    ipa = _make_ipa(tmp_path)
+    _make_ipa(tmp_path)
     _binarize_strings(tmp_path / "payload")
     target = tmp_path / "payload" / "Origa.app" / "en.lproj" / "InfoPlist.strings"
     entries = plistlib.loads(target.read_bytes())
