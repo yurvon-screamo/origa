@@ -3,6 +3,9 @@
 //! `PHRASE_DATA` is process-global, so the cases share one test binary and
 //! serialize on a static lock, following `furigana_tokens_regression.rs`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::sync::Mutex;
 
 use origa::dictionary::phrase::{cache_phrase_details, reset_phrase_data_for_test};

@@ -14,8 +14,12 @@
 //! not a weaker gate. A different target, missing `--all-targets`, missing
 //! `--features csr` or non-denied warnings are semantic changes and go red.
 
-#![cfg(not(target_arch = "wasm32"))] // reads repo files; wasm-pack compiles this suite too
+#![cfg(not(target_arch = "wasm32"))]
+// reads repo files; wasm-pack compiles this suite too
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;

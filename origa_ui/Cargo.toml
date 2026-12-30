@@ -92,3 +92,6 @@ tokio = { workspace = true, features = ["rt", "macros"] }
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true

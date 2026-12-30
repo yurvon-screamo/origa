@@ -44,9 +44,7 @@ fn ui_card_type(card_type: origa::domain::CardType) -> UiCardType {
 /// Итогового экрана нет — закрытая рука сразу открывает ревью (F-итерация).
 #[component]
 pub fn AcquaintanceView() -> impl IntoView {
-    let ctx_stored = StoredValue::new(
-        use_context::<AcquaintanceContext>().expect("acquaintance context not provided"),
-    );
+    let ctx_stored = StoredValue::new(expect_context::<AcquaintanceContext>());
     let i18n = use_i18n();
 
     let phase_label = Signal::derive(move || {
@@ -276,9 +274,7 @@ pub fn AcquaintanceView() -> impl IntoView {
 #[component]
 pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
     let i18n = use_i18n();
-    let ctx_stored = StoredValue::new(
-        use_context::<AcquaintanceContext>().expect("acquaintance context not provided"),
-    );
+    let ctx_stored = StoredValue::new(expect_context::<AcquaintanceContext>());
 
     let total = Signal::derive(move || {
         let ctx = ctx_stored.get_value();

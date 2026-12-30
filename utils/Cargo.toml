@@ -31,3 +31,6 @@ pulldown-cmark.workspace = true
 ammonia.workspace = true
 scraper.workspace = true
 ego-tree.workspace = true
+
+[lints]
+workspace = true

@@ -5,6 +5,9 @@
 //! (before trunk copies `public/` into the dist) and `build.rs`, which keeps
 //! `public/fonts` in sync on incremental cargo rebuilds.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "../stage_fonts.rs"]
 mod stage_fonts;
 

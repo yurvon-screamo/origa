@@ -301,11 +301,9 @@ pub(super) fn place_phrases_constraint_aware(
             .filter_map(|t| word_to_card.get(t.as_str()).copied())
             .filter_map(|card_id| first_pos.get(&card_id).copied())
             .collect();
-        if anchors.is_empty() {
-            no_anchor.push(phrase);
-        } else {
-            let max_pos = *anchors.iter().max().expect("anchors non-empty");
-            releases.push((max_pos, phrase));
+        match anchors.iter().max() {
+            Some(&max_pos) => releases.push((max_pos, phrase)),
+            None => no_anchor.push(phrase),
         }
     }
 

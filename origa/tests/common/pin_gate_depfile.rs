@@ -7,6 +7,9 @@
 //! inputs" would silently mark the binary fresh, the same class of defect
 //! as a guard that goes green without checking its input.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::path::{Path, PathBuf};
 
 pub(crate) fn require_inputs(source: &str, workspace: &Path, context: &str) -> Vec<PathBuf> {

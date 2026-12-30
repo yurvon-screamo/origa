@@ -127,8 +127,7 @@ pub fn Onboarding() -> impl IntoView {
     let selected_language: RwSignal<NativeLanguage> =
         RwSignal::new(locale_to_native_language(&i18n.get_locale_untracked()));
 
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
     let navigate = use_navigate();
     let navigate_for_init = navigate.clone();
     let navigate_for_skip = navigate.clone();

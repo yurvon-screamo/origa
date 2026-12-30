@@ -45,7 +45,7 @@ use origa::traits::UserRepository;
 #[component]
 pub fn Home() -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let repository = auth_store.repository().clone();
     let navigate = use_navigate();
 

@@ -52,3 +52,6 @@ objc2-authentication-services = { workspace = true, features = [
     "ASAuthorizationAppleIDCredential",
     "ASAuthorizationError",
 ] }
+
+[lints]
+workspace = true

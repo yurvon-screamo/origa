@@ -4,6 +4,9 @@
 //! the deploy window. This test deliberately has no pin gate: both the old
 //! and the new corpus bytes must decode with the same production decoder.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::corpus::{cdn_dir, corpus_available};
 use origa::dictionary::cdn_blob::SCHEMA_VERSION;
 use origa::dictionary::precompute_blob::access_precompute_deflated;

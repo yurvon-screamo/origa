@@ -285,7 +285,15 @@ pub async fn run_generate_grammar(
             let reasoning_config = reasoning_config.clone();
 
             async move {
-                let _permit = permit.await.expect("Semaphore error");
+                let Ok(_permit) = permit.await else {
+                    return (
+                        task_index,
+                        rule_info.index,
+                        Err(OrigaError::LlmError {
+                            reason: "semaphore closed".to_string(),
+                        }),
+                    );
+                };
 
                 const MAX_RETRIES: u32 = 3;
                 let mut result = Err(OrigaError::TokenizerError {

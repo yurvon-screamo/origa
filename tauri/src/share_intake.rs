@@ -71,7 +71,7 @@ pub(crate) fn is_listener_ready() -> bool {
 }
 
 fn store_pending(payload: &ShareWire) {
-    let mut pending = PENDING.lock().expect("share-intake pending lock");
+    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     *pending = Some(payload.clone());
 }
 
@@ -193,7 +193,7 @@ pub fn get_pending_share() -> Option<ShareWire> {
     if let Some(wire) = take_android_pending() {
         return Some(wire);
     }
-    let mut pending = PENDING.lock().expect("share-intake pending lock");
+    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     pending.take()
 }
 
@@ -582,7 +582,7 @@ mod tests {
 
     #[test]
     fn pending_slot_is_take_once_and_last_write_wins() {
-        let mut pending = PENDING.lock().expect("test lock");
+        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
         assert!(pending.is_none());
         *pending = Some(wire());
         // A newer share overwrites the unconsumed older one.

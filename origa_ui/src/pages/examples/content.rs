@@ -1,3 +1,6 @@
+// Build-time code: it panics with a message instead of returning `Result` (the
+// contract of `build.rs`); none of it ships in the binary.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::sync::Arc;
 
 use super::super::shared::{
@@ -16,8 +19,7 @@ use origa::domain::{Card, NativeLanguage, StudyCard};
 #[component]
 pub fn ExamplesContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     // Data-lazy like the phrases page (#540-В1): the full sentence-id list
     // is only recorded (for the search-driven backfill); details load per
@@ -25,8 +27,7 @@ pub fn ExamplesContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     let all_sentence_ids: RwSignal<Vec<u32>> = RwSignal::new(Vec::new());
     // The search box lives in the session store (same slot `card_list_view`
     // reads), so a query survives navigating away and back.
-    let search = use_context::<ListUiStore>()
-        .expect("ListUiStore not provided")
+    let search = expect_context::<ListUiStore>()
         .slot(ListPage::Examples)
         .search;
     let search_backfill_loading: RwSignal<bool> = RwSignal::new(false);

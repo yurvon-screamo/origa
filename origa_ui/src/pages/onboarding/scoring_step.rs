@@ -27,8 +27,7 @@ pub fn ScoringStep(
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let cards: RwSignal<Vec<ScoringCard>> = RwSignal::new(Vec::new());
     let current_index: RwSignal<usize> = RwSignal::new(0);

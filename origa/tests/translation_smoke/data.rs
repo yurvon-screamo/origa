@@ -5,6 +5,9 @@
 //! ``[{ "i": ulid, "x": japanese_text, "ru": .., "en": .. }]`` per the
 //! architect's confirmation; only ``x`` is needed for tokenization.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use serde::Deserialize;
 
 use super::bootstrap::cdn_path;

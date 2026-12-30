@@ -75,8 +75,7 @@ pub struct PreviewModalState {
 
 impl PreviewModalState {
     pub fn new(is_open: RwSignal<bool>, refresh_trigger: RwSignal<u32>) -> Self {
-        let repository =
-            use_context::<HybridUserRepository>().expect("repository context not provided");
+        let repository = expect_context::<HybridUserRepository>();
 
         let selected_words = RwSignal::new(HashSet::new());
         let disposed = StoredValue::new(());

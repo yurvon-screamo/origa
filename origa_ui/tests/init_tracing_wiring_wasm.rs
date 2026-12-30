@@ -19,7 +19,9 @@
 //! `sentry::init()` is a no-op and the stub is never replaced.
 
 #![cfg(target_arch = "wasm32")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use wasm_bindgen_test::*;
 
 wasm_bindgen_test_configure!(run_in_browser);

@@ -46,8 +46,7 @@ pub fn JlptStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoVie
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let state =
-        use_context::<RwSignal<OnboardingState>>().expect("OnboardingState context not found");
+    let state = expect_context::<RwSignal<OnboardingState>>();
 
     let select_level = Callback::new(move |level: Option<JapaneseLevel>| {
         state.update(|s| {

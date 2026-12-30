@@ -5,6 +5,9 @@
 //! so this target owns a process where the slot is empty by construction and
 //! the fallback assertions always execute.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::dictionary::pitch_audio::{
     get_audio_entry_count, get_audio_for_word, pitch_audio_version,
 };

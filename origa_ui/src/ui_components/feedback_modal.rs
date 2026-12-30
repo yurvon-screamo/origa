@@ -272,7 +272,7 @@ fn FeedbackFormFooter(
 #[component]
 pub fn FeedbackModal() -> impl IntoView {
     let i18n = use_i18n();
-    let feedback = use_context::<FeedbackContext>().expect("FeedbackContext not provided");
+    let feedback = expect_context::<FeedbackContext>();
 
     let draft = feedback.draft;
     let is_open = RwSignal::new(false);

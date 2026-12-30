@@ -73,3 +73,6 @@ tracing-subscriber = { workspace = true, features = ["fmt"] }
 # is already a normal dependency of the crate, but integration tests only see
 # dev-dependencies + the crate's public API.
 ulid.workspace = true
+
+[lints]
+workspace = true

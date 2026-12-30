@@ -51,7 +51,7 @@ pub fn cdn_url(path: &str) -> String {
     let cache_key = format!("{date}:{path}");
 
     {
-        let guard = cache.lock().expect("signing cache lock");
+        let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(cached) = guard.get(&cache_key) {
             return cached.clone();
         }
@@ -60,7 +60,7 @@ pub fn cdn_url(path: &str) -> String {
     let url = format!("{}{}", base, clean_path,);
 
     {
-        let mut guard = cache.lock().expect("signing cache lock");
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
         guard.insert(cache_key, url.clone());
     }
 

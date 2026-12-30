@@ -15,7 +15,7 @@ use super::lesson_state::LessonState;
 pub fn LessonHeader() -> impl IntoView {
     let i18n = use_i18n();
     let navigate = use_navigate();
-    let lesson_ctx = use_context::<LessonContext>().expect("LessonContext not provided");
+    let lesson_ctx = expect_context::<LessonContext>();
     let feedback = use_context::<FeedbackContext>();
     let is_muted = lesson_ctx.is_muted;
     let lesson_state = lesson_ctx.lesson_state;

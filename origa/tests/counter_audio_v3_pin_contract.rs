@@ -19,6 +19,9 @@
 //!
 //! Run: `cargo test -p origa --test counter_audio_v3_pin_contract`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;

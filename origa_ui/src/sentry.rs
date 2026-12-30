@@ -235,7 +235,9 @@ fn split_locator(text: &str) -> (String, String) {
     if spans.is_empty() {
         return ("no-file".to_owned(), text.to_owned());
     }
-    let (last_start, last_end) = *spans.last().expect("non-empty");
+    let Some(&(last_start, last_end)) = spans.last() else {
+        return ("no-file".to_owned(), text.to_owned());
+    };
     let file = strip_line(&text[last_start + 1..last_end - 1]);
     let mut body = String::with_capacity(text.len());
     let mut from = 0;

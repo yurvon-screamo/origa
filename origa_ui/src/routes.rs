@@ -559,7 +559,7 @@ pub(crate) fn restart_load(auth_store: &AuthStore) -> u64 {
 
 #[component]
 pub fn ProtectedRoute(children: ChildrenFn) -> impl IntoView {
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
 
     let is_authenticated = auth_store.is_authenticated();
     let is_all_data_loaded = auth_store.is_all_data_loaded();
@@ -571,11 +571,9 @@ pub fn ProtectedRoute(children: ChildrenFn) -> impl IntoView {
     // below (consent screen vs loading overlay).
     let download_consented = RwSignal::new(is_resource_download_consented());
 
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
-    let connectivity = use_context::<ConnectivityStore>().expect("ConnectivityStore not provided");
-    let offline_bundle =
-        use_context::<OfflineBundleStore>().expect("OfflineBundleStore not provided");
+    let repository = expect_context::<HybridUserRepository>();
+    let connectivity = expect_context::<ConnectivityStore>();
+    let offline_bundle = expect_context::<OfflineBundleStore>();
 
     Effect::new({
         let auth_store = auth_store.clone();
@@ -796,11 +794,10 @@ pub fn AppRoutes() -> impl IntoView {
         });
     }
 
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let repository = auth_store.repository().clone();
-    let connectivity = use_context::<ConnectivityStore>().expect("ConnectivityStore not provided");
-    let offline_bundle =
-        use_context::<OfflineBundleStore>().expect("OfflineBundleStore not provided");
+    let connectivity = expect_context::<ConnectivityStore>();
+    let offline_bundle = expect_context::<OfflineBundleStore>();
     let current_user: RwSignal<Option<User>> = RwSignal::new(None);
     let location = use_location();
 

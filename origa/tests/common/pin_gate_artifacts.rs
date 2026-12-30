@@ -8,6 +8,9 @@
 //! `target/`. Relative values are out of contract (cargo resolves them from its
 //! invocation cwd), as are `build.build-dir` and `[build] target-dir` from config.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;

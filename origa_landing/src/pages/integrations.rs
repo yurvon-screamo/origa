@@ -6,7 +6,7 @@ use crate::content::Locale;
 
 #[component]
 pub fn IntegrationsPage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
+    let locale = expect_context::<Locale>();
     let c = locale.content();
     let prefix = locale.path_prefix();
     let download_href = format!("{prefix}/download");

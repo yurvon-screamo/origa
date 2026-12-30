@@ -5,6 +5,9 @@
 //! refactor that changes the export, the store contract, or the opt-in
 //! source cannot silently regress the phrase question/answer agreement.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::HashSet;
 use std::sync::Mutex;
 

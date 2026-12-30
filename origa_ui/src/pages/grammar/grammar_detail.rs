@@ -78,8 +78,7 @@ fn extract_grammar_rule(study_card: &StudyCard) -> Option<&'static GrammarRule> 
 #[component]
 pub fn GrammarDetail() -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let params = use_params_map();
     let card_id_result: Memo<Option<Ulid>> = Memo::new(move |_| {

@@ -81,8 +81,7 @@ pub fn SummaryStep(
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let state =
-        use_context::<RwSignal<OnboardingState>>().expect("OnboardingState context not found");
+    let state = expect_context::<RwSignal<OnboardingState>>();
 
     let excluded_sets = Memo::new(move |_| state.get().excluded_sets.clone());
 

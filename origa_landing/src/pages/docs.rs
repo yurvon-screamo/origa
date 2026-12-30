@@ -22,16 +22,21 @@ const BASE_URL: &str = env!("ORIGA_LANDING_BASE_URL");
 
 #[component]
 pub fn DocsIndexPage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
-    let page = docs::index_page(locale);
+    let locale = expect_context::<Locale>();
+    // The EN index is the floor of the registry (pinned by the registry
+    // tests); a missing page renders the shared not-found page instead of
+    // a panic in SSR.
+    let Some(page) = docs::index_page(locale) else {
+        return crate::components::NotFound.into_any();
+    };
     let is_fallback = page.locale != locale;
 
-    render_doc_page(locale, page, is_fallback)
+    render_doc_page(locale, page, is_fallback).into_any()
 }
 
 #[component]
 pub fn DocsArticlePage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
+    let locale = expect_context::<Locale>();
     let params = use_params_map();
     let slug = params.read().get("slug").unwrap_or_default().to_string();
 

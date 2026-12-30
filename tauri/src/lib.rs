@@ -187,7 +187,7 @@ pub fn run() {
 
     let builder = register_plugins(tauri::Builder::default());
 
-    let app = builder
+    let built = builder
         .invoke_handler(tauri::generate_handler![
             get_current_deep_link,
             auth_store_get,
@@ -210,8 +210,16 @@ pub fn run() {
             selftest_marker::jni_selftest_probe
         ])
         .setup(|app| setup_app(app))
-        .build(tauri::generate_context!())
-        .expect("error while building tauri application");
+        .build(tauri::generate_context!());
+    // Without the app there is nothing to run: log the cause and exit with
+    // a failure code instead of unwinding on the entry point.
+    let app = match built {
+        Ok(app) => app,
+        Err(error) => {
+            tracing::error!(error = %error, "error while building tauri application");
+            std::process::exit(1);
+        },
+    };
 
     deliver_cold_start_shares(&app);
 
@@ -228,10 +236,11 @@ fn register_plugins(mut builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             tracing::info!("[deep-link] single-instance activated (app was already running)");
-            let _ = app
-                .get_webview_window("main")
-                .expect("no main window")
-                .set_focus();
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            } else {
+                tracing::warn!("[deep-link] single-instance activation without a main window");
+            }
             // File-association opens on a running instance arrive as argv
             // paths (deep-link URLs are filtered by the parser).
             share_intake::ingest_argv(app, &args);

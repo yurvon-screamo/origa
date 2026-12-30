@@ -14,6 +14,9 @@
 //! `Docker Build (ui)` job — this file pins the cross-file consistency that
 //! no single build can catch.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::HashSet;
 
 const DOCKERFILE: &str = include_str!("../Dockerfile");

@@ -106,3 +106,6 @@ site-root = "target/site"
 site-pkg-dir = "pkg"
 env = "DEV"
 bin-features = ["ssr"]
+
+[lints]
+workspace = true

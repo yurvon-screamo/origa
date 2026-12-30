@@ -56,8 +56,13 @@ pub fn init_tracing() {
             max_level,
         ))
         .with(tracing_console::ConsoleSentryLayer::new());
-    tracing::subscriber::set_global_default(subscriber)
-        .expect("Не удалось установить глобальный subscriber для tracing");
+    // The only failure is a second initialization of the same process
+    // (the tests and the warm-up shells do that): the first subscriber stays.
+    let installed = tracing::subscriber::set_global_default(subscriber);
+    debug_assert!(
+        installed.is_ok(),
+        "Не удалось установить глобальный subscriber для tracing"
+    );
 }
 
 /// Inject the Umami Cloud analytics tracker into `<head>`.

@@ -4,6 +4,9 @@
 //! claims it (`dictionary_archived_dispatch.rs`), so the v3 branch needs
 //! its own process to install into an empty slot.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::dictionary::phrase::{
     PhraseIndex, access_phrase_blob_v3, get_all_index_ids, get_chunk_id, get_phrases_by_token,
     index_version, install_archived_phrase_index_v3, phrase_index_len,

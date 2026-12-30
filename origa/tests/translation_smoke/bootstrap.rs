@@ -5,6 +5,9 @@
 //! `GRAMMAR_RULES` / `VOCABULARY_DICTIONARY` / `TOKENIZER` `OnceLock`s, so the
 //! first load must run exactly once per binary via `Once::call_once`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Once;

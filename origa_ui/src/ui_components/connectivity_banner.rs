@@ -5,7 +5,7 @@ use leptos::prelude::*;
 #[component]
 pub fn ConnectivityBanner(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoView {
     let i18n = use_i18n();
-    let connectivity = use_context::<ConnectivityStore>().expect("ConnectivityStore not found");
+    let connectivity = expect_context::<ConnectivityStore>();
 
     let test_id_val = move || {
         let val = test_id.get();

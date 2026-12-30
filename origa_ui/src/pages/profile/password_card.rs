@@ -11,7 +11,7 @@ use tracing::error;
 #[component]
 pub fn PasswordCard(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
 
     let is_expanded = RwSignal::new(false);
     let current_password = RwSignal::new(String::new());

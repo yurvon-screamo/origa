@@ -5,6 +5,9 @@
 //! ``(token, problem_kind)`` pair so a single token can surface multiple
 //! issues (e.g. W2 + W4 simultaneously).
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::HashSet;
 use std::sync::OnceLock;
 

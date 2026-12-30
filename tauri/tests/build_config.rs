@@ -12,6 +12,9 @@
 //! the capabilities file stays static, and this template only serves as a
 //! reference shape that drift-detection asserts against.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "../build_config.rs"]
 mod build_config;
 

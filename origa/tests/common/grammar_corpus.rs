@@ -15,6 +15,9 @@
 //! loudly there — a green CI job must mean the invariants were checked. The
 //! drift message carries seen/expected hashes and the fix path in both modes.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::path::{Path, PathBuf};
 
 use origa::dictionary::cdn_blob::sha256_bytes;

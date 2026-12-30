@@ -48,7 +48,7 @@ pub(crate) fn login_failure_message(i18n: &I18nContext<Locale>, failure: LoginFa
 #[component]
 pub fn Login() -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let loading = RwSignal::new(false);
     let server_error = RwSignal::new(None::<String>);
     let disposed = StoredValue::new(());

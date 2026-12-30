@@ -6,6 +6,9 @@
 //! and checks the owned lookups together with the duplicate error, in that
 //! order.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::dictionary::pitch_audio::{
     ArchivedPitchAudioIndexBlob, PitchAudioIndex, access_pitch_index_blob, get_audio_entry_count,
     get_audio_for_reading, get_audio_for_word, init_pitch_audio_index,

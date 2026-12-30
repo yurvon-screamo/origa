@@ -24,8 +24,7 @@ pub struct ModalState {
 
 impl ModalState {
     pub fn new(is_open: RwSignal<bool>, refresh_trigger: RwSignal<u32>) -> Self {
-        let repository =
-            use_context::<HybridUserRepository>().expect("repository context not provided");
+        let repository = expect_context::<HybridUserRepository>();
 
         let selected_rule_ids = RwSignal::new(HashSet::new());
 

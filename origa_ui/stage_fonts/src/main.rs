@@ -9,6 +9,9 @@
 //! stay green on a machine without the corpus; `end2end/shots` preflight
 //! names the missing fonts.
 
+// Build-time code: it panics with a message instead of returning `Result` (the
+// contract of `build.rs`); none of it ships in the binary.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "../../corpus_dir.rs"]
 mod corpus_dir;
 #[path = "../../stage_fonts.rs"]

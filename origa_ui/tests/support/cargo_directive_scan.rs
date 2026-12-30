@@ -13,6 +13,9 @@
 //! constant bindings of directive strings (including `format!` and
 //! `concat!` results, which are seen as their literal arguments).
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

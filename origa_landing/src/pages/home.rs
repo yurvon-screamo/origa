@@ -9,7 +9,7 @@ use crate::content::Locale;
 
 #[component]
 pub fn HomePage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
+    let locale = expect_context::<Locale>();
     let c = locale.content();
     let prefix = locale.path_prefix();
     let lang = locale.image_prefix();

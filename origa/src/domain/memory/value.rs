@@ -83,6 +83,11 @@ pub struct Stability {
 }
 
 impl Stability {
+    /// Stability 0.0: a valid value with no scheduling weight, the fallback
+    /// of the infallible construction paths (a stored or computed value that
+    /// fails validation degrades to it instead of panicking).
+    pub const ZERO: Self = Self { value: 0.0 };
+
     pub fn new(value: f64) -> Result<Self, OrigaError> {
         if !value.is_finite() {
             // NaN/infinity can reach the scheduler from a corrupted or
@@ -118,6 +123,10 @@ pub struct Difficulty {
 }
 
 impl Difficulty {
+    /// Difficulty 3.0: the FSRS initial difficulty, the value a card gets
+    /// when it is marked known without a review history.
+    pub const INITIAL: Self = Self { value: 3.0 };
+
     pub fn new(value: f64) -> Result<Self, OrigaError> {
         if !value.is_finite() {
             // Same contract as `Stability`: a non-finite difficulty makes

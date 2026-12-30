@@ -31,8 +31,7 @@ pub struct ImportPreviewModalState {
 
 impl ImportPreviewModalState {
     pub fn new() -> Self {
-        let repository =
-            use_context::<HybridUserRepository>().expect("repository context not provided");
+        let repository = expect_context::<HybridUserRepository>();
         let well_known_loader = WellKnownSetLoaderImpl::new();
         let disposed = StoredValue::new(());
         Self {
