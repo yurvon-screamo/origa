@@ -11,8 +11,11 @@ Bộ stack dịch cho pipeline nội dung của Origa: một bộ dịch JA→{E
 **Translator — `ep1`** ([HF: origa-translator-ep1](https://huggingface.co/yurvon-screamo/origa-translator-ep1))
 Adapter LoRA (r=16 α=32, 24.16M tham số huấn luyện được, 205 mô-đun trên text stack) đặt trên `google/gemma-4-E2B-it-qat-w4a16-ct`. Huấn luyện 1 epoch trên 600k cặp câu (150k × 4 locale), val_loss 0.6720.
 
-**Judge** ([HF: origa-judge](https://huggingface.co/yurvon-screamo/origa-judge))
-`intfloat/multilingual-e5-base` (mean-pooling) + các đầu InfoNCE. Huấn luyện trên 60,004 cặp (v3 + 32 lỗi production đã gán nhãn). Đánh giá nội bộ: 82.8% trên golden_v4c (662 cặp, 7 vòng audit). Judge xếp hạng ứng viên (Best-of-N). Ngưỡng tuyệt đối theo từng locale đi kèm lớp hiệu chỉnh: `judge_api.Judge.verdict()` đưa phán đoán đạt/không đạt từ ngưỡng được fit trên các cặp có gán nhãn (`calibrate_judge.py`). Ngưỡng được hiệu chỉnh theo audit (nhãn tác giả golden_v4c); đợt gán nhãn production-flow bằng LLM (200 cặp/locale, #713) đã định lượng vùng mù còn lại: lỗi tinh vi nằm trong phân bố good (khối `wave_v1` theo locale), nên scan giữ quy tắc xác nhận kép — [#713](https://github.com/yurvon-screamo/origa/issues/713).
+**Judge**
+Judge production: `d1_2b_judge_v62`, adapter LoRA (r=16 α=32) trên `LiquidAI/d1-2B`, chấm bằng readout sinh RAW. Phủ 6 locale và là phiên bản mà `judge/scan_prod.py` chạy; registry `eval_results_summary.json` đánh dấu là bản được chọn (0.779 trên golden_v4c, zh 1.0). Huấn luyện và scan: [judge/README.md](judge/README.md). Adapter v62 nằm cục bộ trên máy, không công khai trên Hugging Face.
+
+**Judge v3 — lịch sử** ([HF: origa-judge](https://huggingface.co/yurvon-screamo/origa-judge))
+`intfloat/multilingual-e5-base` (mean-pooling) + các đầu InfoNCE. Judge đầu tiên (4 locale), không còn là judge production; giữ lại để ghi chú lịch sử. Huấn luyện trên 60,004 cặp (mean-pooling) + các đầu InfoNCE. Huấn luyện trên 60,004 cặp (v3 + 32 lỗi production đã gán nhãn). Đánh giá nội bộ: 82.8% trên golden_v4c (662 cặp, 7 vòng audit). Judge xếp hạng ứng viên (Best-of-N). Ngưỡng tuyệt đối theo từng locale đi kèm lớp hiệu chỉnh: `judge_api.Judge.verdict()` đưa phán đoán đạt/không đạt từ ngưỡng được fit trên các cặp có gán nhãn (`calibrate_judge.py`). Ngưỡng được hiệu chỉnh theo audit (nhãn tác giả golden_v4c); đợt gán nhãn production-flow bằng LLM (200 cặp/locale, #713) đã định lượng vùng mù còn lại: lỗi tinh vi nằm trong phân bố good (khối `wave_v1` theo locale), nên scan giữ quy tắc xác nhận kép — [#713](https://github.com/yurvon-screamo/origa/issues/713).
 
 ## Các con số chất lượng
 
@@ -55,7 +58,7 @@ tok = AutoTokenizer.from_pretrained(BASE)
 
 Không có `low_cpu_mem_usage=False` + `CompressedTensorsConfig(run_compressed=False)`, các layer sẽ nạp thành bộ khung rỗng không mang trọng số đóng gói và PEFT sẽ lỗi.
 
-Inference của judge: serve `intfloat/multilingual-e5-base` qua vLLM pooling với `--pooler-config '{"pooling_type":"MEAN"}'` (pooling mặc định LAST làm vỡ tương thích đầu) và `--attention-backend TRITON_ATTN`. Gọi qua `scripts/judge_api.py` — API câu hỏi có kiểu (noul/choice/score) đặt trên các đầu; khi ngưỡng đã được fit, `verdict()` bổ sung phán đoán đạt/không đạt theo locale đã hiệu chỉnh.
+Inference của judge v3 (các đầu e5 lịch sử; judge production v62 chạy qua `judge/scan_prod.py`): serve `intfloat/multilingual-e5-base` qua vLLM pooling với `--pooler-config '{"pooling_type":"MEAN"}'` (pooling mặc định LAST làm vỡ tương thích đầu) và `--attention-backend TRITON_ATTN`. Gọi qua `scripts/judge_api.py` — API câu hỏi có kiểu (noul/choice/score) đặt trên các đầu; khi ngưỡng đã được fit, `verdict()` bổ sung phán đoán đạt/không đạt theo locale đã hiệu chỉnh.
 
 ## Scripts
 

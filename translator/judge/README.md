@@ -25,15 +25,18 @@ and serving code here uses the RAW path.
 | `eval_d1_tier_raw.py` | Tier (score) question evaluation (RAW readout) |
 | `build_judge_v62.py` | Dataset builder: v5 pairs + tier block from swarm consensus |
 | `aggregate_consensus.py` | Swarm consensus aggregator (5-frame voting → gold/silver/weak) |
-| `scan_prod.py` | Full prod scan (781k items, batched RAW readout, XPU) |
+| `scan_prod.py` | Full prod scan (781k items, batched RAW readout, XPU); runs `d1_2b_judge_v62` |
 
 ## Model versions
 
 | Version | golden_v4c | zh-golden | Notes |
 |---------|-----------|-----------|-------|
-| v3 (e5+InfoNCE) | 81.9% | — | prod judge, 4 locales only |
+| v3 (e5+InfoNCE) | 81.9% | — | historical: the first judge, 4 locales only |
 | d1-60k | 83.5% | — | best faithful, no zh |
-| **v7** | **77.6%** | **100%** | **current: v5+prodfix, 6 locales** |
+| v6 | 76.9% | 99.5% | rejected: tier block memoized (collapse all-2) |
+| **v62** | **77.9%** | **100%** | **production: best universal across 6 locales, run by `scan_prod.py`** |
+| v62b | 75.5% | 91.0% | rejected: better tier, worse faithful/zh |
+| v7 | 77.6% | 100% | not production: v5+prodfix, more aggressive than v62 (+22% on the same corpus, phase 10 of the encoder matrix article) |
 
 ## Training
 
