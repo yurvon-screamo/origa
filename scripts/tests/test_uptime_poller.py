@@ -80,7 +80,7 @@ CNAME_TARGETS = {
     "s3.origa.uwuwu.net": "d3gbi3wo8j4c2w.cloudfront.net.",
     # Main names since origa#3235.
     "origa.jp": "xynjyzc3.up.railway.app.",
-    "s3.origa.jp": "d3gbi3wo8j4c2w.cloudfront.net.",
+    "s3.origa.jp": "origa-content.t3.tigrisbucket.io.",
 }
 
 CHECK_KEYS = [

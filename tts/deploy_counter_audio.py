@@ -31,7 +31,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--opus-dir", required=True, type=Path)
     parser.add_argument("--profile", default=PROFILE)
     parser.add_argument("--endpoint", default=ENDPOINT)
-    parser.add_argument("--bucket", default="origa")
+    parser.add_argument("--bucket", default="origa-content")
     parser.add_argument("--expect", type=int, default=EXPECTED_CLIPS)
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
