@@ -1,5 +1,5 @@
 use crate::dictionary::grammar::get_rule_by_id;
-use crate::dictionary::kanji::{get_kanji_info, get_kanji_list};
+use crate::dictionary::kanji::{KanjiInfo, get_kanji_info, get_kanji_list};
 use crate::domain::grammar::apply_format_actions;
 use crate::domain::knowledge::KnowledgeSet;
 use crate::domain::value_objects::{CardAnswer, NativeLanguage};
@@ -8,11 +8,16 @@ use crate::domain::{
 };
 use rand::{Rng, prelude::IndexedRandom, seq::SliceRandom};
 
+use crate::dictionary::furigana_dict::get_furigana_dict;
+use crate::dictionary::pitch_audio::get_audio_for_word;
+use crate::dictionary::removed_popular_words::REMOVED_POPULAR_WORDS;
+use crate::domain::hiragana_to_katakana;
+use crate::domain::japanese::{JapaneseChar, katakana_to_hiragana};
 use crate::domain::knowledge::kanji_structure::{distinguishing, neighbours};
 
 use super::super::types::{
     ContrastOption, CounterBindingItem, GrammarInfo, GrammarQuizCard, KanjiMeaningCard,
-    LessonCardView, QuizCard, QuizMode, QuizOption, YesNoCard,
+    KanjiWordReadingCard, LessonCardView, QuizCard, QuizMode, QuizOption, YesNoCard,
 };
 use super::QUIZ_OPTIONS_COUNT;
 
@@ -333,6 +338,330 @@ pub(crate) fn generate_kanji_meaning(
         quiz,
         contrast,
     )))
+}
+
+/// One run of a word: a kanji run or a kana run, with its slice of the
+/// whole-word reading.
+struct ReadingPart {
+    text: String,
+    reading: String,
+    is_kanji: bool,
+}
+
+/// Splits a word and its reading into kana/kanji runs with aligned
+/// readings. Kana runs match the reading literally; a kanji run takes
+/// everything up to the next kana anchor (or the end). `None` when the
+/// reading does not fit the word shape.
+fn reading_parts(word: &str, reading: &str) -> Option<Vec<ReadingPart>> {
+    let mut runs: Vec<(bool, String)> = Vec::new();
+    for ch in word.chars() {
+        let kanji = ch.is_kanji();
+        match runs.last_mut() {
+            Some((last_kanji, text)) if *last_kanji == kanji => text.push(ch),
+            _ => runs.push((kanji, ch.to_string())),
+        }
+    }
+    let reading_chars: Vec<char> = reading.chars().collect();
+    let mut parts = Vec::with_capacity(runs.len());
+    let mut pos = 0usize;
+    for (index, (is_kanji, text)) in runs.iter().enumerate() {
+        if !is_kanji {
+            let len = text.chars().count();
+            let slice: String = reading_chars.get(pos..pos + len)?.iter().collect();
+            if slice != *text {
+                return None;
+            }
+            pos += len;
+            parts.push(ReadingPart {
+                text: text.clone(),
+                reading: slice,
+                is_kanji: false,
+            });
+            continue;
+        }
+        // The kanji run ends where the following kana run begins in the
+        // reading; the last run takes the remainder.
+        let end = match runs.get(index + 1) {
+            None => reading_chars.len(),
+            Some((_, anchor)) => {
+                let anchor_chars: Vec<char> = anchor.chars().collect();
+                let mut found = None;
+                let mut scan = pos;
+                while scan + anchor_chars.len() <= reading_chars.len() {
+                    if reading_chars[scan..scan + anchor_chars.len()] == anchor_chars[..] {
+                        found = Some(scan);
+                        break;
+                    }
+                    scan += 1;
+                }
+                found?
+            },
+        };
+        let slice: String = reading_chars.get(pos..end)?.iter().collect();
+        if slice.is_empty() {
+            return None;
+        }
+        pos = end;
+        parts.push(ReadingPart {
+            text: text.clone(),
+            reading: slice,
+            is_kanji: true,
+        });
+    }
+    (pos == reading_chars.len()).then_some(parts)
+}
+
+/// Parts from a dictionary entry's per-kanji reading spans: adjacent
+/// kanji (相手) stay separate pieces, unlike the run alignment. Gaps
+/// between spans must be kana (okurigana) — their reading is themselves.
+/// The composed readings must reproduce the entry reading.
+fn reading_parts_from_entry(
+    word: &str,
+    entry: &crate::dictionary::furigana_dict::FuriganaEntry,
+) -> Option<Vec<ReadingPart>> {
+    if entry.reading_spans.is_empty() {
+        return reading_parts(word, &entry.reading);
+    }
+    let chars: Vec<char> = word.chars().collect();
+    let fits = entry
+        .reading_spans
+        .iter()
+        .all(|s| s.end_index < chars.len() && s.start_index <= s.end_index);
+    if !fits {
+        return None;
+    }
+    let mut parts = Vec::new();
+    let mut last_end = 0usize;
+    let kana_gap = |from: usize, to: usize, parts: &mut Vec<ReadingPart>| -> Option<()> {
+        if from >= to {
+            return Some(());
+        }
+        let gap: String = chars[from..to].iter().collect();
+        if gap.chars().any(|c| c.is_kanji()) {
+            return None;
+        }
+        parts.push(ReadingPart {
+            text: gap.clone(),
+            reading: gap,
+            is_kanji: false,
+        });
+        Some(())
+    };
+    for span in &entry.reading_spans {
+        kana_gap(last_end, span.start_index, &mut parts)?;
+        let text: String = chars[span.start_index..=span.end_index].iter().collect();
+        parts.push(ReadingPart {
+            text,
+            reading: span.text.clone(),
+            is_kanji: true,
+        });
+        last_end = span.end_index + 1;
+    }
+    kana_gap(last_end, chars.len(), &mut parts)?;
+    let composed: String = parts.iter().map(|p| p.reading.as_str()).collect();
+    (composed == entry.reading).then_some(parts)
+}
+
+fn convert_script(reading: &str, like: &str) -> String {
+    if like.chars().any(|c| ('\u{30A1}'..='\u{30FF}').contains(&c)) {
+        hiragana_to_katakana(reading)
+    } else {
+        katakana_to_hiragana(reading)
+    }
+}
+
+fn whole_reading(parts: &[ReadingPart], target_index: usize, replacement: &str) -> String {
+    parts
+        .iter()
+        .enumerate()
+        .map(|(i, part)| {
+            if i == target_index {
+                replacement
+            } else {
+                &part.reading
+            }
+        })
+        .collect()
+}
+
+/// Candidate readings for the target slot: the kanji's other non-rare
+/// readings first, then its neighbours', then same-level kanji readings,
+/// each converted to the script of the slot reading.
+fn target_reading_candidates(target: char, info: &KanjiInfo, slot_reading: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let push_from = |kanji: char, out: &mut Vec<String>| {
+        if let Ok(other) = get_kanji_info(&kanji.to_string()) {
+            for reading in other.on_readings().iter().chain(other.kun_readings()) {
+                if other.is_rare_reading(reading) {
+                    continue;
+                }
+                let converted = convert_script(reading, slot_reading);
+                if !out.contains(&converted) {
+                    out.push(converted);
+                }
+            }
+        }
+    };
+    push_from(target, &mut out);
+    for neighbour in neighbours(target, 16) {
+        push_from(neighbour, &mut out);
+    }
+    for same_level in get_kanji_list(info.jlpt())
+        .iter()
+        .map(|i| i.kanji())
+        .take(64)
+    {
+        push_from(same_level, &mut out);
+    }
+    out
+}
+
+/// Builds the four whole-word reading options for one aligned word, or
+/// `None` when the target does not align alone or distractors run out.
+fn word_reading_options(
+    target: char,
+    info: &KanjiInfo,
+    parts: &[ReadingPart],
+    target_index: usize,
+    rng: &mut impl Rng,
+) -> Option<Vec<QuizOption>> {
+    let slot = &parts[target_index];
+    if slot.text != target.to_string() {
+        return None;
+    }
+    let correct = whole_reading(parts, target_index, &slot.reading);
+    let mut distractors: Vec<String> = Vec::new();
+    for candidate in target_reading_candidates(target, info, &slot.reading) {
+        let variant = whole_reading(parts, target_index, &candidate);
+        if variant != correct && !distractors.contains(&variant) {
+            distractors.push(variant);
+        }
+        if distractors.len() == QUIZ_OPTIONS_COUNT - 1 {
+            break;
+        }
+    }
+    if distractors.len() < QUIZ_OPTIONS_COUNT - 1 {
+        return None;
+    }
+    let mut options: Vec<QuizOption> = distractors
+        .into_iter()
+        .map(|text| QuizOption::new_simple(text, false))
+        .collect();
+    options.push(QuizOption::new_simple(correct, true));
+    options.shuffle(rng);
+    Some(options)
+}
+
+/// Kanji word-reading step (uwuwu #3447, US-3): one word containing the
+/// studied kanji, read whole, with the target reading swapped in the
+/// distractors. Deck words win (fewest already-known kanji first, then
+/// the word text); the kanji's popular words are the fallback, audit-
+/// removed words excluded. No aligned word degrades to the plain showing.
+pub(crate) fn generate_kanji_reading_word(
+    original_card: Card,
+    knowledge_set: &KnowledgeSet,
+    lang: &NativeLanguage,
+    rng: &mut impl Rng,
+) -> Result<LessonCardView, OrigaError> {
+    let kanji_card = match &original_card {
+        Card::Kanji(kc) => kc,
+        Card::Vocabulary(_)
+        | Card::Grammar(_)
+        | Card::Phrase(_)
+        | Card::Counter(_)
+        | Card::Example(_) => return Ok(LessonCardView::Normal(original_card)),
+    };
+    let text: Vec<char> = kanji_card.kanji().text().chars().collect();
+    let Some(&target) = text.first().filter(|_| text.len() == 1) else {
+        return Ok(LessonCardView::Normal(original_card));
+    };
+    let Ok(info) = get_kanji_info(kanji_card.kanji().text()) else {
+        return Ok(LessonCardView::Normal(original_card));
+    };
+    let Some(dict) = get_furigana_dict() else {
+        return Ok(LessonCardView::Normal(original_card));
+    };
+
+    let known = knowledge_set.get_known_kanji();
+    let mut deck_words: Vec<(usize, String)> = knowledge_set
+        .study_cards()
+        .iter()
+        .filter_map(|(_, study_card)| match study_card.card() {
+            Card::Vocabulary(vocab) if vocab.word().text().contains(target) => {
+                let known_in_word = vocab
+                    .word()
+                    .text()
+                    .chars()
+                    .filter(|c| c.is_kanji() && *c != target && known.contains(c))
+                    .count();
+                Some((known_in_word, vocab.word().text().to_string()))
+            },
+            _ => None,
+        })
+        .collect();
+    deck_words.sort();
+    deck_words.dedup_by(|a, b| a.1 == b.1);
+
+    let translations = info.popular_words_with_translations(lang);
+    let mut candidates: Vec<(String, String)> = deck_words
+        .into_iter()
+        .map(|(_, word)| {
+            let translation = knowledge_set
+                .study_cards()
+                .iter()
+                .find_map(|(_, sc)| match sc.card() {
+                    Card::Vocabulary(v) if v.word().text() == word => {
+                        v.answer(lang).ok().map(|a| answer_display_text(&a))
+                    },
+                    _ => None,
+                })
+                .unwrap_or_default();
+            (word, translation)
+        })
+        .collect();
+    for popular in info.popular_words() {
+        if !popular.contains(target) || REMOVED_POPULAR_WORDS.contains(&popular.as_str()) {
+            continue;
+        }
+        if candidates.iter().any(|(word, _)| word == popular) {
+            continue;
+        }
+        let translation = translations
+            .iter()
+            .find(|p| p.word() == popular)
+            .map(|p| p.translation().to_string())
+            .unwrap_or_default();
+        candidates.push((popular.clone(), translation));
+    }
+
+    for (word, translation) in candidates {
+        for entry in dict.lookup_word(&word) {
+            let Some(parts) = reading_parts_from_entry(&word, &entry) else {
+                continue;
+            };
+            let Some(target_index) = parts
+                .iter()
+                .position(|p| p.is_kanji && p.text == target.to_string())
+            else {
+                continue;
+            };
+            let Some(options) = word_reading_options(target, info, &parts, target_index, rng)
+            else {
+                continue;
+            };
+            let target_pos = word.chars().position(|c| c == target).unwrap_or(0);
+            let audio = get_audio_for_word(&word).map(|entry| entry.file().to_string());
+            return Ok(LessonCardView::KanjiWordReading(KanjiWordReadingCard::new(
+                original_card,
+                word,
+                translation,
+                options,
+                target_pos,
+                audio,
+            )));
+        }
+    }
+    Ok(LessonCardView::Normal(original_card))
 }
 
 pub(crate) fn generate_grammar_quiz(

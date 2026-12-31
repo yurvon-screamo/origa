@@ -35,8 +35,8 @@ pub use acquaintance::{
 };
 pub use error::{ErrorCategory, OrigaError};
 pub use furigana::{
-    FuriganaSegment, furiganize_segments, furiganize_text, furiganize_text_html,
-    furiganize_text_precomputed,
+    FuriganaSegment, furiganize_segments, furiganize_segments_kanji_reading, furiganize_text,
+    furiganize_text_html, furiganize_text_precomputed,
 };
 pub use furigana_annotator::{AnnotatedSpan, annotate_text};
 pub use furigana_tokens::furiganize_segments_from_precomputed_tokens;
@@ -71,14 +71,14 @@ pub use knowledge::kanji_structure::{
 pub use knowledge::{
     Card, CardStatus, CardType, ContrastOption, CounterBindingItem, CounterBindingMemory,
     CounterCard, DailyHistoryItem, ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard,
-    GrammarRuleCard, InsightsLog, KanjiCard, KanjiMeaningCard, KnowledgeSet, LessonCard,
-    LessonCardView, LessonData, LessonEmptyDiagnosis, LessonRandomizer, LessonViewGenerator,
-    MAX_LESSON_SIZE, NewCardsHorizon, PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard,
-    StudyTotals, VocabularyCard, WORD_ALIASES, WORD_CANDIDATES, WordIdentityCleanupReport,
-    WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard, canonical_surface,
-    diagnose_empty_lesson, estimate_completion_date, find_vocabulary_card_by_word,
-    install_precompute_for_cards, keeps_in_batch, refresh_phrase_views, scan_duplicate_cards,
-    variants_of, word_key,
+    GrammarRuleCard, InsightsLog, KanjiCard, KanjiMeaningCard, KanjiWordReadingCard, KnowledgeSet,
+    LessonCard, LessonCardView, LessonData, LessonEmptyDiagnosis, LessonRandomizer,
+    LessonViewGenerator, MAX_LESSON_SIZE, NewCardsHorizon, PhraseCard, QuizCard, QuizMode,
+    QuizOption, StudyCard, StudyTotals, VocabularyCard, WORD_ALIASES, WORD_CANDIDATES,
+    WordIdentityCleanupReport, WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard,
+    canonical_surface, diagnose_empty_lesson, estimate_completion_date,
+    find_vocabulary_card_by_word, install_precompute_for_cards, keeps_in_batch,
+    refresh_phrase_views, scan_duplicate_cards, variants_of, word_key,
 };
 pub(crate) use knowledge::{
     CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,

@@ -388,6 +388,7 @@ fn view_name(view: &LessonCardView) -> &'static str {
         LessonCardView::Normal(_) => "normal",
         LessonCardView::Quiz(_) => "quiz",
         LessonCardView::KanjiMeaning(_) => "kanji-meaning",
+        LessonCardView::KanjiWordReading(_) => "kanji-word-reading",
         LessonCardView::YesNo(_) => "yes-no",
         LessonCardView::AudioRecall(_) => "audio-recall",
         LessonCardView::Reversed(_) => "reversed",

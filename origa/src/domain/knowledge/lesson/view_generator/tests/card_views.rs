@@ -108,6 +108,75 @@ mod kanji_view_tests {
         }
     }
 
+    /// Loads the real furigana dictionary when the process slot is still
+    /// empty; skips (returns false) when a fixture without the word under
+    /// test already owns the slot.
+    fn furigana_dict_with(word: &str) -> bool {
+        if crate::dictionary::furigana_dict::get_furigana_dict()
+            .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+        {
+            return true;
+        }
+        if crate::dictionary::furigana_dict::is_furigana_dict_loaded() {
+            return false;
+        }
+        let path = crate::corpus::cdn_dir()
+            .join("dictionaries")
+            .join("JmdictFurigana.txt");
+        if crate::corpus::corpus_absent(&path, "furigana dictionary") {
+            return false;
+        }
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            return false;
+        };
+        let _ = crate::dictionary::furigana_dict::init_furigana_dict(&content);
+        crate::dictionary::furigana_dict::get_furigana_dict()
+            .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+    }
+
+    /// uwuwu #3447 (US-3): the reading step checks one deck word read
+    /// without furigana over the studied kanji; the options are whole-word
+    /// readings with the target's reading swapped.
+    #[test]
+    fn kanji_reading_word_picks_the_deck_word_and_swaps_the_target_reading() {
+        real_dictionaries_or_skip!();
+        if !furigana_dict_with("相手") {
+            return;
+        }
+        let mut ks = make_ks();
+        ks.create_card(crate::domain::Card::Vocabulary(
+            crate::domain::VocabularyCard::from_known_word("相手", &NativeLanguage::Russian)
+                .expect("相手 is in the dictionary"),
+        ))
+        .unwrap();
+        let card = Card::Kanji(KanjiCard::new_test("相".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_reading_word(card, &ks, &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        let LessonCardView::KanjiWordReading(reading) = view else {
+            panic!("a kanji reading step is a word reading, got {view:?}");
+        };
+        assert_eq!(reading.word(), "相手");
+        assert_eq!(reading.options().len(), 4);
+        let correct: Vec<&str> = reading
+            .options()
+            .iter()
+            .filter(|o| o.is_correct())
+            .map(|o| o.text())
+            .collect();
+        assert_eq!(correct, ["あいて"], "the dictionary reading is the answer");
+        for option in reading.options().iter().filter(|o| !o.is_correct()) {
+            assert!(
+                option.text().ends_with('手') || option.text().contains('て'),
+                "distractor keeps the rest of the word: {}",
+                option.text()
+            );
+        }
+    }
+
     /// uwuwu #3447 (US-2): the wrong options are orthographic neighbours,
     /// and each carries the components that tell it from the target, so
     /// the answer card can show the difference after a mistake.

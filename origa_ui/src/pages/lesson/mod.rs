@@ -23,6 +23,7 @@ mod hand_progress_strip;
 mod header;
 mod kanji_card_data;
 mod kanji_card_details;
+mod kanji_word_reading_card;
 mod keyboard_handler;
 mod lesson_card;
 mod lesson_card_answer;

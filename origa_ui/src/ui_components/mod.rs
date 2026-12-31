@@ -23,7 +23,7 @@ mod favorite_button;
 mod feedback_modal;
 mod font_face;
 mod furigana;
-mod furigana_hover;
+pub(crate) mod furigana_hover;
 mod input;
 pub(crate) mod kanji_animation;
 mod kanji_drawing;

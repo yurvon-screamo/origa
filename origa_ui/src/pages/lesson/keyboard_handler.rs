@@ -73,7 +73,10 @@ pub fn create_keyboard_handler(
             .map(|c| {
                 matches!(
                     c.view(),
-                    LessonCardView::Quiz(_) | LessonCardView::GrammarQuiz(_)
+                    LessonCardView::Quiz(_)
+                        | LessonCardView::GrammarQuiz(_)
+                        | LessonCardView::KanjiMeaning(_)
+                        | LessonCardView::KanjiWordReading(_)
                 )
             })
             .unwrap_or(false);

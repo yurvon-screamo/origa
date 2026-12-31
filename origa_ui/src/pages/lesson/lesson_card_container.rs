@@ -1,4 +1,5 @@
 use super::audio_recall_card::AudioRecallCardView;
+use super::kanji_word_reading_card::KanjiWordReadingCardView;
 use super::keyboard_handler::{KeyboardActions, create_keyboard_handler, is_typing_target};
 use super::lesson_card_renderer::render_lesson_card;
 use super::lesson_state::LessonContext;
@@ -208,6 +209,13 @@ pub fn LessonCardContainer() -> impl IntoView {
             .unwrap_or(false)
     });
 
+    let is_kanji_word_reading_mode = Memo::new(move |_| {
+        current_lesson_card
+            .get()
+            .map(|c| matches!(c.view(), LessonCardView::KanjiWordReading(_)))
+            .unwrap_or(false)
+    });
+
     let is_grammar_quiz_mode = Memo::new(move |_| {
         current_lesson_card
             .get()
@@ -283,7 +291,7 @@ pub fn LessonCardContainer() -> impl IntoView {
 
     view! {
         <Show when=move || current_lesson_card.get().is_some()>
-            <Show when=move || !is_quiz_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_grammar_quiz_mode.get() && !is_kanji_meaning_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
+            <Show when=move || !is_quiz_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_grammar_quiz_mode.get() && !is_kanji_meaning_mode.get() && !is_kanji_word_reading_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
                 {move || {
                     current_lesson_card.get().map(|lesson_card| {
                         render_lesson_card(
@@ -467,6 +475,34 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     known_kanji=known_kanji_sig
                                     contrast_target=target
                                     contrast_options=contrast_options
+                                    waiting_for_next=waiting_for_next_sig
+                                    on_next_card=on_next_card
+                                />
+                            })
+                        } else {
+                            None
+                        }
+                    })
+                }}
+            </Show>
+
+            <Show when=move || is_kanji_word_reading_mode.get()>
+                {move || {
+                    current_lesson_card.get().and_then(|lesson_card| {
+                        if let LessonCardView::KanjiWordReading(kr) = lesson_card.into_view() {
+                            let state = lesson_state.get();
+                            let selected_option = state.selected_quiz_option;
+
+                            Some(view! {
+                                <KanjiWordReadingCardView
+                                    reading=kr
+                                    show_result=show_answer_sig
+                                    selected_option=selected_option
+                                    on_select_option=on_quiz_select
+                                    on_dont_know=on_quiz_dont_know
+                                    dont_know_selected=dont_know_sig
+                                    native_language=native_language.get()
+                                    known_kanji=known_kanji_sig
                                     waiting_for_next=waiting_for_next_sig
                                     on_next_card=on_next_card
                                 />

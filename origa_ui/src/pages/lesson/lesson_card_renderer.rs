@@ -125,6 +125,7 @@ pub(in crate::pages::lesson) fn render_lesson_card(
         LessonCardView::CounterBindings { .. }
         | LessonCardView::Quiz(_)
         | LessonCardView::KanjiMeaning(_)
+        | LessonCardView::KanjiWordReading(_)
         | LessonCardView::YesNo(_)
         | LessonCardView::GrammarQuiz(_) => {
             return ().into_any();

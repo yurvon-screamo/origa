@@ -258,6 +258,63 @@ impl ContrastOption {
     }
 }
 
+/// Kanji word-reading step (uwuwu #3447, US-3): one word read without
+/// furigana over the studied kanji. `target` is the char index of the
+/// studied kanji in `word`. Options are whole-word readings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KanjiWordReadingCard {
+    card: Card,
+    word: String,
+    translation: String,
+    options: Vec<QuizOption>,
+    target: usize,
+    audio: Option<String>,
+}
+
+impl KanjiWordReadingCard {
+    pub fn new(
+        card: Card,
+        word: String,
+        translation: String,
+        options: Vec<QuizOption>,
+        target: usize,
+        audio: Option<String>,
+    ) -> Self {
+        Self {
+            card,
+            word,
+            translation,
+            options,
+            target,
+            audio,
+        }
+    }
+
+    pub fn card(&self) -> &Card {
+        &self.card
+    }
+
+    pub fn word(&self) -> &str {
+        &self.word
+    }
+
+    pub fn translation(&self) -> &str {
+        &self.translation
+    }
+
+    pub fn options(&self) -> &[QuizOption] {
+        &self.options
+    }
+
+    pub fn target(&self) -> usize {
+        self.target
+    }
+
+    pub fn audio(&self) -> Option<&str> {
+        self.audio.as_deref()
+    }
+}
+
 /// Kanji meaning quiz (uwuwu #3447, US-2): the meaning quiz whose wrong
 /// options are orthographic neighbours, each carrying its differing
 /// components for the answer side.
@@ -375,6 +432,7 @@ pub enum LessonCardView {
     },
     GrammarQuiz(GrammarQuizCard),
     KanjiMeaning(KanjiMeaningCard),
+    KanjiWordReading(KanjiWordReadingCard),
     /// Пачка связок счётного суффикса (issue #415): каждая цифра ×
     /// суффикс — отдельный показ классическим «знаю / не знаю»,
     /// порядок — `CounterCard::binding_showcase`. Чтение резолвится из
@@ -414,6 +472,7 @@ impl LessonCardView {
             LessonCardView::YesNo(yc) => yc.card(),
             LessonCardView::GrammarQuiz(gq) => gq.card(),
             LessonCardView::KanjiMeaning(km) => km.card(),
+            LessonCardView::KanjiWordReading(kr) => kr.card(),
             LessonCardView::CounterBindings { card, .. } => card,
         }
     }
@@ -426,6 +485,9 @@ impl LessonCardView {
             LessonCardView::Quiz(q) => Some(q.check_answer(option_index)),
             LessonCardView::GrammarQuiz(gq) => Some(gq.quiz().check_answer(option_index)),
             LessonCardView::KanjiMeaning(km) => Some(km.quiz().check_answer(option_index)),
+            LessonCardView::KanjiWordReading(kr) => {
+                kr.options().get(option_index).map(|o| o.is_correct())
+            },
             LessonCardView::PhraseListen { options, .. } => {
                 options.get(option_index).map(|o| o.is_correct())
             },
@@ -445,7 +507,8 @@ impl LessonCardView {
             | LessonCardView::AudioRecall(_)
             | LessonCardView::Example { .. }
             | LessonCardView::CounterBindings { .. }
-            | LessonCardView::KanjiMeaning(_) => None,
+            | LessonCardView::KanjiMeaning(_)
+            | LessonCardView::KanjiWordReading(_) => None,
         }
     }
 }

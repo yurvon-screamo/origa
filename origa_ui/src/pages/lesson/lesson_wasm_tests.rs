@@ -414,6 +414,57 @@ async fn kanji_meaning_wrong_pick_shows_the_contrast_pair() {
     );
 }
 
+/// uwuwu #3447 (US-3): the word-reading step shows the word with four
+/// reading options; a wrong pick reveals the error line above the fold.
+#[wasm_bindgen_test]
+async fn kanji_word_reading_wrong_pick_shows_the_error_line() {
+    use origa::domain::{KanjiCard, KanjiWordReadingCard, QuizMode};
+    let wrapper = create_wrapper();
+    let reading = KanjiWordReadingCard::new(
+        origa::domain::Card::Kanji(KanjiCard::new("相".to_string()).expect("kanji card")),
+        "相手".to_string(),
+        "собеседник".to_string(),
+        vec![
+            origa::domain::QuizOption::new_simple("あいて".to_string(), true),
+            origa::domain::QuizOption::new_simple("そうて".to_string(), false),
+            origa::domain::QuizOption::new_simple("さがて".to_string(), false),
+            origa::domain::QuizOption::new_simple("あいて".to_string(), false),
+        ],
+        0,
+        None,
+    );
+    let _ = QuizMode::Single;
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::kanji_word_reading_card::KanjiWordReadingCardView
+                reading=reading
+                show_result=Signal::from(true)
+                selected_option=Some(1)
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let line = wrapper
+        .query_selector("[data-testid=\"kanji-reading-error\"]")
+        .unwrap()
+        .expect("the error line renders after a wrong pick");
+    let text = line.text_content().unwrap_or_default();
+    assert!(text.contains("相手"), "the word is named: {text}");
+    assert!(
+        text.contains("そうて"),
+        "the picked reading is named: {text}"
+    );
+    let page = wrapper.text_content().unwrap_or_default();
+    assert!(page.contains("собеседник"), "the translation shows: {page}");
+}
+
 // uwuwu#2994 (owner's rule) on the listening quiz: a miss shows the
 // struck wrong translation as plain text above the answer block, and the
 // block names the translation of the right option (`phrase-translation`).
