@@ -86,8 +86,15 @@ Agent sessions export `NO_COLOR=1`. The pinned `trunk` 0.21.14 reads it as the v
 cargo test --workspace
 cargo test -p origa -- --nocapture
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p origa_ui --target wasm32-unknown-unknown --all-targets --features csr -- -D warnings
+cargo clippy -p origa_landing --features ssr --all-targets -- -D warnings
 cargo fmt --check && cargo fmt
 ```
+
+CI runs clippy in these three contours: the workspace default, the `wasm32`
+build of `origa_ui` with the `csr` feature, and the `ssr` build of
+`origa_landing`. Run all three before a commit; the default contour alone is
+not the `Lint` job.
 
 Tests use `rstest` for parameterized cases. Lint configuration: `.rustfmt.toml` (`max_width = 100`), `clippy.toml` (`cognitive-complexity-threshold = 25`), `.cargo/config.toml` (wasm32 flags, test runner budget).
 
@@ -235,7 +242,7 @@ Workflows: `ci.yml` (lint, tests, e2e, builds, the required `CI Gate` check), `d
 
 ### ALWAYS
 
-- `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt` and `cargo test --workspace` before a commit.
+- `cargo clippy` in all three CI contours (see «Plain Rust commands»), `cargo fmt` and `cargo test --workspace` before a commit.
 - `ORIGA_CDN_BASE_URL` set before any build; `TRAILBASE_URL` set before a local build.
 - Commits in English. Branch `master`. Tags `v*.*.*` for releases.
 
@@ -245,7 +252,7 @@ Workflows: `ci.yml` (lint, tests, e2e, builds, the required `CI Gate` check), `d
 
 ### NEVER
 
-- A commit without tests. `unwrap()` in production. `#[async_trait]`. `#[allow(dead_code)]`.
+- A commit without tests. `unwrap()` or `expect()` in production, enforced by the workspace `clippy::unwrap_used` / `clippy::expect_used` deny lints (`clippy.toml` exempts only `#[test]` bodies; helpers outside them carry a reasoned module-level `allow`). `#[async_trait]`. `#[allow(dead_code)]`.
 - `println!` or `console.log` in production. Removing tests.
 - Fonts other than Cormorant Garamond (headings), Noto Sans (body), IBM Plex Mono (code and technical data). Roles: `DESIGN.md`.
 - `border-radius` on the main UI. `box-shadow` with blur: hard offset shadows only.
