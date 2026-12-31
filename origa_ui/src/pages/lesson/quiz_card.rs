@@ -4,7 +4,7 @@ use crate::ui_components::{
     is_speech_supported, speak_word, stop_current_audio,
 };
 use leptos::prelude::*;
-use origa::domain::{Card as DomainCard, NativeLanguage, QuizCard};
+use origa::domain::{Card as DomainCard, ContrastOption, NativeLanguage, QuizCard};
 use std::collections::HashSet;
 
 use super::card_text::{card_question_text, display_question_text};
@@ -59,6 +59,11 @@ pub fn QuizCardView(
     // and inflected forms as options — without this prop the base word is
     // invisible (#502). Shown only for QuizVariant::Grammar.
     #[prop(default = None)] grammar_base_word: Option<String>,
+    // uwuwu #3447 (US-2): kanji meaning quizzes carry their look-alike
+    // options with differing components; on a wrong pick the answer side
+    // shows the pair and what differs.
+    #[prop(default = None)] contrast_target: Option<char>,
+    #[prop(default = Vec::new())] contrast_options: Vec<ContrastOption>,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let card = quiz_card.card().clone();
@@ -73,6 +78,7 @@ pub fn QuizCardView(
         StoredValue::new(quiz_card.options().to_vec());
     let base_word_stored = StoredValue::new(grammar_base_word);
     let card_stored = StoredValue::new(card.clone());
+    let contrast_stored = StoredValue::new(contrast_options);
 
     let quiz_result = move || {
         if dont_know_selected.get() && show_result.get() {
@@ -264,6 +270,59 @@ pub fn QuizCardView(
                 class="quiz-result-body flex flex-col"
             >
                 <Show when=move || show_result.get()>
+                    {move || {
+                        let wrong = match (contrast_target, selected_option) {
+                            (Some(target), Some(index)) => {
+                                let opts = options.get_value();
+                                let picked = opts.get(index);
+                                match picked {
+                                    Some(option) if !option.is_correct() => {
+                                        let entries = contrast_stored.get_value();
+                                        entries
+                                            .iter()
+                                            .find(|o| o.text() == option.text())
+                                            .cloned()
+                                            .map(|entry| (target, entry))
+                                    },
+                                    _ => None,
+                                }
+                            },
+                            _ => None,
+                        };
+                        wrong
+                            .map(|(target, entry)| {
+                                view! {
+                                    <div
+                                        data-testid="kanji-contrast"
+                                        class="flex items-center justify-center gap-4 mb-4"
+                                    >
+                                        <span class="text-center">
+                                            <span
+                                                data-testid="kanji-contrast-target"
+                                                class="font-serif text-3xl"
+                                            >
+                                                {target.to_string()}
+                                            </span>
+                                            <span class="block font-mono text-sm mt-1">
+                                                {entry.target_differing().join(" ")}
+                                            </span>
+                                        </span>
+                                        <span class="font-mono text-sm opacity-60">"·"</span>
+                                        <span class="text-center">
+                                            <span
+                                                data-testid="kanji-contrast-chosen"
+                                                class="font-serif text-3xl"
+                                            >
+                                                {entry.kanji().to_string()}
+                                            </span>
+                                            <span class="block font-mono text-sm mt-1">
+                                                {entry.own_differing().join(" ")}
+                                            </span>
+                                        </span>
+                                    </div>
+                                }
+                            })
+                    }}
                     <QuizWrongPicks
                         options=options.get_value()
                         marks=Signal::derive(result_marks)

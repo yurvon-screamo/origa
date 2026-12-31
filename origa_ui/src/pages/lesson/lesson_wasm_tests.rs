@@ -334,6 +334,86 @@ fn single_quiz_fixture_miss() -> origa::domain::QuizCard {
     )
 }
 
+/// uwuwu #3447 (US-2): a wrong meaning pick shows the look-alike pair
+/// with the components that differ, above the struck pick.
+#[wasm_bindgen_test]
+async fn kanji_meaning_wrong_pick_shows_the_contrast_pair() {
+    use origa::domain::{ContrastOption, KanjiCard, QuizCard, QuizMode};
+    let wrapper = create_wrapper();
+    let quiz = QuizCard::new(
+        origa::domain::Card::Kanji(KanjiCard::new("持".to_string()).expect("kanji card")),
+        vec![
+            origa::domain::QuizOption::new_simple("держать".to_string(), true),
+            origa::domain::QuizOption::new_simple("ждать".to_string(), false),
+            origa::domain::QuizOption::new_simple("особый".to_string(), false),
+            origa::domain::QuizOption::new_simple("время".to_string(), false),
+        ],
+        QuizMode::Single,
+    );
+    let contrast = vec![
+        ContrastOption::new(
+            "ждать".to_string(),
+            '待',
+            vec!["扌".to_string()],
+            vec!["彳".to_string()],
+        ),
+        ContrastOption::new(
+            "особый".to_string(),
+            '特',
+            vec!["扌".to_string()],
+            vec!["牛".to_string()],
+        ),
+        ContrastOption::new(
+            "время".to_string(),
+            '時',
+            vec!["扌".to_string()],
+            vec!["日".to_string()],
+        ),
+    ];
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <QuizCardView
+                quiz_card=quiz
+                show_result=Signal::from(true)
+                selected_option=Some(1)
+                on_select_option=Callback::new(|_: usize| ())
+                on_dont_know=Callback::new(|_: ()| ())
+                dont_know_selected=Signal::from(false)
+                native_language=origa::domain::NativeLanguage::Russian
+                known_kanji=Signal::derive(HashSet::new)
+                contrast_target=Some('持')
+                contrast_options=contrast
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let block = wrapper
+        .query_selector("[data-testid=\"kanji-contrast\"]")
+        .unwrap()
+        .expect("the contrast pair renders after a wrong pick");
+    let own = |tid: &str| {
+        block
+            .query_selector(&format!("[data-testid=\"{tid}\"]"))
+            .unwrap()
+            .expect("contrast glyph present")
+            .text_content()
+            .unwrap_or_default()
+    };
+    assert_eq!(own("kanji-contrast-target"), "持");
+    assert_eq!(own("kanji-contrast-chosen"), "待");
+    let text = block.text_content().unwrap_or_default();
+    assert!(
+        text.contains("扌"),
+        "target differing component shown: {text}"
+    );
+    assert!(
+        text.contains("彳"),
+        "chosen differing component shown: {text}"
+    );
+}
+
 // uwuwu#2994 (owner's rule) on the listening quiz: a miss shows the
 // struck wrong translation as plain text above the answer block, and the
 // block names the translation of the right option (`phrase-translation`).

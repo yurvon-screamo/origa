@@ -211,6 +211,85 @@ impl GrammarInfo {
     }
 }
 
+/// One wrong option of a kanji meaning quiz, with the components that
+/// tell it from the target (uwuwu #3447, US-2): shown on the answer side
+/// after a mistake so the learner sees what differs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContrastOption {
+    /// The option text (the neighbour's meaning).
+    text: String,
+    /// The neighbour kanji itself.
+    kanji: char,
+    /// Direct components of the target that the neighbour does not have.
+    target_differing: Vec<String>,
+    /// Direct components of the neighbour that the target does not have.
+    own_differing: Vec<String>,
+}
+
+impl ContrastOption {
+    pub fn new(
+        text: String,
+        kanji: char,
+        target_differing: Vec<String>,
+        own_differing: Vec<String>,
+    ) -> Self {
+        Self {
+            text,
+            kanji,
+            target_differing,
+            own_differing,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn kanji(&self) -> char {
+        self.kanji
+    }
+
+    pub fn target_differing(&self) -> &[String] {
+        &self.target_differing
+    }
+
+    pub fn own_differing(&self) -> &[String] {
+        &self.own_differing
+    }
+}
+
+/// Kanji meaning quiz (uwuwu #3447, US-2): the meaning quiz whose wrong
+/// options are orthographic neighbours, each carrying its differing
+/// components for the answer side.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KanjiMeaningCard {
+    card: Card,
+    quiz: QuizCard,
+    contrast: Vec<ContrastOption>,
+}
+
+impl KanjiMeaningCard {
+    pub fn new(card: Card, quiz: QuizCard, contrast: Vec<ContrastOption>) -> Self {
+        Self {
+            card,
+            quiz,
+            contrast,
+        }
+    }
+
+    pub fn card(&self) -> &Card {
+        &self.card
+    }
+
+    pub fn quiz(&self) -> &QuizCard {
+        &self.quiz
+    }
+
+    pub fn contrast(&self) -> &[ContrastOption] {
+        &self.contrast
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GrammarQuizCard {
     card: Card,
@@ -295,6 +374,7 @@ pub enum LessonCardView {
         audio: bool,
     },
     GrammarQuiz(GrammarQuizCard),
+    KanjiMeaning(KanjiMeaningCard),
     /// Пачка связок счётного суффикса (issue #415): каждая цифра ×
     /// суффикс — отдельный показ классическим «знаю / не знаю»,
     /// порядок — `CounterCard::binding_showcase`. Чтение резолвится из
@@ -333,6 +413,7 @@ impl LessonCardView {
             LessonCardView::Quiz(quiz) => quiz.card(),
             LessonCardView::YesNo(yc) => yc.card(),
             LessonCardView::GrammarQuiz(gq) => gq.card(),
+            LessonCardView::KanjiMeaning(km) => km.card(),
             LessonCardView::CounterBindings { card, .. } => card,
         }
     }
@@ -344,6 +425,7 @@ impl LessonCardView {
         match self {
             LessonCardView::Quiz(q) => Some(q.check_answer(option_index)),
             LessonCardView::GrammarQuiz(gq) => Some(gq.quiz().check_answer(option_index)),
+            LessonCardView::KanjiMeaning(km) => Some(km.quiz().check_answer(option_index)),
             LessonCardView::PhraseListen { options, .. } => {
                 options.get(option_index).map(|o| o.is_correct())
             },
@@ -362,7 +444,8 @@ impl LessonCardView {
             | LessonCardView::PhraseListen { .. }
             | LessonCardView::AudioRecall(_)
             | LessonCardView::Example { .. }
-            | LessonCardView::CounterBindings { .. } => None,
+            | LessonCardView::CounterBindings { .. }
+            | LessonCardView::KanjiMeaning(_) => None,
         }
     }
 }

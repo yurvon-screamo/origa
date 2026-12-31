@@ -201,6 +201,13 @@ pub fn LessonCardContainer() -> impl IntoView {
             && audio_mode_active.get()
     });
 
+    let is_kanji_meaning_mode = Memo::new(move |_| {
+        current_lesson_card
+            .get()
+            .map(|c| matches!(c.view(), LessonCardView::KanjiMeaning(_)))
+            .unwrap_or(false)
+    });
+
     let is_grammar_quiz_mode = Memo::new(move |_| {
         current_lesson_card
             .get()
@@ -276,7 +283,7 @@ pub fn LessonCardContainer() -> impl IntoView {
 
     view! {
         <Show when=move || current_lesson_card.get().is_some()>
-            <Show when=move || !is_quiz_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_grammar_quiz_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
+            <Show when=move || !is_quiz_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_grammar_quiz_mode.get() && !is_kanji_meaning_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
                 {move || {
                     current_lesson_card.get().map(|lesson_card| {
                         render_lesson_card(
@@ -425,6 +432,43 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     native_language=native_language.get()
                                     known_kanji=known_kanji_sig
                                     disabled=rating_disabled_sig
+                                />
+                            })
+                        } else {
+                            None
+                        }
+                    })
+                }}
+            </Show>
+
+            <Show when=move || is_kanji_meaning_mode.get()>
+                {move || {
+                    current_lesson_card.get().and_then(|lesson_card| {
+                        if let LessonCardView::KanjiMeaning(km) = lesson_card.into_view() {
+                            let state = lesson_state.get();
+                            let selected_option = state.selected_quiz_option;
+                            let target = match km.card() {
+                                origa::domain::Card::Kanji(kc) => {
+                                    kc.kanji().text().chars().next()
+                                },
+                                _ => None,
+                            };
+                            let contrast_options = km.contrast().to_vec();
+
+                            Some(view! {
+                                <QuizCardView
+                                    quiz_card=km.quiz().clone()
+                                    show_result=show_answer_sig
+                                    selected_option=selected_option
+                                    on_select_option=on_quiz_select
+                                    on_dont_know=on_quiz_dont_know
+                                    dont_know_selected=dont_know_sig
+                                    native_language=native_language.get()
+                                    known_kanji=known_kanji_sig
+                                    contrast_target=target
+                                    contrast_options=contrast_options
+                                    waiting_for_next=waiting_for_next_sig
+                                    on_next_card=on_next_card
                                 />
                             })
                         } else {

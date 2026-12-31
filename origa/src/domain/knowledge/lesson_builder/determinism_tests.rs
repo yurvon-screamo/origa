@@ -387,6 +387,7 @@ fn view_name(view: &LessonCardView) -> &'static str {
     match view {
         LessonCardView::Normal(_) => "normal",
         LessonCardView::Quiz(_) => "quiz",
+        LessonCardView::KanjiMeaning(_) => "kanji-meaning",
         LessonCardView::YesNo(_) => "yes-no",
         LessonCardView::AudioRecall(_) => "audio-recall",
         LessonCardView::Reversed(_) => "reversed",

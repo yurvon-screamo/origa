@@ -98,12 +98,45 @@ mod kanji_view_tests {
         for seed in 0..300 {
             let mut rng = StdRng::seed_from_u64(seed);
             match generator.apply_view(&sc, false, &mut rng) {
-                LessonCardView::Quiz(quiz) => {
-                    assert_eq!(quiz.mode(), QuizMode::Single, "seed {seed}");
-                    assert_eq!(quiz.options().len(), 4, "seed {seed}");
+                LessonCardView::KanjiMeaning(meaning) => {
+                    assert_eq!(meaning.quiz().mode(), QuizMode::Single, "seed {seed}");
+                    assert_eq!(meaning.quiz().options().len(), 4, "seed {seed}");
+                    assert_eq!(meaning.contrast().len(), 3, "seed {seed}");
                 },
                 other => panic!("seed {seed}: a kanji review is a meaning quiz, got {other:?}"),
             }
+        }
+    }
+
+    /// uwuwu #3447 (US-2): the wrong options are orthographic neighbours,
+    /// and each carries the components that tell it from the target, so
+    /// the answer card can show the difference after a mistake.
+    #[test]
+    fn kanji_meaning_distractors_are_lookalike_neighbours_with_differing_components() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let ks = make_ks();
+        let sc = make_reviewed_kanji("持", 5.0, 3.0, Rating::Good);
+        let mut generator = LessonViewGenerator::new(&ks, NativeLanguage::Russian);
+
+        let mut rng = StdRng::seed_from_u64(42);
+        let LessonCardView::KanjiMeaning(meaning) = generator.apply_view(&sc, false, &mut rng)
+        else {
+            panic!("a kanji review is a meaning quiz");
+        };
+
+        let tai = meaning
+            .contrast()
+            .iter()
+            .find(|o| o.kanji() == '待')
+            .expect("待 is a look-alike distractor of 持");
+        assert_eq!(tai.target_differing(), ["扌"]);
+        assert_eq!(tai.own_differing(), ["彳"]);
+        for option in meaning.contrast() {
+            assert_ne!(option.kanji(), '持', "the target is not its own distractor");
         }
     }
 }
