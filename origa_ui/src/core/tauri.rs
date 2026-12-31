@@ -278,6 +278,7 @@ mod deep_link_event_tests {
     //! matched — this matrix pins the real plugin shape and rejects the dead
     //! shapes, so a payload change (e.g. a plugin bump) trips here instead of
     //! re-deadening the warm deep-link paths.
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // helpers of a WASM test module sit outside `#[test]` bodies
     use super::deep_link_url_from_event;
     use wasm_bindgen::JsValue;
     use wasm_bindgen_test::*;

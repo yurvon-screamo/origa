@@ -72,7 +72,7 @@ Then("ровно одна ячейка полосы руки заполнена 
         page.evaluate(() => {
           const cells = Array.from(
             document.querySelectorAll<HTMLElement>(
-              '[data-testid="acquaintance-strip"] > div > div',
+              '[data-testid="acquaintance-strip-fill"]',
             ),
           );
           const widths = cells.map((cell) =>

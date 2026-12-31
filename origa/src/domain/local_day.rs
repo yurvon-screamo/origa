@@ -9,20 +9,21 @@
 //! ambient (явные `FixedOffset`/`today_start`), инвариант-тесты
 //! согласованы с прод-кодом через общий ambient-источник.
 
-use chrono::{DateTime, FixedOffset, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Utc};
+
+/// `naive` (a wall-clock time of `offset`) as a UTC instant. With a fixed
+/// offset the conversion has no gap and no ambiguity: subtracting the offset
+/// is the whole computation.
+fn local_wall_time_to_utc(offset: FixedOffset, naive: NaiveDateTime) -> DateTime<Utc> {
+    let shift = chrono::Duration::seconds(i64::from(offset.local_minus_utc()));
+    DateTime::<Utc>::from_naive_utc_and_offset(naive - shift, Utc)
+}
 
 /// UTC-инстант полуночи локальных суток, содержащих `now`, в зоне `offset`.
 /// Чистая функция: детерминирована, тестируема с фиксированным офсетом.
 pub fn start_of_day(offset: FixedOffset, now: DateTime<Utc>) -> DateTime<Utc> {
     let local_date = now.with_timezone(&offset).date_naive();
-    let midnight = local_date
-        .and_hms_opt(0, 0, 0)
-        .expect("midnight is a valid naive time");
-    midnight
-        .and_local_timezone(offset)
-        .single()
-        .expect("fixed offsets have no DST ambiguity")
-        .with_timezone(&Utc)
+    local_wall_time_to_utc(offset, local_date.and_time(NaiveTime::MIN))
 }
 
 /// Час границы учебного дня: рука, закрытая раньше четырёх утра
@@ -37,14 +38,16 @@ pub fn first_review_due(offset: FixedOffset, now: DateTime<Utc>) -> DateTime<Utc
     let local_now = now.with_timezone(&offset);
     let mut day = local_now.date_naive();
     if local_now.hour() >= DAY_BOUNDARY_HOUR {
-        day = day.succ_opt().expect("a date after `now` exists");
+        // At the far end of the calendar no next day exists; the current
+        // day is kept, the boundary stays the closest valid one.
+        if let Some(next) = day.succ_opt() {
+            day = next;
+        }
     }
-    day.and_hms_opt(DAY_BOUNDARY_HOUR, 0, 0)
-        .expect("04:00 is a valid naive time")
-        .and_local_timezone(offset)
-        .single()
-        .expect("fixed offsets have no DST ambiguity")
-        .with_timezone(&Utc)
+    let boundary = day
+        .and_hms_opt(DAY_BOUNDARY_HOUR, 0, 0)
+        .unwrap_or_else(|| day.and_time(NaiveTime::MIN));
+    local_wall_time_to_utc(offset, boundary)
 }
 
 /// Оффсет локальной зоны процесса. WASM: зона браузера (`chrono/wasmbind`

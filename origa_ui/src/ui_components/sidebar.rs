@@ -15,7 +15,7 @@ pub fn Sidebar(
     current_user: RwSignal<Option<User>>,
     #[prop(optional, into)] test_id: Signal<String>,
 ) -> impl IntoView {
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let location = use_location();
 
     // One Memo per mount — `is_authenticated()` constructs a fresh Memo on

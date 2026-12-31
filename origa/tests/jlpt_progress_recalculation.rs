@@ -6,6 +6,9 @@
 //! обёртка над хранилищем устанавливается один раз за процесс, тесты идут
 //! в потоках.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::domain::JapaneseLevel;
 use origa::domain::{
     Card, JlptContent, NativeLanguage, Question, User, VocabularyCard, recalculate_jlpt_progress,

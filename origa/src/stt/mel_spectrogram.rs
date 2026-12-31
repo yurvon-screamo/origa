@@ -146,14 +146,12 @@ pub fn compute_mel_spectrogram(samples: &[f32]) -> Result<Array3<f32>, String> {
 
     let output = Array3::from_shape_vec(
         (1, N_MELS, N_FRAMES),
-        mel_normalized
-            .as_slice()
-            .expect("mel_normalized is contiguous")
-            .iter()
-            .map(|&v| v as f32)
-            .collect(),
+        mel_normalized.iter().map(|&v| v as f32).collect(),
     )
-    .expect("output shape");
+    .map_err(|e| {
+        tracing::error!(error = %e, "mel spectrogram: output shape");
+        format!("mel spectrogram output shape: {e}")
+    })?;
 
     tracing::debug!(shape = ?output.shape(), "Mel spectrogram computed");
     Ok(output)

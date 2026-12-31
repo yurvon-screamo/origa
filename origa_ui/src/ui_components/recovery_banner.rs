@@ -24,7 +24,7 @@ fn recovery_banner_visible(
 #[component]
 pub fn RecoveryBanner(#[prop(into)] on_retry: Callback<()>) -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
 
     // Every input is tracked: the banner follows each flag on its own.
     let visible = {

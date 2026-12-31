@@ -101,8 +101,7 @@ pub fn AppsStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoVie
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let state =
-        use_context::<RwSignal<OnboardingState>>().expect("OnboardingState context not found");
+    let state = expect_context::<RwSignal<OnboardingState>>();
 
     let known_apps = get_known_apps();
 

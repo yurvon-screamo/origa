@@ -18,8 +18,7 @@ pub fn WordsContent(
     add_modal_open: RwSignal<bool>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let ctx = create_card_list_context(
         repository,
@@ -31,9 +30,7 @@ pub fn WordsContent(
     // Reading search resolves through the furigana dictionary; wiring its
     // readiness into the matcher makes a query typed during dictionary
     // loading re-run once the dictionary lands (#837).
-    let furigana_ready = use_context::<AuthStore>()
-        .expect("AuthStore not provided")
-        .is_furigana_loaded;
+    let furigana_ready = expect_context::<AuthStore>().is_furigana_loaded;
 
     // The router navigator must be captured in the component's reactive
     // scope — calling use_navigate() inside the click closure runs outside

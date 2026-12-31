@@ -14,6 +14,9 @@
 //! slot short-circuits parsing, concurrent setters let the first win), so
 //! a failed install cannot be masked by a parallel test.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::dictionary::phrase::{
     get_all_index_ids, get_chunk_id, get_index_entry, get_phrases_by_token, index_version,
     init_phrase_index, is_phrases_loaded, iter_index_entries, phrase_index_len,

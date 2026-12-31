@@ -12,3 +12,6 @@ description = "Stage cdn/fonts/*.woff2 into origa_ui/public/fonts before a trunk
 [[bin]]
 name = "origa-stage-fonts"
 path = "src/main.rs"
+
+[lints]
+workspace = true

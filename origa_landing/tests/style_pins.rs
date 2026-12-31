@@ -8,7 +8,9 @@
 //! card keeps exactly its own 1px border.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 const CSS: &str = include_str!("../style/landing.css");
 
 /// Card classes that must not carry the offset-frame `::after` again.

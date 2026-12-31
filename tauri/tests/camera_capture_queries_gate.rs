@@ -16,6 +16,9 @@
 //! device — the wasm pins in `words_wasm_tests.rs` cover the DOM side
 //! (label activation, accept token) but cannot see the manifest.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 const MANIFEST: &str = "gen/android/app/src/main/AndroidManifest.xml";
 
 fn read_manifest() -> String {

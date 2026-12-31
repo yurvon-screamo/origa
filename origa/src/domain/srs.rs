@@ -154,10 +154,13 @@ pub fn rate_memory(
     memory_history: &MemoryHistory,
 ) -> Result<MemoryState, OrigaError> {
     let srs_service = FSRS_SERVICE.get_or_init(FsrsSrsService::new);
-    let engine = srs_service
-        .engines
-        .get(&mode)
-        .expect("all RateMode variants are pre-initialized in FsrsSrsService");
+    let engine =
+        srs_service
+            .engines
+            .get(&mode)
+            .ok_or_else(|| OrigaError::SrsCalculationFailed {
+                reason: "no FSRS engine for the rate mode".to_string(),
+            })?;
     schedule_next_review(engine, rating, memory_history)
 }
 

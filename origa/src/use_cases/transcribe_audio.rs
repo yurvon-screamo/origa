@@ -91,6 +91,7 @@ mod tests {
 
     /// Writes a mono 16 kHz PCM16 fixture; the caller keeps the returned
     /// TempDir alive for the duration of the test — no /tmp leakage.
+    #[allow(clippy::unwrap_used, clippy::expect_used)] // fixture builder of a test module
     fn wav_path_with_samples(samples: &[i16]) -> (tempfile::TempDir, std::path::PathBuf) {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = dir.path().join("input.wav");

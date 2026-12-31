@@ -2,6 +2,13 @@
 members = ["origa", "utils", "origa_ui", "origa_ui/stage_fonts", "tauri", "origa_landing", "tauri-plugin-aswebauth"]
 resolver = "2"
 
+[workspace.lints.clippy]
+# AGENTS.md, NEVER: no `unwrap()`/`expect()` in production code. Tests are
+# exempt through `clippy.toml` (`allow-unwrap-in-tests`, `allow-expect-in-tests`);
+# integration tests and build scripts carry a file-level allow with a reason.
+unwrap_used = "deny"
+expect_used = "deny"
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"

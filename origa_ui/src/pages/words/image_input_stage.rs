@@ -200,11 +200,12 @@ pub fn ImageInputStage(
             },
         );
 
-        let closure_ptr: Function = closure
-            .as_ref()
-            .dyn_ref::<Function>()
-            .cloned()
-            .expect("Closure must be convertible to Function");
+        // A `Closure` always derefs to its JS function; a failed cast means
+        // the binding is broken, and the paste listener is simply not wired.
+        let Some(closure_ptr) = closure.as_ref().dyn_ref::<Function>().cloned() else {
+            tracing::error!("paste listener: the closure is not a JS function");
+            return;
+        };
         if window
             .add_event_listener_with_callback("paste", &closure_ptr)
             .is_ok()

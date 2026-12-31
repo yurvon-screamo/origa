@@ -13,8 +13,7 @@ pub fn AddWordModal() -> impl IntoView {
     let new_word = RwSignal::new(String::new());
     let is_loading = RwSignal::new(false);
     let error_message = RwSignal::new(None::<String>);
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
     let disposed = StoredValue::new(());
 
     let on_add = {

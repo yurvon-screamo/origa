@@ -11,8 +11,7 @@ use origa::domain::{Card, CardType};
 #[component]
 pub fn CountersContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let ctx = create_card_list_context(
         repository,

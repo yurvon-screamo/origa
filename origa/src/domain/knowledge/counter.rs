@@ -171,9 +171,11 @@ impl CounterCard {
                 continue;
             }
             let memory = MemoryState::new(
-                Stability::new(KNOWN_CARD_STABILITY_THRESHOLD + 1.0)
-                    .unwrap_or_else(|_| Stability::new(1.0).expect("1.0 is valid")),
-                Difficulty::new(3.0).expect("3.0 is valid"),
+                Stability::new(KNOWN_CARD_STABILITY_THRESHOLD + 1.0).unwrap_or_else(|error| {
+                    tracing::warn!(%error, "known-card stability rejected, scheduling from zero");
+                    Stability::ZERO
+                }),
+                Difficulty::new(3.0).unwrap_or(Difficulty::INITIAL),
                 Utc::now() - Duration::days(1),
             );
             binding.memory.apply_review(memory, Rating::Easy);

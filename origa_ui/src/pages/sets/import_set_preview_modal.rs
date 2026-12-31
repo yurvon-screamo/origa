@@ -62,8 +62,7 @@ pub fn ImportSetPreviewModal(
     on_import_result: Callback<Vec<String>>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let current_user: RwSignal<Option<User>> = RwSignal::new(None);
     let repo_for_init = repository.clone();

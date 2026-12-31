@@ -6,7 +6,9 @@ use origa::domain::NativeLanguage;
     clippy::module_inception,
     clippy::incompatible_msrv,
     unused_imports,
-    dead_code
+    dead_code,
+    clippy::unwrap_used,
+    clippy::expect_used
 )]
 mod generated {
     include!(concat!(env!("OUT_DIR"), "/i18n/mod.rs"));

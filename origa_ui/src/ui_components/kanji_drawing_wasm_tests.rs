@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)] // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 #![cfg(all(target_arch = "wasm32", test))]
 
 //! Browser test for the `KanjiDrawingPractice` drawing block: the

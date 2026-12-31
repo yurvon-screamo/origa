@@ -20,7 +20,7 @@ const BASE_URL: &str = env!("ORIGA_LANDING_BASE_URL");
 
 #[component]
 pub fn BlogIndexPage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
+    let locale = expect_context::<Locale>();
     let c = locale.content();
     let posts = blog::list_by_locale(locale);
 
@@ -98,7 +98,7 @@ enum Resolution {
 
 #[component]
 pub fn BlogPostPage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
+    let locale = expect_context::<Locale>();
     let params = use_params_map();
     let slug = params.read().get("slug").unwrap_or_default();
 

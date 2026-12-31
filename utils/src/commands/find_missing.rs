@@ -214,8 +214,12 @@ async fn generate_missing_vocabulary(
         .await;
     }
 
-    let results = Arc::try_unwrap(results).unwrap().into_inner();
-    Ok(results)
+    // Every worker is joined by now, so the Arc is ours; the lock is the
+    // fallback for a stray holder and cannot be poisoned by a panic here.
+    match Arc::try_unwrap(results) {
+        Ok(mutex) => Ok(mutex.into_inner()),
+        Err(shared) => Ok(shared.lock().await.clone()),
+    }
 }
 
 /// Saves vocabulary entries to the dictionary file

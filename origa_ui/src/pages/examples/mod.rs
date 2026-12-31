@@ -1,6 +1,8 @@
 mod content;
 pub(crate) mod example_card_item;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod examples_wasm_tests;
 mod lazy_details;
 

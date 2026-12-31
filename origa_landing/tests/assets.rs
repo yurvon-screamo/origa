@@ -21,6 +21,9 @@
 //! Pure module (no leptos/ssr deps) — builds with empty default features,
 //! like `build_config.rs` and `css_rebuild.rs`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::BTreeSet;
 use std::path::Path;
 

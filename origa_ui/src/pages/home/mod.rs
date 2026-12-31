@@ -13,6 +13,8 @@ pub mod today_overview;
 pub mod welcome_card;
 
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod home_wasm_tests;
 
 pub use accuracy_chart::AccuracyChartCard;
@@ -45,7 +47,7 @@ use origa::traits::UserRepository;
 #[component]
 pub fn Home() -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let repository = auth_store.repository().clone();
     let navigate = use_navigate();
 

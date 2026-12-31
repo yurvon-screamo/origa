@@ -4,6 +4,9 @@
 //! The question and span surfaces are pinned by `furigana_tokens_regression`;
 //! this file covers the grammar surface, which has no other public-API test.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::HashSet;
 use std::sync::Mutex;
 

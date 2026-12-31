@@ -218,6 +218,8 @@ A resubmit needs a version bump. Details: ADR-042 and the wiki runbook «Ран�
 
 An agent captures through a release dist: build it under the derived ports of the checkout, then `SHOT_SERVE=dist npm run shots -- capture …` (the debug `trunk serve` build hangs for over an hour on the N4-import presets). Frames go in a push of their own: a push of only frames, the proof and the inventory runs no E2E leg.
 
+Any change under `origa/src/**` is a capture input too (the non-visual exceptions are the paths with `/tests/`, as listed in `scripts/_store_screenshots_contract.py` and `end2end/shots/source-carriers.ts`): it invalidates the source digest of the five `feedback-form mobile-short` frames, so the PR needs a proof file. The plan of such a task carries a proof round and a recapture of those frames; the line «no screenshots» is false for it. Edits made after a proof round (Low fixes, a merge of master) start a new round: batch them into one proof where you can.
+
 One tool takes every UI screenshot: `end2end/shots/` (ADR-067). Do not write a capture script of your own: a new screen is a row in `end2end/documentation/inventory.toml` plus a scenario, a preset and an examiner entry. The commands, the proof rounds of a PR and the pinning rules are in `end2end/AGENTS.md`. The store gate contract is in `docs/store-screenshots/README.md`. Baseline PNGs are committed under `end2end/documentation/features/<feature>/screenshots/`.
 
 ## CI/CD

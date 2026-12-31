@@ -31,6 +31,9 @@
 //!   from Lindera did not round-trip through `FromStr`.
 //! - **T7** `TokenizeError` — `tokenize_text` returned `Err`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::HashMap;
 
 use origa::domain::{JapaneseChar, PartOfSpeech, TokenInfo, tokenize_text};

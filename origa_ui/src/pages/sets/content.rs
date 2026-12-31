@@ -20,8 +20,7 @@ use std::collections::{HashMap, HashSet};
 #[component]
 pub fn SetsContent() -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let sets: RwSignal<Vec<SetInfo>> = RwSignal::new(Vec::new());
     let is_loading: RwSignal<bool> = RwSignal::new(true);

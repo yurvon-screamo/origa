@@ -156,7 +156,9 @@ fn bytes_to_unicode() -> Vec<char> {
     }
     let mut map = vec!['\0'; 256];
     for (b, c) in bs.iter().zip(cs.iter()) {
-        map[*b as usize] = char::from_u32(*c).expect("bytes_to_unicode: invalid codepoint");
+        // Every code point of the byte-level map is below 0x100 and valid;
+        // the byte itself stands in if the map is ever fed anything else.
+        map[*b as usize] = char::from_u32(*c).unwrap_or(char::from(*b));
     }
     map
 }

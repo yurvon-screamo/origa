@@ -1,6 +1,7 @@
 //! WASM tests for `pages/words/word_detail`: the disposed-read guards
 //! after await (origa#2833) and the live render path.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 #![cfg(all(target_arch = "wasm32", test))]
 
 use leptos::prelude::*;

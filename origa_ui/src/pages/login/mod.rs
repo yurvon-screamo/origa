@@ -1,10 +1,14 @@
 pub mod auth_handlers;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod auth_handlers_wasm_tests;
 pub(crate) mod email_password_form;
 mod header;
 mod language_toggle;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod login_wasm_tests;
 pub mod oauth_buttons;
 pub mod oauth_listeners;
@@ -48,7 +52,7 @@ pub(crate) fn login_failure_message(i18n: &I18nContext<Locale>, failure: LoginFa
 #[component]
 pub fn Login() -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let loading = RwSignal::new(false);
     let server_error = RwSignal::new(None::<String>);
     let disposed = StoredValue::new(());

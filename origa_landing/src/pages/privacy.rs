@@ -7,7 +7,7 @@ const EFFECTIVE_DATE: &str = "2026-12-04";
 
 #[component]
 pub fn PrivacyPage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
+    let locale = expect_context::<Locale>();
     let c = locale.content();
 
     view! {

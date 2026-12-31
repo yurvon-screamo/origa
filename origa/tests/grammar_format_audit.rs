@@ -5,6 +5,9 @@
 //! Loads cdn/grammar/grammar_v3.json, applies every format_map chain to 7 test
 //! verbs spanning all verb groups, and dumps TSV results to stderr.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::path::PathBuf;
 
 use origa::dictionary::grammar::{

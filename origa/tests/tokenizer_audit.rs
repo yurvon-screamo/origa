@@ -2,6 +2,9 @@
 //! vocabulary token? Acceptance criterion: damaged < 2%.
 //! Run: cargo test -p origa --test tokenizer_audit -- --nocapture
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

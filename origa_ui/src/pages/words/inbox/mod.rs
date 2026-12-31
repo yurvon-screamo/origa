@@ -15,6 +15,8 @@ use crate::ui_components::OcrLoadingState;
 use leptos::prelude::*;
 
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod inbox_wasm_tests;
 pub(super) mod seam;
 pub(super) mod view;

@@ -91,7 +91,7 @@ fn load_phrase_index(path: &PathBuf) -> Result<PhraseIndexFile, OrigaError> {
     })
 }
 
-fn compute_hash(entries: &[EnrichedEntry]) -> String {
+fn compute_hash(entries: &[EnrichedEntry]) -> Result<String, OrigaError> {
     let mut sorted = entries.to_vec();
     sorted.sort_by(|a, b| a.id.cmp(&b.id));
     // Defense-in-depth: entries are expected to carry sorted grammar_rules
@@ -114,11 +114,14 @@ fn compute_hash(entries: &[EnrichedEntry]) -> String {
         })
         .collect();
 
-    let serialized = serde_json::to_string(&serializable).expect("enriched entries must serialize");
+    let serialized =
+        serde_json::to_string(&serializable).map_err(|e| OrigaError::SettingsError {
+            reason: format!("enriched entries must serialize: {e}"),
+        })?;
 
     let mut hasher = Sha256::new();
     hasher.update(serialized.as_bytes());
-    format!("{:x}", hasher.finalize())
+    Ok(format!("{:x}", hasher.finalize()))
 }
 
 pub fn run_enrich_phrases_with_grammar(
@@ -183,7 +186,7 @@ pub fn run_enrich_phrases_with_grammar(
         }
     }
 
-    let hash = compute_hash(&enriched_entries);
+    let hash = compute_hash(&enriched_entries)?;
     let new_version = index.version + 1;
 
     let output_file = EnrichedIndexFile {
@@ -257,13 +260,19 @@ mod tests {
             entry("p001", &["rule_a", "rule_b"]),
             entry("p002", &["rule_c"]),
         ];
-        assert_eq!(compute_hash(&a), compute_hash(&b));
+        assert_eq!(
+            compute_hash(&a).expect("hash of the first fixture"),
+            compute_hash(&b).expect("hash of the second fixture")
+        );
     }
 
     #[test]
     fn compute_hash_is_invariant_to_entry_order() {
         let a = vec![entry("p001", &["rule_a"]), entry("p002", &["rule_b"])];
         let b = vec![entry("p002", &["rule_b"]), entry("p001", &["rule_a"])];
-        assert_eq!(compute_hash(&a), compute_hash(&b));
+        assert_eq!(
+            compute_hash(&a).expect("hash of the first fixture"),
+            compute_hash(&b).expect("hash of the second fixture")
+        );
     }
 }

@@ -23,9 +23,13 @@ pub(crate) fn test_serial_lock() -> &'static futures::lock::Mutex<()> {
 }
 
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod degradation_wasm_tests;
 mod invoke;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod invoke_wasm_tests;
 
 use std::cell::RefCell;

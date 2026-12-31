@@ -72,19 +72,24 @@ pub(crate) async fn redirect_legacy_host(
     );
     match target {
         Some(location) if is_redirectable(request.method()) => {
-            // `Redirect::permanent` is 308; the contract asks for 301.
-            let mut response = (
-                StatusCode::MOVED_PERMANENTLY,
-                [(
-                    LOCATION,
-                    HeaderValue::from_str(&location).expect("Location is ASCII"),
-                )],
-            )
-                .into_response();
-            response
-                .headers_mut()
-                .insert(CACHE_CONTROL, HeaderValue::from_static(REDIRECT_CACHE));
-            response
+            // `Redirect::permanent` is 308; the contract asks for 301. The
+            // target is built from the request Host: bytes that are not a
+            // valid header value never become a redirect, the request is
+            // served as is instead of a panic in the SSR worker.
+            match HeaderValue::from_str(&location) {
+                Ok(value) => {
+                    let mut response =
+                        (StatusCode::MOVED_PERMANENTLY, [(LOCATION, value)]).into_response();
+                    response
+                        .headers_mut()
+                        .insert(CACHE_CONTROL, HeaderValue::from_static(REDIRECT_CACHE));
+                    response
+                },
+                Err(error) => {
+                    tracing::warn!(%error, %location, "legacy host redirect target is not a valid header");
+                    next.run(request).await
+                },
+            }
         },
         _ => next.run(request).await,
     }

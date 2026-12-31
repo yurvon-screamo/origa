@@ -381,6 +381,19 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
       s3jp.text.includes(jpWorldAnswer.hostname),
       "README s3.origa.jp section must carry the Tigris CNAME",
     );
+    // TTL 60 of the world answer must be stated next to the Tigris CNAME
+    // in the s3.origa.jp section (whitespace-insensitive: the README wraps).
+    const jpSection = s3jp.text
+      .match(/- `s3\.origa\.jp`[\s\S]*?(?=\n- `|\n\n|$)/)?.[0]
+      ?.replace(/\s+/g, " ");
+    const bucket = "origa-content";
+    assert.ok(
+      jpSection?.includes(
+        `\`${jpWorldAnswer.hostname}\` (the Tigris bucket \`${bucket}\` behind its own custom domain and certificate, no CloudFront), TTL ${jpWorldAnswer.ttl}.`,
+      ),
+      `README s3.origa.jp section must state the world TTL ${jpWorldAnswer.ttl}`,
+    );
+
     assert.ok(jpRfAnswer instanceof ARecord);
     assert.equal(jpRfAnswer.ip, rfAnswer.ip);
 

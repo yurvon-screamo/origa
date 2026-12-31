@@ -177,8 +177,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let jlpt_progress = RwSignal::new(JlptProgress::new());
     let accuracy_series = RwSignal::new(AccuracySeries { days: Vec::new() });
@@ -416,12 +415,19 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     />
 
                     <Show when=move || jft_coverage.get().is_some()>
+                        {move || {
+                            // The enclosing `Show` keeps the card mounted
+                            // only while a coverage value exists.
+                            let value = jft_coverage.get()?;
+                            let coverage = RwSignal::new(value);
+                            Some(view! {
                         <JftReadinessCard
-                            coverage=Signal::derive(move || {
-                                jft_coverage.get().expect("guarded by the enclosing Show")
-                            })
+                            coverage=Signal::derive(move || coverage.get())
                             test_id=Signal::derive(|| "home-jft-readiness".to_string())
                         />
+                            }
+                            .into_any())
+                        }}
                     </Show>
 
                     <TodayOverviewCard

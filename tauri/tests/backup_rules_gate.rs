@@ -17,6 +17,9 @@
 //! and would silently drop the init call — without this assert the
 //! breakage surfaces only as a login form on device (plan-review LOW-1).
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 fn read(relative: &str) -> String {
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), relative);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path} must exist: {e}"))

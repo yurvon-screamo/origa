@@ -25,6 +25,9 @@
 //! report to «Origa (dev)» locally (ADR-054 §Decision-1 amended by isolation
 //! task 20261109071819).
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 const ANALYTICS_RS: &str = include_str!("../src/core/analytics.rs");
 const BUILD_CONFIG_RS: &str = include_str!("../build_config.rs");
 const LANDING_APP_RS: &str = include_str!("../../origa_landing/src/app.rs");

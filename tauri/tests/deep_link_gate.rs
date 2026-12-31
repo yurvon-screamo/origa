@@ -19,6 +19,9 @@
 //! indentation/reflow churn (same pattern as the store-build guards in
 //! build_config.rs).
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[test]
 fn register_all_is_windows_only() {
     let lib_rs = include_str!("../src/lib.rs");

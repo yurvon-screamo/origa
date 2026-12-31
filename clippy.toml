@@ -4,6 +4,12 @@
 # Project: Rust workspace with FSRS algorithm, OCR, Leptos/WASM UI, Tauri desktop
 # =============================================================================
 
+# `unwrap()`/`expect()` stay forbidden in production code (AGENTS.md, NEVER);
+# tests are their legitimate home, so the two lints skip `#[test]` functions
+# and `#[cfg(test)]` modules instead of every test module carrying an allow.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
 # Cognitive complexity threshold - higher for business logic with FSRS algorithm
 cognitive-complexity-threshold = 25
 

@@ -235,7 +235,7 @@ where
     // navigating to a detail page and back, so the list reopens exactly as
     // the user left it. `extras.search` stays as the page-provided override
     // (phrases injects its own signal to observe queries).
-    let list_ui = use_context::<ListUiStore>().expect("ListUiStore not provided");
+    let list_ui = expect_context::<ListUiStore>();
     let slot = list_ui.slot(page);
     let search = extras.search.unwrap_or(slot.search);
     let search_match = extras.search_match;

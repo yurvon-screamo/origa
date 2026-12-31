@@ -55,7 +55,7 @@ async fn validate_word(
         raw_response: Some(raw_response),
     };
 
-    let _guard = file_lock.lock().expect("file lock poisoned");
+    let _guard = file_lock.lock().unwrap_or_else(|e| e.into_inner());
     if let Err(e) = append_record(&output_path, &record) {
         tracing::error!("Failed to save record for '{}': {}", word, e);
     }
@@ -124,7 +124,10 @@ pub async fn run_validate_dictionary(
         let model = model.clone();
 
         let handle = tokio::spawn(async move {
-            let _permit = semaphore.acquire().await.expect("semaphore closed");
+            let Ok(_permit) = semaphore.acquire().await else {
+                // The run is over: nothing was validated for this word.
+                return false;
+            };
 
             let valid = validate_word(
                 word.clone(),

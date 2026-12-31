@@ -10,6 +10,9 @@
 //!   `--nocapture --ignored`).
 //! - Slice-3 regression tests: parameterized cases that pin down fixes.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "translation_smoke/bootstrap.rs"]
 mod bootstrap;
 #[path = "translation_smoke/classify.rs"]
