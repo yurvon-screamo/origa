@@ -41,7 +41,7 @@ pub fn RecoveryBanner(#[prop(into)] on_retry: Callback<()>) -> impl IntoView {
     view! {
         <Show when=move || visible.get()>
             <div
-                class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 pt-2 bg-[var(--warning)] text-[var(--bg-paper)] text-label"
+                class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-3 bg-[var(--warning)] text-[var(--bg-paper)] text-label"
                 role="status"
                 aria-live="polite"
                 data-testid="recovery-banner"
