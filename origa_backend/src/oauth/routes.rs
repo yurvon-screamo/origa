@@ -6,6 +6,7 @@ use super::sessions::{
     Decision, PENDING_COOKIE, SESSION_COOKIE, Sessions, approval_key, cookie, sanitize_next,
 };
 use crate::trailbase::TrailBaseError;
+use crate::trailbase::jwt::encode_base64url;
 use axum::Json;
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -290,33 +291,11 @@ async fn trailbase_callback(
 fn pkce_verifier() -> String {
     let mut bytes = [0u8; 32];
     rand::RngCore::fill_bytes(&mut rand::rng(), &mut bytes);
-    base64url(&bytes)
+    encode_base64url(&bytes)
 }
 
 fn pkce_challenge(verifier: &str) -> String {
-    base64url(&Sha256::digest(verifier.as_bytes()))
-}
-
-fn base64url(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let mut out = String::new();
-    for chunk in bytes.chunks(3) {
-        let b = [
-            chunk[0],
-            *chunk.get(1).unwrap_or(&0),
-            *chunk.get(2).unwrap_or(&0),
-        ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
-        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
-        if chunk.len() > 1 {
-            out.push(ALPHABET[(n >> 6) as usize & 63] as char);
-        }
-        if chunk.len() > 2 {
-            out.push(ALPHABET[n as usize & 63] as char);
-        }
-    }
-    out
+    encode_base64url(&Sha256::digest(verifier.as_bytes()))
 }
 
 /// The consent decision: a one-shot approval recorded by the consent page
