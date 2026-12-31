@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from shutil import move
 
 from fontTools.ttLib import TTFont
 
@@ -64,17 +65,22 @@ def subset_light(logical: str, extract_glob: str) -> Path:
     source = _source(f"{logical}-400", extract_glob)
     src_path = ensure_source(source)
 
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as glyphs:
-        glyphs.write("".join(chr(cp) for cp in sorted(cmap)))
-        glyphs.flush()
-        raw_out = LANDING_FONTS / f"{logical}.light.raw.woff2"
+    # The work file lives in a scratch directory: a failed subset leaves no
+    # half-written face among the served fonts.
+    with tempfile.TemporaryDirectory(prefix="landing-fonts-") as scratch:
+        scratch = Path(scratch)
+        glyphs_file = scratch / "glyphs.txt"
+        glyphs_file.write_text(
+            "".join(chr(cp) for cp in sorted(cmap)), encoding="utf-8"
+        )
+        raw_out = scratch / f"{logical}-300.raw.woff2"
         subprocess.run(
             [
                 sys.executable,
                 "-m",
                 "fontTools.subset",
                 str(src_path),
-                "--text-file=" + glyphs.name,
+                "--text-file=" + str(glyphs_file),
                 "--flavor=woff2",
                 "--layout-features=*",
                 "--output-file=" + str(raw_out),
@@ -82,9 +88,9 @@ def subset_light(logical: str, extract_glob: str) -> Path:
             check=True,
         )
 
-    digest = sha256_file(raw_out)[:8]
-    final = raw_out.with_name(f"{logical}-300-{digest}.woff2")
-    raw_out.replace(final)
+        digest = sha256_file(raw_out)[:8]
+        final = LANDING_FONTS / f"{logical}-300-{digest}.woff2"
+        move(raw_out, final)  # scratch and fonts may sit on different mounts
     for stale in LANDING_FONTS.glob(f"{logical}-300-*.woff2"):
         if stale != final:
             stale.unlink()

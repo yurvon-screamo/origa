@@ -458,11 +458,31 @@ input[type="submit"] {
 
 /* Headings only (uwuwu#3454): the rest of the page keeps the Cormorant
    stack, so the brand name in the header and every other consumer of
-   --font-serif look the same in all five locales. */
-html[lang="ja"] :is(h1, h2, h3) {
+   --font-serif look the same in all five locales. The selector repeats
+   the two heading rules of landing.css that out-specify a bare
+   `html[lang] :is(h1, h2, h3)` (`.blog-post__body h1:first-of-type`,
+   `.docs-article__body h1:first-of-type`): `:is()` takes the specificity
+   of its most specific argument, so the override wins the cascade there
+   too. `style_pins.rs` compares it against every heading rule that sets
+   --font-serif, so a new one cannot slip past. */
+html[lang="ja"]
+  :is(
+    h1,
+    h2,
+    h3,
+    .blog-post__body h1:first-of-type,
+    .docs-article__body h1:first-of-type
+  ) {
   font-family: var(--font-heading-cjk-ja);
 }
 
-html[lang="ko"] :is(h1, h2, h3) {
+html[lang="ko"]
+  :is(
+    h1,
+    h2,
+    h3,
+    .blog-post__body h1:first-of-type,
+    .docs-article__body h1:first-of-type
+  ) {
   font-family: var(--font-heading-cjk-ko);
 }
