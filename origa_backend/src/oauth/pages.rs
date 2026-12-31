@@ -18,6 +18,10 @@ pub enum Lang {
 }
 
 impl Lang {
+    /// Every locale the canon carries; the `ui()` match below and the
+    /// tests iterate it, so a new locale is added in one place.
+    pub const ALL: &[Lang] = &[Lang::En, Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja];
+
     pub fn from_headers(headers: &axum::http::HeaderMap) -> Self {
         let lang = headers
             .get(axum::http::header::ACCEPT_LANGUAGE)
@@ -43,6 +47,13 @@ impl Lang {
         macro_rules! dir {
             ($path:literal) => {
                 Ui {
+                    // Parsed here, before the fallback: the raw-strings test
+                    // reads it, so a broken file cannot hide behind it.
+                    #[cfg(test)]
+                    raw_strings: serde_json::from_str(include_str!(concat!(
+                        $path,
+                        "/strings.json"
+                    ))),
                     login: include_str!(concat!($path, "/login.html")),
                     consent: include_str!(concat!($path, "/consent.html")),
                     connections_head: include_str!(concat!($path, "/connections_head.html")),
@@ -72,6 +83,8 @@ impl Lang {
 }
 
 struct Ui {
+    #[cfg(test)]
+    raw_strings: Result<Value, serde_json::Error>,
     login: &'static str,
     consent: &'static str,
     connections_head: &'static str,
@@ -235,7 +248,7 @@ mod tests {
 
     #[test]
     fn every_locale_renders_its_pages_without_leftover_placeholders() {
-        for lang in [Lang::En, Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja] {
+        for lang in Lang::ALL.iter().copied() {
             let login = login_page(lang, "/x?a=1", Some("login_failed_401"));
             assert!(login.contains("role=\"alert\""), "{lang:?}: {login}");
             assert!(!login.contains("{{"), "{lang:?}: {login}");
@@ -304,47 +317,13 @@ mod tests {
         );
     }
 
-    /// The raw `strings.json` of every locale, parsed here before any
-    /// fallback: a broken file is red on this test, not hidden by it.
-    fn raw_strings() -> Vec<(Lang, Result<Value, serde_json::Error>)> {
-        vec![
-            (
-                Lang::En,
-                serde_json::from_str(include_str!(
-                    "../../../origa_landing/content/assistant/en/ui/strings.json"
-                )),
-            ),
-            (
-                Lang::Ru,
-                serde_json::from_str(include_str!(
-                    "../../../origa_landing/content/assistant/ru/ui/strings.json"
-                )),
-            ),
-            (
-                Lang::Ko,
-                serde_json::from_str(include_str!(
-                    "../../../origa_landing/content/assistant/ko/ui/strings.json"
-                )),
-            ),
-            (
-                Lang::Vi,
-                serde_json::from_str(include_str!(
-                    "../../../origa_landing/content/assistant/vi/ui/strings.json"
-                )),
-            ),
-            (
-                Lang::Ja,
-                serde_json::from_str(include_str!(
-                    "../../../origa_landing/content/assistant/ja/ui/strings.json"
-                )),
-            ),
-        ]
-    }
-
     #[test]
     fn every_locale_strings_file_parses_and_covers_the_english_keys() {
         let mut keys_by_lang: Vec<(Lang, Vec<String>)> = Vec::new();
-        for (lang, parsed) in raw_strings() {
+        // The list of locales comes from the `ui()` macro: a new locale
+        // is checked the moment it is added there.
+        for lang in Lang::ALL.iter().copied() {
+            let parsed = lang.ui().raw_strings;
             let value =
                 parsed.unwrap_or_else(|e| panic!("{lang:?}: strings.json does not parse: {e}"));
             let mut keys: Vec<String> = value
@@ -373,7 +352,7 @@ mod tests {
             "provider_refused",
             "login_failed_401",
         ];
-        for lang in [Lang::En, Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja] {
+        for lang in Lang::ALL.iter().copied() {
             let ui = lang.ui();
             for key in keys {
                 assert_ne!(

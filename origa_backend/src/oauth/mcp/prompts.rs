@@ -90,7 +90,7 @@ mod tests {
             .map(|(n, ..)| n)
             .collect();
         assert_eq!(english, ["today", "mine", "mock-test"]);
-        for lang in [Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja] {
+        for lang in Lang::ALL.iter().copied().filter(|lang| *lang != Lang::En) {
             let parsed = parse(source(lang));
             let names: Vec<String> = parsed.iter().map(|(n, ..)| n.clone()).collect();
             assert_eq!(names, english, "{lang:?}");
