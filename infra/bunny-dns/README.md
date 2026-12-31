@@ -1,7 +1,7 @@
 # Bunny Scriptable DNS: s3 geo-steering + RF failover (script ID 91629)
 
 `handleQuery.js` is deployed as Bunny DNS script `origa-s3-geo` (ID 91629) and
-attached (SCRIPT records, TTL 60) to **three** names in two zones:
+attached (SCRIPT records, TTL 60) to **four** names in two zones:
 
 - `s3.origa.uwuwu.net` → RF: A 193.233.217.243 while the RF VM is online
   (nginx SNI-demux → Tigris); world — and RF during VM death — CNAME
@@ -12,16 +12,21 @@ attached (SCRIPT records, TTL 60) to **three** names in two zones:
   `origa-content.t3.tigrisbucket.io` (the Tigris bucket `origa-content`
   behind its own custom domain and certificate, no CloudFront), TTL 60.
   Zone `origa.jp` (1100689); the main CDN name since origa#3235.
+- `umami.origa.jp` → RF: the RF VM's A record while the VM is online (same
+  gate as above; nginx SNI-demux → the Railway edge of the analytics
+  service); world — and RF during VM death — CNAME
+  `ayqpxoee.up.railway.app` (the Railway edge of the Umami custom domain),
+  TTL 300. Zone `origa.jp` (1100689); since uwuwu#3451.
 - `content.origa.uwuwu.net` → CNAME `origa.t3.tigrisbucket.io` for everyone
   (diagnostic name, no RF branch)
 
 Everything else in the zone is plain records and stays out of the script:
-`origa`, `app.origa`, `umami.origa` are plain CNAMEs to the Railway edge
+`origa`, `app.origa`, `umami.origa.uwuwu.net` are plain CNAMEs to the Railway edge
 since ADR-072 (2026-11-06) — script-attached names break LE-issuance paths
 that resolve through Google resolvers, so never re-attach Railway-LE names;
 `pass` is a plain A record (85.192.63.249) and was never in the blast
-radius. In the `origa.jp` zone only `s3.origa` is attached; the apex
-`origa.jp` (CNAME to the Railway edge) stays unattached for the same reason. The script answers only the three attached names (hostname guard) and
+radius. In the `origa.jp` zone only `s3.origa` and `umami.origa` are attached; the apex
+`origa.jp` (CNAME to the Railway edge) stays unattached for the same reason. The script answers only the four attached names (hostname guard) and
 returns `undefined` for anything else — a newly attached name without a
 branch fails loudly (grey answer) instead of silently resolving elsewhere.
 
@@ -34,8 +39,8 @@ monitoring: `Monitoring.getStatus("193.233.217.243").isOnline`.
 - VM offline → RF resolvers get the same CNAME the world gets for that
   name (the world targets are listed in the header above): the Tigris
   CNAME of `origa-content`, TTL 60, for `s3.origa.jp`; the CloudFront
-  CNAME, TTL 300, for `s3.origa.uwuwu.net`. Degraded but working, instead
-  of silently dead.
+  CNAME, TTL 300, for `s3.origa.uwuwu.net`; the Railway CNAME, TTL 300, for
+  `umami.origa.jp`. Degraded but working, instead of silently dead.
 - Any non-`true` status (offline, unknown shape, `Monitoring` global absent)
   is treated as offline — **fail-closed**: degrade to the working world path,
   never grey-answer.

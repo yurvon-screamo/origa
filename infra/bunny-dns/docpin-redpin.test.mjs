@@ -118,6 +118,15 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
     assertRed("README s3.origa.jp section must carry the Tigris CNAME");
   });
 
+  it("README umami.origa.jp target drift fails the target pin", () => {
+    mutate(
+      "README.md",
+      "ayqpxoee.up.railway.app",
+      "drifted.up.railway.app",
+    );
+    assertRed("README umami.origa.jp section must carry the Railway CNAME");
+  });
+
   it("README content-target drift fails the target pin", () => {
     mutate("README.md", "origa.t3.tigrisbucket.io", "drifted.tigrisbucket.io");
     assertRed("README content section must carry the Tigris CNAME");
@@ -126,13 +135,13 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
   it("rewritten guard wording in README fails the guard pin", () => {
     mutate(
       "README.md",
-      "answers only the three attached names",
+      "answers only the four attached names",
       "answers every name in the zone",
     );
     assertRed();
   });
 
-  it("a fourth attached section in README fails the exactly-three pin", () => {
+  it("a fifth attached section in README fails the exactly-four pin", () => {
     // Insert after content.origa, not before it: the target pin destructures
     // [s3, s3jp, content] from the documented order and would otherwise fail here
     // too, masking a silent loss of the exactly-two assertion.
@@ -150,6 +159,11 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
       'hostname !== "content.origa.uwuwu.net"',
       'hostname !== "gone.origa.uwuwu.net"',
     );
+    assertRed();
+  });
+
+  it("a script guard missing the origa.jp analytics name fails the attached-names pin", () => {
+    mutate("handleQuery.js", '    hostname !== "umami.origa.jp" &&\n', "");
     assertRed();
   });
 

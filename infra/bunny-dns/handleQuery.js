@@ -5,10 +5,14 @@
  * Live topology (ADR-072, 2026-11-06; origa.jp branch origa#3235): the script
  * is attached ONLY to s3.origa.uwuwu.net, s3.origa.jp (the CDN name since the
  * origa.jp move; the two names share the RF branch and the monitoring gate
- * but answer the world through different CNAMEs, see below) and
+ * but answer the world through different CNAMEs, see below),
+ * umami.origa.jp (the analytics name on origa.jp, uwuwu#3451: RF branch to
+ * the same VM, world CNAME to its Railway edge) and
  * content.origa.uwuwu.net (SCRIPT records, TTL 60). Everything else in both zones stays out of the
  * script:
- *  - origa / app.origa / umami.origa are plain CNAMEs to the Railway edge —
+ *  - origa / app.origa / umami.origa.uwuwu.net are plain CNAMEs to the
+ *    Railway edge (the umami name of the uwuwu.net zone stays out on purpose,
+ *    only umami.origa.jp is attached) —
  *    script-attached names break LE-issuance paths that resolve through
  *    Google resolvers (ADR-072), so never re-attach them;
  *  - pass is a plain A record and was never in the blast radius.
@@ -58,6 +62,9 @@ var S3_WORLD_CNAME = "d3gbi3wo8j4c2w.cloudfront.net";
 var S3_JP_WORLD_CNAME = "origa-content.t3.tigrisbucket.io";
 var S3_JP_WORLD_TTL = 60;
 var CONTENT_CNAME = "origa.t3.tigrisbucket.io";
+// umami.origa.jp: the Railway edge of its custom domain; the RF branch is
+// the same VM and the same monitoring gate as the s3 names.
+var UMAMI_JP_WORLD_CNAME = "ayqpxoee.up.railway.app";
 
 /**
  * True only when Bunny's background monitoring reports the RF VM online.
@@ -80,6 +87,7 @@ export default function handleQuery(query) {
   if (
     hostname !== "s3.origa.uwuwu.net" &&
     hostname !== "s3.origa.jp" &&
+    hostname !== "umami.origa.jp" &&
     hostname !== "content.origa.uwuwu.net"
   ) {
     return undefined; // not ours — do NOT fall through to any record
@@ -100,6 +108,9 @@ export default function handleQuery(query) {
   // main name to the Tigris bucket behind its custom domain.
   if (hostname === "s3.origa.jp") {
     return new CnameRecord(S3_JP_WORLD_CNAME, S3_JP_WORLD_TTL);
+  }
+  if (hostname === "umami.origa.jp") {
+    return new CnameRecord(UMAMI_JP_WORLD_CNAME, 300);
   }
   return new CnameRecord(S3_WORLD_CNAME, 300);
 }

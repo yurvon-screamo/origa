@@ -19,11 +19,11 @@
 //! and the cross-crate endpoint guards (`origa_ui/tests/umami_hosts.rs`)
 //! are unaffected.
 
-/// Self-hosted Umami tracker script (`umami.origa.uwuwu.net`, ADR-054
+/// Self-hosted Umami tracker script (`umami.origa.jp`, ADR-054
 /// amendment). The host is pinned exactly (no wildcard) — it is also
 /// allow-listed verbatim in the Tauri CSP (`tauri/build_config.rs::
 /// build_csp`), where the same origin executes with Tauri IPC in reach.
-pub(crate) const UMAMI_SCRIPT_SRC: &str = "https://umami.origa.uwuwu.net/script.js";
+pub(crate) const UMAMI_SCRIPT_SRC: &str = "https://umami.origa.jp/script.js";
 
 /// Collection endpoint pinned via `data-host-url`. On a self-hosted instance
 /// the tracker's built-in default already equals the script origin, but the
@@ -31,7 +31,7 @@ pub(crate) const UMAMI_SCRIPT_SRC: &str = "https://umami.origa.uwuwu.net/script.
 /// `gateway.umami.is` while the CSP pinned `cloud.umami.is`) makes an
 /// explicit pin the standing discipline: the CSP and this attribute must
 /// name the same host, whatever the bundled tracker's default drifts to.
-pub(crate) const UMAMI_HOST_URL: &str = "https://umami.origa.uwuwu.net";
+pub(crate) const UMAMI_HOST_URL: &str = "https://umami.origa.jp";
 
 /// Inject the Umami tracker `<script>` into `<head>` before the app
 /// mounts, so auto-tracking catches the initial pageview and (the tracker
