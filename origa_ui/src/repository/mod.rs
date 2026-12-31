@@ -16,8 +16,7 @@ mod sync_meta_store;
 pub(crate) mod sync_retry;
 pub mod trailbase_auth;
 pub mod trailbase_client;
-pub(crate) mod trailbase_id;
-mod trailbase_records;
+pub(crate) mod trailbase_records;
 mod trailbase_repository;
 pub mod trailbase_session;
 mod wire_fingerprint;
@@ -33,10 +32,10 @@ pub use login_failure::{
     LoginFailure, OAuthFailure, classify_login_failure, classify_plugin_error,
     oauth_failure_message,
 };
+pub(crate) use origa::domain::{redact_id, uuid_to_ulid};
 pub use session::{
     clear_session_async, get_last_sync_time, get_session, get_session_async,
     migrate_session_to_store_if_needed, set_last_sync_time, set_pkce_verifier_async,
     set_session_async, take_pkce_verifier_async,
 };
 pub use trailbase_client::{AuthError, OAuthProvider, TrailBaseClient};
-pub(crate) use trailbase_id::{redact as redact_id, uuid_to_ulid};

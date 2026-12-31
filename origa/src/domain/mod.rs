@@ -26,6 +26,7 @@ mod srs;
 mod stats;
 pub(crate) mod tokenizer;
 mod user;
+mod user_wire;
 pub(crate) mod value_objects;
 mod well_known_set;
 
@@ -89,6 +90,9 @@ pub use onboarding_level::{
 pub use onboarding_scoring::scoring_queue;
 pub use ready_phrases::ready_phrases_for_word;
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
+pub use user_wire::{
+    UserRow, canonical_id_from_trailbase_id, redact as redact_id, user_to_json, uuid_to_ulid,
+};
 
 /// Re-exported so the UI can stay layering-clean: presentation code reaches
 /// the rare-reading threshold through the domain, not by reaching into the
