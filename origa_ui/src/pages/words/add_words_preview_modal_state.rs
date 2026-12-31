@@ -257,35 +257,17 @@ impl PreviewModalState {
         });
     }
 
+    /// Входы читаются синхронно, пока владелец жив: возвращённый future
+    /// поллится из `spawn_local`, и первый poll может лечь после dispose
+    /// (P1: dispose after the list refresh, uwuwu#3461).
     pub fn create_cards(
         &self,
     ) -> impl Future<Output = Result<CreateCardsFromAnalysisResult, String>> {
-        let selected_words = self.selected_words.get_untracked();
-        // Слово из анализа целиком (срез 3): POS суффикс-кандидата едет в
-        // create как counter, значение доказывает переводимость точной
-        // основы, создание не переименовывает карту повторной токенизацией.
-        let analyzed_by_base: std::collections::HashMap<String, AnalyzedWord> = self
-            .analyzed_words
-            .get_untracked()
-            .into_iter()
-            .map(|w| (w.base_form.clone(), w))
-            .collect();
-        let words_to_create: Vec<WordToCreate> = selected_words
-            .into_iter()
-            .map(|base_form| match analyzed_by_base.get(&base_form) {
-                Some(word) => WordToCreate::analyzed(
-                    base_form,
-                    Some(word.part_of_speech.clone()),
-                    word.meaning.clone(),
-                ),
-                None => WordToCreate::word(base_form),
-            })
-            .collect();
+        let inputs = self.creation_inputs();
         let repository = self.repository.clone();
-        let is_creating = self.is_creating;
-        let error = self.error_message;
 
         async move {
+            let (words_to_create, is_creating, error) = inputs;
             is_creating.set(true);
             error.set(None);
 
@@ -311,6 +293,32 @@ impl PreviewModalState {
                 },
             }
         }
+    }
+
+    /// Отобранные слова, сигналы состояния и флаг dispose, снятые сразу.
+    fn creation_inputs(&self) -> (Vec<WordToCreate>, RwSignal<bool>, RwSignal<Option<String>>) {
+        let selected_words = self.selected_words.get_untracked();
+        // Слово из анализа целиком (срез 3): POS суффикс-кандидата едет в
+        // create как counter, значение доказывает переводимость точной
+        // основы, создание не переименовывает карту повторной токенизацией.
+        let analyzed_by_base: std::collections::HashMap<String, AnalyzedWord> = self
+            .analyzed_words
+            .get_untracked()
+            .into_iter()
+            .map(|w| (w.base_form.clone(), w))
+            .collect();
+        let words_to_create: Vec<WordToCreate> = selected_words
+            .into_iter()
+            .map(|base_form| match analyzed_by_base.get(&base_form) {
+                Some(word) => WordToCreate::analyzed(
+                    base_form,
+                    Some(word.part_of_speech.clone()),
+                    word.meaning.clone(),
+                ),
+                None => WordToCreate::word(base_form),
+            })
+            .collect();
+        (words_to_create, self.is_creating, self.error_message)
     }
 }
 

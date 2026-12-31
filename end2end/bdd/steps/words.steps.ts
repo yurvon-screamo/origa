@@ -61,10 +61,9 @@ Then(
   "в превью одна новая карточка, а основа помечена дублем",
   async ({ page }) => {
     const wordsPage = new WordsPage(page);
-    // The counter noun is pluralized on master (#1119): "1 слово (1 новое)"
-    // for a single card, the older invariant form stays accepted too.
+    // Две цифры превью (uwuwu#3461): можно завести и без словарной статьи.
     await expect(page.getByTestId("words-drawer-preview")).toHaveText(
-      /Найдено 1 слов(?:о|а)? \(1 нов(?:ое|ых)\)/,
+      /Найдено 1 слово: можно завести 1, без словарной статьи 0/,
     );
     await expect(wordsPage.analyzedWordItems).toHaveCount(2);
     const baseRow = wordsPage.analyzedWordItems
