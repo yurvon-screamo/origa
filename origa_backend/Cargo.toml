@@ -33,6 +33,7 @@ refinery = { version = "0.8", features = ["tokio-postgres"] }
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
 oauth-as = { version = "1.1", features = ["http", "axum", "resource-metadata", "consent", "par"] }
 uuid = { version = "1", features = ["v4"] }
+ulid = { workspace = true }
 http = "1"
 # Encryption at rest of the TrailBase session tokens.
 aes-gcm = "0.10"

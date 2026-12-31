@@ -2,6 +2,7 @@
 //! `oauth-as` with Postgres-persisted clients and consents, the TrailBase
 //! login behind one door, and the consent screen.
 
+pub mod mcp;
 pub mod pages;
 pub mod routes;
 pub mod sessions;

@@ -28,5 +28,6 @@ pub fn router(state: SharedState) -> Router {
     Router::new()
         .merge(health::router())
         .merge(crate::oauth::routes::router())
+        .merge(crate::oauth::mcp::router())
         .with_state(state)
 }

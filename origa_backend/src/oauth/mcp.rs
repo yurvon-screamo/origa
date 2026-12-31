@@ -1,0 +1,160 @@
+//! Stateless MCP over Streamable HTTP: `POST /mcp` answers JSON-RPC,
+//! GET and DELETE are rejected (the spec allows it for stateless servers).
+//! Auth is the OAuth access token, bound to this resource and its client
+//! (task origa#3165, slice 4). The shape follows the uwuwu-server host.
+
+pub mod tools;
+
+use super::HostState;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use axum::{Json, Router};
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+pub const PROTOCOL_VERSION: &str = "2025-06-18";
+const MODERN_PROTOCOL_VERSION: &str = "2026-07-28";
+const SUPPORTED: [&str; 2] = [MODERN_PROTOCOL_VERSION, PROTOCOL_VERSION];
+const META_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+
+pub const INSTRUCTIONS: &str = "Origa is a Japanese learning app with FSRS scheduling. \
+Read the user's profile and statistics first, then act: review due cards with rate_card, \
+add words the dictionary knows with add_material, and check generated text against the \
+user's vocabulary with check_text_coverage. Ratings are only 'again' and 'good'. \
+Timestamps in answers are the moment the learning data was read.";
+
+/// Who a validated bearer token belongs to.
+pub struct Caller {
+    pub subject: String,
+    pub client_id: String,
+    pub scopes: Vec<String>,
+}
+
+impl Caller {
+    pub fn has_scope(&self, scope: &str) -> bool {
+        self.scopes.iter().any(|granted| granted == scope)
+    }
+}
+
+pub fn router() -> Router<crate::http::SharedState> {
+    Router::new().route("/mcp", post(handle).get(reject).delete(reject))
+}
+
+async fn reject(State(app): State<crate::http::SharedState>) -> Response {
+    unauthorized(&app.oauth)
+}
+
+fn unauthorized(host: &HostState) -> Response {
+    let resource = format!("{}/mcp", host.issuer);
+    let header = format!(
+        "Bearer resource_metadata=\"{}/.well-known/oauth-protected-resource/mcp\", error=\"invalid_token\"",
+        host.issuer
+    );
+    let _ = resource;
+    (
+        StatusCode::UNAUTHORIZED,
+        [(axum::http::header::WWW_AUTHENTICATE, header)],
+        Json(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32001, "message": "invalid_token" } })),
+    )
+        .into_response()
+}
+
+/// Validates the bearer token: known, unexpired, ours (resource), and its
+/// client still registered.
+#[allow(clippy::result_large_err)]
+pub async fn authenticate(host: &Arc<HostState>, headers: &HeaderMap) -> Result<Caller, Response> {
+    use oauth_as::Storage;
+    let token = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| unauthorized(host))?;
+    let record = host
+        .server
+        .store()
+        .get_token(token)
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(|| unauthorized(host))?;
+    let subject = record.subject.clone().ok_or_else(|| unauthorized(host))?;
+    let resource = format!("{}/mcp", host.issuer);
+    if !record.resource.is_empty() && !record.resource.iter().any(|r| r == &resource) {
+        return Err(unauthorized(host));
+    }
+    let client = host
+        .server
+        .store()
+        .get_client(&record.client_id)
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(|| unauthorized(host))?;
+    let _ = client;
+    Ok(Caller {
+        subject,
+        client_id: record.client_id.as_str().to_string(),
+        scopes: record
+            .scope
+            .to_string()
+            .split_whitespace()
+            .map(str::to_string)
+            .collect(),
+    })
+}
+
+async fn handle(
+    State(app): State<crate::http::SharedState>,
+    headers: HeaderMap,
+    Json(message): Json<Value>,
+) -> Response {
+    let caller = match authenticate(&app.oauth, &headers).await {
+        Ok(caller) => caller,
+        Err(response) => return response,
+    };
+    let id = message.get("id").cloned();
+    if id.is_none() {
+        // Notification: accepted and dropped (stateless server).
+        return StatusCode::ACCEPTED.into_response();
+    }
+    let id = id.unwrap_or(Value::Null);
+    let method = message
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let params = message.get("params").cloned().unwrap_or(Value::Null);
+    let result = match method {
+        "initialize" => Ok(initialize(&params)),
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(tools::list()),
+        "tools/call" => Box::pin(tools::call(&app, &caller, &params)).await,
+        _ => Err((-32601, format!("method not found: {method}"))),
+    };
+    match result {
+        Ok(value) => Json(json!({ "jsonrpc": "2.0", "id": id, "result": value })).into_response(),
+        Err((code, text)) => {
+            Json(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": text } }))
+                .into_response()
+        },
+    }
+}
+
+fn initialize(params: &Value) -> Value {
+    let declared = params
+        .get("_meta")
+        .and_then(|meta| meta.get(META_KEY).or_else(|| meta.get("protocolVersion")))
+        .or_else(|| params.get("protocolVersion"))
+        .and_then(Value::as_str);
+    let version = declared
+        .filter(|v| SUPPORTED.contains(v))
+        .unwrap_or(PROTOCOL_VERSION);
+    json!({
+        "protocolVersion": version,
+        "capabilities": { "tools": { "listChanged": false } },
+        "serverInfo": { "name": "origa", "version": env!("CARGO_PKG_VERSION") },
+        "instructions": INSTRUCTIONS,
+    })
+}
