@@ -77,11 +77,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "lessonSeed": {
       "seed": 8,
       "expect": {
-        "kind": "normal",
+        "kind": "quiz",
         "withinCards": 1,
         "atCard": 1
       },
-      "note": "seed 8 deals the Normal view on card 1 (kanji 験, exam) on desktop and mobile (measured, uwuwu#2747); the frames document that card and its report modal"
+      "note": "seed 8 deals kanji 題 on card 1 — since uwuwu#3447 a kanji review opens with the meaning quiz, so the kind is quiz; the frames document that card and its report modal (re-pinned uwuwu#3447)"
     }
   },
   "grammar-detail": {
