@@ -1,0 +1,23 @@
+[package]
+name = "origa_backend"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "origa_backend: OAuth 2.1 authorization server and MCP server for AI chat bots"
+
+[[bin]]
+name = "origa-backend"
+path = "src/main.rs"
+
+[dependencies]
+axum = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "time"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["env-filter", "json"] }
+# Persistence: the uwuwu-server reference stack (task origa#3165).
+deadpool-postgres = "0.14"
+refinery = { version = "0.8", features = ["tokio-postgres"] }
+tokio-postgres = "0.7"
