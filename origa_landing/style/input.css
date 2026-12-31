@@ -331,8 +331,10 @@
      stack; Latin letters and digits come from Noto Sans, the same family
      and metrics. The token is a heading stack, not a serif one: it carries
      a sans stack under a name that says so. */
-  --font-heading-cjk-ja: "Noto Sans JP", "Noto Sans", "Noto Sans KR", sans-serif;
-  --font-heading-cjk-ko: "Noto Sans KR", "Noto Sans", "Noto Sans JP", sans-serif;
+  --font-heading-cjk-ja:
+    "Noto Sans JP", "Noto Sans", "Noto Sans KR", sans-serif;
+  --font-heading-cjk-ko:
+    "Noto Sans KR", "Noto Sans", "Noto Sans JP", sans-serif;
 }
 
 * {

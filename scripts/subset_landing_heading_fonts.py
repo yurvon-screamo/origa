@@ -45,8 +45,12 @@ LIGHT_FACES: tuple[tuple[str, str], ...] = (
 def _source(logical: str, extract_glob: str) -> Source:
     base = next(s for s in SOURCES if s.logical == logical)
     return Source(
-        logical=base.logical, url=base.url, sha256=base.sha256, kind=base.kind,
-        archive=base.archive, extract_glob=extract_glob,
+        logical=base.logical,
+        url=base.url,
+        sha256=base.sha256,
+        kind=base.kind,
+        archive=base.archive,
+        extract_glob=extract_glob,
     )
 
 
@@ -66,7 +70,10 @@ def subset_light(logical: str, extract_glob: str) -> Path:
         raw_out = LANDING_FONTS / f"{logical}.light.raw.woff2"
         subprocess.run(
             [
-                sys.executable, "-m", "fontTools.subset", str(src_path),
+                sys.executable,
+                "-m",
+                "fontTools.subset",
+                str(src_path),
                 "--text-file=" + glyphs.name,
                 "--flavor=woff2",
                 "--layout-features=*",
