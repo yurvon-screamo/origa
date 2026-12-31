@@ -1,9 +1,14 @@
-//! HTML pages of the OAuth host: login, consent and connections. Five
-//! locales, `DESIGN.md` rules (Cormorant headings, Noto Sans body, no
-//! border radius, hard offset shadows). Strings live here until the
-//! landing canon (slice 8) becomes their home.
+//! HTML pages of the OAuth host: login, consent and connections. The text
+//! and the markup of every page are the landing canon (task origa#3165,
+//! slice 9): `origa_landing/content/assistant/<locale>/ui/` holds one HTML
+//! template per page (`{{name}}` placeholders, filled with escaped values)
+//! and `strings.json` with the titles and messages. This file only fills
+//! them; `DESIGN.md` rules (Cormorant headings, Noto Sans body, no border
+//! radius, hard offset shadows) stay in the page frame.
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+use serde_json::{Value, json};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
     En,
     Ru,
@@ -32,21 +37,53 @@ impl Lang {
         Self::En
     }
 
-    pub(crate) fn pick(
-        &self,
-        en: &'static str,
-        ru: &'static str,
-        ko: &'static str,
-        vi: &'static str,
-        ja: &'static str,
-    ) -> &'static str {
-        match self {
-            Self::En => en,
-            Self::Ru => ru,
-            Self::Ko => ko,
-            Self::Vi => vi,
-            Self::Ja => ja,
+    /// The templates and strings of the locale, embedded at compile time
+    /// from the landing canon.
+    fn ui(self) -> Ui {
+        macro_rules! dir {
+            ($path:literal) => {
+                Ui {
+                    login: include_str!(concat!($path, "/login.html")),
+                    consent: include_str!(concat!($path, "/consent.html")),
+                    connections_head: include_str!(concat!($path, "/connections_head.html")),
+                    connections_empty: include_str!(concat!($path, "/connections_empty.html")),
+                    connections_row: include_str!(concat!($path, "/connections_row.html")),
+                    connections_tail: include_str!(concat!($path, "/connections_tail.html")),
+                    strings: serde_json::from_str(include_str!(concat!($path, "/strings.json")))
+                        .unwrap_or_else(|_| json!({})),
+                }
+            };
         }
+        match self {
+            Self::En => dir!("../../../origa_landing/content/assistant/en/ui"),
+            Self::Ru => dir!("../../../origa_landing/content/assistant/ru/ui"),
+            Self::Ko => dir!("../../../origa_landing/content/assistant/ko/ui"),
+            Self::Vi => dir!("../../../origa_landing/content/assistant/vi/ui"),
+            Self::Ja => dir!("../../../origa_landing/content/assistant/ja/ui"),
+        }
+    }
+}
+
+struct Ui {
+    login: &'static str,
+    consent: &'static str,
+    connections_head: &'static str,
+    connections_empty: &'static str,
+    connections_row: &'static str,
+    connections_tail: &'static str,
+    strings: Value,
+}
+
+impl Ui {
+    /// A message of the locale by its key in `strings.json`; English is the
+    /// fallback, the key itself the last resort, so a page never fails on
+    /// a missing translation.
+    fn text(&self, key: &str) -> String {
+        self.strings
+            .get(key)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(|| key.to_string())
     }
 }
 
@@ -56,6 +93,19 @@ fn esc(value: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+}
+
+/// Fills every `{{name}}` of the template: dynamic values are escaped;
+/// `html` is our own markup (the alert block) and goes as is.
+fn fill(template: &str, values: &[(&str, &str)], html: &[(&str, &str)]) -> String {
+    let escaped = values
+        .iter()
+        .fold(template.to_string(), |out, (name, value)| {
+            out.replace(&format!("{{{{{name}}}}}"), &esc(value))
+        });
+    html.iter().fold(escaped, |out, (name, markup)| {
+        out.replace(&format!("{{{{{name}}}}}"), markup)
+    })
 }
 
 fn page(lang: Lang, title: &str, body: &str) -> String {
@@ -69,7 +119,7 @@ fn page(lang: Lang, title: &str, body: &str) -> String {
     format!(
         "<!doctype html><html lang=\"{code}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>{title}</title><style>\
+         <title>{}</title><style>\
          body{{font-family:'Noto Sans',sans-serif;margin:2rem auto;max-width:34rem;padding:0 1rem;color:#1a1a1a}}\
          h1{{font-family:'Cormorant Garamond',serif}}\
          .card{{border:2px solid #1a1a1a;padding:1.5rem;box-shadow:6px 6px 0 #1a1a1a}}\
@@ -77,66 +127,28 @@ fn page(lang: Lang, title: &str, body: &str) -> String {
          button.primary{{background:#1a1a1a;color:#fff}}\
          input{{font:inherit;padding:.5rem;border:2px solid #1a1a1a;width:100%;box-sizing:border-box;margin:.3rem 0 1rem}}\
          .row{{display:flex;gap:.75rem;flex-wrap:wrap}} a{{color:#1a1a1a}}\
-         </style></head><body>{body}</body></html>"
+         ul{{padding-left:1.4rem}}\
+         </style></head><body>{body}</body></html>",
+        esc(title)
     )
 }
 
-pub fn login_page(lang: Lang, next: &str, error: Option<&str>) -> String {
-    let title = lang.pick(
-        "Sign in to Origa",
-        "Войдите в Origa",
-        "Origa에 로그인",
-        "Đăng nhập Origa",
-        "Origaにログイン",
-    );
-    let error_html = error
-        .map(|e| format!("<p role=\"alert\">{}</p>", esc(e)))
-        .unwrap_or_default();
-    let body = format!(
-        "<main class=\"card\"><h1>{title}</h1>{error_html}\
-         <p>{}</p><div class=\"row\">{}\
-         </div><form method=\"post\" action=\"/oauth/login\">\
-         <label>{}<input name=\"email\" type=\"email\" required></label>\
-         <label>{}<input name=\"password\" type=\"password\" required></label>\
-         <input type=\"hidden\" name=\"next\" value=\"{}\">\
-         <div class=\"row\"><button class=\"primary\" type=\"submit\" name=\"action\" value=\"login\">{}</button>\
-         <button type=\"submit\" name=\"action\" value=\"register\">{}</button></div></form></main>",
-        lang.pick(
-            "Choose how to sign in:",
-            "Выберите способ входа:",
-            "로그인 방법을 선택하세요:",
-            "Chọn cách đăng nhập:",
-            "ログイン方法を選択してください:",
-        ),
-        ["google", "apple", "yandex"]
-            .iter()
-            .map(|provider| format!(
-                "<a href=\"/oauth/provider/{provider}?next={}\"><button type=\"button\">{}</button></a>",
-                esc(next),
-                provider_name(provider)
-            ))
-            .collect::<String>(),
-        lang.pick("Email", "Почта", "이메일", "Email", "メール"),
-        lang.pick("Password", "Пароль", "비밀번호", "Mật khẩu", "パスワード"),
-        esc(next),
-        lang.pick("Sign in", "Войти", "로그인", "Đăng nhập", "로그イン"),
-        lang.pick(
-            "Create account",
-            "Создать аккаунт",
-            "계정 만들기",
-            "Tạo tài khoản",
-            "アカウントを作成",
-        ),
-    );
-    page(lang, title, &body)
+fn alert(ui: &Ui, error: Option<&str>) -> String {
+    error
+        .map(|key| format!("<p role=\"alert\">{}</p>", esc(&ui.text(key))))
+        .unwrap_or_default()
 }
 
-fn provider_name(provider: &str) -> &'static str {
-    match provider {
-        "google" => "Google",
-        "apple" => "Apple",
-        _ => "Yandex",
-    }
+/// `error` is a key of `strings.json` (a message of the locale).
+pub fn login_page(lang: Lang, next: &str, error: Option<&str>) -> String {
+    let ui = lang.ui();
+    let title = ui.text("login_title");
+    let body = fill(
+        ui.login,
+        &[("login_title", &title), ("next", next)],
+        &[("error", &alert(&ui, error))],
+    );
+    page(lang, &title, &body)
 }
 
 pub fn consent_page(
@@ -146,63 +158,26 @@ pub fn consent_page(
     return_to: &str,
     csrf: &str,
 ) -> String {
-    let title = lang.pick(
-        "Allow access?",
-        "Разрешить доступ?",
-        "접근을 허용할까요?",
-        "Cho phép truy cập?",
-        "アクセスを許可しますか？",
+    let ui = lang.ui();
+    let title = ui.text("consent_title");
+    let body = fill(
+        ui.consent,
+        &[
+            ("consent_title", &title),
+            ("client_id", client_id),
+            ("scope", scope),
+            ("return_to", return_to),
+            ("csrf", csrf),
+        ],
+        &[],
     );
-    let body = format!(
-        "<main class=\"card\"><h1>{title}</h1>\
-         <p>{} <strong>{}</strong></p><p>{} <code>{}</code></p>\
-         <form method=\"post\" action=\"/oauth/consent\">\
-         <input type=\"hidden\" name=\"csrf\" value=\"{}\">\
-         <input type=\"hidden\" name=\"client_id\" value=\"{}\">\
-         <input type=\"hidden\" name=\"scope\" value=\"{}\">\
-         <input type=\"hidden\" name=\"return_to\" value=\"{}\">\
-         <div class=\"row\">\
-         <button type=\"submit\" name=\"decision\" value=\"deny\">{}</button>\
-         <button type=\"submit\" name=\"decision\" value=\"once\">{}</button>\
-         <button class=\"primary\" type=\"submit\" name=\"decision\" value=\"remember\">{}</button>\
-         </div></form></main>",
-        lang.pick(
-            "Application",
-            "Приложение",
-            "애플리케이션",
-            "Ứng dụng",
-            "アプリケーション"
-        ),
-        esc(client_id),
-        lang.pick(
-            "It will be able to:",
-            "Оно сможет:",
-            "할 수 있는 작업:",
-            "Ứng dụng có thể:",
-            "できること:"
-        ),
-        esc(scope),
-        esc(csrf),
-        esc(client_id),
-        esc(scope),
-        esc(return_to),
-        lang.pick("Deny", "Запретить", "거부", "Từ chối", "拒否"),
-        lang.pick(
-            "Allow once",
-            "Разрешить один раз",
-            "한 번 허용",
-            "Cho phép một lần",
-            "1回だけ許可"
-        ),
-        lang.pick(
-            "Allow and remember",
-            "Разрешить и запомнить",
-            "허용하고 기억하기",
-            "Cho phép và ghi nhớ",
-            "許可して覚える",
-        ),
-    );
-    page(lang, title, &body)
+    page(lang, &title, &body)
+}
+
+pub struct ConnectionRow {
+    pub client_name: String,
+    pub scope: String,
+    pub consent_id: String,
 }
 
 pub fn connections_page(
@@ -211,50 +186,67 @@ pub fn connections_page(
     csrf: &str,
     error: Option<&str>,
 ) -> String {
-    let title = lang.pick(
-        "Connected apps",
-        "Подключённые приложения",
-        "연결된 앱",
-        "Ứng dụng đã kết nối",
-        "接続済みアプリ",
-    );
-    let empty = lang.pick(
-        "Nothing is connected yet. Connect Origa to your AI assistant and it will appear here.",
-        "Пока ничего не подключено. Подключите Origa к вашему ИИ-ассистенту, и оно появится здесь.",
-        "아직 연결된 앱이 없습니다. AI 어시스턴트에 Origa를 연결하면 여기에 표시됩니다.",
-        "Chưa có ứng dụng nào được kết nối. Kết nối Origa với trợ lý AI của bạn và nó sẽ hiện ở đây.",
-        "まだ接続されていません。AIアシスタントにOrigaを接続するとここに表示されます。",
-    );
-    let revoke = lang.pick("Revoke", "Отозвать", "철회", "Thu hồi", "取り消し");
-    let body_rows = if rows.is_empty() {
-        format!("<p>{empty}</p>")
+    let ui = lang.ui();
+    let title = ui.text("connections_title");
+    let list = if rows.is_empty() {
+        ui.connections_empty.to_string()
     } else {
-        rows.iter()
-            .map(|row| {
-                format!(
-                    "<li><strong>{}</strong> — <code>{}</code> \
-                     <form method=\"post\" action=\"/oauth/connections/revoke\" style=\"display:inline\">\
-                     <input type=\"hidden\" name=\"csrf\" value=\"{}\">\
-                     <input type=\"hidden\" name=\"consent_id\" value=\"{}\">\
-                     <button type=\"submit\">{revoke}</button></form></li>",
-                    esc(&row.client_name),
-                    esc(&row.scope),
-                    esc(csrf),
-                    esc(&row.consent_id),
-                )
-            })
-            .collect::<String>()
+        let mut out = String::from("<ul>");
+        for row in rows {
+            out.push_str(&fill(
+                ui.connections_row,
+                &[
+                    ("client_name", &row.client_name),
+                    ("scope", &row.scope),
+                    ("csrf", csrf),
+                    ("consent_id", &row.consent_id),
+                ],
+                &[],
+            ));
+        }
+        out.push_str(ui.connections_tail);
+        out
     };
-    let error_html = error
-        .map(|e| format!("<p role=\"alert\">{}</p>", esc(e)))
-        .unwrap_or_default();
-    let body =
-        format!("<main class=\"card\"><h1>{title}</h1>{error_html}<ul>{body_rows}</ul></main>");
-    page(lang, title, &body)
+    let head = fill(
+        ui.connections_head,
+        &[("connections_title", &title)],
+        &[("error", &alert(&ui, error))],
+    );
+    let body = format!("{head}{list}");
+    page(lang, &title, &body)
 }
 
-pub struct ConnectionRow {
-    pub client_name: String,
-    pub scope: String,
-    pub consent_id: String,
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_locale_renders_its_pages_without_leftover_placeholders() {
+        for lang in [Lang::En, Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja] {
+            let login = login_page(lang, "/x?a=1", Some("login_failed_401"));
+            assert!(login.contains("role=\"alert\""), "{lang:?}: {login}");
+            assert!(!login.contains("{{"), "{lang:?}: {login}");
+            let consent = consent_page(lang, "client", "read", "/authorize?x=1", "csrf");
+            assert!(consent.contains("value=\"client\""), "{lang:?}");
+            assert!(!consent.contains("{{"), "{lang:?}: {consent}");
+            let empty = connections_page(lang, &[], "csrf", None);
+            assert!(!empty.contains("{{"), "{lang:?}");
+            let rows = [ConnectionRow {
+                client_name: "Bot <b>".to_string(),
+                scope: "read".to_string(),
+                consent_id: "c1".to_string(),
+            }];
+            let full = connections_page(lang, &rows, "csrf", None);
+            assert!(full.contains("Bot &lt;b&gt;"), "dynamic text is escaped");
+            assert!(!full.contains("{{"), "{lang:?}");
+        }
+    }
+
+    #[test]
+    fn fill_escapes_the_values() {
+        assert_eq!(fill("{{a}}", &[("a", "1<2")], &[]), "1&lt;2");
+        assert_eq!(fill("{{a}}{{a}}", &[("a", "x")], &[]), "xx");
+        assert_eq!(fill("{{b}}", &[("a", "x")], &[]), "{{b}}");
+        assert_eq!(fill("{{e}}", &[], &[("e", "<p>x</p>")]), "<p>x</p>");
+    }
 }

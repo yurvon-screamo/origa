@@ -92,6 +92,11 @@ fn add_items(
             "vocabulary" => VocabularyCard::from_known_word(&surface, lang).map(Card::Vocabulary),
             "kanji" => KanjiCard::new(surface.clone()).map(Card::Kanji),
             "counter" => Ok(Card::Counter(CounterCard::new(surface.clone()))),
+            "grammar" if item.grammar_rule_id.is_empty() => {
+                Err(origa::domain::OrigaError::RepositoryError {
+                    reason: "grammar needs grammar_rule_id".to_string(),
+                })
+            },
             "grammar" => item
                 .grammar_rule_id
                 .parse::<Ulid>()
@@ -111,9 +116,18 @@ fn add_items(
                     json!({ "kind": item.kind, "surface": item.surface, "reason": e.to_string() }),
                 ),
             },
-            Err(_) => skipped.push(json!({
-                "kind": item.kind, "surface": item.surface, "reason": "not_in_dictionary"
-            })),
+            Err(e) => {
+                let text = e.to_string();
+                let reason = if text.contains("grammar_rule_id") {
+                    "invalid_grammar_rule_id"
+                } else {
+                    "not_in_dictionary"
+                };
+                skipped.push(json!({
+                    "kind": item.kind, "surface": item.surface,
+                    "grammar_rule_id": item.grammar_rule_id, "reason": reason
+                }))
+            },
         }
     }
     (created, skipped)
@@ -168,6 +182,7 @@ pub async fn mine_text(store: &LearningStore, subject: &str, arguments: &Value) 
     let scored = score_content(&text, snapshot.user.knowledge_set().study_cards())
         .map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
     let lang = *snapshot.user.native_language();
+    let (limit, offset) = super::tools::page(arguments);
     let proposals: Vec<Value> = scored
         .unknown_words()
         .iter()
@@ -188,7 +203,13 @@ pub async fn mine_text(store: &LearningStore, subject: &str, arguments: &Value) 
             })
         }))
         .collect();
-    Ok(ok(json!({ "proposals": proposals }), &snapshot.snapshot_at))
+    let total = proposals.len();
+    let next = super::tools::next_cursor(offset + limit, total);
+    let proposals: Vec<Value> = proposals.into_iter().skip(offset).take(limit).collect();
+    Ok(ok(
+        json!({ "proposals": proposals, "total": total, "next_cursor": next }),
+        &snapshot.snapshot_at,
+    ))
 }
 
 pub async fn check_writing(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
@@ -373,7 +394,11 @@ fn parse_set_words(bytes: &[u8]) -> Result<Vec<String>, ToolError> {
         .unwrap_or_default())
 }
 
-pub async fn list_sets(app: &crate::http::AppState, subject: &str) -> ToolResult {
+pub async fn list_sets(
+    app: &crate::http::AppState,
+    subject: &str,
+    arguments: &Value,
+) -> ToolResult {
     let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
     let imported = snapshot.user.imported_sets();
     let lang = *snapshot.user.native_language();
@@ -389,7 +414,14 @@ pub async fn list_sets(app: &crate::http::AppState, subject: &str) -> ToolResult
             })
         })
         .collect();
-    Ok(ok(json!({ "sets": sets }), &snapshot.snapshot_at))
+    let (limit, offset) = super::tools::page(arguments);
+    let total = sets.len();
+    let next = super::tools::next_cursor(offset + limit, total);
+    let sets: Vec<Value> = sets.into_iter().skip(offset).take(limit).collect();
+    Ok(ok(
+        json!({ "sets": sets, "total": total, "next_cursor": next }),
+        &snapshot.snapshot_at,
+    ))
 }
 
 fn set_title(set_id: &str, lang: &NativeLanguage) -> String {
@@ -418,10 +450,17 @@ fn weak_cards(user: &User) -> Vec<&StudyCard> {
 }
 
 pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
-    let _ = arguments;
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
+    // The cards carry no dates, so accuracy by kind is all-time; the
+    // period selects the days of the review history that are summed.
+    let days_in_period: Vec<_> = user
+        .knowledge_set()
+        .lesson_history()
+        .iter()
+        .filter(|item| super::tools::in_period(arguments, item.timestamp().date_naive()))
+        .collect();
     let mut by_kind: std::collections::BTreeMap<&'static str, (usize, u32, u32)> =
         Default::default();
     for card in user.knowledge_set().study_cards().values() {
@@ -449,7 +488,16 @@ pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -
         })
         .collect();
     Ok(ok(
-        json!({ "accuracy": accuracy, "weak_cards": weak }),
+        json!({
+            "accuracy": accuracy,
+            "accuracy_scope": "all_time",
+            "reviews_in_period": {
+                "days": days_in_period.len(),
+                "good": days_in_period.iter().map(|item| item.positive_ratings()).sum::<usize>(),
+                "again": days_in_period.iter().map(|item| item.negative_ratings()).sum::<usize>(),
+            },
+            "weak_cards": weak,
+        }),
         &snapshot.snapshot_at,
     ))
 }
@@ -631,7 +679,7 @@ pub async fn load_plan(store: &LearningStore, subject: &str, arguments: &Value) 
 
 pub async fn create_mock_test(
     app: &crate::http::AppState,
-    subject: &str,
+    caller: &super::Caller,
     arguments: &Value,
 ) -> ToolResult {
     let target = parse_level(arguments)?;
@@ -640,7 +688,11 @@ pub async fn create_mock_test(
         .and_then(Value::as_u64)
         .map(|v| (v as usize).clamp(1, 40))
         .unwrap_or(20);
-    let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
+    let snapshot = app
+        .learning
+        .read(&caller.subject)
+        .await
+        .map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
     let mut items: Vec<Value> = weak_cards(user)
@@ -648,33 +700,54 @@ pub async fn create_mock_test(
         .map(|card| card_json(card, &lang))
         .collect();
     if items.len() < size {
-        let gaps = level_coverage(user, target).2;
-        for word in gaps {
+        for word in level_coverage(user, target).2 {
             if items.len() >= size {
                 break;
             }
+            // A gap word is not a card yet: shown, never rated.
             items.push(
                 json!({ "id": Value::Null, "kind": "vocabulary", "front": word, "status": "gap" }),
             );
         }
     }
     items.truncate(size);
-    let test_id = Ulid::new().to_string();
-    // The test lives in the audit log: it names the subject and the client,
-    // and submit_mock_test accepts only ids it finds there.
-    let Ok(client) = app.db.pool().get().await else {
-        return Err(ToolError::new(
-            "upstream_unavailable",
-            "database is unreachable",
-            true,
+    let rated_ids: Vec<String> = items
+        .iter()
+        .filter_map(|item| item["id"].as_str().map(str::to_string))
+        .collect();
+    if rated_ids.is_empty() {
+        return Err(not_found(
+            "no cards to test: the user has no weak cards and the level has no gaps with cards",
         ));
-    };
-    let detail = json!({ "test_id": test_id, "items": items });
+    }
+    let test_id = Ulid::new().to_string();
+    // The test lives in the audit log under the subject and the client;
+    // submit_mock_test accepts only ids it finds there, and rates only the
+    // cards of that test.
+    let client = db_client(app).await?;
+    client
+        .execute(
+            "DELETE FROM audit_log WHERE event = 'mock_test' AND at < now() - interval '30 days'",
+            &[],
+        )
+        .await
+        .map_err(|e| {
+            ToolError::new(
+                "upstream_unavailable",
+                format!("audit cleanup failed: {e}"),
+                true,
+            )
+        })?;
+    let detail = json!({ "test_id": test_id, "rated_ids": rated_ids, "items": items });
     client
         .execute(
             "INSERT INTO audit_log (at, trailbase_id, client_id, event, detail)
              VALUES (now(), $1, $2, 'mock_test', $3)",
-            &[&subject.to_string(), &String::new(), &detail],
+            &[
+                &caller.subject.to_string(),
+                &caller.client_id.to_string(),
+                &detail,
+            ],
         )
         .await
         .map_err(|e| {
@@ -685,14 +758,22 @@ pub async fn create_mock_test(
             )
         })?;
     Ok(ok(
-        json!({ "test_id": test_id, "target": format!("{target:?}"), "items": items }),
+        json!({ "test_id": test_id, "target": format!("{target:?}"), "items": items, "rated_ids": rated_ids }),
         &snapshot.snapshot_at,
     ))
 }
 
+async fn db_client(app: &crate::http::AppState) -> Result<deadpool_postgres::Client, ToolError> {
+    app.db
+        .pool()
+        .get()
+        .await
+        .map_err(|_| ToolError::new("upstream_unavailable", "database is unreachable", true))
+}
+
 pub async fn submit_mock_test(
     app: &crate::http::AppState,
-    subject: &str,
+    caller: &super::Caller,
     arguments: &Value,
 ) -> ToolResult {
     let test_id = arguments
@@ -705,34 +786,90 @@ pub async fn submit_mock_test(
         .and_then(Value::as_array)
         .ok_or_else(|| invalid("answers array is required"))?
         .clone();
-    // Only ids of this subject's tests are accepted.
-    let client = app
-        .db
-        .pool()
-        .get()
-        .await
-        .map_err(|_| ToolError::new("upstream_unavailable", "database is unreachable", true))?;
-    let known = client
+    let client = db_client(app).await?;
+    // Only ids of this subject's tests are accepted, and each test once.
+    let row = client
         .query_opt(
-            "SELECT 1 FROM audit_log WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
-            &[&subject.to_string(), &test_id],
+            "UPDATE audit_log SET detail = detail || '{\"submitted\": true}'::jsonb
+             WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2
+               AND NOT (detail ? 'submitted')
+             RETURNING detail",
+            &[&caller.subject.to_string(), &test_id],
         )
         .await
-        .map_err(|e| ToolError::new("upstream_unavailable", format!("audit read failed: {e}"), true))?
-        .is_some();
-    if !known {
-        return Err(not_found("test_id is not a mock test of this user"));
+        .map_err(|e| {
+            ToolError::new(
+                "upstream_unavailable",
+                format!("audit update failed: {e}"),
+                true,
+            )
+        })?;
+    let Some(row) = row else {
+        let known = client
+            .query_opt(
+                "SELECT detail ? 'submitted' FROM audit_log
+                 WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
+                &[&caller.subject.to_string(), &test_id],
+            )
+            .await
+            .map_err(|e| {
+                ToolError::new(
+                    "upstream_unavailable",
+                    format!("audit read failed: {e}"),
+                    true,
+                )
+            })?;
+        return match known {
+            None => Err(not_found("test_id is not a mock test of this user")),
+            Some(_) => Err(ToolError::new(
+                "already_submitted",
+                "this mock test was already submitted; create a new one",
+                false,
+            )),
+        };
+    };
+    let detail: Value =
+        serde_json::from_value(row.get::<_, serde_json::Value>(0)).unwrap_or(Value::Null);
+    let rated: Vec<String> = detail["rated_ids"]
+        .as_array()
+        .map(|ids| {
+            ids.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let foreign: Vec<&str> = answers
+        .iter()
+        .filter_map(|answer| answer.get("id").and_then(Value::as_str))
+        .filter(|id| !rated.iter().any(|known| known == id))
+        .collect();
+    if !foreign.is_empty() {
+        // The mark above consumed the test; release it so the caller can retry.
+        let _ = client
+            .execute(
+                "UPDATE audit_log SET detail = detail - 'submitted'
+                 WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
+                &[&caller.subject.to_string(), &test_id],
+            )
+            .await;
+        return Err(invalid(format!(
+            "answers carry ids outside the test: {}",
+            foreign.join(", ")
+        )));
     }
     let answers_for_update = answers.clone();
-    let rated = app
+    let rated_count = app
         .learning
-        .update(subject, move |user| {
-            let mut rated = Vec::new();
+        .update(&caller.subject, move |user| {
+            let mut rated = 0usize;
             for answer in &answers_for_update {
                 let Some(id) = answer.get("id").and_then(Value::as_str) else {
                     continue;
                 };
-                let Ok(card_id) = id.parse() else { continue };
+                let Ok(card_id) = id.parse() else {
+                    continue;
+                };
                 let correct = answer
                     .get("correct")
                     .and_then(Value::as_bool)
@@ -751,7 +888,7 @@ pub async fn submit_mock_test(
                     )
                     .is_ok()
                 {
-                    rated.push(id.to_string());
+                    rated += 1;
                 }
             }
             Ok::<_, origa::domain::OrigaError>(rated)
@@ -763,14 +900,18 @@ pub async fn submit_mock_test(
         .iter()
         .filter(|a| a.get("correct").and_then(Value::as_bool) == Some(true))
         .count();
-    let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
+    let snapshot = app
+        .learning
+        .read(&caller.subject)
+        .await
+        .map_err(map_learning)?;
     Ok(ok(
         json!({
             "test_id": test_id,
             "score_pct": if total == 0 { 0.0 } else { correct as f64 * 100.0 / total as f64 },
             "total": total,
             "correct": correct,
-            "rated_cards": rated,
+            "rated_cards": rated_count,
             "written_to_stats": true,
         }),
         &snapshot.snapshot_at,

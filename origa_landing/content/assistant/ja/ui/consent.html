@@ -1,0 +1,16 @@
+<main class="card">
+  <h1>{{consent_title}}</h1>
+  <p>アプリケーション <strong>{{client_id}}</strong></p>
+  <p>できること: <code>{{scope}}</code></p>
+  <form method="post" action="/oauth/consent">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <input type="hidden" name="client_id" value="{{client_id}}">
+    <input type="hidden" name="scope" value="{{scope}}">
+    <input type="hidden" name="return_to" value="{{return_to}}">
+    <div class="row">
+      <button type="submit" name="decision" value="deny">拒否</button>
+      <button type="submit" name="decision" value="once">1回だけ許可</button>
+      <button class="primary" type="submit" name="decision" value="remember">許可して覚える</button>
+    </div>
+  </form>
+</main>

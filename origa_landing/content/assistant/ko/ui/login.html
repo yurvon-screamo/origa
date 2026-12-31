@@ -1,0 +1,19 @@
+<main class="card">
+  <h1>{{login_title}}</h1>
+  {{error}}
+  <p>로그인 방법을 선택하세요:</p>
+  <div class="row">
+    <a href="/oauth/provider/google?next={{next}}"><button type="button">Google</button></a>
+    <a href="/oauth/provider/apple?next={{next}}"><button type="button">Apple</button></a>
+    <a href="/oauth/provider/yandex?next={{next}}"><button type="button">Yandex</button></a>
+  </div>
+  <form method="post" action="/oauth/login">
+    <label>이메일<input name="email" type="email" required></label>
+    <label>비밀번호<input name="password" type="password" required></label>
+    <input type="hidden" name="next" value="{{next}}">
+    <div class="row">
+      <button class="primary" type="submit" name="action" value="login">로그인</button>
+      <button type="submit" name="action" value="register">계정 만들기</button>
+    </div>
+  </form>
+</main>

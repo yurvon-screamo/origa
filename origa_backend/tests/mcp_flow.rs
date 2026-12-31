@@ -721,7 +721,7 @@ async fn material_of_every_kind_and_card_fields() {
         &host,
         &client_id,
         "w-token",
-        "read write",
+        "read review write",
         &format!("{ISSUER}/mcp"),
     )
     .await;
@@ -778,6 +778,151 @@ async fn material_of_every_kind_and_card_fields() {
         data["next_cursor"],
         serde_json::Value::Null,
         "one card: no next page"
+    );
+
+    // Tools/list matches the implementation (plan appendix A).
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/list" }),
+    )
+    .await;
+    let tools = body["result"]["tools"].as_array().expect("tools");
+    let schema = |name: &str| {
+        tools
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap_or_else(|| panic!("{name} listed"))["inputSchema"]
+            .clone()
+    };
+    assert!(
+        schema("submit_mock_test")["required"]
+            .as_array()
+            .expect("required")
+            .contains(&json!("test_id"))
+    );
+    assert!(schema("get_stats")["properties"].get("period").is_some());
+    assert!(schema("get_due_queue")["properties"].get("date").is_some());
+    assert!(schema("get_insights")["properties"].get("period").is_some());
+    assert!(
+        schema("set_goal")["properties"]
+            .get("minutes_per_day")
+            .is_some()
+    );
+    assert!(
+        schema("set_goal")["required"].is_null(),
+        "daily_load alone is not required"
+    );
+    assert!(
+        schema("add_material")["properties"]["items"]["items"]["properties"]
+            .get("kind")
+            .is_some()
+    );
+    assert!(
+        schema("commit_cards")["properties"]["cards"]["items"]["properties"]
+            .get("kind")
+            .is_some()
+    );
+    assert!(schema("list_sets")["properties"].get("cursor").is_some());
+    assert!(schema("mine_text")["properties"].get("cursor").is_some());
+
+    // Prompts capability: list and get in the caller's language.
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 6, "method": "prompts/list" }),
+    )
+    .await;
+    let names: Vec<&str> = body["result"]["prompts"]
+        .as_array()
+        .expect("prompts")
+        .iter()
+        .map(|prompt| prompt["name"].as_str().expect("name"))
+        .collect();
+    assert_eq!(names, ["today", "mine", "mock-test"]);
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 7, "method": "prompts/get", "params": { "name": "nope" } }),
+    )
+    .await;
+    assert_eq!(body["error"]["code"], -32602, "{body}");
+
+    // A target the app does not store is refused, not echoed back.
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": { "name": "set_goal", "arguments": { "daily_load": "light", "target_date": "2027-03-01" } } }),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["structuredContent"]["error"]["code"], "invalid_argument",
+        "{body}"
+    );
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": { "name": "set_goal", "arguments": { "minutes_per_day": 30 } } }),
+    )
+    .await;
+    assert_eq!(body["result"]["structuredContent"]["ok"], true, "{body}");
+
+    // A mock test takes only its own card ids, and only once.
+    let card = kanji["id"].as_str().expect("card id").to_string();
+    for _ in 0..2 {
+        call(
+            &router,
+            "/mcp",
+            Some("w-token"),
+            json!({ "jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": { "name": "rate_card", "arguments": { "id": card, "rating": "again" } } }),
+        )
+        .await;
+    }
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": { "name": "create_mock_test", "arguments": { "target_jlpt": "N5", "size": 1 } } }),
+    )
+    .await;
+    let test_id = body["result"]["structuredContent"]["data"]["test_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("test id: {body}"))
+        .to_string();
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": { "name": "submit_mock_test", "arguments": { "test_id": test_id, "answers": [{ "id": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "correct": true }] } } }),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["structuredContent"]["error"]["code"], "invalid_argument",
+        "an id outside the test: {body}"
+    );
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": { "name": "submit_mock_test", "arguments": { "test_id": test_id, "answers": [{ "id": card, "correct": true }] } } }),
+    )
+    .await;
+    assert_eq!(body["result"]["structuredContent"]["ok"], true, "{body}");
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": { "name": "submit_mock_test", "arguments": { "test_id": test_id, "answers": [{ "id": card, "correct": true }] } } }),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["structuredContent"]["error"]["code"], "already_submitted",
+        "{body}"
     );
 
     // Unknown tool is a JSON-RPC error; an invalid argument is a tool error.

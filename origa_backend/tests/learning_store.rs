@@ -71,8 +71,10 @@ async fn list_rows(
 fn foreign_read(state: &mut RowState) {
     if state.foreign_reads > 0 {
         state.foreign_reads -= 1;
+        // A field the backend's own mutation never touches: only a stale
+        // read can lose it.
         let row = state.row.as_mut().expect("row exists");
-        row["daily_load"] = serde_json::json!(9);
+        row["username"] = serde_json::json!("changed-by-device");
         row["updated_at"] = serde_json::json!("2030-01-01T00:00:00+00:00");
     }
 }
@@ -253,7 +255,9 @@ async fn update_does_not_overwrite_a_change_seen_before_the_write() {
     {
         let mut state = mock.state.lock().await;
         assert_eq!(state.patches, 0);
-        state.foreign_reads = 1;
+        // The first read of the update is clean; the second one (the stamp
+        // check right before the write) sees the device's change.
+        state.foreign_reads = 2;
     }
     store
         .update(SUB, |user| {
@@ -267,7 +271,14 @@ async fn update_does_not_overwrite_a_change_seen_before_the_write() {
         state.patches, 1,
         "the first attempt never reached the write"
     );
-    assert_eq!(state.row.as_ref().expect("row")["daily_load"], 3);
+    let row = state.row.as_ref().expect("row");
+    assert_eq!(row["daily_load"], 3, "our change landed on the retry");
+    // The pin of the second read: without it the PATCH carries the stale
+    // row and the device's change is lost.
+    assert_eq!(
+        row["username"], "changed-by-device",
+        "the device's change survives"
+    );
 }
 
 #[tokio::test]

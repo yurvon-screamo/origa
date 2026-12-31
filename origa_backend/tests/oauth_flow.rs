@@ -395,3 +395,17 @@ fn urlencoding(value: &str) -> String {
     }
     out
 }
+
+/// The server instructions and the prompts are the landing canon, in the
+/// language of the request; the pages of the host render from the same canon.
+#[tokio::test]
+async fn instructions_follow_the_language_of_the_request() {
+    assert!(
+        origa_backend::oauth::mcp::instructions(origa_backend::oauth::pages::Lang::Ru)
+            .contains("Сначала читайте")
+    );
+    assert!(
+        origa_backend::oauth::mcp::instructions(origa_backend::oauth::pages::Lang::En)
+            .contains("Read first")
+    );
+}

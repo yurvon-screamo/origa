@@ -143,8 +143,12 @@ async fn passthrough(
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let now = std::time::Instant::now();
+        // Entries older than a minute go, together with their empty keys.
+        hits.retain(|_, window| {
+            window.retain(|t| now.duration_since(*t) < std::time::Duration::from_secs(60));
+            !window.is_empty()
+        });
         let window = hits.entry(ip).or_default();
-        window.retain(|t| now.duration_since(*t) < std::time::Duration::from_secs(60));
         if window.len() >= 30 {
             return StatusCode::TOO_MANY_REQUESTS.into_response();
         }
@@ -208,18 +212,14 @@ async fn login_submit(
         // Password sign-up, proxied into TrailBase; the account is created
         // here, inside the connection (MCP-3165-1).
         if let Err(e) = state.trailbase.register_password(&email, &password).await {
-            return html(login_page(
-                lang,
-                &next,
-                Some(&lang_register_failed(lang, &e)),
-            ));
+            return html(login_page(lang, &next, Some(register_failed_key(&e))));
         }
     }
     match state.trailbase.login_password(&email, &password).await {
         Ok(session) => {
             if let Err(e) = state.session_store.save(&session).await {
                 tracing::warn!(error = %e, "storing the TrailBase session failed");
-                return html(login_page(lang, &next, Some(lang_login_failed(lang))));
+                return html(login_page(lang, &next, Some("login_failed")));
             }
             let sid = state.sessions.create(session.claims.sub.clone());
             let mut response = redirect(&next);
@@ -230,85 +230,20 @@ async fn login_submit(
             response
         },
         Err(TrailBaseError::Status { status: 401, .. }) => {
-            html(login_page(lang, &next, Some(lang_login_failed_401(lang))))
+            html(login_page(lang, &next, Some("login_failed_401")))
         },
         Err(e) => {
             tracing::warn!(error = %e, "TrailBase password login failed");
-            html(login_page(lang, &next, Some(lang_login_failed(lang))))
+            html(login_page(lang, &next, Some("login_failed")))
         },
     }
 }
 
-fn lang_register_failed(lang: Lang, error: &TrailBaseError) -> String {
+/// The message key (landing canon `strings.json`) for a refused sign-up.
+fn register_failed_key(error: &TrailBaseError) -> &'static str {
     match error {
-        TrailBaseError::Status { status: 409, .. } => lang
-            .pick(
-                "An account with this email already exists. Sign in instead.",
-                "Аккаунт с такой почтой уже есть. Войдите по паролю.",
-                "이 이메일의 계정이 이미 있습니다. 로그인하세요.",
-                "Tài khoản với email này đã tồn tại. Hãy đăng nhập.",
-                "このメールアドレスのアカウントは既にあります。ログインしてください。",
-            )
-            .to_string(),
-        _ => lang
-            .pick(
-                "Sign-up is unavailable right now. Try again in a moment.",
-                "Регистрация временно недоступна. Попробуйте через минуту.",
-                "지금은 가입할 수 없습니다. 잠시 후 다시 시도하세요.",
-                "Đăng ký hiện không khả dụng. Thử lại sau.",
-                "現在登録できません。しばらくしてからお試しください。",
-            )
-            .to_string(),
-    }
-}
-
-fn lang_provider_refused(lang: Lang) -> &'static str {
-    lang.pick(
-        "The provider refused the sign-in. Try again or use another method.",
-        "Провайдер отказал во входе. Попробуйте ещё раз или другим способом.",
-        "제공업체가 로그인을 거부했습니다. 다시 시도하거나 다른 방법을 사용하세요.",
-        "Nhà cung cấp từ chối đăng nhập. Thử lại hoặc dùng cách khác.",
-        "プロバイダーがログインを拒否しました。もう一度試すか、別の方法でお願いします。",
-    )
-}
-
-fn lang_provider_no_code(lang: Lang) -> &'static str {
-    lang.pick(
-        "The provider returned no code. Start the sign-in again.",
-        "Провайдер не вернул код. Начните вход заново.",
-        "제공업체가 코드를 반환하지 않았습니다. 로그인을 다시 시작하세요.",
-        "Nhà cung cấp không trả về mã. Hãy bắt đầu đăng nhập lại.",
-        "プロバイダーがコードを返しませんでした。ログインをやり直してください。",
-    )
-}
-
-fn lang_login_expired(lang: Lang) -> &'static str {
-    lang.pick(
-        "The login session expired. Start again.",
-        "Сессия входа истекла. Начните заново.",
-        "로그인 세션이 만료되었습니다. 다시 시작하세요.",
-        "Phiên đăng nhập đã hết hạn. Hãy bắt đầu lại.",
-        "ログインセッションが切れました。やり直してください。",
-    )
-}
-
-fn lang_login_failed(lang: Lang) -> &'static str {
-    match lang {
-        Lang::En => "Sign-in is unavailable right now. Try again in a moment.",
-        Lang::Ru => "Вход временно недоступен. Попробуйте через минуту.",
-        Lang::Ko => "지금은 로그인할 수 없습니다. 잠시 후 다시 시도하세요.",
-        Lang::Vi => "Đăng nhập hiện không khả dụng. Thử lại sau.",
-        Lang::Ja => "現在ログインできません。しばらくしてからお試しください。",
-    }
-}
-
-fn lang_login_failed_401(lang: Lang) -> &'static str {
-    match lang {
-        Lang::En => "Wrong email or password.",
-        Lang::Ru => "Неверная почта или пароль.",
-        Lang::Ko => "이메일 또는 비밀번호가 잘못되었습니다.",
-        Lang::Vi => "Email hoặc mật khẩu sai.",
-        Lang::Ja => "メールアドレスまたはパスワードが違います。",
+        TrailBaseError::Status { status: 409, .. } => "register_exists",
+        _ => "register_unavailable",
     }
 }
 
@@ -349,17 +284,17 @@ async fn trailbase_callback(
     if let Some(error) = query.get("error").filter(|e| !e.is_empty()) {
         tracing::warn!(error, "provider login refused");
         let next = sanitize_next(None);
-        return html(login_page(lang, &next, Some(lang_provider_refused(lang))));
+        return html(login_page(lang, &next, Some("provider_refused")));
     }
     let Some(code) = query.get("code").cloned() else {
         let next = sanitize_next(None);
-        return html(login_page(lang, &next, Some(lang_provider_no_code(lang))));
+        return html(login_page(lang, &next, Some("provider_no_code")));
     };
     let Some(pending) =
         cookie(&headers, PENDING_COOKIE).and_then(|id| state.sessions.take_pending(&id))
     else {
         let next = sanitize_next(None);
-        return html(login_page(lang, &next, Some(lang_login_expired(lang))));
+        return html(login_page(lang, &next, Some("login_expired")));
     };
     match state
         .trailbase
@@ -369,11 +304,7 @@ async fn trailbase_callback(
         Ok(session) => {
             if let Err(e) = state.session_store.save(&session).await {
                 tracing::warn!(error = %e, "storing the TrailBase session failed");
-                return html(login_page(
-                    lang,
-                    &pending.next,
-                    Some(lang_login_failed(lang)),
-                ));
+                return html(login_page(lang, &pending.next, Some("login_failed")));
             }
             let sid = state.sessions.create(session.claims.sub.clone());
             let mut response = redirect(&pending.next);
@@ -385,11 +316,7 @@ async fn trailbase_callback(
         },
         Err(e) => {
             tracing::warn!(error = %e, "TrailBase code exchange failed");
-            html(login_page(
-                lang,
-                &pending.next,
-                Some(lang_login_failed(lang)),
-            ))
+            html(login_page(lang, &pending.next, Some("login_failed")))
         },
     }
 }

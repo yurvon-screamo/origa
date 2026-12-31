@@ -20,11 +20,29 @@ const MODERN_PROTOCOL_VERSION: &str = "2026-07-28";
 const SUPPORTED: [&str; 2] = [MODERN_PROTOCOL_VERSION, PROTOCOL_VERSION];
 const META_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 
-pub const INSTRUCTIONS: &str = "Origa is a Japanese learning app with FSRS scheduling. \
-Read the user's profile and statistics first, then act: review due cards with rate_card, \
-add words the dictionary knows with add_material, and check generated text against the \
-user's vocabulary with check_text_coverage. Ratings are only 'again' and 'good'. \
-Timestamps in answers are the moment the learning data was read.";
+mod prompts;
+
+/// The server instructions of the user's language, from the landing canon
+/// (`content/assistant/<locale>/instructions.md`, task origa#3165 section 6).
+pub fn instructions(lang: super::pages::Lang) -> &'static str {
+    match lang {
+        super::pages::Lang::En => {
+            include_str!("../../../origa_landing/content/assistant/en/instructions.md")
+        },
+        super::pages::Lang::Ru => {
+            include_str!("../../../origa_landing/content/assistant/ru/instructions.md")
+        },
+        super::pages::Lang::Ko => {
+            include_str!("../../../origa_landing/content/assistant/ko/instructions.md")
+        },
+        super::pages::Lang::Vi => {
+            include_str!("../../../origa_landing/content/assistant/vi/instructions.md")
+        },
+        super::pages::Lang::Ja => {
+            include_str!("../../../origa_landing/content/assistant/ja/instructions.md")
+        },
+    }
+}
 
 /// Who a validated bearer token belongs to.
 pub struct Caller {
@@ -86,15 +104,14 @@ pub async fn authenticate(host: &Arc<HostState>, headers: &HeaderMap) -> Result<
     if !record.resource.is_empty() && !record.resource.iter().any(|r| r == &resource) {
         return Err(unauthorized(host));
     }
-    let client = host
-        .server
+    // The client must still be registered.
+    host.server
         .store()
         .get_client(&record.client_id)
         .await
         .ok()
         .flatten()
         .ok_or_else(|| unauthorized(host))?;
-    let _ = client;
     Ok(Caller {
         subject,
         client_id: record.client_id.as_str().to_string(),
@@ -128,7 +145,12 @@ async fn handle(
         .unwrap_or_default();
     let params = message.get("params").cloned().unwrap_or(Value::Null);
     let result = match method {
-        "initialize" => Ok(initialize(&params)),
+        "initialize" => Ok(initialize(
+            &params,
+            super::pages::Lang::from_headers(&headers),
+        )),
+        "prompts/list" => Ok(prompts::list()),
+        "prompts/get" => prompts::get(&params, super::pages::Lang::from_headers(&headers)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools::list()),
         "tools/call" => match Box::pin(tools::call(&app, &caller, &params)).await {
@@ -146,7 +168,7 @@ async fn handle(
     }
 }
 
-fn initialize(params: &Value) -> Value {
+fn initialize(params: &Value, lang: super::pages::Lang) -> Value {
     let declared = params
         .get("_meta")
         .and_then(|meta| meta.get(META_KEY).or_else(|| meta.get("protocolVersion")))
@@ -157,8 +179,8 @@ fn initialize(params: &Value) -> Value {
         .unwrap_or(PROTOCOL_VERSION);
     json!({
         "protocolVersion": version,
-        "capabilities": { "tools": { "listChanged": false } },
+        "capabilities": { "tools": { "listChanged": false }, "prompts": { "listChanged": false } },
         "serverInfo": { "name": "origa", "version": env!("CARGO_PKG_VERSION") },
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions(lang),
     })
 }

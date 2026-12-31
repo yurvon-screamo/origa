@@ -108,6 +108,15 @@ pub fn list() -> Value {
 }
 
 fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
+    let period =
+        json!({"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"}}});
+    let page = json!({"limit":{"type":"integer","minimum":1,"maximum":200,"default":50},"cursor":{"type":"string"}});
+    let level = json!({"type":"string","enum":["N5","N4","N3","N2","N1"]});
+    let material = json!({"type":"object","properties":{
+        "kind":{"type":"string","enum":["vocabulary","kanji","grammar","counter"],"default":"vocabulary"},
+        "surface":{"type":"string","description":"the word, the kanji or the counter suffix; omitted for grammar"},
+        "grammar_rule_id":{"type":"string","description":"the rule ULID, for kind grammar"}},
+        "required":["kind"]});
     vec![
         (
             "get_profile",
@@ -118,20 +127,20 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_stats",
             "read",
-            "Study totals and the daily review history, newest first.",
-            json!({"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":200,"default":50}}}),
+            "Study totals and the daily review history, newest first. `period` is {from, to} as YYYY-MM-DD; pages by `cursor`.",
+            json!({"type":"object","properties":{"period":period,"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
             "get_due_queue",
             "read",
-            "Cards due for review now, most overdue first.",
-            json!({"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":200,"default":50}}}),
+            "Cards due at `date` (default: now; YYYY-MM-DD), most overdue first; pages by `cursor`.",
+            json!({"type":"object","properties":{"date":{"type":"string"},"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
             "get_user_material",
             "read",
-            "The user's own cards, optionally filtered by kind.",
-            json!({"type":"object","properties":{"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"limit":{"type":"integer","minimum":1,"maximum":200,"default":50},"cursor":{"type":"string"}}}),
+            "The user's own cards by kind and status, with front and back; pages by `cursor`.",
+            json!({"type":"object","properties":{"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"status":{"type":"string","enum":["all","new","learning","learned","hard","leech"],"default":"all"},"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
             "rate_card",
@@ -142,14 +151,14 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "set_goal",
             "write",
-            "Set the daily load: minimal, light, medium, hard, heavy or maximum.",
-            json!({"type":"object","properties":{"daily_load":{"type":"string","enum":["minimal","light","medium","hard","heavy","maximum"]}},"required":["daily_load"]}),
+            "Set the daily load: `daily_load` (minimal..maximum) or `minutes_per_day` (mapped onto it).",
+            json!({"type":"object","properties":{"daily_load":{"type":"string","enum":["minimal","light","medium","hard","heavy","maximum"]},"minutes_per_day":{"type":"integer","minimum":1}}}),
         ),
         (
             "get_insights",
             "read",
-            "Accuracy by card kind and the weak cards with repeated lapses.",
-            json!({"type":"object","properties":{}}),
+            "Accuracy by card kind and the weak cards with repeated lapses; `period` is {from, to} as YYYY-MM-DD.",
+            json!({"type":"object","properties":{"period":period}}),
         ),
         (
             "get_error_breakdown",
@@ -161,7 +170,7 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
             "get_readiness_forecast",
             "read",
             "JLPT coverage up to a target level, recent pace and a projected ready date.",
-            json!({"type":"object","properties":{"target_jlpt":{"type":"string","enum":["N5","N4","N3","N2","N1"]}},"required":["target_jlpt"]}),
+            json!({"type":"object","properties":{"target_jlpt":level},"required":["target_jlpt"]}),
         ),
         (
             "check_text_coverage",
@@ -172,8 +181,8 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "mine_text",
             "read",
-            "Unknown words of a text proposed as new cards; writes nothing.",
-            json!({"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}),
+            "Unknown words of a text proposed as new cards; writes nothing; pages by `cursor`.",
+            json!({"type":"object","properties":{"text":{"type":"string"},"limit":page["limit"],"cursor":page["cursor"]},"required":["text"]}),
         ),
         (
             "check_writing",
@@ -185,37 +194,37 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
             "get_situation_set",
             "read",
             "The user's own cards for a situation: interview, doctor, city_office, travel or custom text.",
-            json!({"type":"object","properties":{"situation":{"type":"string"},"custom_text":{"type":"string"}}}),
+            json!({"type":"object","properties":{"situation":{"type":"string","enum":["interview","doctor","city_office","travel","custom"],"default":"custom"},"custom_text":{"type":"string"}}}),
         ),
         (
             "get_load_plan",
             "read",
             "Daily new-card load that fits the minutes per day and reaches the target level.",
-            json!({"type":"object","properties":{"minutes_per_day":{"type":"integer","minimum":1},"target_jlpt":{"type":"string","enum":["N5","N4","N3","N2","N1"]}},"required":["minutes_per_day","target_jlpt"]}),
+            json!({"type":"object","properties":{"minutes_per_day":{"type":"integer","minimum":1},"target_jlpt":level},"required":["minutes_per_day","target_jlpt"]}),
         ),
         (
             "create_mock_test",
             "read",
-            "A mock test from weak cards and the uncovered part of a JLPT level.",
-            json!({"type":"object","properties":{"target_jlpt":{"type":"string","enum":["N5","N4","N3","N2","N1"]},"size":{"type":"integer","minimum":1,"maximum":40}},"required":["target_jlpt"]}),
+            "A mock test from weak cards and the uncovered part of a JLPT level; returns a test_id to pass to submit_mock_test.",
+            json!({"type":"object","properties":{"target_jlpt":level,"size":{"type":"integer","minimum":1,"maximum":40,"default":20}},"required":["target_jlpt"]}),
         ),
         (
             "submit_mock_test",
             "write",
-            "Submit mock-test answers for card ids; correct rates good, wrong rates again.",
-            json!({"type":"object","properties":{"answers":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"correct":{"type":"boolean"}},"required":["id","correct"]}}},"required":["answers"]}),
+            "Submit answers of a mock test created by create_mock_test, once; correct rates good, wrong rates again.",
+            json!({"type":"object","properties":{"test_id":{"type":"string"},"answers":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"correct":{"type":"boolean"}},"required":["id","correct"]}}},"required":["test_id","answers"]}),
         ),
         (
             "add_material",
             "write",
-            "Add dictionary words as new vocabulary cards (at most 50).",
-            json!({"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"word":{"type":"string"}},"required":["word"]}}},"required":["items"]}),
+            "Add material as new cards (at most 50): kind vocabulary (surface = word), kanji (surface = the kanji), grammar (grammar_rule_id), counter (surface = suffix).",
+            json!({"type":"object","properties":{"items":{"type":"array","items":material,"maxItems":50}},"required":["items"]}),
         ),
         (
             "commit_cards",
             "write",
-            "Commit proposed cards from mining or writing checks (words, at most 50).",
-            json!({"type":"object","properties":{"cards":{"type":"array","items":{"type":"object","properties":{"word":{"type":"string"}},"required":["word"]}}},"required":["cards"]}),
+            "Commit proposed cards from mining or writing checks (at most 50): the card_proposal objects as returned.",
+            json!({"type":"object","properties":{"cards":{"type":"array","items":material,"maxItems":50}},"required":["cards"]}),
         ),
         (
             "import_set",
@@ -232,8 +241,8 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "list_sets",
             "read",
-            "Well-known sets loaded on the server, with sizes and import flags.",
-            json!({"type":"object","properties":{}}),
+            "Well-known sets loaded on the server: id, title, kind, size and import flag; pages by `cursor`.",
+            json!({"type":"object","properties":{"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
     ]
 }
@@ -319,7 +328,7 @@ async fn execute(
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
             let (limit, offset) = page(arguments);
             let lang = *snapshot.user.native_language();
-            let due = due_cards(&snapshot.user);
+            let due = due_cards(&snapshot.user, arguments);
             let count = due.len();
             let next = next_cursor(offset + limit, count);
             let cards: Vec<Value> = due
@@ -329,7 +338,7 @@ async fn execute(
                 .map(|card| card_json(card, &lang))
                 .collect();
             Ok(ok(
-                json!({ "cards": cards, "count": count, "next_cursor": next }),
+                json!({ "cards": cards, "count": count, "date": arguments.get("date").cloned().unwrap_or(Value::Null), "next_cursor": next }),
                 &snapshot.snapshot_at,
             ))
         },
@@ -399,6 +408,17 @@ async fn execute(
             Ok(ok(card, &snapshot.snapshot_at))
         },
         "set_goal" => {
+            // The app stores only the daily load; a target level or date
+            // is not stored, so it is refused instead of echoed back.
+            for unused in ["target_jlpt", "target_date"] {
+                if arguments.get(unused).is_some() {
+                    return Err(ToolError::new(
+                        "invalid_argument",
+                        format!("{unused} is not stored by the app; use get_load_plan for a plan"),
+                        false,
+                    ));
+                }
+            }
             let load =
                 if let Some(minutes) = arguments.get("minutes_per_day").and_then(Value::as_u64) {
                     load_for_minutes(minutes)
@@ -427,15 +447,7 @@ async fn execute(
                 .await
                 .map_err(map_learning)?;
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
-            let mut data = profile(&snapshot.user);
-            // Echoed for the bot to keep; the app stores only the daily load.
-            if let Some(target) = arguments.get("target_jlpt") {
-                data["target_jlpt"] = target.clone();
-            }
-            if let Some(date) = arguments.get("target_date") {
-                data["target_date"] = date.clone();
-            }
-            Ok(ok(data, &snapshot.snapshot_at))
+            Ok(ok(profile(&snapshot.user), &snapshot.snapshot_at))
         },
         "check_text_coverage" => {
             super::extended::check_text_coverage(store, &caller.subject, arguments).await
@@ -448,7 +460,7 @@ async fn execute(
         "save_school_lesson" => {
             super::extended::save_school_lesson(app, &caller.subject, arguments).await
         },
-        "list_sets" => super::extended::list_sets(app, &caller.subject).await,
+        "list_sets" => super::extended::list_sets(app, &caller.subject, arguments).await,
         "get_insights" => super::extended::insights(store, &caller.subject, arguments).await,
         "get_error_breakdown" => {
             super::extended::error_breakdown(store, &caller.subject, arguments).await
@@ -457,12 +469,8 @@ async fn execute(
             super::extended::readiness_forecast(store, &caller.subject, arguments).await
         },
         "get_load_plan" => super::extended::load_plan(store, &caller.subject, arguments).await,
-        "create_mock_test" => {
-            super::extended::create_mock_test(app, &caller.subject, arguments).await
-        },
-        "submit_mock_test" => {
-            super::extended::submit_mock_test(app, &caller.subject, arguments).await
-        },
+        "create_mock_test" => super::extended::create_mock_test(app, caller, arguments).await,
+        "submit_mock_test" => super::extended::submit_mock_test(app, caller, arguments).await,
         "get_situation_set" => {
             super::extended::situation_set(store, &caller.subject, arguments).await
         },
@@ -486,7 +494,7 @@ fn load_for_minutes(minutes: u64) -> DailyLoad {
 }
 
 /// `limit` (1..=200, default 50) and the `cursor` offset (a decimal string).
-fn page(arguments: &Value) -> (usize, usize) {
+pub fn page(arguments: &Value) -> (usize, usize) {
     let limit = arguments
         .get("limit")
         .and_then(Value::as_u64)
@@ -500,7 +508,7 @@ fn page(arguments: &Value) -> (usize, usize) {
     (limit, offset)
 }
 
-fn next_cursor(next_offset: usize, total: usize) -> Value {
+pub fn next_cursor(next_offset: usize, total: usize) -> Value {
     if next_offset < total {
         json!(next_offset.to_string())
     } else {
@@ -509,7 +517,7 @@ fn next_cursor(next_offset: usize, total: usize) -> Value {
 }
 
 /// Whether a history item falls into `period` ({from, to}, YYYY-MM-DD, inclusive).
-fn in_period(arguments: &Value, item_date: chrono::NaiveDate) -> bool {
+pub fn in_period(arguments: &Value, item_date: chrono::NaiveDate) -> bool {
     let Some(period) = arguments.get("period") else {
         return true;
     };
@@ -572,12 +580,26 @@ fn stats(user: &User, arguments: &Value, limit: usize, offset: usize) -> Value {
     })
 }
 
-fn due_cards(user: &User) -> Vec<&StudyCard> {
+/// Cards due at `date` (YYYY-MM-DD; default now), most overdue first.
+fn due_cards<'a>(user: &'a User, arguments: &Value) -> Vec<&'a StudyCard> {
+    let until = arguments
+        .get("date")
+        .and_then(Value::as_str)
+        .and_then(|day| chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok())
+        .and_then(|day| day.and_hms_opt(23, 59, 59))
+        .map(|end| chrono::DateTime::from_naive_utc_and_offset(end, chrono::Utc))
+        .unwrap_or_else(chrono::Utc::now);
     let mut due: Vec<&StudyCard> = user
         .knowledge_set()
         .study_cards()
         .values()
         .filter(|card| card.memory().is_due())
+        .filter(|card| {
+            card.memory()
+                .next_review_date()
+                .map(|due_at| *due_at <= until)
+                .unwrap_or(true)
+        })
         .collect();
     due.sort_by_key(|card| {
         card.memory()

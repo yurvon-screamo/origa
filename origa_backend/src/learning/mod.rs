@@ -111,6 +111,7 @@ impl LearningStore {
     where
         F: Fn(&mut User) -> Result<T, OrigaError>,
     {
+        self.locks.prune();
         let lock = self.locks.lock_for(trailbase_id);
         let _guard = lock.lock().await;
         for _ in 0..MAX_ATTEMPTS {
