@@ -695,33 +695,27 @@ fn leaf_layout(
     }
 }
 
-/// A component the tile fonts can draw: anything outside the IDS
-/// operators. The record set is already filtered by the builder script
-/// against the shipped JP + tiles subsets (`build_kanji_ids.py`); this
-/// check keeps a stray record from rendering as tofu.
-pub(crate) fn is_renderable_component(ch: char) -> bool {
-    !crate::dictionary::kanji_structure::is_ids_operator(ch)
-}
-
-/// A stroke or radical glyph — a piece a learner reads as a stroke, not
-/// as a component.
+/// A stroke glyph — a piece a learner reads as a stroke, not as a
+/// component. Explicit stroke code points only; radical-supplement and
+/// Kangxi forms (⺌, ⺼) are components a learner sees as parts, so a
+/// kanji built from them keeps its constructor step (review round 2).
 pub(crate) fn is_stroke_component(ch: char) -> bool {
     matches!(
         ch,
         '一' | '丨' | '丿' | '丶' | '乙' | '乀' | '乁' | '乚' | '乛' | '亅' | '㇀'
-    ) || matches!(ch as u32, 0x31C0..=0x31E3 | 0x2E80..=0x2FDF)
+    ) || matches!(ch as u32, 0x31C0..=0x31E3)
 }
 
 /// Whether the kanji gets a constructor step (uwuwu #3447, US-4 and
-/// design decision 5): every component must be renderable, and the
+/// design decision 5): renderability of the tiles is a property of the
+/// shipped data (the builder script filters records against the font
+/// cmaps; the pin is `scripts/tests/test_kanji_ids_tiles.py`), and the
 /// record must not be a bare stroke decomposition — a kanji that is
 /// itself a component (人 = 丿 + 乀, 十 = 一 + 丨) has no writing step,
 /// the owner's choice of 31.12 (comment 12961, «1, ок»: «конструктор из
 /// черт не строится»).
 pub(crate) fn has_constructor(leaves: &[char]) -> bool {
-    !leaves.is_empty()
-        && leaves.iter().all(|ch| is_renderable_component(*ch))
-        && !leaves.iter().all(|ch| is_stroke_component(*ch))
+    !leaves.is_empty() && !leaves.iter().all(|ch| is_stroke_component(*ch))
 }
 
 /// Kanji constructor step (uwuwu #3447, US-4): zones are the direct
@@ -762,6 +756,9 @@ pub(crate) fn generate_kanji_writing(
     let leaf_texts: Vec<String> = children.iter().flat_map(subtree_leaves).collect();
     let leaves: Vec<char> = leaf_texts.iter().flat_map(|t| t.chars()).collect();
     if !has_constructor(&leaves) {
+        // Stroke-only record (人, 十): the owner's «шаг выпадает» rule.
+        // Debug-logged so the class stays countable in telemetry.
+        tracing::debug!(kanji = %target, leaves = leaves.len(), "no constructor step: stroke-only decomposition");
         return Ok(LessonCardView::Normal(original_card));
     }
 

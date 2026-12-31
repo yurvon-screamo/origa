@@ -6,6 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "awscli>=1.45.48",
     "boto3>=1.35",
+    "fonttools>=4.50",
     "pytest>=8.0",
     "requests>=2.32",
     "weasyprint>=70",

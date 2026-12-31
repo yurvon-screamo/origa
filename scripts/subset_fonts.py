@@ -91,8 +91,10 @@ KANJI_RANGES: tuple[tuple[int, int], ...] = (
     (0xF900, 0xFAFF + 1),  # CJK Compatibility Ideographs
 )
 # Ideographic description components outside these ranges (the SIP,
-# U+20000+) are dropped by the client: Noto CJK carries no SIP glyphs, so
-# a kanji whose IDS needs one gets no constructor step (uwuwu #3447).
+# U+20000+) are not in the JP subset by design: they fall through to the
+# Origa Han Tiles faces in the CSS stacks (uwuwu #3447), and a record
+# using a glyph none of the shipped faces carries is dropped by
+# `build_kanji_ids.py` before it ships.
 
 
 def _is_kanji(codepoint: int) -> bool:
@@ -367,11 +369,8 @@ def rename_tiles_font(path: Path) -> None:
         25: "OrigaHanTiles-Regular",
     }
     for name_id, text in names.items():
-        for platform_id, plat_enc, _ in ((3, 1, 0x409), (1, 0, 0), (0, 3, 0)):
-            try:
-                font["name"].setName(name_id, text, platform_id, plat_enc, _)
-            except Exception:
-                pass
+        for platform_id, plat_enc, lang_id in ((3, 1, 0x409), (1, 0, 0), (0, 3, 0)):
+            font["name"].setName(name_id, text, platform_id, plat_enc, lang_id)
     font.save(path)
 
 
