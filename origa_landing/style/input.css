@@ -302,6 +302,15 @@
   --text-label-sm: 12px;
   --text-body: 16px;
   --text-lg: 19px;
+
+  /* JA and KO headings (uwuwu#3439): the CJK glyphs come from Noto Sans
+     JP / KR, and Latin letters and digits used to fall through to Cormorant
+     Garamond, whose smaller x-height and other metrics set the digit «5»
+     of «ひとつの言語に5つのアプリ» under the baseline of its neighbours.
+     In these two locales the gothic faces lead the heading stack; Latin
+     letters and digits come from Noto Sans, the same family and metrics. */
+  --font-serif-cjk-ja: "Noto Sans JP", "Noto Sans", "Noto Sans KR", sans-serif;
+  --font-serif-cjk-ko: "Noto Sans KR", "Noto Sans", "Noto Sans JP", sans-serif;
 }
 
 * {
@@ -421,4 +430,12 @@ input[type="submit"] {
   .btn {
     min-height: 44px;
   }
+}
+
+html[lang="ja"] {
+  --font-serif: var(--font-serif-cjk-ja);
+}
+
+html[lang="ko"] {
+  --font-serif: var(--font-serif-cjk-ko);
 }

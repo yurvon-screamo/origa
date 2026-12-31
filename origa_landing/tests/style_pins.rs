@@ -73,3 +73,51 @@ fn rule_block(selector: &str) -> Option<&str> {
     let close = CSS[open..].find('}')? + open;
     Some(&CSS[open + 1..close])
 }
+
+/// uwuwu#3439: in JA and KO the heading stack starts with the gothic CJK
+/// face, so Latin letters and digits take Noto Sans (the same family and
+/// metrics) instead of Cormorant Garamond, whose metrics set «5» of
+/// «ひとつの言語に5つのアプリ» under the baseline of its neighbours.
+#[test]
+fn cjk_locales_lead_the_heading_stack_with_the_gothic_face() {
+    let input = include_str!("../style/input.css");
+    let ja = input
+        .find("html[lang=\"ja\"]")
+        .and_then(|start| {
+            input[start..]
+                .find('}')
+                .map(|end| &input[start..start + end])
+        })
+        .expect("ja heading stack override");
+    assert!(
+        ja.contains("--font-serif: var(--font-serif-cjk-ja)"),
+        "ja headings must switch the stack, got: {ja}"
+    );
+    let ko = input
+        .find("html[lang=\"ko\"]")
+        .and_then(|start| {
+            input[start..]
+                .find('}')
+                .map(|end| &input[start..start + end])
+        })
+        .expect("ko heading stack override");
+    assert!(ko.contains("--font-serif: var(--font-serif-cjk-ko)"));
+    for (name, face) in [("cjk-ja", "Noto Sans JP"), ("cjk-ko", "Noto Sans KR")] {
+        let line = input
+            .lines()
+            .find(|l| l.contains(&format!("--font-serif-{name}:")))
+            .expect("cjk heading stack");
+        assert!(
+            line.trim_start()
+                .starts_with(&format!("--font-serif-{name}: \"{face}\", \"Noto Sans\",")),
+            "{name} must lead with {face} and take Latin from Noto Sans, got: {line}"
+        );
+    }
+    let artifact = include_str!("../style/landing.processed.css");
+    for rule in [
+        "html[lang=ja]{--font-serif:var(--font-serif-cjk-ja)}",
+        "html[lang=ko]{--font-serif:var(--font-serif-cjk-ko)}",
+    ] {
+        assert!(artifact.contains(rule), "committed artifact lacks `{rule}`");
+    }
+}
