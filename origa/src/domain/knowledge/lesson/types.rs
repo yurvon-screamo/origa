@@ -5,7 +5,6 @@ use ulid::Ulid;
 
 use crate::domain::Card;
 use crate::domain::knowledge::card::CardType;
-use crate::domain::memory::Rating;
 use crate::domain::srs::RateMode;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuizOption {
@@ -49,7 +48,6 @@ impl QuizOption {
 pub enum QuizMode {
     #[default]
     Single,
-    Multi,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -86,79 +84,6 @@ impl QuizCard {
             .get(index)
             .map(|o| o.is_correct())
             .unwrap_or(false)
-    }
-
-    pub fn check_multi_answers(&self, selected: &[usize]) -> MultiQuizResult {
-        let correct_indices: Vec<usize> = self
-            .options
-            .iter()
-            .enumerate()
-            .filter(|(_, o)| o.is_correct())
-            .map(|(i, _)| i)
-            .collect();
-
-        let selected_set: std::collections::HashSet<usize> = selected.iter().copied().collect();
-        let correct_set: std::collections::HashSet<usize> =
-            correct_indices.iter().copied().collect();
-
-        let correct_selections: Vec<usize> = selected
-            .iter()
-            .filter(|&&i| correct_set.contains(&i))
-            .copied()
-            .collect();
-
-        let missed: Vec<usize> = correct_indices
-            .iter()
-            .filter(|&&i| !selected_set.contains(&i))
-            .copied()
-            .collect();
-
-        let wrong_selections: Vec<usize> = selected
-            .iter()
-            .filter(|&&i| !correct_set.contains(&i))
-            .copied()
-            .collect();
-
-        let is_perfect = missed.is_empty() && wrong_selections.is_empty();
-
-        MultiQuizResult {
-            correct_selections,
-            missed,
-            wrong_selections,
-            is_perfect,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct MultiQuizResult {
-    pub correct_selections: Vec<usize>,
-    pub missed: Vec<usize>,
-    pub wrong_selections: Vec<usize>,
-    pub is_perfect: bool,
-}
-
-impl MultiQuizResult {
-    pub fn rating(&self) -> Rating {
-        if self.is_perfect {
-            Rating::Good
-        } else {
-            Rating::Again
-        }
-    }
-
-    pub fn is_lenient_pass(&self) -> bool {
-        self.wrong_selections.is_empty()
-            && self.correct_selections.len() * 2
-                >= (self.correct_selections.len() + self.missed.len())
-    }
-
-    pub fn rating_lenient(&self) -> Rating {
-        if self.is_lenient_pass() {
-            Rating::Good
-        } else {
-            Rating::Again
-        }
     }
 }
 
@@ -331,7 +256,6 @@ pub enum LessonCardView {
         card: Card,
         grammar_info: GrammarInfo,
     },
-    Writing(Card),
     PhraseListen {
         card: Card,
         audio_file: String,
@@ -370,7 +294,6 @@ pub enum LessonCardView {
         #[serde(default)]
         audio: bool,
     },
-    KanjiReadingQuiz(QuizCard),
     GrammarQuiz(GrammarQuizCard),
     /// Пачка связок счётного суффикса (issue #415): каждая цифра ×
     /// суффикс — отдельный показ классическим «знаю / не знаю»,
@@ -404,13 +327,11 @@ impl LessonCardView {
             LessonCardView::Normal(card)
             | LessonCardView::Reversed(card)
             | LessonCardView::GrammarMutated { card, .. }
-            | LessonCardView::Writing(card)
             | LessonCardView::PhraseListen { card, .. }
             | LessonCardView::AudioRecall(card)
             | LessonCardView::Example { card, .. } => card,
             LessonCardView::Quiz(quiz) => quiz.card(),
             LessonCardView::YesNo(yc) => yc.card(),
-            LessonCardView::KanjiReadingQuiz(quiz) => quiz.card(),
             LessonCardView::GrammarQuiz(gq) => gq.card(),
             LessonCardView::CounterBindings { card, .. } => card,
         }
@@ -421,9 +342,7 @@ impl LessonCardView {
     /// вердиктом; мультивыбор разбирает `QuizCard::check_multi_answers`.
     pub fn single_choice_correct(&self, option_index: usize) -> Option<bool> {
         match self {
-            LessonCardView::Quiz(q) | LessonCardView::KanjiReadingQuiz(q) => {
-                Some(q.check_answer(option_index))
-            },
+            LessonCardView::Quiz(q) => Some(q.check_answer(option_index)),
             LessonCardView::GrammarQuiz(gq) => Some(gq.quiz().check_answer(option_index)),
             LessonCardView::PhraseListen { options, .. } => {
                 options.get(option_index).map(|o| o.is_correct())
@@ -440,11 +359,9 @@ impl LessonCardView {
             | LessonCardView::Quiz(_)
             | LessonCardView::YesNo(_)
             | LessonCardView::Reversed(_)
-            | LessonCardView::Writing(_)
             | LessonCardView::PhraseListen { .. }
             | LessonCardView::AudioRecall(_)
             | LessonCardView::Example { .. }
-            | LessonCardView::KanjiReadingQuiz(_)
             | LessonCardView::CounterBindings { .. } => None,
         }
     }
@@ -706,11 +623,6 @@ mod tests {
         let view = quiz_view(Card::Phrase(PhraseCard::new(Ulid::new())), 2);
         assert_eq!(view.single_choice_correct(2), Some(true));
         assert_eq!(view.single_choice_correct(1), Some(false));
-        let kanji_reading = match view {
-            LessonCardView::Quiz(q) => LessonCardView::KanjiReadingQuiz(q),
-            other => other,
-        };
-        assert_eq!(kanji_reading.single_choice_correct(2), Some(true));
     }
 
     #[test]

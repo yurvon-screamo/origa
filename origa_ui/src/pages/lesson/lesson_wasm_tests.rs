@@ -24,7 +24,6 @@ use super::next_card_button::NextCardButton;
 use super::phrase_card::PhraseCardView;
 use super::quiz_card::{QuizCardView, QuizVariant};
 use super::quiz_options::QuizOptions;
-use super::quiz_options_multi::QuizOptionsMulti;
 use super::yesno_card_view::YesNoCardView;
 use crate::test_support::{
     create_wrapper, mount_to_wrapper, mount_with_i18n, mount_with_router_and_stores, provide_i18n,
@@ -117,7 +116,7 @@ fn assert_no_feedback_strip(wrapper: &web_sys::Element, page: &str) {
     );
 }
 
-/// The result body marker; the multi quiz also carries `data-quiz-missed`.
+/// The result body marker.
 fn result_body(wrapper: &web_sys::Element, page: &str) -> web_sys::Element {
     let body = wrapper
         .query_selector("[data-testid=\"quiz-result-body\"]")
@@ -160,11 +159,6 @@ async fn task2994_single_miss_shows_the_struck_pick_then_the_answer_block() {
                 native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
                 quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from(HashSet::new())
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
@@ -176,7 +170,6 @@ async fn task2994_single_miss_shows_the_struck_pick_then_the_answer_block() {
     assert_no_option_tiles(&wrapper, &page);
     let body = result_body(&wrapper, &page);
     assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("1"));
-    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("0"));
     let pick = wrong_pick(&wrapper, 2).expect("the wrong pick is struck as plain text");
     assert!(
         pick.class_name().contains("quiz-wrong-pick"),
@@ -230,11 +223,6 @@ async fn task2994_single_correct_shows_the_answer_block_only() {
                 native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
                 quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from(HashSet::new())
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
@@ -270,11 +258,6 @@ async fn task2994_single_dont_know_shows_the_answer_block_unstruck() {
                 native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
                 quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from(HashSet::new())
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
@@ -315,11 +298,6 @@ async fn task2994_question_side_has_no_result_marker() {
                 native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
                 quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from(HashSet::new())
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
@@ -1884,52 +1862,8 @@ async fn quiz_options_click_selects_index() {
 // (`QuizWrongPicks` + the answer block) — covered by the task2994_*
 // tests. The question side is the only state of this component.
 // ═══════════════════════════════════════════════════════════════════════
-// QuizOptionsMulti
-// ═══════════════════════════════════════════════════════════════════════
-
-#[wasm_bindgen_test]
-async fn quiz_options_multi_toggle_selects() {
-    let wrapper = create_wrapper();
-    let (set_sel, get_sel) = shared_cell::<RwSignal<HashSet<usize>>>();
-    mount_with_i18n(&wrapper, move || {
-        let selected = RwSignal::new(HashSet::new());
-        set_sel.set(Some(selected));
-        view! {
-            <QuizOptionsMulti
-                options=quiz_options_fixture()
-                selected_options=HashSet::new()
-                on_toggle=Callback::new(move |i: usize| {
-                    selected.update(|s| {
-                        if s.contains(&i) { s.remove(&i); } else { s.insert(i); }
-                    });
-                })
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    let selected = get_sel.get().expect("captured");
-    tick().await;
-
-    wrapper
-        .query_selector("[data-testid=\"quiz-option-0\"]")
-        .unwrap()
-        .unwrap()
-        .unchecked_into::<web_sys::HtmlElement>()
-        .click();
-    tick().await;
-
-    assert_eq!(
-        selected.get(),
-        HashSet::from([0usize]),
-        "multi toggle must add the option to the selection"
-    );
-}
-
-// ═══════════════════════════════════════════════════════════════════════
 // Quiz action hierarchy (uwuwu#2252, audit uwuwu#2247): the skip action
-// and equal answers must not wear the primary fill; the multi marker
-// keeps the 8px grid gap from the option text; the submit label is mono.
+// and equal answers must not wear the primary fill; the submit label is mono.
 // ═══════════════════════════════════════════════════════════════════════
 
 fn computed_style_prop(element: &web_sys::Element, property: &str) -> String {
@@ -1940,110 +1874,6 @@ fn computed_style_prop(element: &web_sys::Element, property: &str) -> String {
         .expect("element has a computed style")
         .get_property_value(property)
         .expect("property is a string")
-}
-
-fn multi_quiz_fixture() -> origa::domain::QuizCard {
-    use origa::domain::{Card, Question, QuizCard, QuizMode, VocabularyCard};
-    let vocab = VocabularyCard::new_with_pos(
-        Question::new("cat".to_string()).unwrap(),
-        None,
-        Some(Question::new("ねこ".to_string()).unwrap()),
-    );
-    QuizCard::new(
-        Card::Vocabulary(vocab),
-        quiz_options_fixture(),
-        QuizMode::Multi,
-    )
-}
-
-#[wasm_bindgen_test]
-async fn quiz_action_hierarchy_multi_submit_empty_is_neutral_body_dark_text() {
-    use super::quiz_card::{QuizCardView, QuizVariant};
-
-    inject_lesson_stylesheet();
-    let wrapper = create_wrapper();
-    let selected_options = RwSignal::new(HashSet::new());
-    let selected_signal: Signal<HashSet<usize>> = selected_options.into();
-    mount_with_i18n(&wrapper, move || {
-        view! {
-            <QuizCardView
-                quiz_card=multi_quiz_fixture()
-                show_result=Signal::from(false)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=selected_signal
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let submit = wrapper
-        .query_selector("[data-testid=\"quiz-submit-btn\"]")
-        .unwrap()
-        .expect("multi submit button renders");
-
-    // Empty pick = the skip action: neutral paper fill, NOT the primary
-    // black fill (--fg-black, rgb(26, 25, 21)) the filled «Проверить»
-    // state lawfully carries.
-    let empty_bg = computed_style_prop(&submit, "background-color");
-    assert_eq!(
-        empty_bg, "rgb(253, 251, 247)",
-        "empty multi submit must be neutral (--bg-paper), not the primary black fill; got {empty_bg}"
-    );
-    let empty_color = computed_style_prop(&submit, "color");
-    assert_eq!(
-        empty_color, "rgb(26, 25, 21)",
-        "empty multi submit label must be dark text on the paper fill; got {empty_color}"
-    );
-    let empty_class = submit.class_name();
-    assert!(
-        empty_class.contains("quiz-option-neutral"),
-        "empty multi submit reuses the neutral skip styling; got: {empty_class}"
-    );
-    assert!(
-        !empty_class.contains("bg-[var(--fg-black)]"),
-        "empty multi submit must not carry the primary fill class; got: {empty_class}"
-    );
-    // Body label in both states (uwuwu#2118: button labels are body text,
-    // not the mono role; still no serif on «Не знаю» / «Проверить»).
-    let font = computed_style_prop(&submit, "font-family");
-    assert!(
-        font.contains("Noto Sans") && !font.contains("Cormorant"),
-        "submit label must be the Noto Sans body font, not serif; got: {font}"
-    );
-
-    // Non-empty pick = the lawful primary: black fill class, paper text.
-    selected_options.set(HashSet::from([0usize]));
-    tick().await;
-    let filled_class = submit.class_name();
-    assert!(
-        filled_class.contains("bg-[var(--fg-black)]"),
-        "non-empty multi submit keeps the primary fill; got: {filled_class}"
-    );
-    assert!(
-        !filled_class.contains("quiz-option-neutral"),
-        "non-empty multi submit must not stay neutral; got: {filled_class}"
-    );
-    let filled_color = computed_style_prop(&submit, "color");
-    assert_eq!(
-        filled_color, "rgb(253, 251, 247)",
-        "filled submit label must be paper text on the black fill; got {filled_color}"
-    );
-    let filled_font = computed_style_prop(&submit, "font-family");
-    assert!(
-        filled_font.contains("Noto Sans") && !filled_font.contains("Cormorant"),
-        "«Проверить» must be the Noto Sans body font, not serif; got: {filled_font}"
-    );
 }
 
 #[wasm_bindgen_test]
@@ -2101,92 +1931,8 @@ async fn quiz_action_hierarchy_yesno_pair_shares_fill_and_border() {
     );
 }
 
-#[wasm_bindgen_test]
-async fn quiz_action_hierarchy_multi_marker_keeps_grid_gap_from_text() {
-    inject_lesson_stylesheet();
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <QuizOptionsMulti
-                options=quiz_options_fixture()
-                selected_options=HashSet::from([0usize])
-                on_toggle=Callback::new(|_: usize| {})
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let option = wrapper
-        .query_selector("[data-testid=\"quiz-option-0\"]")
-        .unwrap()
-        .expect("selected multi option renders");
-    let marker = option
-        .query_selector(".quiz-option-marker")
-        .unwrap()
-        .expect("the selection marker slot renders inside the option");
-    let text = marker
-        .next_element_sibling()
-        .expect("the option text follows the marker in flow");
-    // Grid step is 8px: the marker never touches the text.
-    let gap = text.get_bounding_client_rect().left() - marker.get_bounding_client_rect().right();
-    assert!(
-        gap >= 7.5,
-        "marker-to-text gap must be at least the 8px grid step; got {gap}"
-    );
-}
-
 // Tester pin (uwuwu#2252): the marker slot is reserved for every option,
 // selected or not, so toggling a pick never shifts the option text.
-#[wasm_bindgen_test]
-async fn quiz_action_hierarchy_marker_slot_reserved_when_unselected() {
-    inject_lesson_stylesheet();
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <QuizOptionsMulti
-                options=quiz_options_fixture()
-                selected_options=HashSet::from([0usize])
-                on_toggle=Callback::new(|_: usize| {})
-                known_kanji=Signal::derive(HashSet::new)
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let text_offset = |index: usize| {
-        let option = wrapper
-            .query_selector(&format!("[data-testid=\"quiz-option-{index}\"]"))
-            .unwrap()
-            .unwrap_or_else(|| panic!("multi option {index} renders"));
-        let marker = option
-            .query_selector(".quiz-option-marker")
-            .unwrap()
-            .unwrap_or_else(|| panic!("option {index} keeps its marker slot"));
-        // The harness injects raw input.css (@tailwind unprocessed), so
-        // w-3/h-3 have no layout effect here: pin the width classes
-        // directly, geometry alone cannot see the reserved slot width.
-        let marker_class = marker.class_name();
-        assert!(
-            marker_class.contains("w-3") && marker_class.contains("h-3"),
-            "option {index} marker slot must reserve the w-3/h-3 box; got: {marker_class}"
-        );
-        let marker_rect = marker.get_bounding_client_rect();
-        let text = marker
-            .next_element_sibling()
-            .unwrap_or_else(|| panic!("option {index} text follows the marker slot"));
-        text.get_bounding_client_rect().left() - marker_rect.left()
-    };
-    let selected_offset = text_offset(0);
-    let unselected_offset = text_offset(1);
-    assert!(
-        (selected_offset - unselected_offset).abs() <= 1.0,
-        "option text must sit at the same offset whether selected or not \
-         (selected {selected_offset}, unselected {unselected_offset})"
-    );
-}
 
 // ═══════════════════════════════════════════════════════════════════════
 // YesNoCardView (rendering with a reversed-vocab card)
@@ -2667,11 +2413,6 @@ async fn grammar_quiz_result_offers_the_rule_expand_only_after_submit() {
                 native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
                 quiz_variant=QuizVariant::Grammar
-                selected_options=Signal::derive(HashSet::new)
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
@@ -3189,420 +2930,24 @@ async fn phrase_rating_row_disabled_blocks_dispatch() {
 // uwuwu#2994: multi-quiz result body (the struck picks replace the strip)
 // ═══════════════════════════════════════════════════════════════════════
 
-/// A kanji reading quiz: options 0 (ОН) and 1 (КУН) are correct, 2 is a
-/// distractor without a tag.
-fn tagged_multi_fixture() -> origa::domain::QuizCard {
-    use origa::domain::{Card, QuizCard, QuizMode};
-    let kanji: Card = serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"食"}}}"#)
-        .expect("deserialize kanji card");
-    QuizCard::new(
-        kanji,
-        vec![
-            origa::domain::QuizOption::new("ショク".to_string(), true, Some("ON".to_string())),
-            origa::domain::QuizOption::new("た".to_string(), true, Some("KUN".to_string())),
-            origa::domain::QuizOption::new("のむ".to_string(), false, None),
-        ],
-        QuizMode::Multi,
-    )
-}
-
 // A wrong extra pick is struck as plain text above the answer block;
 // picked-correct and missed readings are not listed (the answer block
 // carries every reading). uwuwu#2265: in RU the ON/KUN tags render as
 // the localized reading terms («онъёми»/«кунъёми»), never the Latin
 // machine tags.
-#[wasm_bindgen_test]
-async fn task2994_multi_partial_shows_the_struck_extra_pick_only() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, move || {
-        let i18n = crate::i18n::use_i18n();
-        i18n.set_locale(crate::i18n::Locale::ru);
-        view! {
-            <QuizCardView
-                quiz_card=tagged_multi_fixture()
-                show_result=Signal::from(true)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from([0usize, 2].into_iter().collect::<HashSet<usize>>())
-                multi_submitted=Signal::from(true)
-                multi_result=Some(origa::domain::MultiQuizResult {
-            correct_selections: vec![0],
-            missed: vec![1],
-            wrong_selections: vec![2],
-            is_perfect: false,
-        })
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let page = wrapper.text_content().unwrap_or_default();
-    assert_no_feedback_strip(&wrapper, &page);
-    assert_no_option_tiles(&wrapper, &page);
-    let body = result_body(&wrapper, &page);
-    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("1"));
-    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("1"));
-    assert!(
-        wrong_pick(&wrapper, 2).is_some(),
-        "the extra pick is struck; got: {page}"
-    );
-    assert!(
-        wrong_pick(&wrapper, 0).is_none(),
-        "a correct pick is never struck"
-    );
-    assert!(
-        wrong_pick(&wrapper, 1).is_none(),
-        "a missed answer is never struck"
-    );
-    assert!(
-        !page.contains("ON") && !page.contains("KUN"),
-        "Latin machine tags must not leak into the RU UI; got: {page}"
-    );
-}
 
 // uwuwu#2994: «не знаю» on a multi quiz shows the answer block alone.
-#[wasm_bindgen_test]
-async fn task2994_multi_dont_know_shows_the_answer_block_unstruck() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, move || {
-        view! {
-            <QuizCardView
-                quiz_card=tagged_multi_fixture()
-                show_result=Signal::from(true)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(true)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from([].into_iter().collect::<HashSet<usize>>())
-                multi_submitted=Signal::from(true)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let page = wrapper.text_content().unwrap_or_default();
-    assert_no_feedback_strip(&wrapper, &page);
-    assert_no_option_tiles(&wrapper, &page);
-    let body = result_body(&wrapper, &page);
-    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
-    for index in 0..3 {
-        assert!(
-            wrong_pick(&wrapper, index).is_none(),
-            "nothing is struck on «не знаю»; pick {index}"
-        );
-    }
-}
 
 // uwuwu#2994: the multi question side keeps toggle buttons and carries
 // no result marker.
-#[wasm_bindgen_test]
-async fn task2994_multi_question_side_keeps_toggle_buttons() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, move || {
-        view! {
-            <QuizCardView
-                quiz_card=tagged_multi_fixture()
-                show_result=Signal::from(false)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from([1].into_iter().collect::<HashSet<usize>>())
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let page = wrapper.text_content().unwrap_or_default();
-    assert_no_feedback_strip(&wrapper, &page);
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"quiz-result-body\"]")
-            .unwrap()
-            .is_none()
-    );
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"quiz-option-0\"]")
-            .unwrap()
-            .is_some()
-    );
-}
 
 // Lenient pass (#822): one reading missed, nothing wrong — the answer
 // block alone, and the body counts one missed so the scenario can
 // recognise the state.
-#[wasm_bindgen_test]
-async fn task2994_multi_lenient_pass_counts_the_missed_reading() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, move || {
-        view! {
-            <QuizCardView
-                quiz_card=tagged_multi_fixture()
-                show_result=Signal::from(true)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=Signal::from([0usize].into_iter().collect::<HashSet<usize>>())
-                multi_submitted=Signal::from(true)
-                multi_result=Some(origa::domain::MultiQuizResult {
-            correct_selections: vec![0],
-            missed: vec![1],
-            wrong_selections: vec![2],
-            is_perfect: false,
-        })
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let page = wrapper.text_content().unwrap_or_default();
-    assert_no_feedback_strip(&wrapper, &page);
-    let body = result_body(&wrapper, &page);
-    assert_eq!(body.get_attribute("data-quiz-struck").as_deref(), Some("0"));
-    assert_eq!(body.get_attribute("data-quiz-missed").as_deref(), Some("1"));
-    for index in 0..3 {
-        assert!(wrong_pick(&wrapper, index).is_none());
-    }
-}
 
 // ═══════════════════════════════════════════════════════════════════════
 // QuizFullCardExpand on the quiz result (kanji name contract, ex-#822)
 // ═══════════════════════════════════════════════════════════════════════
-
-/// The #822 name-box guard transfers to the full-card expand: an
-/// unresolvable kanji name (`card.answer` fails) renders NOTHING —
-/// no empty «Значение» row after submit. The kanji here is absent from
-/// every mini dictionary the suite initializes, so the degraded branch
-/// holds no matter which test initialized the shared dictionary first
-/// (wasm-bindgen-test runs in source order, the OnceLock is suite-wide).
-#[wasm_bindgen_test]
-async fn kanji_reading_quiz_unresolvable_name_hides_empty_name_box() {
-    use super::quiz_card::{QuizCardView, QuizVariant};
-    use origa::domain::{QuizCard, QuizMode};
-
-    let wrapper = create_wrapper();
-    let (set_label, get_label) = shared_cell::<String>();
-    mount_with_i18n(&wrapper, move || {
-        let i18n = crate::i18n::use_i18n();
-        set_label.set(Some(
-            crate::i18n::td_string!(i18n.get_locale_untracked(), lesson.meaning).to_string(),
-        ));
-        let kanji: origa::domain::Card =
-            serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"漢"}}}"#)
-                .expect("deserialize kanji card");
-        let quiz = QuizCard::new(
-            kanji,
-            vec![
-                origa::domain::QuizOption::new("シ".to_string(), true, None),
-                origa::domain::QuizOption::new("ソチ".to_string(), false, None),
-            ],
-            QuizMode::Multi,
-        );
-        view! {
-            <QuizCardView
-                quiz_card=quiz
-                show_result=Signal::from(true)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=Signal::derive(HashSet::new)
-                multi_submitted=Signal::from(true)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let text = wrapper.text_content().unwrap();
-    assert!(
-        !text.contains(get_label.take().expect("captured").as_str()),
-        "empty kanji name must hide the name content; got: {text}"
-    );
-}
-
-/// The multi reading-quiz result keeps the #822 intent — the kanji name
-/// is visible on the answer side — now carried by the full-card expand's
-/// «Значение» row (the dedicated name box is superseded). With a mini
-/// dictionary the expand renders readings + meaning.
-#[wasm_bindgen_test]
-async fn kanji_reading_quiz_result_shows_meaning_via_full_card_expand() {
-    use super::quiz_card::{QuizCardView, QuizVariant};
-    use origa::domain::{QuizCard, QuizMode};
-
-    origa::dictionary::kanji::init_kanji(origa::dictionary::kanji::KanjiData {
-        kanji_json: r#"{"kanji":[{"kanji":"私","jlpt":"N5","used_in":100,"description_ru":["я, личное местоимение"],"description_en":[],"radicals":["禾"],"popular_words":[],"on_readings":["シ"],"kun_readings":["わた"]}]}"#.to_string(),
-    })
-    .expect("mini kanji dict");
-
-    let wrapper = create_wrapper();
-    let (set_label, get_label) = shared_cell::<String>();
-    mount_with_i18n(&wrapper, move || {
-        let i18n = crate::i18n::use_i18n();
-        set_label.set(Some(
-            crate::i18n::td_string!(i18n.get_locale_untracked(), lesson.meaning).to_string(),
-        ));
-        let kanji: origa::domain::Card =
-            serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"私"}}}"#)
-                .expect("deserialize kanji card");
-        let quiz = QuizCard::new(
-            kanji,
-            vec![
-                origa::domain::QuizOption::new("シ".to_string(), true, None),
-                origa::domain::QuizOption::new("ソチ".to_string(), false, None),
-            ],
-            QuizMode::Multi,
-        );
-        view! {
-            <QuizCardView
-                quiz_card=quiz
-                show_result=Signal::from(true)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=Signal::derive(HashSet::new)
-                multi_submitted=Signal::from(true)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let text = wrapper.text_content().unwrap();
-    assert!(
-        text.contains(get_label.take().expect("captured").as_str()),
-        "the «Значение» label must render on the multi quiz result; got: {text}"
-    );
-    assert!(
-        text.contains("я, личное местоимение"),
-        "the kanji name must render via the details block; got: {text}"
-    );
-    assert!(
-        text.contains("シ"),
-        "the readings must render above the meaning; got: {text}"
-    );
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"kanji-details-toggle\"]")
-            .unwrap()
-            .is_some(),
-        "the details expand toggle must be present"
-    );
-}
-
-/// Owner request (reading-quiz answer side): the writing ANIMATION under
-/// the big glyph ate the answer space — it is removed entirely (both
-/// sides: the block lived outside the show_result gate, and «просто
-/// удали» settles the scope). The big glyph itself stays. Guards the
-/// removal against a merge resurrecting `KanjiWritingSection`.
-#[wasm_bindgen_test]
-async fn kanji_reading_quiz_renders_no_writing_animation() {
-    use super::quiz_card::{QuizCardView, QuizVariant};
-    use origa::domain::{QuizCard, QuizMode};
-
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, move || {
-        let kanji: origa::domain::Card =
-            serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"私"}}}"#)
-                .expect("deserialize kanji card");
-        let quiz = QuizCard::new(
-            kanji,
-            vec![
-                origa::domain::QuizOption::new("シ".to_string(), true, None),
-                origa::domain::QuizOption::new("ソチ".to_string(), false, None),
-            ],
-            QuizMode::Multi,
-        );
-        view! {
-            <QuizCardView
-                quiz_card=quiz
-                show_result=Signal::from(true)
-                selected_option=None
-                on_select_option=Callback::new(|_: usize| ())
-                on_dont_know=Callback::new(|_: ()| ())
-                dont_know_selected=Signal::from(false)
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(HashSet::new)
-                quiz_variant=QuizVariant::Reading
-                selected_options=Signal::derive(HashSet::new)
-                multi_submitted=Signal::from(true)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    // The question glyph survives…
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"lesson-quiz-kanji\"]")
-            .unwrap()
-            .is_some(),
-        "the big kanji glyph stays on the reading quiz"
-    );
-    // …while the animation section and the animation canvas are gone.
-    assert!(
-        wrapper
-            .query_selector(".kanji-writing-section")
-            .unwrap()
-            .is_none(),
-        "the writing-animation section must not render on the reading quiz"
-    );
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"kanji-animation\"]")
-            .unwrap()
-            .is_none(),
-        "the kanji animation element must not render on the reading quiz"
-    );
-}
 
 // ═══════════════════════════════════════════════════════════════════════
 // Acquaintance training (режим знакомства — часть основного потока)
@@ -7589,21 +6934,18 @@ fn quiz_card_fixture(mode: origa::domain::QuizMode, option_text: &str) -> origa:
 /// spawn_local persist → advance path from Sentry RUST-5); `Next` —
 /// keyboard "1" selects an option (synchronously sets
 /// `waiting_for_next`/`pending_rating`), then the visible «Далее» button
-/// runs `on_next_card` → `on_rate`; `MultiNext` — like `Next` but through
-/// the multi-quiz toggle/submit keys.
+/// runs `on_next_card` → `on_rate`.
 enum BranchDrive {
     Rate,
     Next,
-    MultiNext,
 }
 
-/// Eight lesson cards — exactly one per Show branch of
-/// `LessonCardContainer` (default, quiz, writing, yesno, phrase_listen,
-/// audio_recall, kanji_reading_quiz, grammar_quiz) — paired with a DOM
+/// One lesson card per Show branch of `LessonCardContainer` (default,
+/// quiz, yesno, phrase_listen, audio_recall, grammar_quiz) — paired with a DOM
 /// marker that must be present while the card is showing, the stage the
 /// marker appears at (question side or answer side) and the drive kind.
 fn all_branch_cards(
-    writing_marker: &str,
+    _writing_marker: &str,
 ) -> Vec<(origa::domain::LessonCard, String, bool, BranchDrive)> {
     use origa::domain::{Card, LessonCardView, PhraseCard, QuizMode};
     use ulid::Ulid;
@@ -7616,11 +6958,6 @@ fn all_branch_cards(
     let quiz = origa::domain::LessonCard::new(
         Ulid::new(),
         LessonCardView::Quiz(quiz_card_fixture(QuizMode::Single, "quizopt1")),
-        false,
-    );
-    let writing = origa::domain::LessonCard::new(
-        Ulid::new(),
-        LessonCardView::Writing(vocab_card_fixture("writeword")),
         false,
     );
     let yesno = origa::domain::LessonCard::new(
@@ -7651,11 +6988,6 @@ fn all_branch_cards(
         LessonCardView::AudioRecall(vocab_card_fixture("audioword")),
         false,
     );
-    let kanji_reading = origa::domain::LessonCard::new(
-        Ulid::new(),
-        LessonCardView::KanjiReadingQuiz(quiz_card_fixture(QuizMode::Multi, "krqopt1")),
-        false,
-    );
     let grammar_quiz = origa::domain::LessonCard::new(
         Ulid::new(),
         LessonCardView::GrammarQuiz(origa::domain::GrammarQuizCard::new(
@@ -7671,15 +7003,6 @@ fn all_branch_cards(
     vec![
         (normal, "normword".to_string(), false, BranchDrive::Rate),
         (quiz, "quizopt1".to_string(), false, BranchDrive::Next),
-        // WritingCard renders a localized "kanji only" fallback for a
-        // vocabulary card (kanji fixtures need the CDN kradfile), which
-        // still proves the writing branch rendered.
-        (
-            writing,
-            writing_marker.to_string(),
-            false,
-            BranchDrive::Rate,
-        ),
         (yesno, "yesnostmt".to_string(), false, BranchDrive::Next),
         (
             phrase_listen,
@@ -7694,12 +7017,6 @@ fn all_branch_cards(
             "audioword".to_string(),
             true,
             BranchDrive::Rate,
-        ),
-        (
-            kanji_reading,
-            "krqopt1".to_string(),
-            false,
-            BranchDrive::MultiNext,
         ),
         (grammar_quiz, "gqopt1".to_string(), false, BranchDrive::Next),
     ]
@@ -7725,9 +7042,7 @@ async fn lesson_container_reveal_advance_cycle_covers_all_card_branches() {
 
     let _mount = mount_with_router_and_stores(&wrapper, None, move || {
         let i18n = crate::i18n::use_i18n();
-        let writing_marker =
-            crate::i18n::td_string!(i18n.get_locale_untracked(), lesson.writing_card_kanji_only)
-                .to_string();
+        let writing_marker = String::new();
         set_writing_marker.set(Some(writing_marker.clone()));
 
         let cards = all_branch_cards(&writing_marker);
@@ -7841,16 +7156,6 @@ async fn lesson_container_reveal_advance_cycle_covers_all_card_branches() {
                 tick().await;
                 let armed = wait_until(|| next_button_is_visible(&wrapper), 20, 10).await;
                 assert!(armed, "card {index} selection must arm the next button");
-                click_next_button(&wrapper);
-            },
-            BranchDrive::MultiNext => {
-                // Multi-quiz: toggle option 0, submit with Enter.
-                press_key("1");
-                tick().await;
-                press_key("Enter");
-                tick().await;
-                let armed = wait_until(|| next_button_is_visible(&wrapper), 20, 10).await;
-                assert!(armed, "card {index} submission must arm the next button");
                 click_next_button(&wrapper);
             },
         }
@@ -8382,8 +7687,6 @@ async fn example_companion_keyboard_contract() {
             on_yesno_select: Callback::new(|_| ()),
             on_quiz_dont_know: Callback::new(|_| ()),
             on_yesno_dont_know: Callback::new(|_| ()),
-            on_quiz_toggle: Callback::new(|_| ()),
-            on_quiz_submit: Callback::new(|_| ()),
             on_audio_answer: Callback::new(|_| ()),
             on_replay_audio: Callback::new(|_| ()),
             show_answer: Box::new(move || {
@@ -8904,97 +8207,6 @@ async fn example_audio_play_button_lives_inside_the_card() {
     );
 }
 
-/// Result-review round for #2253 (slice 1 lesson scenario): clicking
-/// Skip on the writing card must take the same transition as
-/// completing the drawing — the answer side opens (rating buttons),
-/// on_show_answer fires, and Skip itself never rates. The kanji card
-/// fixture is deserialized directly (the `KanjiCard::new` kradfile
-/// gate is bypassed; readings degrade to None per field).
-#[wasm_bindgen_test]
-async fn writing_card_skip_button_opens_the_answer_side() {
-    let card: origa::domain::Card = serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"食"}}}"#)
-        .expect("kanji card fixture deserializes");
-
-    let shown = RwSignal::new(false);
-    let rated = RwSignal::new(0u32);
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, move || {
-        view! {
-            <super::writing_card::WritingCard
-                card=card.clone()
-                native_language=origa::domain::NativeLanguage::Russian
-                known_kanji=Signal::derive(std::collections::HashSet::new)
-                disabled=Signal::from(false)
-                on_rate=Callback::new(move |_: origa::domain::Rating| {
-                    rated.update(|n| *n += 1);
-                })
-                on_show_answer=Callback::new(move |_: ()| shown.set(true))
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    // The question side mounts the practice with its Skip button
-    // (visible in loading and error states alike, so no art seed is
-    // needed for this contract).
-    let skip_ready = wait_until(
-        || {
-            wrapper
-                .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
-                .unwrap()
-                .is_some()
-        },
-        40,
-        250,
-    )
-    .await;
-    assert!(
-        skip_ready,
-        "the writing card must render its Skip button; DOM: {}",
-        wrapper.inner_html()
-    );
-
-    wrapper
-        .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
-        .unwrap()
-        .expect("skip button")
-        .dyn_into::<web_sys::HtmlElement>()
-        .unwrap()
-        .click();
-    tick().await;
-
-    let answered = wait_until(
-        || {
-            shown.get_untracked()
-                && wrapper
-                    .query_selector("[data-testid=\"lesson-rating-btn-good\"]")
-                    .unwrap()
-                    .is_some()
-        },
-        40,
-        250,
-    )
-    .await;
-    assert!(
-        answered,
-        "Skip must open the answer side with the rating buttons; DOM: {}",
-        wrapper.inner_html()
-    );
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"writing-practice-skip-btn\"]")
-            .unwrap()
-            .is_none(),
-        "the practice (and its Skip) unmounts on the answer side"
-    );
-    assert_eq!(
-        rated.get_untracked(),
-        0,
-        "Skip never rates by itself — the learner rates after seeing the answer"
-    );
-}
-
 mod counter_pack_contract {
     use super::*;
     use crate::pages::lesson::counter_bindings_session::CounterBindingsSession;
@@ -9394,7 +8606,7 @@ async fn quiz_card_header_audio_is_inside_card_and_title_reserves_slot() {
     mount_with_i18n(&wrapper, || {
         view! {
             <QuizCardView
-                quiz_card=multi_quiz_fixture()
+                quiz_card=quiz_card_fixture(origa::domain::QuizMode::Single, "multiopt1")
                 show_result=Signal::from(false)
                 selected_option=None
                 on_select_option=Callback::new(|_: usize| ())
@@ -9403,11 +8615,6 @@ async fn quiz_card_header_audio_is_inside_card_and_title_reserves_slot() {
                 native_language=origa::domain::NativeLanguage::Russian
                 known_kanji=Signal::derive(HashSet::new)
                 quiz_variant=QuizVariant::Reading
-                selected_options=Signal::derive(HashSet::new)
-                multi_submitted=Signal::from(false)
-                multi_result=None
-                on_toggle=Callback::new(|_: usize| ())
-                on_submit=Callback::new(|_: ()| ())
             />
         }
         .into_any()
@@ -9640,18 +8847,13 @@ mod cascade_dispose_hunt {
             let wanted = branch;
             let handle = mount_with_router_and_stores(&wrapper, None, move || {
                 let i18n = crate::i18n::use_i18n();
-                let writing_marker = crate::i18n::td_string!(
-                    i18n.get_locale_untracked(),
-                    lesson.writing_card_kanji_only
-                )
-                .to_string();
+                let writing_marker = String::new();
                 let cards = all_branch_cards(&writing_marker);
                 let (card, _marker, answer_only, drive) = &cards[wanted];
                 set_answer_only.set(Some(*answer_only));
                 set_drive.set(Some(match drive {
                     BranchDrive::Rate => 0,
                     BranchDrive::Next => 1,
-                    BranchDrive::MultiNext => 2,
                 }));
                 provide_context(StoredValue::<()>::new(()));
                 let mut state = crate::pages::lesson::lesson_state::LessonState::default();

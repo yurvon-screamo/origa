@@ -14,7 +14,7 @@ pub enum ImportPhase {
     Vocabulary,
     /// Creating grammar rules for the imported levels.
     Grammar,
-    /// Creating kanji cards (with companion vocabulary) up to the target level.
+    /// Creating kanji cards up to the target level.
     Kanji,
     /// Persisting the imported user (local store + remote sync).
     Saving,

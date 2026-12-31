@@ -34,9 +34,6 @@ fn apply_lesson_advance(state: &mut super::lesson_state::LessonState) -> bool {
     state.selected_quiz_option = None;
     state.selected_yesno_answer = None;
     state.dont_know_selected = false;
-    state.selected_quiz_options.clear();
-    state.multi_quiz_submitted = false;
-    state.multi_result = None;
     false
 }
 

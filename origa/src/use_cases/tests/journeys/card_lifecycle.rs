@@ -164,6 +164,35 @@ async fn create_vocabulary_card_whitespace_only_returns_empty_result() {
     assert!(result.created_cards.is_empty());
 }
 
+/// uwuwu #3447 (US-6): a new kanji creates its kanji card only. The
+/// companion vocabulary cards from `popular_words` are gone: word reading
+/// is checked by the deck words and the adaptive furigana.
+#[tokio::test]
+async fn create_kanji_card_adds_no_companion_vocabulary_cards() {
+    // Arrange
+    real_dictionaries_or_skip!();
+    let repo = create_repo().await;
+    let use_case = CreateKanjiCardUseCase::new(&repo);
+
+    // Act
+    let cards = use_case
+        .execute(vec!["日".to_string(), "持".to_string()])
+        .await
+        .unwrap();
+
+    // Assert
+    let deck_size = repo
+        .get_current_user()
+        .await
+        .unwrap()
+        .unwrap()
+        .knowledge_set()
+        .study_cards()
+        .len();
+    assert_eq!(cards.len(), 2, "one card per kanji, no companions");
+    assert_eq!(deck_size, 2, "the deck holds the two kanji cards only");
+}
+
 #[tokio::test]
 async fn create_kanji_card_duplicate_returns_error() {
     // Arrange

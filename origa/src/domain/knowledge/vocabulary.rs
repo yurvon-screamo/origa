@@ -38,8 +38,8 @@ impl VocabularyCard {
     }
 
     /// Creates a card with an explicit part-of-speech, bypassing tokenization.
-    /// Used by companion-card creation and component tests that need a specific
-    /// POS without loading the full lindera dictionary. The `reverse_side`
+    /// Used by component tests that need a specific POS without loading
+    /// the full lindera dictionary. The `reverse_side`
     /// parameter creates a pre-reversed card (translation in `word`, original
     /// Japanese in `reverse_side`) without calling `revert()` (which requires
     /// a loaded translation dictionary).

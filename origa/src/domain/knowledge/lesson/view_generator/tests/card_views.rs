@@ -57,6 +57,7 @@ mod grammar_card_view_tests {
 
 mod kanji_view_tests {
     use super::*;
+    use crate::domain::QuizMode;
 
     fn make_ks() -> KnowledgeSet {
         let mut ks = KnowledgeSet::new();
@@ -84,50 +85,26 @@ mod kanji_view_tests {
         sc
     }
 
+    /// uwuwu #3447 (US-1, US-5): a kanji review is the same format on
+    /// every seed — the meaning quiz. No random draw, no reading quiz, no
+    /// yes/no, no plain question card, no sensor writing.
     #[test]
-    fn review_kanji_produces_yesno() {
+    fn kanji_review_is_a_meaning_quiz_under_every_seed() {
         real_dictionaries_or_skip!();
         let ks = make_ks();
         let sc = make_reviewed_kanji("日", 5.0, 3.0, Rating::Good);
         let mut generator = LessonViewGenerator::new(&ks, NativeLanguage::Russian);
 
-        let mut yesno_count = 0;
         for seed in 0..300 {
             let mut rng = StdRng::seed_from_u64(seed);
-            if matches!(
-                generator.apply_view(&sc, false, &mut rng),
-                LessonCardView::YesNo(_)
-            ) {
-                yesno_count += 1;
+            match generator.apply_view(&sc, false, &mut rng) {
+                LessonCardView::Quiz(quiz) => {
+                    assert_eq!(quiz.mode(), QuizMode::Single, "seed {seed}");
+                    assert_eq!(quiz.options().len(), 4, "seed {seed}");
+                },
+                other => panic!("seed {seed}: a kanji review is a meaning quiz, got {other:?}"),
             }
         }
-        assert!(
-            yesno_count > 0,
-            "review kanji (not high diff) should get YesNo sometimes"
-        );
-    }
-
-    #[test]
-    fn review_kanji_not_high_difficulty_produces_writing() {
-        real_dictionaries_or_skip!();
-        let ks = make_ks();
-        let sc = make_reviewed_kanji("日", 5.0, 3.0, Rating::Good);
-        let mut generator = LessonViewGenerator::new(&ks, NativeLanguage::Russian);
-
-        let mut writing_count = 0;
-        for seed in 0..300 {
-            let mut rng = StdRng::seed_from_u64(seed);
-            if matches!(
-                generator.apply_view(&sc, false, &mut rng),
-                LessonCardView::Writing(_)
-            ) {
-                writing_count += 1;
-            }
-        }
-        assert!(
-            writing_count > 0,
-            "review kanji should get Writing sometimes"
-        );
     }
 }
 

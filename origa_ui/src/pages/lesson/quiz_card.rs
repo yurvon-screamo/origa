@@ -4,7 +4,7 @@ use crate::ui_components::{
     is_speech_supported, speak_word, stop_current_audio,
 };
 use leptos::prelude::*;
-use origa::domain::{Card as DomainCard, MultiQuizResult, NativeLanguage, QuizCard, QuizMode};
+use origa::domain::{Card as DomainCard, NativeLanguage, QuizCard};
 use std::collections::HashSet;
 
 use super::card_text::{card_question_text, display_question_text};
@@ -16,9 +16,8 @@ use super::lesson_card_header::{
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
 use super::quiz_full_card_expand::QuizFullCardExpand;
-use super::quiz_ledger::{OptionMark, count_mark, multi_marks, single_marks};
+use super::quiz_ledger::{OptionMark, count_mark, single_marks};
 use super::quiz_options::QuizOptions;
-use super::quiz_options_multi::QuizOptionsMulti;
 use super::quiz_result::QuizResult;
 use super::quiz_wrong_picks::{QuizCorrectPicks, QuizWrongPicks};
 
@@ -53,13 +52,6 @@ pub fn QuizCardView(
     native_language: NativeLanguage,
     #[prop(into)] known_kanji: Signal<HashSet<char>>,
     #[prop(optional)] quiz_variant: QuizVariant,
-    #[prop(into, default = Signal::derive(|| HashSet::new()))] selected_options: Signal<
-        HashSet<usize>,
-    >,
-    #[prop(default = Signal::derive(|| false))] multi_submitted: Signal<bool>,
-    #[prop(default = None)] multi_result: Option<MultiQuizResult>,
-    #[prop(default = Callback::new(|_: usize| {}))] on_toggle: Callback<usize>,
-    #[prop(default = Callback::new(|_: ()| {}))] on_submit: Callback<()>,
     #[prop(default = Signal::derive(|| false))] waiting_for_next: Signal<bool>,
     #[prop(default = Callback::new(|_: ()| {}))] on_next_card: Callback<()>,
     // Base word the grammar form was built from. Lesson container forwards
@@ -79,7 +71,6 @@ pub fn QuizCardView(
     let display_question = StoredValue::new(display_question_text(&card, &lang, card_type));
     let options: StoredValue<Vec<origa::domain::QuizOption>> =
         StoredValue::new(quiz_card.options().to_vec());
-    let multi_result_stored = StoredValue::new(multi_result);
     let base_word_stored = StoredValue::new(grammar_base_word);
     let card_stored = StoredValue::new(card.clone());
 
@@ -108,9 +99,8 @@ pub fn QuizCardView(
     let lesson_ctx = use_context::<super::lesson_state::LessonContext>();
     let question_text = question.get_value();
 
-    // Reading selections speak the picked option: single-select clicks,
-    // multi-select toggles and keyboard [1..n] all funnel through the
-    // wrapped callbacks below.
+    // Reading selections speak the picked option: single-select clicks and
+    // keyboard [1..n] both funnel through the wrapped callback below.
     let speak_selected_reading = {
         let lesson_ctx = lesson_ctx.clone();
         Callback::new(move |index: usize| {
@@ -133,13 +123,6 @@ pub fn QuizCardView(
             on_select_option.run(index);
         })
     };
-    let on_toggle_with_speech = {
-        let speak = speak_selected_reading;
-        Callback::new(move |index: usize| {
-            speak.run(index);
-            on_toggle.run(index);
-        })
-    };
 
     Effect::new(move |_| {
         let is_muted = lesson_ctx
@@ -156,7 +139,6 @@ pub fn QuizCardView(
         stop_current_audio();
     });
 
-    let is_multi = quiz_card.mode() == QuizMode::Multi;
     // Mirrors `QuizFullCardExpand`: only kanji and grammar cards carry a
     // full-card block; a word card's answer is the right option.
     let card_has_expand = matches!(card, DomainCard::Kanji(_) | DomainCard::Grammar(_));
@@ -184,18 +166,7 @@ pub fn QuizCardView(
     // The answer is read inside the card body (uwuwu#2994): the struck
     // wrong picks, then the answer block; no verdict strip below the
     // card.
-    let result_marks = move || {
-        if is_multi {
-            multi_marks(
-                dont_know_selected.get(),
-                multi_result_stored.get_value().as_ref(),
-                &options.get_value(),
-                &selected_options.get(),
-            )
-        } else {
-            single_marks(quiz_result(), &options.get_value(), selected_option)
-        }
-    };
+    let result_marks = move || single_marks(quiz_result(), &options.get_value(), selected_option);
 
     // Action footer below the card: the only
     // home of quiz buttons (direction B). Question side shows the
@@ -203,52 +174,12 @@ pub fn QuizCardView(
     let footer_row: ChildrenFn = {
         std::sync::Arc::new(move || {
             view! {
-                <Show when=move || !show_result.get() && !is_multi>
+                <Show when=move || !show_result.get()>
                     <DontKnowButton
                         dont_know_selected
                         disabled=show_result
                         on_click=on_dont_know
                     />
-                </Show>
-                <Show when=move || !show_result.get() && is_multi>
-                    <button
-                        data-testid="quiz-submit-btn"
-                        class=move || {
-                            let base = "w-full mt-4 p-2 sm:p-4 border text-center transition-all cursor-pointer flex items-center justify-center font-body font-medium";
-                            if selected_options.get().is_empty() {
-                                format!("{} quiz-option-neutral", base)
-                            } else {
-                                format!(
-                                    "{} border-[var(--fg-black)] bg-[var(--fg-black)] hover:opacity-80",
-                                    base
-                                )
-                            }
-                        }
-                        style=move || {
-                            if selected_options.get().is_empty() {
-                                "color: var(--fg-black)"
-                            } else {
-                                "color: var(--bg-paper)"
-                            }
-                        }
-                        on:click=move |_| {
-                            if selected_options.get().is_empty() {
-                                on_dont_know.run(());
-                            } else {
-                                on_submit.run(());
-                            }
-                        }
-                    >
-                        <Show when=move || selected_options.get().is_empty()>
-                            <span>{t!(i18n, lesson.dont_know)}</span>
-                        </Show>
-                        <Show when=move || !selected_options.get().is_empty()>
-                            <span>{t!(i18n, lesson.check)}</span>
-                        </Show>
-                        <span class="kbd-hint text-xs font-mono">
-                            {t!(i18n, lesson.space_key)}
-                        </span>
-                    </button>
                 </Show>
                 <Show when=move || waiting_for_next.get() && show_result.get()>
                     <NextCardButton on_next_card=on_next_card />
@@ -313,16 +244,12 @@ pub fn QuizCardView(
                     }}
                 </Show>
 
-                <Show when=move || !show_result.get() && !multi_submitted.get()>
+                <Show when=move || !show_result.get()>
                     <Text size=TextSize::Default variant=TypographyVariant::Muted class="mt-4">
-                        {if is_multi && quiz_variant == QuizVariant::Reading {
-                            t!(i18n, lesson.choose_all_readings).into_any()
-                        } else {
-                            match quiz_variant {
-                                QuizVariant::Meaning => t!(i18n, lesson.choose_answer).into_any(),
-                                QuizVariant::Reading => t!(i18n, lesson.choose_reading).into_any(),
-                                QuizVariant::Grammar => t!(i18n, lesson.choose_grammar).into_any(),
-                            }
+                        {match quiz_variant {
+                            QuizVariant::Meaning => t!(i18n, lesson.choose_answer).into_any(),
+                            QuizVariant::Reading => t!(i18n, lesson.choose_reading).into_any(),
+                            QuizVariant::Grammar => t!(i18n, lesson.choose_grammar).into_any(),
                         }}
                     </Text>
                 </Show>
@@ -330,19 +257,13 @@ pub fn QuizCardView(
 
             // Result body (uwuwu#2994, owner's rule): the struck wrong
             // picks first, then the answer block. `quiz-result-body` and
-            // its `data-quiz-*` counts are present on the result side
-            // only; the scenario lesson-reading-quiz reads the counts to
-            // recognise the lenient state (#822).
+            // its `data-quiz-*` counts are present on the result side only.
             <div
-                data-testid=move || {
-                    let submitted = if is_multi { multi_submitted.get() } else { show_result.get() };
-                    submitted.then_some("quiz-result-body")
-                }
-                data-quiz-missed=move || result_marks().map(|marks| count_mark(&marks, OptionMark::Missed)).unwrap_or(0)
+                data-testid=move || show_result.get().then_some("quiz-result-body")
                 data-quiz-struck=move || result_marks().map(|marks| count_mark(&marks, OptionMark::Wrong)).unwrap_or(0)
                 class="quiz-result-body flex flex-col"
             >
-                <Show when=move || if is_multi { multi_submitted.get() } else { show_result.get() }>
+                <Show when=move || show_result.get()>
                     <QuizWrongPicks
                         options=options.get_value()
                         marks=Signal::derive(result_marks)
@@ -351,7 +272,7 @@ pub fn QuizCardView(
                     // The answer body of the single word quiz: its card
                     // has no full-card expand (only kanji and grammar
                     // cards do), so the right option is the answer.
-                    <Show when=move || !is_multi && !card_has_expand>
+                    <Show when=move || !card_has_expand>
                         <QuizCorrectPicks
                             options=options.get_value()
                             marks=Signal::derive(result_marks)
@@ -362,15 +283,7 @@ pub fn QuizCardView(
                 </Show>
             </div>
 
-            <Show when=move || is_multi && !multi_submitted.get()>
-                <QuizOptionsMulti
-                    options=options.get_value()
-                    selected_options=selected_options.get()
-                    on_toggle=on_toggle_with_speech
-                    known_kanji=known_kanji
-                />
-            </Show>
-            <Show when=move || !is_multi && !show_result.get()>
+            <Show when=move || !show_result.get()>
                 <QuizOptions
                     options=options.get_value()
                     selected_option=selected_option

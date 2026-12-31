@@ -127,7 +127,7 @@ pub(crate) async fn import_grammar_for_levels<F, Fut>(
 /// target — symmetric with grammar. Previously kanji were extracted FROM
 /// vocabulary words, which produced wrong results: a word at N4 might
 /// contain an N3 kanji, so the user got kanji they never asked for.
-/// Kanji→vocab companion cards are still created (`create_kanji_card`).
+/// uwuwu #3447: only the kanji cards are created — no companion words.
 pub(crate) async fn import_kanji_up_to_level<F, Fut>(
     user: &mut User,
     target_level: JapaneseLevel,
@@ -202,11 +202,7 @@ pub(crate) fn create_kanji_card(
     };
     let card = Card::Kanji(kanji_card);
     match user.create_card(card) {
-        Ok(study_card) => {
-            let companions = user.create_companion_vocab_cards(kanji_char);
-            result.created_vocabulary += companions.len();
-            Ok(study_card)
-        },
+        Ok(study_card) => Ok(study_card),
         Err(OrigaError::DuplicateCard { question }) => {
             debug!(kanji = %question, "Duplicate kanji card, skipping");
             result.skipped_duplicates += 1;

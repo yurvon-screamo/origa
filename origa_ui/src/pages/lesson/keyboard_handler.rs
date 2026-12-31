@@ -3,7 +3,7 @@ use super::lesson_state::LessonState;
 use leptos::ev::KeyboardEvent;
 use leptos::prelude::*;
 use leptos::wasm_bindgen::JsCast;
-use origa::domain::{LessonCardView, QuizMode, Rating};
+use origa::domain::{LessonCardView, Rating};
 use ulid::Ulid;
 
 pub struct KeyboardActions {
@@ -12,8 +12,6 @@ pub struct KeyboardActions {
     pub on_yesno_select: Callback<bool>,
     pub on_quiz_dont_know: Callback<()>,
     pub on_yesno_dont_know: Callback<()>,
-    pub on_quiz_toggle: Callback<usize>,
-    pub on_quiz_submit: Callback<()>,
     pub on_audio_answer: Callback<bool>,
     pub on_replay_audio: Callback<()>,
     pub show_answer: Box<dyn Fn()>,
@@ -71,19 +69,11 @@ pub fn create_keyboard_handler(
             return;
         }
 
-        let is_multi_quiz = current_card
-            .map(|c| {
-                matches!(c.view(), LessonCardView::KanjiReadingQuiz(q) if q.mode() == QuizMode::Multi)
-            })
-            .unwrap_or(false);
-
         let is_quiz = current_card
             .map(|c| {
                 matches!(
                     c.view(),
-                    LessonCardView::Quiz(_)
-                        | LessonCardView::KanjiReadingQuiz(_)
-                        | LessonCardView::GrammarQuiz(_)
+                    LessonCardView::Quiz(_) | LessonCardView::GrammarQuiz(_)
                 )
             })
             .unwrap_or(false);
@@ -111,23 +101,12 @@ pub fn create_keyboard_handler(
             && lesson_ctx.audio_mode_active.get();
         if !state.showing_answer {
             if is_quiz || is_phrase_listen {
-                if is_multi_quiz {
-                    handle_multi_quiz_key(
-                        &ev,
-                        &key,
-                        &actions.on_quiz_toggle,
-                        &actions.on_quiz_submit,
-                        &actions.on_quiz_dont_know,
-                        !state.selected_quiz_options.is_empty(),
-                    );
-                } else {
-                    handle_quiz_key(
-                        &ev,
-                        &key,
-                        &actions.on_quiz_select,
-                        &actions.on_quiz_dont_know,
-                    );
-                }
+                handle_quiz_key(
+                    &ev,
+                    &key,
+                    &actions.on_quiz_select,
+                    &actions.on_quiz_dont_know,
+                );
                 return;
             }
 
@@ -216,37 +195,6 @@ fn handle_quiz_key(
     if key == " " {
         ev.prevent_default();
         on_dont_know.run(());
-    }
-}
-
-fn handle_multi_quiz_key(
-    ev: &KeyboardEvent,
-    key: &str,
-    on_toggle: &Callback<usize>,
-    on_submit: &Callback<()>,
-    on_dont_know: &Callback<()>,
-    has_selections: bool,
-) {
-    if let Some(index) = key.parse::<usize>().ok().filter(|&i| (1..=8).contains(&i)) {
-        ev.prevent_default();
-        on_toggle.run(index - 1);
-        return;
-    }
-
-    match key {
-        "Enter" => {
-            ev.prevent_default();
-            on_submit.run(());
-        },
-        " " => {
-            ev.prevent_default();
-            if has_selections {
-                on_submit.run(());
-            } else {
-                on_dont_know.run(());
-            }
-        },
-        _ => {},
     }
 }
 

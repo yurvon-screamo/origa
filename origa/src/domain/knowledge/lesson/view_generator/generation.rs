@@ -1,5 +1,4 @@
 use crate::dictionary::grammar::get_rule_by_id;
-use crate::dictionary::kanji::{KanjiInfo, get_kanji_info};
 use crate::domain::grammar::apply_format_actions;
 use crate::domain::knowledge::KnowledgeSet;
 use crate::domain::value_objects::{CardAnswer, NativeLanguage};
@@ -7,7 +6,6 @@ use crate::domain::{
     Card, OrigaError, PartOfSpeech, find_known_vocab_words_for_pos, generate_grammar_distractors,
 };
 use rand::{Rng, prelude::IndexedRandom, seq::SliceRandom};
-use std::collections::HashMap;
 
 use super::super::types::{
     CounterBindingItem, GrammarInfo, GrammarQuizCard, LessonCardView, QuizCard, QuizMode,
@@ -116,12 +114,17 @@ pub(crate) fn generate_yesno(
     lang: &NativeLanguage,
     rng: &mut impl Rng,
 ) -> Result<LessonCardView, OrigaError> {
+    // uwuwu #3447: yes/no is a vocabulary format only. A kanji that
+    // reaches this generator keeps its plain showing.
+    if matches!(original_card, Card::Kanji(_)) {
+        return Ok(LessonCardView::Normal(original_card));
+    }
     match &original_card {
-        Card::Vocabulary(_) | Card::Kanji(_) | Card::Grammar(_) | Card::Phrase(_) => {},
+        Card::Vocabulary(_) | Card::Grammar(_) | Card::Phrase(_) => {},
         // Счётный суффикс не попадает в квиз-генераторы: его показ —
         // всегда Normal (ветка нужна только для exhaustiveness).
         // Пример-карта (#528 v3) — то же: её показ всегда Example-вью.
-        Card::Counter(_) | Card::Example(_) => {},
+        Card::Kanji(_) | Card::Counter(_) | Card::Example(_) => {},
     }
 
     let question = original_card.question(lang)?;
@@ -216,151 +219,6 @@ pub(crate) fn generate_phrase_quiz(
         audio_file,
         options,
     })
-}
-
-pub(crate) fn generate_kanji_reading_quiz(
-    original_card: Card,
-    same_type_cards: &[Card],
-    kanji_cache: &mut HashMap<String, &'static KanjiInfo>,
-    rng: &mut impl Rng,
-) -> Result<LessonCardView, OrigaError> {
-    let kanji_card = match &original_card {
-        Card::Kanji(kc) => kc,
-        Card::Vocabulary(_)
-        | Card::Grammar(_)
-        | Card::Phrase(_)
-        | Card::Counter(_)
-        | Card::Example(_) => {
-            return Ok(LessonCardView::Normal(original_card));
-        },
-    };
-
-    let kanji_str = kanji_card.kanji().text();
-    let info = match cached_kanji_info(kanji_str, kanji_cache) {
-        Ok(info) => info,
-        Err(_) => return Ok(LessonCardView::Normal(original_card)),
-    };
-
-    // Filter out rare readings — they pay back little learning effort and
-    // clutter the quiz. If filtering leaves nothing, fall back to all
-    // readings (the kanji has no signal of rarity, so every reading matters).
-    let all_on: Vec<String> = info.on_readings().to_vec();
-    let all_kun: Vec<String> = info.kun_readings().to_vec();
-    let total_readings = all_on.len() + all_kun.len();
-    if total_readings == 0 {
-        return Ok(LessonCardView::Normal(original_card));
-    }
-
-    let non_rare_on: Vec<String> = all_on
-        .iter()
-        .filter(|r| !info.is_rare_reading(r))
-        .cloned()
-        .collect();
-    let non_rare_kun: Vec<String> = all_kun
-        .iter()
-        .filter(|r| !info.is_rare_reading(r))
-        .cloned()
-        .collect();
-
-    let (target_on, target_kun) = if non_rare_on.is_empty() && non_rare_kun.is_empty() {
-        (all_on, all_kun)
-    } else {
-        (non_rare_on, non_rare_kun)
-    };
-
-    let target_readings_count = target_on.len() + target_kun.len();
-    if target_readings_count > 6 {
-        return Ok(LessonCardView::Normal(original_card));
-    }
-
-    let target_readings: Vec<String> = target_on.iter().chain(target_kun.iter()).cloned().collect();
-
-    let mut options: Vec<QuizOption> = target_on
-        .iter()
-        .map(|r| QuizOption::new(r.clone(), true, Some("ON".to_string())))
-        .chain(
-            target_kun
-                .iter()
-                .map(|r| QuizOption::new(r.clone(), true, Some("KUN".to_string()))),
-        )
-        .collect();
-
-    let correct_count = options.len();
-
-    let mut distractors: Vec<String> =
-        collect_distractors(same_type_cards, &target_readings, kanji_cache, rng);
-
-    if distractors.len() < 2 {
-        return Ok(LessonCardView::Normal(original_card));
-    }
-
-    let max_distractors = 8usize.saturating_sub(correct_count);
-    distractors.truncate(max_distractors);
-
-    let distractor_options: Vec<QuizOption> = distractors
-        .into_iter()
-        .map(|text| QuizOption::new_simple(text, false))
-        .collect();
-
-    options.extend(distractor_options);
-    options.shuffle(rng);
-
-    let quiz = QuizCard::new(original_card, options, QuizMode::Multi);
-    Ok(LessonCardView::KanjiReadingQuiz(quiz))
-}
-
-fn collect_distractors(
-    same_type_cards: &[Card],
-    target_readings: &[String],
-    kanji_cache: &mut HashMap<String, &'static KanjiInfo>,
-    rng: &mut impl Rng,
-) -> Vec<String> {
-    let mut distractors: Vec<String> = same_type_cards
-        .iter()
-        .filter_map(|c| match c {
-            Card::Example(_) => None,
-            Card::Kanji(kc) => {
-                let other_info = cached_kanji_info(kc.kanji().text(), kanji_cache).ok()?;
-                // Drop rare readings of OTHER kanji too — offering a rare
-                // reading as a wrong-answer distractor rewards students for
-                // memorising low-value material.
-                let mut readings = other_info
-                    .on_readings()
-                    .iter()
-                    .filter(|r| !other_info.is_rare_reading(r))
-                    .cloned()
-                    .collect::<Vec<_>>();
-                readings.extend(
-                    other_info
-                        .kun_readings()
-                        .iter()
-                        .filter(|r| !other_info.is_rare_reading(r))
-                        .cloned(),
-                );
-                Some(readings)
-            },
-            Card::Vocabulary(_) | Card::Grammar(_) | Card::Phrase(_) | Card::Counter(_) => None,
-        })
-        .flatten()
-        .filter(|r| !target_readings.contains(r))
-        .collect();
-
-    let mut seen = std::collections::HashSet::new();
-    distractors.retain(|r| seen.insert(r.clone()));
-    distractors.shuffle(rng);
-
-    distractors
-}
-
-pub(crate) fn cached_kanji_info<'a>(
-    kanji: &str,
-    cache: &'a mut HashMap<String, &'static KanjiInfo>,
-) -> Result<&'a KanjiInfo, OrigaError> {
-    if !cache.contains_key(kanji) {
-        let info = get_kanji_info(kanji)?;
-        cache.insert(kanji.to_string(), info);
-    }
-    Ok(cache[kanji])
 }
 
 pub(crate) fn generate_grammar_quiz(

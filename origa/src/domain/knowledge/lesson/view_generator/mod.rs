@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use crate::dictionary::kanji::KanjiInfo;
 use crate::domain::knowledge::KnowledgeSet;
 use crate::domain::value_objects::NativeLanguage;
 use crate::domain::{Card, CardType, GrammarRuleCard, MemoryHistory};
@@ -35,11 +34,6 @@ const PROB_HD_QUIZ_VIEW: f32 = 0.40;
 const PROB_HD_YESNO_VIEW: f32 = 0.60;
 const PROB_HD_AUDIO_VIEW: f32 = 0.80;
 
-const PROB_KANJI_NORMAL: f32 = 1.0 / 5.0;
-const PROB_KANJI_READING_QUIZ: f32 = 2.0 / 5.0;
-const PROB_KANJI_QUIZ: f32 = 3.0 / 5.0;
-const PROB_KANJI_YESNO: f32 = 4.0 / 5.0;
-
 const PROB_NEW_PHRASE_NORMAL: f32 = 0.50;
 const PROB_REVIEW_PHRASE_NORMAL: f32 = 0.15;
 
@@ -52,7 +46,6 @@ pub struct LessonViewGenerator<'a> {
     knowledge_set: &'a KnowledgeSet,
     cards_by_type: HashMap<CardType, Vec<Card>>,
     known_grammars: Vec<GrammarRuleCard>,
-    kanji_cache: HashMap<String, &'static KanjiInfo>,
     native_language: NativeLanguage,
 }
 
@@ -81,7 +74,6 @@ impl<'a> LessonViewGenerator<'a> {
             knowledge_set,
             cards_by_type,
             known_grammars,
-            kanji_cache: HashMap::new(),
             native_language,
         }
     }
@@ -150,19 +142,13 @@ impl<'a> LessonViewGenerator<'a> {
             // through to a review lesson, a plain Normal showing is the safe
             // default — a first exposure must not be tested by any quiz form.
             CardType::Kanji if is_new => LessonCardView::Normal(card.clone()),
+            // uwuwu #3447 (US-1, US-5): a kanji review is a meaning quiz with
+            // look-alike options on every showing — no random format, no
+            // reading quiz, no yes/no, no sensor writing.
             CardType::Kanji => {
-                let same_type_cards: &[Card] = self
-                    .cards_by_type
-                    .get(&card_type)
-                    .map(|v| v.as_slice())
-                    .unwrap_or(&[]);
-                Self::select_review_kanji_view(
-                    card,
-                    same_type_cards,
-                    &mut self.kanji_cache,
-                    rng,
-                    self.native_language,
-                )
+                let same_type_cards = self.same_type_cards(&card_type);
+                generation::generate_quiz(card.clone(), same_type_cards, &self.native_language, rng)
+                    .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
             },
             CardType::Vocabulary if is_new => LessonCardView::Normal(card.clone()),
             CardType::Vocabulary => {
@@ -191,30 +177,6 @@ impl<'a> LessonViewGenerator<'a> {
                     }
                 }
             },
-        }
-    }
-
-    fn select_review_kanji_view<R: Rng>(
-        card: &Card,
-        same_type_cards: &[Card],
-        kanji_cache: &mut HashMap<String, &'static KanjiInfo>,
-        rng: &mut R,
-        native_language: NativeLanguage,
-    ) -> LessonCardView {
-        let rand_val = rng.random::<f32>();
-        if rand_val < PROB_KANJI_NORMAL {
-            LessonCardView::Normal(card.clone())
-        } else if rand_val < PROB_KANJI_READING_QUIZ {
-            generation::generate_kanji_reading_quiz(card.clone(), same_type_cards, kanji_cache, rng)
-                .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
-        } else if rand_val < PROB_KANJI_QUIZ {
-            generation::generate_quiz(card.clone(), same_type_cards, &native_language, rng)
-                .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
-        } else if rand_val < PROB_KANJI_YESNO {
-            generation::generate_yesno(card.clone(), same_type_cards, &native_language, rng)
-                .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))
-        } else {
-            LessonCardView::Writing(card.clone())
         }
     }
 

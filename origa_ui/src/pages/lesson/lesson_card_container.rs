@@ -5,14 +5,11 @@ use super::lesson_state::LessonContext;
 use super::on_audio_select::create_on_audio_select;
 use super::on_dont_know::create_on_dont_know;
 use super::on_quiz_select::create_on_quiz_select;
-use super::on_quiz_submit::create_on_quiz_submit;
-use super::on_quiz_toggle::create_on_quiz_toggle;
 use super::on_rate::{create_on_rate_callback, create_rating_free_advance_callback};
 use super::on_yesno_select::create_on_yesno_select;
 use super::phrase_card::PhraseCardView;
 use super::quiz_card::QuizCardView;
 use super::quiz_card::QuizVariant;
-use super::writing_card::WritingCard;
 use super::yesno_card_view::YesNoCardView;
 use crate::pages::lesson::card_type::CardType;
 use crate::ui_components::stop_current_audio;
@@ -48,9 +45,6 @@ pub fn LessonCardContainer() -> impl IntoView {
     let on_quiz_select = create_on_quiz_select(lesson_state);
 
     let on_yesno_select = create_on_yesno_select(lesson_state);
-
-    let on_quiz_toggle = create_on_quiz_toggle(lesson_state);
-    let on_quiz_submit = create_on_quiz_submit(lesson_state);
 
     let on_quiz_dont_know = create_on_dont_know(lesson_state);
     let on_yesno_dont_know = create_on_dont_know(lesson_state);
@@ -163,8 +157,6 @@ pub fn LessonCardContainer() -> impl IntoView {
             on_yesno_select,
             on_quiz_dont_know,
             on_yesno_dont_know,
-            on_quiz_toggle,
-            on_quiz_submit,
             on_audio_answer: on_audio_select,
             on_replay_audio,
             show_answer: Box::new(show_answer),
@@ -196,13 +188,6 @@ pub fn LessonCardContainer() -> impl IntoView {
             .unwrap_or(false)
     });
 
-    let is_writing_mode = Memo::new(move |_| {
-        current_lesson_card
-            .get()
-            .map(|c| matches!(c.view(), LessonCardView::Writing(_)))
-            .unwrap_or(false)
-    });
-
     let is_phrase_listen_mode = Memo::new(move |_| {
         // Live phrase-listen quiz only: a muted showing (mode sampled
         // false) falls through to the default branch, where the renderer
@@ -214,13 +199,6 @@ pub fn LessonCardContainer() -> impl IntoView {
             .map(|c| matches!(c.view(), LessonCardView::PhraseListen { .. }))
             .unwrap_or(false)
             && audio_mode_active.get()
-    });
-
-    let is_kanji_reading_quiz_mode = Memo::new(move |_| {
-        current_lesson_card
-            .get()
-            .map(|c| matches!(c.view(), LessonCardView::KanjiReadingQuiz(_)))
-            .unwrap_or(false)
     });
 
     let is_grammar_quiz_mode = Memo::new(move |_| {
@@ -251,7 +229,6 @@ pub fn LessonCardContainer() -> impl IntoView {
     let show_answer_sig = Signal::derive(move || lesson_state.get().showing_answer);
     let dont_know_sig = Signal::derive(move || lesson_state.get().dont_know_selected);
     let waiting_for_next_sig = Signal::derive(move || lesson_state.get().waiting_for_next);
-    let multi_submitted_sig = Signal::derive(move || lesson_state.get().multi_quiz_submitted);
     let rating_disabled_sig = Signal::derive(move || is_rating.get().is_some());
     let known_kanji_sig = Signal::from(known_kanji);
 
@@ -299,7 +276,7 @@ pub fn LessonCardContainer() -> impl IntoView {
 
     view! {
         <Show when=move || current_lesson_card.get().is_some()>
-            <Show when=move || !is_quiz_mode.get() && !is_writing_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_kanji_reading_quiz_mode.get() && !is_grammar_quiz_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
+            <Show when=move || !is_quiz_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_grammar_quiz_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
                 {move || {
                     current_lesson_card.get().map(|lesson_card| {
                         render_lesson_card(
@@ -365,27 +342,6 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     on_rate_binding=on_rate_binding
                                     is_muted=is_muted
                                     test_id=Signal::derive(|| "counter-bindings-card".to_string())
-                                />
-                            })
-                        } else {
-                            None
-                        }
-                    })
-                }}
-            </Show>
-
-            <Show when=move || is_writing_mode.get()>
-                {move || {
-                    current_lesson_card.get().and_then(|lesson_card| {
-                        if let LessonCardView::Writing(card) = lesson_card.into_view() {
-                            Some(view! {
-                                <WritingCard
-                                    card=card
-                                    on_rate=on_rate_callback
-                                    on_show_answer=Callback::new(move |_| show_answer())
-                                    disabled=rating_disabled_sig
-                                    native_language=native_language.get()
-                                    known_kanji=known_kanji_sig
                                 />
                             })
                         } else {
@@ -469,42 +425,6 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     native_language=native_language.get()
                                     known_kanji=known_kanji_sig
                                     disabled=rating_disabled_sig
-                                />
-                            })
-                        } else {
-                            None
-                        }
-                    })
-                }}
-            </Show>
-
-            <Show when=move || is_kanji_reading_quiz_mode.get()>
-                {move || {
-                    current_lesson_card.get().and_then(|lesson_card| {
-                        if let LessonCardView::KanjiReadingQuiz(quiz) = lesson_card.into_view() {
-                            let state = lesson_state.get();
-                            let selected_option = state.selected_quiz_option;
-                            let selected_options = state.selected_quiz_options.clone();
-                            let multi_result = state.multi_result;
-
-                            Some(view! {
-                                <QuizCardView
-                                    quiz_card=quiz
-                                    show_result=show_answer_sig
-                                    selected_option=selected_option
-                                    on_select_option=on_quiz_select
-                                    on_dont_know=on_quiz_dont_know
-                                    dont_know_selected=dont_know_sig
-                                    native_language=native_language.get()
-                                    known_kanji=known_kanji_sig
-                                    quiz_variant=QuizVariant::Reading
-                                    selected_options=Signal::derive(move || selected_options.clone())
-                                    multi_submitted=multi_submitted_sig
-                                    multi_result=multi_result
-                                    on_toggle=on_quiz_toggle
-                                    on_submit=on_quiz_submit
-                                    waiting_for_next=waiting_for_next_sig
-                                    on_next_card=on_next_card
                                 />
                             })
                         } else {

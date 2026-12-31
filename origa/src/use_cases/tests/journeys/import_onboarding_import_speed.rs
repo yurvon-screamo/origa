@@ -251,7 +251,12 @@ async fn owner_scale_import_with_network_latency_stays_within_budget() {
     }
 
     // Assert
-    assert!(created > 5000, "owner scale must create the full card set");
+    // uwuwu #3447: kanji no longer add companion words, so the owner set
+    // counts 4964 cards; the floor keeps the "full set imported" meaning.
+    assert!(
+        created > 4900,
+        "owner scale must create the full card set, got {created}"
+    );
     assert!(
         best < Duration::from_secs(4),
         "import with 25 ms round trips must stay within the 4 s budget, took {best:?}"
@@ -293,7 +298,12 @@ async fn owner_scale_import_cpu_stays_within_budget() {
     }
 
     // Assert
-    assert!(created > 5000);
+    // uwuwu #3447: kanji no longer add companion words, so the owner set
+    // counts 4964 cards; the floor keeps the "full set imported" meaning.
+    assert!(
+        created > 4900,
+        "owner scale must create the full card set, got {created}"
+    );
     assert!(
         best < Duration::from_secs(4),
         "debug-profile CPU import of the owner scenario must stay within 4 s, took {best:?}"

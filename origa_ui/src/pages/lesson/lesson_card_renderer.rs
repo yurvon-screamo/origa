@@ -124,9 +124,7 @@ pub(in crate::pages::lesson) fn render_lesson_card(
         // сюда не доходит (exhaustiveness).
         LessonCardView::CounterBindings { .. }
         | LessonCardView::Quiz(_)
-        | LessonCardView::Writing(_)
         | LessonCardView::YesNo(_)
-        | LessonCardView::KanjiReadingQuiz(_)
         | LessonCardView::GrammarQuiz(_) => {
             return ().into_any();
         },

@@ -152,13 +152,13 @@ FSRS-память, рейтинг мимо `rate_card`. Числа 1–10, 0 = �
 
 ## Набор знаний
 
-Набор знаний [KnowledgeSet] — коллекция всех карточек пользователя: study_cards (HashMap<Ulid, StudyCard>), deleted_cards (tombstones), deleted_companion_words (blocklist), stats (StatsTracker). Сериализуется как часть User. В коде: `domain::knowledge::KnowledgeSet`.
+Набор знаний [KnowledgeSet] — коллекция всех карточек пользователя: study_cards (HashMap<Ulid, StudyCard>), deleted_cards (tombstones), deleted_companion_words (kept for sync), stats (StatsTracker). Сериализуется как часть User. В коде: `domain::knowledge::KnowledgeSet`.
 
 Tombstone [deleted_cards] — множество ULID удалённых карточек. Используется при merge между устройствами: карточка, удалённая на одном устройстве, не восстанавливается с другого.
 
-Blocklist companion-слов [deleted_companion_words] — множество слов (поверхностных форм), удалённых пользователем. Запрещает автоматическое повторное создание companion-карточек для кандзи. Ручное создание через `create_card` очищает запись из blocklist'а.
+Blocklist companion-слов [deleted_companion_words] — множество слов (поверхностных форм), удалённых пользователем. Раньше запрещало автоматическое повторное создание companion-карточек для кандзи; с uwuwu#3447 companion-карточки не создаются вовсе, поле сохранено для синхронизации и word identity.
 
-Карточки-компаньоны [companion vocab cards] — словарные карточки, автоматически создаваемые для кандзи (популярные слова, содержащие этот иероглиф). Максимум `MAX_COMPANION_WORDS` (3) на кандзи; слова из removal-списка аудита словаря не создаются никогда (guard в `KnowledgeSet::create_companion_vocab_cards`).
+Карточки-компаньоны [companion vocab cards] — снятая фича (uwuwu#3447, ADR-002 superseded): раньше словарные карточки автоматически создавались для кандзи из его популярных слов. Фильтр removal-списка аудита словаря (`removed_popular_words`) остался и фильтрует примеры чтения.
 
 ---
 
