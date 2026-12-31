@@ -63,6 +63,7 @@ pub use jlpt_progress::{
     CategoryCounts, CategoryProgress, JlptProgress, LevelProgressDetail, ProgressUpdate,
 };
 pub use knowledge::NewCardPolicy;
+pub use knowledge::knowledge_set_codec;
 pub use knowledge::{
     Card, CardStatus, CardType, CounterBindingItem, CounterBindingMemory, CounterCard,
     DailyHistoryItem, ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard,

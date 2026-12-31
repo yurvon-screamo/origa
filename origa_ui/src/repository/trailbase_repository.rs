@@ -8,8 +8,8 @@ use std::collections::HashSet;
 use std::future::Future;
 use ulid::Ulid;
 
-use super::knowledge_set_codec;
 use super::wire_fingerprint::wire_row_fingerprint;
+use origa::domain::knowledge_set_codec;
 
 #[cfg(test)]
 #[path = "trailbase_repository_tests.rs"]

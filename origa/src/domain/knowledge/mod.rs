@@ -10,6 +10,7 @@ mod grammar;
 mod insights_log;
 mod kanji;
 mod kanji_companions;
+pub mod knowledge_set_codec;
 pub mod lesson;
 mod lesson_builder;
 mod new_cards_horizon;

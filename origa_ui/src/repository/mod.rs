@@ -8,7 +8,6 @@ mod file_repository_wasm_tests;
 mod hybrid_repository;
 #[cfg(all(test, target_arch = "wasm32"))]
 mod idb_sync_wasm_tests;
-mod knowledge_set_codec;
 pub(crate) mod legacy_migration;
 pub mod lesson_content;
 pub mod login_failure;
