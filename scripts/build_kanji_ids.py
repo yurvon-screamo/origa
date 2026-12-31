@@ -19,6 +19,10 @@ Usage::
 
     python scripts/build_kanji_ids.py                 # fetch from Wikidata and build
     python scripts/build_kanji_ids.py --rows-dir DIR  # reuse fetched rows (no network)
+
+Needs fonttools for the tile check (``uv run --with fonttools --project
+scripts python scripts/build_kanji_ids.py``), run AFTER
+``scripts/subset_fonts.py``: the record set depends on the shipped font.
 """
 
 from __future__ import annotations
@@ -238,13 +242,56 @@ def _cache(rows_dir: Path | None):
     return cached
 
 
+def font_glyphs() -> set[str] | None:
+    """Code points the shipped JP face can draw, or None when the font
+    subset is not on this machine (`scripts/subset_fonts.py` builds it)."""
+    from fontTools.ttLib import TTFont
+
+    faces = sorted((corpus_dir() / "fonts").glob("noto-sans-jp-400-*.woff2"))
+    if not faces:
+        return None
+    return {chr(cp) for cp in TTFont(faces[-1]).getBestCmap()}
+
+
+def drawable(ids: dict[str, str], glyphs: set[str] | None) -> dict[str, str]:
+    """Records whose every component the JP face can draw.
+
+    A tile without a glyph is an empty square the learner cannot tell
+    from its neighbours (uwuwu #3447 review): such a kanji gets no
+    record and so no constructor step. SIP components (U+20000+) are
+    covered by the same rule — no Noto CJK face carries them.
+    """
+    if glyphs is None:
+        print("WARNING: JP font subset not found, tile drawability not checked")
+        return ids
+    kept: dict[str, str] = {}
+    dropped: list[str] = []
+    for kanji, seq in ids.items():
+        parts = {ch for ch in seq if ch not in IDC_OPERATORS}
+        if parts <= glyphs:
+            kept[kanji] = seq
+        else:
+            dropped.append(kanji)
+    if dropped:
+        print(f"records with a component the font cannot draw: {len(dropped)}")
+    return kept
+
+
 def build(rows_dir: Path | None) -> int:
     kanji_json = json.loads((corpus_dir() / "dictionary" / "kanji.json").read_text())
     kanji = [entry["kanji"] for entry in kanji_json["kanji"]]
     char_qids, statements, part_labels = fetch(kanji, rows_dir)
-    ids = assemble(char_qids, statements, part_labels)
-    coverage = len(set(ids) & set(kanji)) / len(kanji)
-    print(f"kanji_ids: {len(ids)} of {len(kanji)} kanji, coverage {coverage:.2%}")
+    records = assemble(char_qids, statements, part_labels)
+    # The floor guards the DATA: a kanji Wikidata describes must reach the
+    # client. How many get a constructor is a property of the font and
+    # the stroke rule, reported, not gated (uwuwu #3447 review round 1).
+    coverage = len(set(records) & set(kanji)) / len(kanji)
+    ids = drawable(records, font_glyphs())
+    print(f"kanji_ids: {len(records)} of {len(kanji)} kanji, coverage {coverage:.2%}")
+    print(
+        f"constructor tiles drawable in the JP font: {len(ids)} "
+        f"({len(ids) / len(kanji):.2%} of kanji)"
+    )
     print(f"without a constructor: {''.join(k for k in kanji if k not in ids)}")
     document = {
         "source": "Wikidata P5753 (ideographic description sequence),"

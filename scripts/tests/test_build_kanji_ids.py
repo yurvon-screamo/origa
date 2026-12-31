@@ -6,7 +6,14 @@ from __future__ import annotations
 
 import pytest
 
-from build_kanji_ids import IDC_OPERATORS, assemble, glyph, sequences, well_formed
+from build_kanji_ids import (
+    IDC_OPERATORS,
+    assemble,
+    drawable,
+    glyph,
+    sequences,
+    well_formed,
+)
 
 LABELS = {
     "Q_LR": {"mul": "⿰"},
@@ -119,3 +126,18 @@ def test_a_record_without_operators_is_leaf_text_not_a_sequence() -> None:
     # rejects it because it does not open with an operator.
     assert well_formed("寺") is True
     assert sequences(set()) == []
+
+
+def test_drawable_drops_records_with_a_tile_the_font_cannot_draw() -> None:
+    glyphs = set("持扌寺言五口")
+    ids = {"持": "⿰扌寺", "語": "⿰言吾", "見": "⿰目𠃌"}
+
+    kept = drawable(ids, glyphs)
+
+    assert kept == {"持": "⿰扌寺"}, "語 needs 吾, 見 needs a SIP stroke"
+
+
+def test_drawable_without_a_font_keeps_every_record() -> None:
+    ids = {"見": "⿰目𠃌"}
+
+    assert drawable(ids, None) == ids
