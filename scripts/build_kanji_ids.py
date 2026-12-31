@@ -53,15 +53,50 @@ def glyph(part_labels: dict[str, dict[str, str]], qid: str) -> str | None:
     return None
 
 
-def sequence(elements: set[tuple[int, str]]) -> str | None:
-    """Elements (ordinal, glyph) of one variant → an IDS string."""
+ARITY = {op: 2 for op in "⿰⿱⿴⿵⿶⿷⿸⿹⿺⿻"} | {"⿲": 3, "⿳": 3}
+
+
+def well_formed(ids: str) -> bool:
+    """Whether `ids` parses: every operator has its operands, nothing trails.
+
+    The same check the client parser applies; a record that fails here is
+    dropped there, so it must not be written.
+    """
+    position = 0
+
+    def node() -> bool:
+        nonlocal position
+        if position >= len(ids):
+            return False
+        op = ids[position]
+        position += 1
+        if op not in ARITY:
+            return True
+        return all(node() for _ in range(ARITY[op]))
+
+    return node() and position == len(ids)
+
+
+def sequences(elements: set[tuple[int, str]]) -> list[str]:
+    """Well-formed IDS strings of one variant.
+
+    Two elements sharing an ordinal are alternatives of different
+    decompositions that Wikidata stored without the P518 key (力, 島,
+    食): every combination is tried and only the ones that parse are
+    kept.
+    """
     by_ordinal: dict[int, list[str]] = defaultdict(list)
     for ordinal, part in elements:
         if ordinal > 0:
             by_ordinal[ordinal].append(part)
     if not by_ordinal:
-        return None
-    return "".join(min(by_ordinal[ordinal]) for ordinal in sorted(by_ordinal))
+        return []
+    combos: list[str] = [""]
+    for ordinal in sorted(by_ordinal):
+        combos = [
+            head + part for head in combos for part in sorted(set(by_ordinal[ordinal]))
+        ]
+    return [ids for ids in combos if well_formed(ids)]
 
 
 def assemble(
@@ -73,8 +108,8 @@ def assemble(
 
     ``statements`` rows are SPARQL bindings ``c``, ``ord``, ``part`` plus an
     optional ``grp`` (the P518 variant key). A kanji whose every variant
-    starts with a component (not an IDS operator) or is the bare kanji gets
-    no record: it is a leaf for the client.
+    is the bare kanji, or whose elements form no string that parses, gets
+    no record: it has no constructor step on the client.
     """
     variants: dict[str, dict[str, set[tuple[int, str]]]] = defaultdict(
         lambda: defaultdict(set)
@@ -86,14 +121,22 @@ def assemble(
                 (int(row["ord"]["value"]), part)
             )
     result: dict[str, str] = {}
+    rejected: list[str] = []
     for kanji, uri in char_qids.items():
-        sequences = {
+        found = {
             ids
             for elements in variants.get(uri, {}).values()
-            if (ids := sequence(elements)) and ids[0] in IDC_OPERATORS
+            for ids in sequences(elements)
+            if ids[0] in IDC_OPERATORS
         }
-        if sequences:
-            result[kanji] = min(sequences, key=lambda ids: (len(ids), ids))
+        if found:
+            result[kanji] = min(found, key=lambda ids: (len(ids), ids))
+        elif any(elements for elements in variants.get(uri, {}).values()):
+            rejected.append(kanji)
+    if rejected:
+        # Elements exist but no combination parses (力 ⿻丿, 鬼 ⿱甶⿺儿):
+        # the kanji has no constructor step. Loud, never silent.
+        print(f"no well-formed IDS for {len(rejected)} kanji: {''.join(rejected)}")
     return result
 
 

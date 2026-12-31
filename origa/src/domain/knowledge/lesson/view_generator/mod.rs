@@ -145,9 +145,6 @@ impl<'a> LessonViewGenerator<'a> {
             // uwuwu #3447 (US-1, US-5): a kanji review is a meaning quiz with
             // look-alike options on every showing — no random format, no
             // reading quiz, no yes/no, no sensor writing.
-            // uwuwu #3447 (US-1, US-5): a kanji review is a meaning quiz with
-            // look-alike options on every showing — no random format, no
-            // reading quiz, no yes/no, no sensor writing.
             CardType::Kanji => {
                 generation::generate_kanji_meaning(card.clone(), &self.native_language, rng)
                     .unwrap_or_else(|_| LessonCardView::Normal(card.clone()))

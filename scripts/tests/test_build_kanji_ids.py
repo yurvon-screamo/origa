@@ -4,7 +4,9 @@ Wikidata P5753 rows. Pure functions only; no network, no corpus.
 
 from __future__ import annotations
 
-from build_kanji_ids import IDC_OPERATORS, assemble, glyph, sequence
+import pytest
+
+from build_kanji_ids import IDC_OPERATORS, assemble, glyph, sequences, well_formed
 
 LABELS = {
     "Q_LR": {"mul": "⿰"},
@@ -36,13 +38,37 @@ def test_glyph_follows_the_label_language_priority_and_needs_one_character() -> 
     assert glyph(LABELS, "Q_MISSING") is None
 
 
-def test_sequence_orders_by_ordinal_and_skips_the_identity_element() -> None:
-    assert sequence({(0, "持"), (3, "寺"), (1, "⿰"), (2, "扌")}) == "⿰扌寺"
-    assert sequence({(0, "一")}) is None, "the bare kanji is not a decomposition"
+def test_sequences_order_by_ordinal_and_skip_the_identity_element() -> None:
+    assert sequences({(0, "持"), (3, "寺"), (1, "⿰"), (2, "扌")}) == ["⿰扌寺"]
+    assert sequences({(0, "一")}) == [], "the bare kanji is not a decomposition"
 
 
-def test_sequence_breaks_a_shared_ordinal_by_the_lowest_code_point() -> None:
-    assert sequence({(1, "⿰"), (2, "彳"), (3, "亍"), (3, "行")}) == "⿰彳亍"
+def test_shared_ordinals_keep_only_the_combination_that_parses() -> None:
+    # 島 (uwuwu #3447 review): Wikidata holds two decompositions without
+    # the P518 key; gluing the lowest glyphs produced ⿹㇯鳥灬山, which the
+    # client rejected.
+    assert sequences({(1, "⿰"), (2, "彳"), (2, "扌"), (3, "寺")}) == [
+        "⿰彳寺",
+        "⿰扌寺",
+    ]
+    assert sequences({(1, "⿻"), (2, "丿")}) == [], (
+        "力: one operand short of the operator"
+    )
+
+
+@pytest.mark.parametrize(
+    ("ids", "expected"),
+    [
+        ("⿰扌寺", True),
+        ("⿰⿱言五口", True),
+        ("⿲王白王", True),
+        ("⿻丿", False),
+        ("⿰扌寺余", False),
+        ("⿰扌", False),
+    ],
+)
+def test_well_formed_is_the_client_arity_rule(ids: str, expected: bool) -> None:
+    assert well_formed(ids) is expected
 
 
 def test_assemble_builds_the_main_sequence_and_drops_the_identity_record() -> None:
@@ -64,7 +90,7 @@ def test_assemble_builds_the_main_sequence_and_drops_the_identity_record() -> No
     assert ids == {"持": "⿰扌寺"}, "一 has no record: it is a leaf"
 
 
-def test_assemble_keeps_variants_apart_and_picks_the_shortest() -> None:
+def test_assemble_keeps_only_variants_that_parse() -> None:
     statements = [
         row("Q_TEMPLE_K", 1, "Q_LR", "variant-b"),
         row("Q_TEMPLE_K", 2, "Q_SELF", "variant-b"),
@@ -78,8 +104,9 @@ def test_assemble_keeps_variants_apart_and_picks_the_shortest() -> None:
         {**LABELS, "Q_TB": {"mul": "⿱"}, "Q_SELF": {"mul": "寺"}},
     )
 
-    assert ids == {"寺": "⿰寺"}, (
-        "the variant is a sequence of its own, and the shorter one wins"
+    assert ids == {"寺": "⿱寺寺"}, (
+        "the two-element variant is one operand short of ⿰, so only the "
+        "three-element main sequence is well formed"
     )
 
 
@@ -87,6 +114,8 @@ def test_every_ids_operator_is_recognised() -> None:
     assert len(IDC_OPERATORS) == 12
 
 
-def test_sequence_without_ordinal_zero_is_still_a_sequence() -> None:
-    assert sequence({(2, "寺"), (3, "寸")}) == "寺寸"
-    assert sequence(set()) is None
+def test_a_record_without_operators_is_leaf_text_not_a_sequence() -> None:
+    # A bare leaf is a complete tree for the arity rule; assemble still
+    # rejects it because it does not open with an operator.
+    assert well_formed("寺") is True
+    assert sequences(set()) == []

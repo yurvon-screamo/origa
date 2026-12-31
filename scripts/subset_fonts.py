@@ -83,10 +83,16 @@ EXTRA_CORPUS_GLOBS: tuple[str, ...] = ("origa_ui/locales/ko.json",)
 # Kanji ranges: only codepoints actually present in cdn/ content are kept,
 # otherwise the full ~20k ideograph block would defeat subsetting.
 KANJI_RANGES: tuple[tuple[int, int], ...] = (
+    (0x2E80, 0x2FE0),  # CJK Radicals Supplement (kanji constructor tiles, uwuwu #3447)
+    (0x2F00, 0x2FE0),  # Kangxi Radicals
+    (0x31C0, 0x31E4),  # CJK Strokes (IDS stroke components)
     (0x3400, 0x4DC0),  # CJK Unified Ideographs Extension A
     (0x4E00, 0x9FFF + 1),  # CJK Unified Ideographs
     (0xF900, 0xFAFF + 1),  # CJK Compatibility Ideographs
 )
+# Ideographic description components outside these ranges (the SIP,
+# U+20000+) are dropped by the client: Noto CJK carries no SIP glyphs, so
+# a kanji whose IDS needs one gets no constructor step (uwuwu #3447).
 
 
 def _is_kanji(codepoint: int) -> bool:
@@ -521,6 +527,22 @@ def verify_glyph_coverage() -> None:
             f"from {kr.name} (sample: {sample}); regenerate fonts after KO text changes"
         )
     print(f"Hangul coverage OK: {len(used_hangul)} used glyphs present in {kr.name}")
+
+    # Constructor tiles (uwuwu #3447): every BMP component of the IDS data
+    # must render in the JP face (the CJK fallback of every serif tile) — the constructor shows them as
+    # tiles, a missing glyph is an empty square the learner cannot tell
+    # apart from its neighbours.
+    ids_path = CDN_DIR / "dictionary" / "kanji_ids.json"
+    if ids_path.is_file():
+        import json
+
+        ids = json.loads(ids_path.read_text(encoding="utf-8"))["ids"]
+        idc = set("⿰⿱⿲⿳⿴⿵⿶⿷⿸⿹⿺⿻")
+        tiles = {ord(ch) for seq in ids.values() for ch in seq if ch not in idc}
+        tiles = {cp for cp in tiles if cp <= 0xFFFF}
+        _require_glyphs(
+            noto, "".join(chr(cp) for cp in sorted(tiles)), "IDS tile coverage"
+        )
 
 
 if __name__ == "__main__":

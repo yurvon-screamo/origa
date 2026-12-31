@@ -146,9 +146,19 @@ pub fn distinguishing(a: char, b: char) -> Option<(Vec<String>, Vec<String>)> {
     Some((a_only, b_only))
 }
 
-/// Weighted components of every kanji that has a structure, built once.
+/// Weighted components of every kanji that has a structure. Built once
+/// BOTH the kanji dictionary and the structure data are loaded: an
+/// index built against either missing would stay empty for the whole
+/// process (review round 1, uwuwu #3447), so until then an empty table
+/// is returned and nothing is cached.
 fn components_index() -> &'static HashMap<char, Vec<(char, f32)>> {
     static INDEX: OnceLock<HashMap<char, Vec<(char, f32)>>> = OnceLock::new();
+    static EMPTY: std::sync::OnceLock<HashMap<char, Vec<(char, f32)>>> = OnceLock::new();
+    if !crate::dictionary::kanji::is_kanji_loaded()
+        || !crate::dictionary::kanji_structure::is_kanji_structure_loaded()
+    {
+        return EMPTY.get_or_init(HashMap::new);
+    }
     INDEX.get_or_init(|| {
         get_all_kanji()
             .into_iter()

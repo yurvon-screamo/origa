@@ -584,7 +584,7 @@ pub(crate) fn generate_kanji_reading_word(
     };
 
     let known = knowledge_set.get_known_kanji();
-    let mut deck_words: Vec<(usize, String)> = knowledge_set
+    let mut deck_words: Vec<(usize, usize, String)> = knowledge_set
         .study_cards()
         .values()
         .filter_map(|study_card| match study_card.card() {
@@ -595,18 +595,27 @@ pub(crate) fn generate_kanji_reading_word(
                     .chars()
                     .filter(|c| c.is_kanji() && *c != target && known.contains(c))
                     .count();
-                Some((known_in_word, vocab.word().text().to_string()))
+                // Frequency proxy: the kanji's popular_words are ordered by
+                // corpus frequency, so a word's rank there is its
+                // frequency; a deck word outside the list is rarer than
+                // every listed one (plan: «затем частота»).
+                let rank = info
+                    .popular_words()
+                    .iter()
+                    .position(|w| w == vocab.word().text())
+                    .unwrap_or(usize::MAX);
+                Some((known_in_word, rank, vocab.word().text().to_string()))
             },
             _ => None,
         })
         .collect();
     deck_words.sort();
-    deck_words.dedup_by(|a, b| a.1 == b.1);
+    deck_words.dedup_by(|a, b| a.2 == b.2);
 
     let translations = info.popular_words_with_translations(lang);
     let mut candidates: Vec<(String, String)> = deck_words
         .into_iter()
-        .map(|(_, word)| {
+        .map(|(_, _, word)| {
             let translation = knowledge_set
                 .study_cards()
                 .iter()
@@ -686,10 +695,39 @@ fn leaf_layout(
     }
 }
 
+/// A component the JP font can draw as a tile: anything on the BMP
+/// outside the IDS operators. The font subset carries every BMP
+/// component of the IDS data (`scripts/subset_fonts.py`); SIP
+/// components (U+20000+) exist in no Noto CJK face.
+pub(crate) fn is_renderable_component(ch: char) -> bool {
+    (ch as u32) <= 0xFFFF && !crate::dictionary::kanji_structure::is_ids_operator(ch)
+}
+
+/// A stroke or radical glyph — a piece a learner reads as a stroke, not
+/// as a component.
+pub(crate) fn is_stroke_component(ch: char) -> bool {
+    matches!(
+        ch,
+        '一' | '丨' | '丿' | '丶' | '乙' | '乀' | '乁' | '乚' | '乛' | '亅' | '㇀'
+    ) || matches!(ch as u32, 0x31C0..=0x31E3 | 0x2E80..=0x2FDF)
+}
+
+/// Whether the kanji gets a constructor step (uwuwu #3447, US-4 and
+/// design decision 5): every component must be renderable, and the
+/// record must not be a bare stroke decomposition — a kanji that is
+/// itself a component (人 = 丿 + 乀, 十 = 一 + 丨) has no writing step,
+/// the owner's choice of 31.12 (comment 12961, «1, ок»: «конструктор из
+/// черт не строится»).
+pub(crate) fn has_constructor(leaves: &[char]) -> bool {
+    !leaves.is_empty()
+        && leaves.iter().all(|ch| is_renderable_component(*ch))
+        && !leaves.iter().all(|ch| is_stroke_component(*ch))
+}
+
 /// Kanji constructor step (uwuwu #3447, US-4): zones are the direct
 /// children of the structure root; tiles are the kanji's own components
 /// plus look-alike neighbours' components, capped at eight. A kanji
-/// without a structure record degrades to the plain showing (the review
+/// without a usable record degrades to the plain showing (the review
 /// then has no writing step — design decision 5).
 pub(crate) fn generate_kanji_writing(
     original_card: Card,
@@ -721,6 +759,11 @@ pub(crate) fn generate_kanji_writing(
     let Ok(info) = get_kanji_info(kanji_card.kanji().text()) else {
         return Ok(LessonCardView::Normal(original_card));
     };
+    let leaf_texts: Vec<String> = children.iter().flat_map(subtree_leaves).collect();
+    let leaves: Vec<char> = leaf_texts.iter().flat_map(|t| t.chars()).collect();
+    if !has_constructor(&leaves) {
+        return Ok(LessonCardView::Normal(original_card));
+    }
 
     let zones: Vec<ConstructorZone> = children
         .iter()

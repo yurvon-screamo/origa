@@ -3,16 +3,19 @@ use leptos::prelude::*;
 use origa::domain::{LessonCardView, Rating};
 
 /// Constructor check (uwuwu #3447, US-4): the domain judges the placement;
-/// the rating follows the usual two-button outcome until the triad
-/// assembly (slice 5) folds it into one rating per review.
+/// inside the kanji triad the result folds into the single review rating
+/// (middle steps only set the group flag).
 pub fn create_on_constructor_check(
     lesson_state: RwSignal<LessonState>,
 ) -> Callback<Vec<Vec<char>>> {
-    if use_context::<StoredValue<()>>().is_none() {
+    let Some(is_disposed) = use_context::<StoredValue<()>>() else {
         return Callback::new(move |_: Vec<Vec<char>>| {});
-    }
+    };
 
     Callback::new(move |placed: Vec<Vec<char>>| {
+        if is_disposed.is_disposed() {
+            return;
+        }
         let Some(&card_id) = lesson_state
             .get()
             .card_ids

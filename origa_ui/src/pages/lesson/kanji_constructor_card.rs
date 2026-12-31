@@ -11,7 +11,10 @@ use super::next_card_button::NextCardButton;
 
 fn root_class(layout: Layout) -> &'static str {
     match layout {
-        Layout::LeftRight | Layout::SurroundFromLeft | Layout::Overlaid => "flex flex-row",
+        Layout::LeftRight | Layout::SurroundFromLeft => "flex flex-row",
+        // ⿻ means the parts lie one over another; the zones are drawn as
+        // a stack so the learner reads «overlaid», not «side by side».
+        Layout::Overlaid => "grid grid-cols-1 grid-rows-1",
         Layout::TopBottom
         | Layout::Surround
         | Layout::SurroundFromAbove
@@ -212,7 +215,10 @@ pub fn KanjiConstructorCardView(
                             <div
                                 data-testid=format!("kanji-constructor-zone-{}", zone_id)
                                 class=move || {
-                                    let base = "flex-1 min-h-0 border-2 transition-colors ";
+                                    let base = match writing_ref.get_value().root_layout() {
+                                        Layout::Overlaid => "col-start-1 row-start-1 border-2 transition-colors ",
+                                        _ => "flex-1 min-h-0 border-2 transition-colors ",
+                                    };
                                     let border = if show_result.get() {
                                         if writing_ref.get_value().zone_correct(&placed.get())[index] {
                                             "border-[var(--success)] "

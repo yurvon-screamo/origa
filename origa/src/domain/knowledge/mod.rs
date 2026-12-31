@@ -72,8 +72,6 @@ use crate::domain::{
     local_day, srs::rate_memory,
 };
 
-pub(crate) const MAX_COMPANION_WORDS: usize = 3;
-
 /// Collects the surface form of every vocabulary card whose memory state
 /// qualifies as known. `include_in_progress` widens the predicate to also
 /// accept in-progress cards (soft filter used by tail-phrase eligibility and

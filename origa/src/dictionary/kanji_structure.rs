@@ -65,6 +65,7 @@ fn parse_structures(value: &serde_json::Value) -> Result<HashMap<char, IdsNode>,
         });
     };
     let mut trees = HashMap::with_capacity(ids.len());
+    let mut dropped: Vec<String> = Vec::new();
     for (kanji, ids) in ids {
         let key: Vec<char> = kanji.chars().collect();
         let Some(sequence) = ids.as_str() else {
@@ -73,8 +74,21 @@ fn parse_structures(value: &serde_json::Value) -> Result<HashMap<char, IdsNode>,
         if let [ch] = key[..] {
             if let Some(tree @ IdsNode::Group { .. }) = parse_ids(sequence) {
                 trees.insert(ch, tree);
+            } else {
+                dropped.push(kanji.clone());
             }
         }
+    }
+    // The builder script writes well-formed records only (it runs the same
+    // arity rule); a record dropped here is a corpus or client drift, so
+    // it is named out loud instead of vanishing (uwuwu #3447 review).
+    if !dropped.is_empty() {
+        tracing::warn!(
+            dropped = dropped.len(),
+            loaded = trees.len(),
+            kanji = dropped.concat(),
+            "kanji_ids.json: records the IDS parser rejected"
+        );
     }
     Ok(trees)
 }
@@ -87,6 +101,11 @@ pub fn is_kanji_structure_loaded() -> bool {
 /// record is not a decomposition (the kanji is itself a leaf).
 pub fn kanji_structure(kanji: char) -> Option<&'static IdsNode> {
     KANJI_STRUCTURES.get().and_then(|trees| trees.get(&kanji))
+}
+
+/// Whether `ch` is an ideographic description operator.
+pub fn is_ids_operator(ch: char) -> bool {
+    layout_of(ch).is_some()
 }
 
 /// Parse an IDS string. `None` on a wrong arity or trailing characters.

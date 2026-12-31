@@ -214,6 +214,62 @@ mod kanji_view_tests {
         );
     }
 
+    /// uwuwu #3447 (decision 5, review round 1 High/Common 2): no
+    /// constructor from strokes (人, 十 — the owner's «шаг выпадает») and
+    /// none when a component is outside the font (言 = 亠 + 𠄠 + 口, SIP).
+    #[rstest::rstest]
+    #[case::strokes('人')]
+    #[case::strokes_with_dictionary_leaf('十')]
+    #[case::sip_component('言')]
+    fn kanji_writing_drops_stroke_and_unrenderable_decompositions(#[case] kanji: char) {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let card = Card::Kanji(KanjiCard::new_test(kanji.to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_writing(card.clone(), &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        assert_eq!(
+            view,
+            LessonCardView::Normal(card),
+            "{kanji} gets no constructor"
+        );
+    }
+
+    /// Every tile of a rendered constructor is a glyph the JP font
+    /// carries: nothing above the BMP.
+    #[test]
+    fn kanji_writing_tiles_stay_on_the_bmp() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let mut rng = StdRng::seed_from_u64(42);
+        let mut built = 0;
+        for kanji in ["長", "語", "持", "時", "駅", "題"] {
+            let card = Card::Kanji(KanjiCard::new_test(kanji.to_string()));
+            let view = generation::generate_kanji_writing(card, &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+            let LessonCardView::KanjiWriting(writing) = view else {
+                continue;
+            };
+            built += 1;
+            for tile in writing.tiles() {
+                assert!(
+                    generation::is_renderable_component(*tile),
+                    "{kanji}: tile {tile} is not drawable"
+                );
+            }
+        }
+        assert!(built >= 5, "fixture sanity: {built} of the six kanji build");
+    }
+
     /// uwuwu #3447 (decision 5): a kanji without a decomposition record
     /// (一) has no constructor step.
     #[test]

@@ -80,9 +80,7 @@ pub use knowledge::{
     estimate_completion_date, find_vocabulary_card_by_word, install_precompute_for_cards,
     keeps_in_batch, refresh_phrase_views, scan_duplicate_cards, variants_of, word_key,
 };
-pub(crate) use knowledge::{
-    CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,
-};
+pub(crate) use knowledge::{CreateFromTextResult, distribute_new_cards, jlpt_sort_key};
 pub use knowledge::{
     ExampleCandidate, count_unknown_words, deck_vocabulary_words, due_debt_count,
     hand_fits_due_queue, is_due_debt, new_cards_horizon, pick_easiest_example,
