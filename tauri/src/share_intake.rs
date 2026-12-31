@@ -477,6 +477,7 @@ fn component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
     a == b
 }
 
+#[cfg(any(windows, test))]
 fn windows_component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
     a.to_string_lossy()
         .eq_ignore_ascii_case(&b.to_string_lossy())
