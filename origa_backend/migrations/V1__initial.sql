@@ -1,17 +1,15 @@
 -- origa_backend schema (task origa#3165). Learning data stays in TrailBase;
--- Postgres carries identity, the OAuth authorization server and the audit log.
+-- Postgres carries the account sessions, the OAuth authorization server and
+-- the audit log.
 
-CREATE TABLE account (
-    id          UUID PRIMARY KEY,
-    created_at  TIMESTAMPTZ NOT NULL,
-    updated_at  TIMESTAMPTZ NOT NULL
-);
-
--- One row per TrailBase user: the upstream login identity and the session
--- tokens the backend uses to read and write learning data on the user's behalf.
+-- One row per TrailBase user; the TrailBase user id is the account and the
+-- OAuth subject. TrailBase already matches a login by (provider, provider
+-- user id) and keeps one provider per user, so the backend keeps no identity
+-- table of its own. The tokens are the session
+-- the backend uses to read and write learning data on the user's behalf.
 CREATE TABLE trailbase_user (
     trailbase_id   UUID PRIMARY KEY,
-    account_id     UUID NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    provider       TEXT NOT NULL,
     email          TEXT,
     email_verified BOOLEAN NOT NULL,
     access_token   BYTEA NOT NULL,
@@ -21,19 +19,6 @@ CREATE TABLE trailbase_user (
     created_at     TIMESTAMPTZ NOT NULL,
     updated_at     TIMESTAMPTZ NOT NULL
 );
-CREATE INDEX trailbase_user_account_idx ON trailbase_user(account_id);
-
-CREATE TABLE identity (
-    provider     TEXT NOT NULL,
-    subject      TEXT NOT NULL,
-    account_id   UUID NOT NULL REFERENCES account(id) ON DELETE CASCADE,
-    email        TEXT,
-    email_verified BOOLEAN NOT NULL,
-    created_at   TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (provider, subject)
-);
-CREATE INDEX identity_email_idx ON identity(email);
-
 -- oauth-as Storage records as JSONB: the library owns the shapes.
 CREATE TABLE oauth_client (
     client_id  TEXT PRIMARY KEY,
@@ -52,9 +37,9 @@ CREATE INDEX oauth_record_expiry_idx ON oauth_record(expires_at);
 CREATE TABLE audit_log (
     id          BIGSERIAL PRIMARY KEY,
     at          TIMESTAMPTZ NOT NULL,
-    account_id  UUID,
+    trailbase_id UUID,
     client_id   TEXT,
     event       TEXT NOT NULL,
     detail      JSONB
 );
-CREATE INDEX audit_log_account_idx ON audit_log(account_id, at);
+CREATE INDEX audit_log_account_idx ON audit_log(trailbase_id, at);
