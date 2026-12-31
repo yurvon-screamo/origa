@@ -2,11 +2,9 @@
 //! той же страницы (uwuwu#3461). Страница учебника — примеры N4 из
 //! `tests/fixtures/textbook_page_n4.txt`.
 
-use crate::domain::{Card, NativeLanguage, PartOfSpeech, User, VocabularyCard};
-use crate::use_cases::addable_base_forms;
+use crate::domain::{Card, NativeLanguage, User, VocabularyCard};
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, real_dictionaries_or_skip};
 use crate::use_cases::{AnalyzeTextForCardsUseCase, CreateCardsFromAnalysisUseCase, WordToCreate};
-use std::collections::HashMap;
 
 const PAGE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -29,7 +27,8 @@ fn card_word(card: &Card) -> String {
     }
 }
 
-/// Шаг «Завести» модалки: отобранные (`is_addable`) основы с POS из анализа.
+/// Шаг «Завести» модалки: отобранные (`is_addable`) слова из анализа,
+/// с POS и значением анализа (срез 3, uwuwu#3461).
 async fn create_selected(
     repo: &InMemoryUserRepository,
 ) -> crate::use_cases::CreateCardsFromAnalysisResult {
@@ -37,16 +36,16 @@ async fn create_selected(
         .execute(PAGE.to_string())
         .await
         .expect("analysis");
-    let pos: HashMap<String, PartOfSpeech> = analysis
+    let words: Vec<WordToCreate> = analysis
         .words
         .iter()
-        .map(|w| (w.base_form.clone(), w.part_of_speech.clone()))
-        .collect();
-    let words: Vec<WordToCreate> = addable_base_forms(&analysis.words)
-        .into_iter()
-        .map(|base_form| WordToCreate {
-            part_of_speech: pos.get(&base_form).cloned(),
-            base_form,
+        .filter(|w| w.is_addable())
+        .map(|w| {
+            WordToCreate::analyzed(
+                w.base_form.clone(),
+                Some(w.part_of_speech.clone()),
+                w.meaning.clone(),
+            )
         })
         .collect();
     CreateCardsFromAnalysisUseCase::new(repo)
@@ -160,32 +159,31 @@ async fn textbook_page_create_then_reanalyze_reports_every_word() {
         "addable words must not fail at create: {:?}",
         result.failed_words
     );
-    // Остаток «новых» после прохода — ровно основы, которые создание
-    // переименовало повторной токенизацией (анализ их не узнаёт).
-    let respelled_bases: Vec<&str> = respelled.iter().map(|(base, _)| *base).collect();
-    let mut still_new_sorted = still_new.clone();
-    still_new_sorted.sort_unstable();
-    let mut respelled_sorted = respelled_bases.clone();
-    respelled_sorted.sort_unstable();
+    // Срез 3: созданные карты несут точную основу анализа, поэтому
+    // повторный анализ не находит заведённых слов неизвестными.
+    assert!(
+        result.sync_error.is_none(),
+        "in-memory repository syncs locally: {:?}",
+        result.sync_error
+    );
     assert_eq!(
-        still_new_sorted, respelled_sorted,
-        "only respelled bases stay new after one pass"
+        addable(&after),
+        0,
+        "a second pass over the same page has nothing left to create"
     );
     assert!(
-        respelled.len() <= addable(&before) / 10,
-        "respelling must stay a small residue: {} of {}",
-        respelled.len(),
-        addable(&before)
+        still_new.is_empty(),
+        "no created word stays new after one pass: {still_new:?}"
     );
+    let _ = no_meaning;
+    let _ = family_dup;
 }
 
 /// Ожидание после «Завести»: повторный проход по той же странице не находит
-/// ни одного слова к заведению. Сегодня красный: создание повторно
-/// токенизирует основу и переименовывает карту (為る → 成る, 遠く → 遠い),
-/// анализ продолжает считать исходную основу неизвестной. Правка — срез 3
-/// плана (контракт `WordToCreate` в `origa/src/domain`), ждёт слова владельца.
+/// ни одного слова к заведению (срез 3, uwuwu#3461: создание берёт основу
+/// и значение из анализа; до правки создание переименовывало карту:
+/// 為る → 成る, 遠く → 遠い).
 #[tokio::test]
-#[ignore = "uwuwu#3461 slice 3: create respells the analysis base; domain contract change pending owner consent"]
 async fn textbook_page_second_pass_has_nothing_to_create() {
     real_dictionaries_or_skip!();
     crate::dictionary::counters::tests::init_test_counters();

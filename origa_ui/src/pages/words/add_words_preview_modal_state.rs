@@ -54,6 +54,83 @@ pub fn addable_base_forms(words: &[AnalyzedWord]) -> HashSet<String> {
     origa::use_cases::addable_base_forms(words)
 }
 
+/// Цифры превью (uwuwu#3461, срез 2): сколько можно завести и сколько
+/// «новых» недоступно без словарной статьи. Раньше превью показывало
+/// `!is_known` по всем строкам, а заводился только `is_addable` поднабор.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PreviewCounts {
+    /// Все различные слова (дубли одной семьи в вводе вычтены).
+    pub total: usize,
+    /// Можно завести сейчас: `is_addable()` по доменному правилу.
+    pub addable: usize,
+    /// Новые без словарной статьи: не заведутся ни одним повтором.
+    pub unavailable: usize,
+}
+
+pub fn preview_counts(words: &[AnalyzedWord]) -> PreviewCounts {
+    let distinct: Vec<&AnalyzedWord> = words
+        .iter()
+        .filter(|word| !word.duplicate_in_selection)
+        .collect();
+    PreviewCounts {
+        total: distinct.len(),
+        addable: words.iter().filter(|word| word.is_addable()).count(),
+        unavailable: distinct
+            .iter()
+            .filter(|word| !word.is_known && word.meaning.is_none())
+            .count(),
+    }
+}
+
+/// Применяет исход создания к превью при частичном успехе (срез 1):
+/// заведённые строки становятся известными и снимаются с отбора,
+/// провалившиеся остаются отмеченными для повторной попытки.
+pub fn apply_create_outcome(
+    words: &[AnalyzedWord],
+    selected: &HashSet<String>,
+    created_bases: &HashSet<String>,
+    failed_bases: &HashSet<String>,
+) -> (Vec<AnalyzedWord>, HashSet<String>) {
+    let words: Vec<AnalyzedWord> = words
+        .iter()
+        .map(|word| {
+            let mut word = word.clone();
+            if created_bases.contains(&word.base_form) {
+                word.is_known = true;
+            }
+            word
+        })
+        .collect();
+    let selected = selected
+        .iter()
+        .filter(|base| failed_bases.contains(*base))
+        .cloned()
+        .collect();
+    (words, selected)
+}
+
+/// Текст честного итога создания (срез 1): шаблоны из локалей, подстановка
+/// чисел здесь, чтобы правило «ни одного молча потерянного слова» было
+/// проверяемо без DOM.
+pub fn format_create_outcome(
+    result_template: &str,
+    not_synced_suffix: &str,
+    created: usize,
+    skipped: usize,
+    failed: usize,
+    sync_failed: bool,
+) -> String {
+    let message = result_template
+        .replace("{created}", &created.to_string())
+        .replace("{skipped}", &skipped.to_string())
+        .replace("{failed}", &failed.to_string());
+    if sync_failed {
+        format!("{message}. {not_synced_suffix}")
+    } else {
+        message
+    }
+}
+
 #[derive(Clone)]
 pub struct PreviewModalState {
     pub input_mode: RwSignal<InputMode>,
@@ -184,18 +261,24 @@ impl PreviewModalState {
         &self,
     ) -> impl Future<Output = Result<CreateCardsFromAnalysisResult, String>> {
         let selected_words = self.selected_words.get_untracked();
-        // POS из анализа: суффикс-кандидат едет в create как counter.
-        let pos_by_word: std::collections::HashMap<String, origa::domain::PartOfSpeech> = self
+        // Слово из анализа целиком (срез 3): POS суффикс-кандидата едет в
+        // create как counter, значение доказывает переводимость точной
+        // основы, создание не переименовывает карту повторной токенизацией.
+        let analyzed_by_base: std::collections::HashMap<String, AnalyzedWord> = self
             .analyzed_words
             .get_untracked()
             .into_iter()
-            .map(|w| (w.base_form.clone(), w.part_of_speech.clone()))
+            .map(|w| (w.base_form.clone(), w))
             .collect();
         let words_to_create: Vec<WordToCreate> = selected_words
             .into_iter()
-            .map(|base_form| WordToCreate {
-                part_of_speech: pos_by_word.get(&base_form).cloned(),
-                base_form,
+            .map(|base_form| match analyzed_by_base.get(&base_form) {
+                Some(word) => WordToCreate::analyzed(
+                    base_form,
+                    Some(word.part_of_speech.clone()),
+                    word.meaning.clone(),
+                ),
+                None => WordToCreate::word(base_form),
             })
             .collect();
         let repository = self.repository.clone();
@@ -257,6 +340,85 @@ mod tests {
             addable_base_forms(&words),
             HashSet::from(["食べる".to_string()]),
             "the preview selects what the domain rule admits"
+        );
+    }
+
+    fn word_with(base: &str, known: bool, meaning: Option<&str>, duplicate: bool) -> AnalyzedWord {
+        AnalyzedWord {
+            base_form: base.to_string(),
+            reading: String::new(),
+            part_of_speech: origa::domain::PartOfSpeech::Noun,
+            is_known: known,
+            meaning: meaning.map(str::to_string),
+            is_counter: false,
+            duplicate_in_selection: duplicate,
+        }
+    }
+
+    #[test]
+    fn preview_counts_separate_addable_from_unavailable() {
+        // Arrange
+        let words = vec![
+            word_with("手", true, Some("hand"), false),
+            word_with("入れる", false, None, false),
+            word_with("食べる", false, Some("eat"), false),
+            // Дубли семейства не считаются ни в total, ни в unavailable.
+            word_with("青", false, None, true),
+        ];
+
+        // Act
+        let counts = preview_counts(&words);
+
+        // Assert
+        assert_eq!(
+            counts,
+            PreviewCounts {
+                total: 3,
+                addable: 1,
+                unavailable: 1
+            }
+        );
+    }
+
+    #[test]
+    fn apply_create_outcome_keeps_only_failed_selected() {
+        // Arrange
+        let words = vec![
+            word_with("食べる", false, Some("eat"), false),
+            word_with("飲む", false, Some("drink"), false),
+        ];
+        let selected = HashSet::from(["食べる".to_string(), "飲む".to_string()]);
+
+        // Act
+        let (words, selected) = apply_create_outcome(
+            &words,
+            &selected,
+            &HashSet::from(["食べる".to_string()]),
+            &HashSet::from(["飲む".to_string()]),
+        );
+
+        // Assert
+        assert!(
+            words[0].is_known,
+            "created word becomes known in the preview"
+        );
+        assert!(!words[1].is_known, "failed word stays new");
+        assert_eq!(selected, HashSet::from(["飲む".to_string()]));
+    }
+
+    #[test]
+    fn format_create_outcome_reports_every_word_and_sync_state() {
+        // Arrange
+        let template = "Created {created}, skipped {skipped}, failed {failed}";
+
+        // Act + Assert
+        assert_eq!(
+            format_create_outcome(template, "not synced", 24, 2, 0, false),
+            "Created 24, skipped 2, failed 0"
+        );
+        assert_eq!(
+            format_create_outcome(template, "not synced", 24, 2, 1, true),
+            "Created 24, skipped 2, failed 1. not synced"
         );
     }
 

@@ -102,6 +102,17 @@ pub fn create_import_preview_handlers(
                             .replace("{errors}", &result.failed_words.len().to_string())
                     };
 
+                    // Локально заведено, на сервер не отправлено (срез 1,
+                    // uwuwu#3461): честно добавляем к тому же тосту.
+                    let message = if result.sync_error.is_some() {
+                        format!(
+                            "{message}. {}",
+                            i18n.get_keys_untracked().words().not_synced().inner()
+                        )
+                    } else {
+                        message
+                    };
+
                     toasts.update(|t| {
                         t.push(ToastData {
                             id: toast_id,

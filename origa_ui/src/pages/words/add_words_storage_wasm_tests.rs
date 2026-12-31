@@ -5,7 +5,6 @@
 
 use origa::domain::{NativeLanguage, compute_today_overview};
 use origa::traits::UserRepository;
-use origa::use_cases::addable_base_forms;
 use origa::use_cases::{AnalyzeTextForCardsUseCase, CreateCardsFromAnalysisUseCase, WordToCreate};
 use wasm_bindgen_test::*;
 
@@ -55,20 +54,21 @@ async fn created_cards_survive_local_storage_and_lift_new_counter() {
         .execute(PAGE.to_string())
         .await
         .expect("analysis 1");
-    let pos: std::collections::HashMap<String, origa::domain::PartOfSpeech> = before
+    // Слово из анализа целиком (срез 3): POS и значение анализа.
+    let words: Vec<WordToCreate> = before
         .words
         .iter()
-        .map(|w| (w.base_form.clone(), w.part_of_speech.clone()))
-        .collect();
-    let words: Vec<WordToCreate> = addable_base_forms(&before.words)
-        .into_iter()
-        .map(|base_form| WordToCreate {
-            part_of_speech: pos.get(&base_form).cloned(),
-            base_form,
+        .filter(|w| w.is_addable())
+        .map(|w| {
+            WordToCreate::analyzed(
+                w.base_form.clone(),
+                Some(w.part_of_speech.clone()),
+                w.meaning.clone(),
+            )
         })
         .collect();
-    // Удалённый push падает (TrailBase мёртв): use case отвечает `Err`,
-    // но локальная запись остаётся — как на устройстве без сети.
+    // Удалённый push падает (TrailBase мёртв): use case возвращает карты
+    // с `sync_error`, локальная запись остаётся — как на устройстве без сети.
     let create = CreateCardsFromAnalysisUseCase::new(&repo)
         .execute(words.clone(), None)
         .await;
@@ -103,10 +103,10 @@ async fn created_cards_survive_local_storage_and_lift_new_counter() {
         .collect();
     web_sys::console::log_1(
         &format!(
-            "[audit] addable={} create_err={:?} stored_delta={} \
+            "[audit] addable={} create_sync_error={:?} stored_delta={} \
              new_counter {} -> {} pass2 new_count={} addable={} still_new={still_new:?}",
             words.len(),
-            create.as_ref().err().map(|e| e.to_string()),
+            create.as_ref().ok().and_then(|r| r.sync_error.clone()),
             stored_cards - before_cards,
             overview_before.new_count,
             overview_after.new_count,
@@ -131,8 +131,11 @@ async fn created_cards_survive_local_storage_and_lift_new_counter() {
         created,
         "home counter grows by the created count"
     );
-    // Остаток повторного прохода (переименованные основы) закреплён в
-    // journey-тесте `origa`: `textbook_page_second_pass_has_nothing_to_create`.
+    assert_eq!(
+        after.words.iter().filter(|w| w.is_addable()).count(),
+        0,
+        "second pass has nothing to create"
+    );
 
     // Cleanup
     restore_pathname(&original_path);

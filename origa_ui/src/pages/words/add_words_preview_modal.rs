@@ -1,8 +1,8 @@
 use crate::core::share_intake::{self, ShareWire};
-use crate::i18n::{format_new_count, format_word_count, t, use_i18n};
+use crate::i18n::{format_word_count, t, use_i18n};
 use crate::pages::words::add_words_preview_modal_handlers::create_preview_modal_handlers;
 use crate::pages::words::add_words_preview_modal_state::{
-    AnalysisStage, InputMode, PreviewModalState, addable_base_forms, analysis_stage,
+    AnalysisStage, InputMode, PreviewModalState, addable_base_forms, analysis_stage, preview_counts,
 };
 use crate::pages::words::analyzed_word_item::AnalyzedWordItem;
 use crate::pages::words::anki_import_stage::AnkiImportStage;
@@ -72,10 +72,10 @@ pub fn AddWordsPreviewModal(
     let is_creating = state.is_creating;
     let input_mode = state.input_mode;
     let active_tab = state.active_tab;
-    let handlers = create_preview_modal_handlers(state.clone(), is_open);
+    let toasts: RwSignal<Vec<ToastData>> = RwSignal::new(Vec::new());
+    let handlers = create_preview_modal_handlers(state.clone(), is_open, toasts, i18n);
 
     let inbox = InboxSignals::new();
-    let toasts: RwSignal<Vec<ToastData>> = RwSignal::new(Vec::new());
 
     // Transcript stage (AU-2): long audio transcriptions land here first so
     // the user picks which sentences to analyze instead of facing the word
@@ -350,7 +350,10 @@ pub fn AddWordsPreviewModal(
         })
     };
 
+    // Тосты живут вне Drawer: результат создания показывается после
+    // закрытия окна и не должен исчезать вместе с ним (срез 1, uwuwu#3461).
     view! {
+        <>
         <Drawer
             is_open=is_open
             title=Signal::derive(move || i18n.get_keys().words().add_words().inner().to_string())
@@ -481,8 +484,9 @@ pub fn AddWordsPreviewModal(
                     }
                 }}
             </div>
-            <ToastContainer toasts=toasts duration_ms=4000 />
         </Drawer>
+        <ToastContainer toasts=toasts duration_ms=4000 />
+        </>
     }
 }
 
@@ -497,14 +501,10 @@ pub(super) fn PreviewStage(
     on_create: Callback<()>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    // Counters describe distinct words: a row that duplicates another form
-    // of the same word in this input is not a second find.
-    let distinct_words: Vec<&AnalyzedWord> = analyzed_words
-        .iter()
-        .filter(|word| !word.duplicate_in_selection)
-        .collect();
-    let analyzed_words_count = distinct_words.len();
-    let new_words_count = distinct_words.iter().filter(|w| !w.is_known).count();
+    // Две цифры (срез 2, uwuwu#3461): сколько можно завести сейчас и
+    // сколько новых недоступно без словарной статьи. Раньше счётчик `!is_known`
+    // обещал больше, чем заводилось.
+    let counts = preview_counts(&analyzed_words);
     let addable_forms = addable_base_forms(&analyzed_words);
 
     view! {
@@ -512,8 +512,9 @@ pub(super) fn PreviewStage(
             <Text size=TextSize::Small variant=TypographyVariant::Muted>
                 {move || {
                     i18n.get_keys().words().found_words().inner().to_string()
-                        .replace("{words}", &format_word_count(i18n, analyzed_words_count))
-                        .replace("{new}", &format_new_count(i18n, new_words_count))
+                        .replace("{words}", &format_word_count(i18n, counts.total))
+                        .replace("{addable}", &counts.addable.to_string())
+                        .replace("{unavailable}", &counts.unavailable.to_string())
                 }}
             </Text>
         </div>
