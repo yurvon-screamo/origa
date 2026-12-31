@@ -163,8 +163,8 @@ async fn landing_tracker_tag_collects_performance_and_errors_on_both_domains() {
     let (status, body) = get("/").await;
     assert_eq!(status, StatusCode::OK);
     let doc = Html::parse_document(&body);
-    let selector = Selector::parse("script[src='https://umami.origa.jp/script.js']")
-        .expect("valid selector");
+    let selector =
+        Selector::parse("script[src='https://umami.origa.jp/script.js']").expect("valid selector");
     let tag = doc
         .select(&selector)
         .next()
