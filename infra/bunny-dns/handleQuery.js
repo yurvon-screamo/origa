@@ -4,8 +4,9 @@
  *
  * Live topology (ADR-072, 2026-11-06; origa.jp branch origa#3235): the script
  * is attached ONLY to s3.origa.uwuwu.net, s3.origa.jp (the CDN name since the
- * origa.jp move; same answers on both names) and content.origa.uwuwu.net
- * (SCRIPT records, TTL 60). Everything else in both zones stays out of the
+ * origa.jp move; the two names share the RF branch and the monitoring gate
+ * but answer the world through different CNAMEs, see below) and
+ * content.origa.uwuwu.net (SCRIPT records, TTL 60). Everything else in both zones stays out of the
  * script:
  *  - origa / app.origa / umami.origa are plain CNAMEs to the Railway edge —
  *    script-attached names break LE-issuance paths that resolve through
@@ -20,11 +21,16 @@
  *  - RF resolvers -> A 193.233.217.243 (RF VM, nginx SNI-demux -> Tigris),
  *    but ONLY while Bunny's built-in background monitoring sees the VM
  *    online (Monitoring.getStatus, ICMP-based);
- *  - VM offline -> RF clients get the same CloudFront CNAME the world gets:
+ *  - VM offline -> RF clients get the same CNAME the world gets for that
+ *    name (failover; the CNAME differs per name, see the next bullet):
  *    degraded (evening TSPU throttling slows it) but working, instead of
  *    silently dead. Any non-true status is treated as offline (fail-closed).
- *  - world -> CNAME d3gbi3wo8j4c2w.cloudfront.net (CloudFront in front of
- *    the public Tigris bucket). The direct Tigris custom domain
+ *  - world, s3.origa.jp -> CNAME origa-content.t3.tigrisbucket.io (the
+ *    custom domain of the origa-content bucket on Tigris, no CloudFront
+ *    in front; since 2026-12-30, uwuwu#3235), TTL 60.
+ *  - world, s3.origa.uwuwu.net -> CNAME d3gbi3wo8j4c2w.cloudfront.net
+ *    (CloudFront in front of the public Tigris bucket of the old account),
+ *    TTL 300. The direct Tigris custom domain of that bucket
  *    (origa.t3.tigrisbucket.io) stays parked: its edge still serves TLS
  *    alert 80 on that SNI — flip only after a real-client 200 from a Tigris
  *    edge IP (verified dead 2026-09-20).
@@ -36,8 +42,9 @@
  * is covered by the uptime poller's HTTP probe (alert), not by DNS.
  *
  * TTLs are asymmetric on purpose: the RF A answer carries TTL 60 (fast
- * failover), the CloudFront CNAME carries TTL 300 — so recovery back to A
- * converges up to ~5 minutes after Bunny sees the VM alive again. See
+ * failover); the world CNAME carries TTL 60 for s3.origa.jp (recovery back
+ * to A converges within ~1 minute after Bunny sees the VM alive again) and
+ * TTL 300 for s3.origa.uwuwu.net (~5 minutes). See
  * infra/bunny-dns/README.md for the drill procedure and measured numbers.
  *
  * content.origa.uwuwu.net: CNAME to the direct Tigris custom domain for everyone
