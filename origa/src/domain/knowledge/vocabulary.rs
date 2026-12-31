@@ -82,6 +82,28 @@ impl VocabularyCard {
         Ok(card)
     }
 
+    /// Creates a card for the exact base form text analysis already proved
+    /// translatable (uwuwu#3461 slice 3). The word keeps the analysis
+    /// spelling: re-tokenizing the base alone can rename the card
+    /// (為る → 成る), after which the analysis keeps reporting the original
+    /// base as new forever. Translation presence is still validated by
+    /// dictionary lookup on the exact base; POS comes from the caller.
+    /// No token precompute is installed: card-word furigana resolves
+    /// through the furigana dictionary's single-word lookup instead.
+    pub fn from_known_word_with_pos(
+        word: &str,
+        pos: Option<PartOfSpeech>,
+        lang: &NativeLanguage,
+    ) -> Result<Self, OrigaError> {
+        Self::validate_translation(word, lang)?;
+        Ok(Self {
+            word: Question::new(word.to_string())?,
+            reverse_side: None,
+            pos,
+            tokens: None,
+        })
+    }
+
     /// Создаёт карточки из текста с токенизацией и валидацией
     pub fn from_text(text: &str, lang: &NativeLanguage) -> CreateFromTextResult {
         let mut cards = Vec::new();
@@ -651,6 +673,35 @@ mod tests {
 
         assert!(card.is_ok());
         assert_eq!(card.unwrap().word().text(), "猫");
+    }
+
+    #[test]
+    fn from_known_word_with_pos_keeps_the_exact_base_and_pos() {
+        real_dictionaries_or_skip!();
+        // Arrange: a base that re-tokenizes to a different article alone.
+        let card = VocabularyCard::from_known_word_with_pos(
+            "為る",
+            Some(crate::domain::PartOfSpeech::Verb),
+            &NativeLanguage::Russian,
+        )
+        .expect("known word creates a card");
+
+        // Assert
+        assert_eq!(card.word().text(), "為る");
+        assert_eq!(card.pos(), Some(crate::domain::PartOfSpeech::Verb));
+        assert!(card.tokens().is_none());
+        assert!(card.answer(&NativeLanguage::Russian).is_ok());
+    }
+
+    #[test]
+    fn from_known_word_with_pos_returns_error_for_unknown_word() {
+        real_dictionaries_or_skip!();
+        let result = VocabularyCard::from_known_word_with_pos(
+            "存在しない言葉xyz",
+            None,
+            &NativeLanguage::Russian,
+        );
+        assert!(matches!(result, Err(OrigaError::VocabularyNotFound { .. })));
     }
 
     #[test]

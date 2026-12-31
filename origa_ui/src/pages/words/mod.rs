@@ -2,6 +2,10 @@ mod add_word_modal;
 mod add_words_preview_modal;
 mod add_words_preview_modal_handlers;
 mod add_words_preview_modal_state;
+#[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
+mod add_words_storage_wasm_tests;
 pub(crate) mod analyzed_word_item;
 mod anki_import_stage;
 mod asr_provider;
