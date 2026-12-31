@@ -74,50 +74,108 @@ fn rule_block(selector: &str) -> Option<&str> {
     Some(&CSS[open + 1..close])
 }
 
-/// uwuwu#3439: in JA and KO the heading stack starts with the gothic CJK
-/// face, so Latin letters and digits take Noto Sans (the same family and
-/// metrics) instead of Cormorant Garamond, whose metrics set «5» of
-/// «ひとつの言語に5つのアプリ» under the baseline of its neighbours.
+/// uwuwu#3439, uwuwu#3454: in JA and KO the headings start with the gothic
+/// CJK face, so Latin letters and digits take Noto Sans (the same family
+/// and metrics) instead of Cormorant Garamond, whose metrics set «5» of
+/// «ひとつの言語に5つのアプリ» under the baseline of its neighbours. The
+/// override is scoped to h1–h3: every other consumer of `--font-serif`
+/// (the brand name in the header first of all) keeps the Cormorant stack
+/// in all locales. The heading weight is 300, so the light cut of both
+/// faces must be served next to the regular one.
 #[test]
 fn cjk_locales_lead_the_heading_stack_with_the_gothic_face() {
     let input = include_str!("../style/input.css");
-    let ja = input
-        .find("html[lang=\"ja\"]")
-        .and_then(|start| {
-            input[start..]
-                .find('}')
-                .map(|end| &input[start..start + end])
-        })
-        .expect("ja heading stack override");
-    assert!(
-        ja.contains("--font-serif: var(--font-serif-cjk-ja)"),
-        "ja headings must switch the stack, got: {ja}"
-    );
-    let ko = input
-        .find("html[lang=\"ko\"]")
-        .and_then(|start| {
-            input[start..]
-                .find('}')
-                .map(|end| &input[start..start + end])
-        })
-        .expect("ko heading stack override");
-    assert!(ko.contains("--font-serif: var(--font-serif-cjk-ko)"));
+    for (lang, name) in [("ja", "cjk-ja"), ("ko", "cjk-ko")] {
+        let rule = input
+            .find(&format!("html[lang=\"{lang}\"] :is(h1, h2, h3)"))
+            .and_then(|start| {
+                input[start..]
+                    .find('}')
+                    .map(|end| &input[start..start + end])
+            })
+            .unwrap_or_else(|| panic!("{lang} heading stack rule"));
+        assert!(
+            rule.contains(&format!("font-family: var(--font-heading-{name})")),
+            "{lang} headings must switch the stack, got: {rule}"
+        );
+    }
     for (name, face) in [("cjk-ja", "Noto Sans JP"), ("cjk-ko", "Noto Sans KR")] {
         let line = input
             .lines()
-            .find(|l| l.contains(&format!("--font-serif-{name}:")))
-            .expect("cjk heading stack");
+            .find(|l| l.contains(&format!("--font-heading-{name}:")))
+            .unwrap_or_else(|| panic!("cjk heading stack {name}"));
         assert!(
-            line.trim_start()
-                .starts_with(&format!("--font-serif-{name}: \"{face}\", \"Noto Sans\",")),
+            line.trim_start().starts_with(&format!(
+                "--font-heading-{name}: \"{face}\", \"Noto Sans\","
+            )),
             "{name} must lead with {face} and take Latin from Noto Sans, got: {line}"
         );
     }
+    assert!(
+        !input.contains("--font-serif-cjk"),
+        "the heading stack is sans: its token must not be named serif"
+    );
+    assert!(
+        !input.contains("html[lang=\"ja\"] {\n  --font-serif"),
+        "the override must not replace --font-serif page-wide"
+    );
+
     let artifact = include_str!("../style/landing.processed.css");
     for rule in [
-        "html[lang=ja]{--font-serif:var(--font-serif-cjk-ja)}",
-        "html[lang=ko]{--font-serif:var(--font-serif-cjk-ko)}",
+        "html[lang=ja] :is(h1,h2,h3){font-family:var(--font-heading-cjk-ja)}",
+        "html[lang=ko] :is(h1,h2,h3){font-family:var(--font-heading-cjk-ko)}",
     ] {
         assert!(artifact.contains(rule), "committed artifact lacks `{rule}`");
+    }
+}
+
+/// The light cut of Noto Sans JP / KR is served for the weight-300 headings
+/// of the JA and KO locales, from the same directory and the same
+/// `unicode-range` as the regular cut.
+#[test]
+fn cjk_heading_faces_carry_the_light_weight() {
+    let input = include_str!("../style/input.css");
+    for (logical, family) in [("jp", "Noto Sans JP"), ("kr", "Noto Sans KR")] {
+        let mut weights = Vec::new();
+        for face in input.split("@font-face").skip(1) {
+            let body = &face[..face.find('}').unwrap_or(face.len())];
+            if body.contains(&format!("font-family: \"{family}\";")) {
+                let weight = body
+                    .lines()
+                    .find_map(|l| l.trim().strip_prefix("font-weight: "))
+                    .unwrap_or_else(|| panic!("weight of a {family} face"));
+                weights.push(weight.trim_end_matches(';').to_string());
+            }
+        }
+        weights.sort();
+        assert_eq!(
+            weights,
+            ["300", "400"],
+            "{family} must be served in weights 300 and 400"
+        );
+    }
+
+    let fonts = include_str!("../public/fonts/landing/LICENSE.txt");
+    for name in ["noto-sans-jp-300-", "noto-sans-kr-300-"] {
+        let declared = input
+            .lines()
+            .find(|l| l.contains(name))
+            .unwrap_or_else(|| panic!("@font-face for {name}"));
+        let file = declared
+            .split("/fonts/landing/")
+            .nth(1)
+            .and_then(|rest| rest.split('\"').next())
+            .unwrap_or_else(|| panic!("file name of {name}"));
+        assert!(
+            fonts.contains(file),
+            "LICENSE.txt must list the served face {file}"
+        );
+        assert!(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("public/fonts/landing")
+                .join(file)
+                .is_file(),
+            "the declared face {file} must exist"
+        );
     }
 }

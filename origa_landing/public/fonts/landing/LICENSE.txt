@@ -38,6 +38,11 @@ File map:
   noto-sans-italic-c09a6eae.woff2       (Noto Sans variable italic)
   noto-sans-jp-400-41a4227e.woff2       (Noto Sans JP)
   noto-sans-kr-400-adffe30e.woff2       (Noto Sans KR)
+  noto-sans-jp-300-a5a8ea7e.woff2       (Noto Sans JP Light, landing
+                                         headings of the JA locale;
+                                         scripts/subset_landing_heading_fonts.py)
+  noto-sans-kr-300-ce1f416e.woff2       (Noto Sans KR Light, KO headings;
+                                         same generator)
   ibm-plex-mono-400-81ddc57a.woff2      (IBM Plex Mono, mono role)
     Noto Sans / JP / KR: (c) The Noto Project Authors (github.com/notofonts).
     IBM Plex Mono: (c) IBM Corp. (github.com/IBM/plex).
