@@ -50,7 +50,7 @@ impl Lang {
                     connections_row: include_str!(concat!($path, "/connections_row.html")),
                     connections_tail: include_str!(concat!($path, "/connections_tail.html")),
                     // A broken canon file falls back to English, never to
-                    // raw keys; the test below keeps every file parseable.
+                    // raw keys; the raw-strings test keeps every file parseable.
                     strings: serde_json::from_str(include_str!(concat!($path, "/strings.json")))
                         .unwrap_or_else(|_| {
                             serde_json::from_str(include_str!(
@@ -304,28 +304,62 @@ mod tests {
         );
     }
 
+    /// The raw `strings.json` of every locale, parsed here before any
+    /// fallback: a broken file is red on this test, not hidden by it.
+    fn raw_strings() -> Vec<(Lang, Result<Value, serde_json::Error>)> {
+        vec![
+            (
+                Lang::En,
+                serde_json::from_str(include_str!(
+                    "../../../origa_landing/content/assistant/en/ui/strings.json"
+                )),
+            ),
+            (
+                Lang::Ru,
+                serde_json::from_str(include_str!(
+                    "../../../origa_landing/content/assistant/ru/ui/strings.json"
+                )),
+            ),
+            (
+                Lang::Ko,
+                serde_json::from_str(include_str!(
+                    "../../../origa_landing/content/assistant/ko/ui/strings.json"
+                )),
+            ),
+            (
+                Lang::Vi,
+                serde_json::from_str(include_str!(
+                    "../../../origa_landing/content/assistant/vi/ui/strings.json"
+                )),
+            ),
+            (
+                Lang::Ja,
+                serde_json::from_str(include_str!(
+                    "../../../origa_landing/content/assistant/ja/ui/strings.json"
+                )),
+            ),
+        ]
+    }
+
     #[test]
     fn every_locale_strings_file_parses_and_covers_the_english_keys() {
-        let keys = |lang: Lang| -> Vec<String> {
-            let mut keys: Vec<String> = lang
-                .ui()
-                .strings
+        let mut keys_by_lang: Vec<(Lang, Vec<String>)> = Vec::new();
+        for (lang, parsed) in raw_strings() {
+            let value =
+                parsed.unwrap_or_else(|e| panic!("{lang:?}: strings.json does not parse: {e}"));
+            let mut keys: Vec<String> = value
                 .as_object()
                 .expect("strings.json is an object")
                 .keys()
                 .cloned()
                 .collect();
             keys.sort();
-            keys
-        };
-        let english = keys(Lang::En);
-        assert!(english.len() >= 20, "the English file itself parsed");
-        for lang in [Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja] {
-            assert_eq!(
-                keys(lang),
-                english,
-                "{lang:?}: strings.json is broken or incomplete"
-            );
+            keys_by_lang.push((lang, keys));
+        }
+        let (_, english) = keys_by_lang.remove(0);
+        assert!(english.len() >= 20, "the English file carries the full set");
+        for (lang, keys) in keys_by_lang {
+            assert_eq!(keys, english, "{lang:?}: strings.json is incomplete");
         }
     }
 
