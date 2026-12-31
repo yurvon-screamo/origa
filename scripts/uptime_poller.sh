@@ -57,6 +57,7 @@ readonly S3_HOST="s3.origa.uwuwu.net"
 # asserted as long as they serve as the soft fallback.
 readonly ORIGA_JP_HOST="origa.jp"
 readonly S3_JP_HOST="s3.origa.jp"
+readonly UMAMI_JP_HOST="umami.origa.jp"
 readonly S3_HOSTS=("$S3_JP_HOST" "$S3_HOST")
 
 readonly ORIGA_CNAME="c2qj368z.up.railway.app."
@@ -66,6 +67,7 @@ readonly CONTENT_CNAME="origa.t3.tigrisbucket.io."
 readonly S3_WORLD_CNAME="d3gbi3wo8j4c2w.cloudfront.net."
 readonly S3_JP_WORLD_CNAME="origa-content.t3.tigrisbucket.io."
 readonly ORIGA_JP_CNAME="xynjyzc3.up.railway.app."
+readonly UMAMI_JP_CNAME="ayqpxoee.up.railway.app."
 
 log() { printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
 
@@ -147,7 +149,7 @@ check_dns_ru() {
 	local failures=0 detail="" resolver host expected
 
 	for resolver in "$RU_RESOLVER_PRIMARY" "$RU_RESOLVER_SECONDARY"; do
-		for host in "${S3_HOSTS[@]}"; do
+		for host in "${S3_HOSTS[@]}" "$UMAMI_JP_HOST"; do
 			if ! s3_ru_is_vm_ip "$resolver" "$host"; then
 				failures=$((failures + 1))
 				detail+="${host}@${resolver}!=RF-IP; "
@@ -187,12 +189,13 @@ check_dns_world() {
 		fi
 	done
 
-	for host in "$ORIGA_JP_HOST" "$ORIGA_HOST" "$APP_HOST" "$UMAMI_HOST" "$CONTENT_HOST"; do
+	for host in "$ORIGA_JP_HOST" "$ORIGA_HOST" "$APP_HOST" "$UMAMI_HOST" "$UMAMI_JP_HOST" "$CONTENT_HOST"; do
 		case "$host" in
 		"$ORIGA_JP_HOST") expected="$ORIGA_JP_CNAME" ;;
 		"$ORIGA_HOST") expected="$ORIGA_CNAME" ;;
 		"$APP_HOST") expected="$APP_CNAME" ;;
 		"$UMAMI_HOST") expected="$UMAMI_CNAME" ;;
+		"$UMAMI_JP_HOST") expected="$UMAMI_JP_CNAME" ;;
 		"$CONTENT_HOST") expected="$CONTENT_CNAME" ;;
 		esac
 		if ! cname_matches "$WORLD_RESOLVER" "$host" "$expected"; then
@@ -281,22 +284,30 @@ check_rf_railway() {
 # umami certificate expiry without a single HTTP ping: openssl talks TLS
 # directly, so the zero-scale contract for the umami service holds.
 check_umami_certificate() {
-	local enddate days_left now then_ts
-	enddate=$(echo | openssl s_client -servername "$UMAMI_HOST" \
-		-connect "$UMAMI_HOST:443" 2>/dev/null |
-		openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2 || true)
-	if [[ -z $enddate ]]; then
-		record_outcome "umami-cert" fail "no certificate retrieved"
-		return
-	fi
+	# Both names: the uwuwu.net one (Railway cert) and umami.origa.jp
+	# (uwuwu#3451; world side is the same Railway service). One aggregated
+	# outcome, the worst host names itself in the detail.
+	local host enddate days_left now then_ts status="ok" detail=""
 	now=$(date +%s)
-	then_ts=$(date -d "$enddate" +%s)
-	days_left=$(((then_ts - now) / 86400))
-	if ((days_left < UMAMI_CERT_HORIZON_DAYS)); then
-		record_outcome "umami-cert" warn "expires in ${days_left} days"
-	else
-		record_outcome "umami-cert" ok "${days_left} days left"
-	fi
+	for host in "$UMAMI_HOST" "$UMAMI_JP_HOST"; do
+		enddate=$(echo | openssl s_client -servername "$host" \
+			-connect "$host:443" 2>/dev/null |
+			openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2 || true)
+		if [[ -z $enddate ]]; then
+			status="fail"
+			detail+="${host}: no certificate retrieved; "
+			continue
+		fi
+		then_ts=$(date -d "$enddate" +%s)
+		days_left=$(((then_ts - now) / 86400))
+		if ((days_left < UMAMI_CERT_HORIZON_DAYS)); then
+			[[ $status == "ok" ]] && status="warn"
+			detail+="${host}: expires in ${days_left} days; "
+		else
+			detail+="${host}: ${days_left} days left; "
+		fi
+	done
+	record_outcome "umami-cert" "$status" "${detail%; }"
 }
 
 # --- Edge-script drift probe -------------------------------------------------

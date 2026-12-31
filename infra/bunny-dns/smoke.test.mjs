@@ -136,7 +136,10 @@ describe("handleQuery (Bunny script 91629)", () => {
 
       assert.equal(handleQuery(query("origa.uwuwu.net", "RU")), undefined);
       assert.equal(handleQuery(query("app.origa.uwuwu.net", "RU")), undefined);
-      assert.equal(handleQuery(query("umami.origa.uwuwu.net", "RU")), undefined);
+      assert.equal(
+        handleQuery(query("umami.origa.uwuwu.net", "RU")),
+        undefined,
+      );
       assert.equal(handleQuery(query("evil.example.com", "RU")), undefined);
     });
 

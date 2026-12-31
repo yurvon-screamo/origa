@@ -119,11 +119,7 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
   });
 
   it("README umami.origa.jp target drift fails the target pin", () => {
-    mutate(
-      "README.md",
-      "ayqpxoee.up.railway.app",
-      "drifted.up.railway.app",
-    );
+    mutate("README.md", "ayqpxoee.up.railway.app", "drifted.up.railway.app");
     assertRed("README umami.origa.jp section must carry the Railway CNAME");
   });
 
