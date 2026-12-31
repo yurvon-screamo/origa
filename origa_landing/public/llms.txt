@@ -29,7 +29,8 @@ Japanese).
 ## Origa in your AI assistant (MCP)
 
 Origa exposes an MCP server for external AI chatbots (ChatGPT, Gemini, Claude and
-others). One remote MCP endpoint with OAuth 2.1 covers every client; creating the
+others). The human instruction page is https://origa.jp/assistant (also in
+Russian, Korean, Vietnamese and Japanese under /ru, /ko, /vi, /ja). One remote MCP endpoint with OAuth 2.1 covers every client; creating the
 connector is a manual two-minute step in the bot's settings.
 
 - MCP endpoint: https://api.origa.jp/mcp

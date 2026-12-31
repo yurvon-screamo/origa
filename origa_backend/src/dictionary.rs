@@ -79,10 +79,7 @@ impl Source {
     /// HTTP source over a reqwest client (tests and production).
     pub fn http(base_url: &str) -> Self {
         Self::Http {
-            client: reqwest::Client::builder()
-                .timeout(Duration::from_secs(60))
-                .build()
-                .expect("reqwest client with a timeout builds without TLS setup"),
+            client: crate::trailbase::http_client(Duration::from_secs(60)),
             base: base_url.trim_end_matches('/').to_string(),
         }
     }
@@ -98,10 +95,7 @@ impl Source {
             }
         }
         Self::Http {
-            client: reqwest::Client::builder()
-                .timeout(Duration::from_secs(60))
-                .build()
-                .expect("reqwest client with a timeout builds without TLS setup"),
+            client: crate::trailbase::http_client(Duration::from_secs(60)),
             base: cdn_base_url.trim_end_matches('/').to_string(),
         }
     }
@@ -140,6 +134,42 @@ impl Source {
             },
         }
     }
+}
+
+/// Hash gate of one corpus file: the client pin when the path is pinned,
+/// else the manifest entry. Used at startup and by set imports at call time.
+fn verify_bytes(
+    path: &str,
+    bytes: &[u8],
+    pinned: &HashMap<String, String>,
+    manifest: &Manifest,
+) -> Result<(), DictionaryError> {
+    let actual = sha256_hex(bytes);
+    let expected = pinned
+        .get(path)
+        .cloned()
+        .or_else(|| manifest.files.get(path).cloned())
+        .unwrap_or_default();
+    if !expected.is_empty() && actual != expected {
+        return Err(DictionaryError::PinMismatch {
+            path: path.to_string(),
+            pinned: expected,
+            manifest: manifest.files.get(path).cloned().unwrap_or_default(),
+            actual,
+        });
+    }
+    Ok(())
+}
+
+/// Reads one corpus file at call time through the same gate as startup:
+/// the manifest entry (and the client pin when the path is pinned) must
+/// match the bytes, otherwise the file is refused.
+pub async fn fetch_verified(source: &Source, path: &str) -> Result<Vec<u8>, DictionaryError> {
+    let manifest: Manifest = serde_json::from_slice(&source.fetch_bytes("manifest.json").await?)
+        .map_err(|e| DictionaryError::Parse(format!("manifest.json: {e}")))?;
+    let bytes = source.fetch_bytes(path).await?;
+    verify_bytes(path, &bytes, &pins(), &manifest)?;
+    Ok(bytes)
 }
 
 #[derive(Deserialize)]
@@ -203,20 +233,7 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     // pinned paths and the manifest for the rest.
     let mut verified: HashMap<String, Vec<u8>> = HashMap::new();
     let mut read_verified = |path: &str, bytes: Vec<u8>| -> Result<(), DictionaryError> {
-        let actual = sha256_hex(&bytes);
-        let expected = pinned
-            .get(path)
-            .cloned()
-            .or_else(|| manifest.files.get(path).cloned())
-            .unwrap_or_default();
-        if !expected.is_empty() && actual != expected {
-            return Err(DictionaryError::PinMismatch {
-                path: path.to_string(),
-                pinned: expected,
-                manifest: manifest.files.get(path).cloned().unwrap_or_default(),
-                actual,
-            });
-        }
+        verify_bytes(path, &bytes, &pinned, &manifest)?;
         verified.insert(path.to_string(), bytes);
         Ok(())
     };
@@ -244,8 +261,10 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     }
 
     let mut text = |path: &str| -> Result<String, DictionaryError> {
-        String::from_utf8(verified.remove(path).expect("read above"))
-            .map_err(|e| DictionaryError::Parse(format!("{path}: {e}")))
+        let bytes = verified
+            .remove(path)
+            .ok_or_else(|| DictionaryError::Parse(format!("{path}: not read")))?;
+        String::from_utf8(bytes).map_err(|e| DictionaryError::Parse(format!("{path}: {e}")))
     };
     let mut chunk = |index: usize| -> Result<String, DictionaryError> {
         text(&format!("dictionary/chunk_{index:02}.json"))

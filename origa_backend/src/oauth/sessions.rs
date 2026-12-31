@@ -47,7 +47,7 @@ impl Sessions {
     pub fn create(&self, subject: String) -> String {
         self.purge();
         let sid = uuid::Uuid::new_v4().to_string();
-        self.map.lock().expect("sessions lock").insert(
+        self.map.lock().unwrap_or_else(|e| e.into_inner()).insert(
             sid.clone(),
             SessionRow {
                 subject,
@@ -62,7 +62,7 @@ impl Sessions {
     pub fn subject(&self, sid: &str) -> Option<String> {
         self.map
             .lock()
-            .expect("sessions lock")
+            .unwrap_or_else(|e| e.into_inner())
             .get(sid)
             .map(|row| row.subject.clone())
     }
@@ -70,7 +70,7 @@ impl Sessions {
     pub fn csrf(&self, sid: &str) -> Option<String> {
         self.map
             .lock()
-            .expect("sessions lock")
+            .unwrap_or_else(|e| e.into_inner())
             .get(sid)
             .map(|row| row.csrf.clone())
     }
@@ -78,13 +78,18 @@ impl Sessions {
     pub fn valid_csrf(&self, sid: &str, token: &str) -> bool {
         self.map
             .lock()
-            .expect("sessions lock")
+            .unwrap_or_else(|e| e.into_inner())
             .get(sid)
             .is_some_and(|row| row.csrf == token)
     }
 
     pub fn record_approval(&self, sid: &str, key: String, decision: Decision) {
-        if let Some(row) = self.map.lock().expect("sessions lock").get_mut(sid) {
+        if let Some(row) = self
+            .map
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(sid)
+        {
             row.approvals.retain(|(k, _)| *k != key);
             row.approvals.push((key, decision));
             row.csrf = uuid::Uuid::new_v4().to_string();
@@ -93,43 +98,52 @@ impl Sessions {
 
     /// Takes a one-shot approval for the key, if the user already decided.
     pub fn take_approval(&self, sid: &str, key: &str) -> Option<Decision> {
-        let mut map = self.map.lock().expect("sessions lock");
+        let mut map = self.map.lock().unwrap_or_else(|e| e.into_inner());
         let row = map.get_mut(sid)?;
         let pos = row.approvals.iter().position(|(k, _)| k == key)?;
         Some(row.approvals.swap_remove(pos).1)
     }
 
     pub fn drop(&self, sid: &str) {
-        self.map.lock().expect("sessions lock").remove(sid);
+        self.map
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(sid);
     }
 
     pub fn start_pending(&self, verifier: String, next: String) -> String {
         self.purge();
         let id = uuid::Uuid::new_v4().to_string();
-        self.pending.lock().expect("pending lock").insert(
-            id.clone(),
-            PendingLogin {
-                verifier,
-                next,
-                created: Instant::now(),
-            },
-        );
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                id.clone(),
+                PendingLogin {
+                    verifier,
+                    next,
+                    created: Instant::now(),
+                },
+            );
         id
     }
 
     pub fn take_pending(&self, id: &str) -> Option<PendingLogin> {
-        self.pending.lock().expect("pending lock").remove(id)
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id)
     }
 
     fn purge(&self) {
         let now = Instant::now();
         self.map
             .lock()
-            .expect("sessions lock")
+            .unwrap_or_else(|e| e.into_inner())
             .retain(|_, row| now.duration_since(row.created) < SESSION_TTL);
         self.pending
             .lock()
-            .expect("pending lock")
+            .unwrap_or_else(|e| e.into_inner())
             .retain(|_, row| now.duration_since(row.created) < PENDING_TTL);
     }
 }

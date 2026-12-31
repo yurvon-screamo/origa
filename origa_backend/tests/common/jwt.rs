@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)] // integration tests: expect() is the assertion language here
 //! Helpers of the learning store tests: an unsigned JWT in the shape
 //! TrailBase issues.
 

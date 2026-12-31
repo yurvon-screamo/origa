@@ -1,6 +1,7 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)] // integration tests: expect() is the assertion language here
 //! The pin gate: a corpus whose manifest or bytes disagree with the
 //! client pins refuses to load. Skips without a local corpus.
-
+// integration tests: expect() is the assertion language here
 use origa_backend::dictionary::{DictionaryError, Source, load};
 
 fn corpus() -> Option<Source> {

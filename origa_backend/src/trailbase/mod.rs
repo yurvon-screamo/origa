@@ -11,6 +11,16 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::time::Duration;
 
+/// A client with a timeout; the default client (no timeout) is the fallback
+/// when the TLS backend fails to initialise, so the service still starts and
+/// answers with transport errors instead of panicking.
+pub fn http_client(timeout: Duration) -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(timeout)
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum TrailBaseError {
     #[error("TrailBase is unreachable: {0}")]
@@ -47,10 +57,7 @@ pub struct TrailBase {
 
 impl TrailBase {
     pub fn new(base_url: &str) -> Self {
-        let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(20))
-            .build()
-            .expect("reqwest client with a timeout builds without TLS setup");
+        let http = http_client(Duration::from_secs(20));
         Self {
             http,
             base: base_url.trim_end_matches('/').to_string(),
@@ -73,6 +80,24 @@ impl TrailBase {
             serde_json::json!({ "email": email, "password": password }),
         )
         .await
+    }
+
+    /// Password sign-up, proxied from the backend's login page.
+    pub async fn register_password(
+        &self,
+        email: &str,
+        password: &str,
+    ) -> Result<(), TrailBaseError> {
+        let response = self
+            .http
+            .post(format!("{}/api/auth/v1/register", self.base))
+            .json(&serde_json::json!({
+                "email": email, "password": password, "password_repeat": password
+            }))
+            .send()
+            .await
+            .map_err(|e| TrailBaseError::Transport(e.to_string()))?;
+        checked(response).await.map(|_| ())
     }
 
     /// Exchanges the authorization code of a provider login (PKCE).

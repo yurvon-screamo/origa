@@ -3,84 +3,125 @@
 //! functions (`score_content`, dictionary constructors, JLPT content);
 //! this module only adapts them to tool arguments.
 
-use super::tools::{err_pub, map_learning_pub};
+use super::tools::{ToolError, ToolResult, card_json, card_kind, map_learning, ok};
 use crate::dictionary;
 use crate::learning::LearningStore;
-use origa::domain::StudyCard;
 use origa::domain::{
-    Card, JapaneseLevel, User, VocabularyCard, loaded_jlpt_content, score_content, tokenize_text,
+    Card, CounterCard, GrammarRuleCard, JapaneseLevel, KanjiCard, NativeLanguage, StudyCard, User,
+    VocabularyCard, loaded_jlpt_content, score_content, tokenize_text,
 };
 use serde_json::{Value, json};
+use ulid::Ulid;
 
-pub type ToolResult = Result<Value, (i32, String)>;
+const MAX_ITEMS: usize = 50;
 
-pub fn ok(data: Value, snapshot_at: &str) -> Value {
-    json!({
-        "content": [{ "type": "text", "text": data.to_string() }],
-        "structuredContent": { "ok": true, "data": data, "snapshot_at": snapshot_at }
-    })
+fn invalid(message: impl Into<String>) -> ToolError {
+    ToolError::new("invalid_argument", message, false)
 }
 
-pub fn card_json(card: &StudyCard) -> Value {
-    json!({
-        "id": card.card_id().to_string(),
-        "kind": super::tools::card_kind(card.card()),
-        "content_key": card.card().content_key(),
-        "is_new": card.is_new(),
-        "due": card.memory().is_due(),
-        "lapses": card.memory().lapses(),
-        "reps": card.memory().reps(),
-    })
+fn not_found(message: impl Into<String>) -> ToolError {
+    ToolError::new("not_found", message, false)
 }
 
-/// Adds dictionary words the user does not have yet. Returns (created, skipped).
-pub fn add_words(user: &mut User, words: &[String]) -> (Vec<Value>, Vec<Value>) {
-    let lang = *user.native_language();
+/// One material item: what the bot asked to add.
+struct MaterialItem {
+    kind: String,
+    surface: String,
+    grammar_rule_id: String,
+}
+
+fn material_items(value: &Value, key: &str) -> Result<Vec<MaterialItem>, ToolError> {
+    let items = value
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid(format!("{key} must be an array")))?;
+    if items.len() > MAX_ITEMS {
+        return Err(invalid(format!("at most {MAX_ITEMS} items per call")));
+    }
+    items
+        .iter()
+        .map(|item| {
+            Ok(MaterialItem {
+                kind: item
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .unwrap_or("vocabulary")
+                    .to_string(),
+                surface: item
+                    .get("surface")
+                    .or_else(|| item.get("word"))
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+                grammar_rule_id: item
+                    .get("grammar_rule_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+            })
+        })
+        .collect()
+}
+
+/// Adds material the user does not have yet. Returns (created, skipped).
+fn add_items(
+    user: &mut User,
+    items: &[MaterialItem],
+    lang: &NativeLanguage,
+) -> (Vec<Value>, Vec<Value>) {
     let mut created = Vec::new();
     let mut skipped = Vec::new();
-    for word in words {
-        if user.knowledge_set().vocabulary_card_by_word(word).is_some() {
-            skipped.push(json!({ "word": word, "reason": "duplicate" }));
+    for item in items {
+        let surface = item.surface.trim().to_string();
+        if surface.is_empty() && item.kind != "grammar" {
+            skipped.push(
+                json!({ "kind": item.kind, "surface": item.surface, "reason": "empty surface" }),
+            );
             continue;
         }
-        match VocabularyCard::from_known_word(word, &lang) {
-            Ok(card) => match user.create_card(Card::Vocabulary(card)) {
-                Ok(study) => created.push(card_json(&study)),
-                Err(e) => skipped.push(json!({ "word": word, "reason": e.to_string() })),
+        let existing = user.knowledge_set().study_cards().values().any(|card| {
+            card.card().content_key() == surface
+                || card.card().content_key() == item.grammar_rule_id
+        });
+        if existing {
+            skipped
+                .push(json!({ "kind": item.kind, "surface": item.surface, "reason": "duplicate" }));
+            continue;
+        }
+        let card = match item.kind.as_str() {
+            "vocabulary" => VocabularyCard::from_known_word(&surface, lang).map(Card::Vocabulary),
+            "kanji" => KanjiCard::new(surface.clone()).map(Card::Kanji),
+            "counter" => Ok(Card::Counter(CounterCard::new(surface.clone()))),
+            "grammar" => item
+                .grammar_rule_id
+                .parse::<Ulid>()
+                .map_err(|_| origa::domain::OrigaError::RepositoryError {
+                    reason: "grammar_rule_id is not a rule ULID".to_string(),
+                })
+                .and_then(GrammarRuleCard::new)
+                .map(Card::Grammar),
+            other => Err(origa::domain::OrigaError::RepositoryError {
+                reason: format!("unknown kind: {other}"),
+            }),
+        };
+        match card {
+            Ok(card) => match user.create_card(card) {
+                Ok(study) => created.push(card_json(&study, lang)),
+                Err(e) => skipped.push(
+                    json!({ "kind": item.kind, "surface": item.surface, "reason": e.to_string() }),
+                ),
             },
-            Err(_) => skipped.push(json!({ "word": word, "reason": "not_in_dictionary" })),
+            Err(_) => skipped.push(json!({
+                "kind": item.kind, "surface": item.surface, "reason": "not_in_dictionary"
+            })),
         }
     }
     (created, skipped)
 }
 
-pub fn words_from_list(value: &Value) -> Vec<String> {
-    let Some(items) = value.as_array() else {
-        return Vec::new();
-    };
-    items
-        .iter()
-        .filter_map(|item| {
-            item.as_str()
-                .map(str::to_string)
-                .or_else(|| item.get("word").and_then(Value::as_str).map(str::to_string))
-                .or_else(|| {
-                    item.get("surface")
-                        .and_then(Value::as_str)
-                        .map(str::to_string)
-                })
-        })
-        .collect()
-}
-
 fn coverage(user: &User, text: &str) -> ToolResult {
-    let scored = score_content(text, user.knowledge_set().study_cards()).map_err(|e| {
-        err_pub(
-            "invalid_argument",
-            &format!("text does not tokenize: {e}"),
-            false,
-        )
-    })?;
+    let scored = score_content(text, user.knowledge_set().study_cards())
+        .map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
     let known = scored.known_words().len() + scored.known_kanji().len();
     let unknown = scored.unknown_words().len() + scored.unknown_kanji().len();
     let pct = if known + unknown == 0 {
@@ -99,74 +140,71 @@ fn coverage(user: &User, text: &str) -> ToolResult {
     }))
 }
 
+fn text_argument(arguments: &Value) -> Result<String, ToolError> {
+    let text = arguments
+        .get("text")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("text is required"))?;
+    if text.chars().count() > 4000 {
+        return Err(invalid("text is longer than 4000 characters"));
+    }
+    Ok(text.to_string())
+}
+
 pub async fn check_text_coverage(
     store: &LearningStore,
     subject: &str,
     arguments: &Value,
 ) -> ToolResult {
-    let text = arguments
-        .get("text")
-        .and_then(Value::as_str)
-        .ok_or_else(|| err_pub("invalid_argument", "text is required", false))?;
-    if text.chars().count() > 4000 {
-        return Err(err_pub(
-            "invalid_argument",
-            "text is longer than 4000 characters",
-            false,
-        ));
-    }
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
-    let data = coverage(&snapshot.user, text)?;
+    let text = text_argument(arguments)?;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let data = coverage(&snapshot.user, &text)?;
     Ok(ok(data, &snapshot.snapshot_at))
 }
 
 pub async fn mine_text(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
-    let text = arguments
-        .get("text")
-        .and_then(Value::as_str)
-        .ok_or_else(|| err_pub("invalid_argument", "text is required", false))?;
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
-    let scored = score_content(text, snapshot.user.knowledge_set().study_cards()).map_err(|e| {
-        err_pub(
-            "invalid_argument",
-            &format!("text does not tokenize: {e}"),
-            false,
-        )
-    })?;
+    let text = text_argument(arguments)?;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let scored = score_content(&text, snapshot.user.knowledge_set().study_cards())
+        .map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
     let lang = *snapshot.user.native_language();
     let proposals: Vec<Value> = scored
         .unknown_words()
         .iter()
         .map(|word| {
             json!({
-                "word": word,
+                "surface": word,
+                "kind": "vocabulary",
                 "in_dictionary": VocabularyCard::from_known_word(word, &lang).is_ok(),
-                "card_proposal": { "kind": "vocabulary", "word": word },
+                "card_proposal": { "kind": "vocabulary", "surface": word },
             })
         })
+        .chain(scored.unknown_kanji().iter().map(|kanji| {
+            json!({
+                "surface": kanji,
+                "kind": "kanji",
+                "in_dictionary": KanjiCard::new(kanji.clone()).is_ok(),
+                "card_proposal": { "kind": "kanji", "surface": kanji },
+            })
+        }))
         .collect();
-    Ok(ok(
-        json!({ "proposals": proposals, "unknown_kanji": scored.unknown_kanji() }),
-        &snapshot.snapshot_at,
-    ))
+    Ok(ok(json!({ "proposals": proposals }), &snapshot.snapshot_at))
 }
 
 pub async fn check_writing(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
-    let text = arguments
-        .get("text")
-        .and_then(Value::as_str)
-        .ok_or_else(|| err_pub("invalid_argument", "text is required", false))?;
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
-    let data = coverage(&snapshot.user, text)?;
+    let text = text_argument(arguments)?;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let data = coverage(&snapshot.user, &text)?;
+    let empty: Vec<Value> = Vec::new();
     let corrections: Vec<Value> = data["unknown_words"]
         .as_array()
-        .expect("array")
+        .unwrap_or(&empty)
         .iter()
         .map(|word| {
             json!({
                 "word": word,
                 "issue": "unknown_word",
-                "card_proposal": { "kind": "vocabulary", "word": word },
+                "card_proposal": { "kind": "vocabulary", "surface": word },
             })
         })
         .collect();
@@ -180,36 +218,43 @@ pub async fn check_writing(store: &LearningStore, subject: &str, arguments: &Val
     ))
 }
 
-pub async fn add_material(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
-    let words = words_from_list(arguments.get("items").unwrap_or(&Value::Null));
-    intake(store, subject, words).await
-}
-
-pub async fn commit_cards(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
-    let words = words_from_list(arguments.get("cards").unwrap_or(&Value::Null));
-    intake(store, subject, words).await
-}
-
-async fn intake(store: &LearningStore, subject: &str, words: Vec<String>) -> ToolResult {
-    if words.len() > 50 {
-        return Err(err_pub(
-            "invalid_argument",
-            "at most 50 items per call",
-            false,
-        ));
-    }
+async fn intake(store: &LearningStore, subject: &str, items: Vec<MaterialItem>) -> ToolResult {
     let (created, skipped) = store
         .update(subject, move |user| {
-            let (created, skipped) = add_words(user, &words);
-            Ok::<_, origa::domain::OrigaError>((created, skipped))
+            let lang = *user.native_language();
+            Ok::<_, origa::domain::OrigaError>(add_items(user, &items, &lang))
         })
         .await
-        .map_err(map_learning_pub)?;
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
+        .map_err(map_learning)?;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
     Ok(ok(
         json!({ "created": created, "skipped": skipped }),
         &snapshot.snapshot_at,
     ))
+}
+
+pub async fn add_material(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
+    intake(store, subject, material_items(arguments, "items")?).await
+}
+
+pub async fn commit_cards(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
+    intake(store, subject, material_items(arguments, "cards")?).await
+}
+
+/// The words of a well-known set: from the startup index, else from the CDN
+/// file verified the same way as at startup (manifest hash + pin when pinned).
+async fn set_words(app: &crate::http::AppState, set_id: &str) -> Result<Vec<String>, ToolError> {
+    if let Some(words) = dictionary::set_words(set_id) {
+        return Ok(words);
+    }
+    if set_id.contains("..") {
+        return Err(not_found("set not found"));
+    }
+    let path = origa::domain::resolve_set_path(set_id);
+    let bytes = dictionary::fetch_verified(&app.dictionary_source, &path)
+        .await
+        .map_err(|e| not_found(format!("set not found: {e}")))?;
+    parse_set_words(&bytes)
 }
 
 pub async fn import_set(
@@ -220,31 +265,33 @@ pub async fn import_set(
     let set_id = arguments
         .get("set_id")
         .and_then(Value::as_str)
-        .ok_or_else(|| err_pub("invalid_argument", "set_id is required", false))?
+        .ok_or_else(|| invalid("set_id is required"))?
         .to_string();
-    let words = match dictionary::set_words(&set_id) {
-        Some(words) => words,
-        None => {
-            let path = origa::domain::resolve_set_path(&set_id);
-            let bytes = app
-                .dictionary_source
-                .fetch_bytes(&path)
-                .await
-                .map_err(|e| err_pub("not_found", &format!("set not found: {e}"), false))?;
-            parse_set_words(&bytes)?
-        },
-    };
+    let words = set_words(app, &set_id).await?;
     let total = words.len();
+    let set_for_update = set_id.clone();
     let (created, skipped) = app
         .learning
         .update(subject, move |user| {
-            let (created, skipped) = add_words(user, &words);
-            user.mark_set_as_imported(set_id.clone());
+            let lang = *user.native_language();
+            let items: Vec<MaterialItem> = words
+                .iter()
+                .map(|word| MaterialItem {
+                    kind: "vocabulary".to_string(),
+                    surface: word.clone(),
+                    grammar_rule_id: String::new(),
+                })
+                .collect();
+            let (created, skipped) = add_items(user, &items, &lang);
+            // The set counts as imported only when it put something in.
+            if !created.is_empty() {
+                user.mark_set_as_imported(set_for_update.clone());
+            }
             Ok::<_, origa::domain::OrigaError>((created, skipped))
         })
         .await
-        .map_err(map_learning_pub)?;
-    let snapshot = app.learning.read(subject).await.map_err(map_learning_pub)?;
+        .map_err(map_learning)?;
+    let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
     Ok(ok(
         json!({ "total": total, "created": created, "skipped": skipped }),
         &snapshot.snapshot_at,
@@ -261,43 +308,56 @@ pub async fn save_school_lesson(
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let wanted = words_from_list(arguments.get("words").unwrap_or(&Value::Null));
-    let in_set = dictionary::set_words(&set_id);
-    let words: Vec<String> = match &in_set {
-        Some(set_words) => wanted
-            .iter()
-            .filter(|w| set_words.contains(w))
-            .cloned()
-            .collect(),
-        None => wanted.clone(),
-    };
+    let wanted = material_items(
+        &json!({ "items": arguments.get("words").cloned().unwrap_or(json!([])) }),
+        "items",
+    )?
+    .into_iter()
+    .map(|item| item.surface)
+    .collect::<Vec<String>>();
+    let in_set = set_words(app, &set_id).await?;
+    let words: Vec<String> = wanted
+        .iter()
+        .filter(|w| in_set.contains(w))
+        .cloned()
+        .collect();
     let missing: Vec<String> = wanted
         .iter()
         .filter(|w| !words.contains(w))
         .cloned()
         .collect();
+    let set_for_update = set_id.clone();
     let (created, skipped) = app
         .learning
         .update(subject, move |user| {
-            let (created, skipped) = add_words(user, &words);
-            if !set_id.is_empty() {
-                user.mark_set_as_imported(set_id.clone());
+            let lang = *user.native_language();
+            let items: Vec<MaterialItem> = words
+                .iter()
+                .map(|word| MaterialItem {
+                    kind: "vocabulary".to_string(),
+                    surface: word.clone(),
+                    grammar_rule_id: String::new(),
+                })
+                .collect();
+            let (created, skipped) = add_items(user, &items, &lang);
+            if !created.is_empty() {
+                user.mark_set_as_imported(set_for_update.clone());
             }
             Ok::<_, origa::domain::OrigaError>((created, skipped))
         })
         .await
-        .map_err(map_learning_pub)?;
-    let snapshot = app.learning.read(subject).await.map_err(map_learning_pub)?;
+        .map_err(map_learning)?;
+    let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
     Ok(ok(
         json!({ "created": created, "skipped": skipped, "missing_in_set": missing }),
         &snapshot.snapshot_at,
     ))
 }
 
-fn parse_set_words(bytes: &[u8]) -> Result<Vec<String>, (i32, String)> {
-    let value: Value = serde_json::from_slice(bytes)
-        .map_err(|e| err_pub("not_found", &format!("set does not parse: {e}"), false))?;
-    let words = value
+fn parse_set_words(bytes: &[u8]) -> Result<Vec<String>, ToolError> {
+    let value: Value =
+        serde_json::from_slice(bytes).map_err(|e| not_found(format!("set does not parse: {e}")))?;
+    Ok(value
         .get("words")
         .and_then(Value::as_array)
         .map(|items| {
@@ -307,26 +367,43 @@ fn parse_set_words(bytes: &[u8]) -> Result<Vec<String>, (i32, String)> {
                     item.as_str()
                         .map(str::to_string)
                         .or_else(|| item.get("word").and_then(Value::as_str).map(str::to_string))
-                        .or_else(|| {
-                            item.get("surface")
-                                .and_then(Value::as_str)
-                                .map(str::to_string)
-                        })
                 })
                 .collect::<Vec<String>>()
         })
-        .unwrap_or_default();
-    Ok(words)
+        .unwrap_or_default())
 }
 
 pub async fn list_sets(app: &crate::http::AppState, subject: &str) -> ToolResult {
-    let snapshot = app.learning.read(subject).await.map_err(map_learning_pub)?;
+    let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
     let imported = snapshot.user.imported_sets();
+    let lang = *snapshot.user.native_language();
     let sets: Vec<Value> = dictionary::loaded_sets()
         .into_iter()
-        .map(|(set_id, size)| json!({ "set_id": set_id, "size": size, "imported": imported.contains(&set_id) }))
+        .map(|(set_id, size)| {
+            json!({
+                "set_id": set_id,
+                "title": set_title(&set_id, &lang),
+                "kind": "jlpt",
+                "size": size,
+                "imported": imported.contains(&set_id),
+            })
+        })
         .collect();
     Ok(ok(json!({ "sets": sets }), &snapshot.snapshot_at))
+}
+
+fn set_title(set_id: &str, lang: &NativeLanguage) -> String {
+    let level = set_id
+        .strip_prefix("jlpt_")
+        .map(|rest| rest.to_uppercase())
+        .unwrap_or_else(|| set_id.to_uppercase());
+    let name = match lang {
+        NativeLanguage::Russian => "рекомендуемые слова",
+        NativeLanguage::Korean => "추천 단어",
+        NativeLanguage::Vietnamese => "từ vựng khuyến nghị",
+        _ => "recommended words",
+    };
+    format!("{level}: {name}")
 }
 
 fn weak_cards(user: &User) -> Vec<&StudyCard> {
@@ -342,14 +419,13 @@ fn weak_cards(user: &User) -> Vec<&StudyCard> {
 
 pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
     let _ = arguments;
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
-    let mut by_kind: std::collections::HashMap<&'static str, (usize, u32, u32)> =
+    let mut by_kind: std::collections::BTreeMap<&'static str, (usize, u32, u32)> =
         Default::default();
     for card in user.knowledge_set().study_cards().values() {
-        let entry = by_kind
-            .entry(super::tools::card_kind(card.card()))
-            .or_default();
+        let entry = by_kind.entry(card_kind(card.card())).or_default();
         entry.0 += 1;
         entry.1 += card.memory().reps();
         entry.2 += card.memory().lapses();
@@ -367,14 +443,9 @@ pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -
         .into_iter()
         .take(20)
         .map(|card| {
-            json!({
-                "id": card.card_id().to_string(),
-                "kind": super::tools::card_kind(card.card()),
-                "content_key": card.card().content_key(),
-                "lapses": card.memory().lapses(),
-                "reps": card.memory().reps(),
-                "reason": "repeated lapses",
-            })
+            let mut value = card_json(card, &lang);
+            value["reason"] = json!("repeated lapses");
+            value
         })
         .collect();
     Ok(ok(
@@ -392,9 +463,10 @@ pub async fn error_breakdown(
         .get("group_by")
         .and_then(Value::as_str)
         .unwrap_or("card_kind");
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
-    let mut groups: std::collections::HashMap<String, (usize, u32, Vec<Value>)> =
+    let mut groups: std::collections::BTreeMap<String, (usize, u32, Vec<Value>)> =
         Default::default();
     for card in user.knowledge_set().study_cards().values() {
         let key = match group_by {
@@ -406,13 +478,13 @@ pub async fn error_breakdown(
                 "mature"
             }
             .to_string(),
-            _ => super::tools::card_kind(card.card()).to_string(),
+            _ => card_kind(card.card()).to_string(),
         };
         let entry = groups.entry(key).or_default();
         entry.0 += 1;
         entry.1 += card.memory().lapses();
         if entry.2.len() < 3 {
-            entry.2.push(json!({ "id": card.card_id().to_string(), "content_key": card.card().content_key() }));
+            entry.2.push(card_json(card, &lang));
         }
     }
     let total: usize = groups.values().map(|(count, ..)| *count).sum();
@@ -432,19 +504,13 @@ pub async fn error_breakdown(
     ))
 }
 
-fn parse_level(arguments: &Value) -> Result<JapaneseLevel, (i32, String)> {
+fn parse_level(arguments: &Value) -> Result<JapaneseLevel, ToolError> {
     let raw = arguments
         .get("target_jlpt")
         .and_then(Value::as_str)
-        .ok_or_else(|| {
-            err_pub(
-                "invalid_argument",
-                "target_jlpt is required (N5..N1)",
-                false,
-            )
-        })?;
+        .ok_or_else(|| invalid("target_jlpt is required (N5..N1)"))?;
     raw.parse::<JapaneseLevel>()
-        .map_err(|_| err_pub("invalid_argument", "target_jlpt must be N5..N1", false))
+        .map_err(|_| invalid("target_jlpt must be N5..N1"))
 }
 
 fn levels_up_to(target: JapaneseLevel) -> Vec<JapaneseLevel> {
@@ -482,13 +548,23 @@ fn level_coverage(user: &User, level: JapaneseLevel) -> (usize, usize, Vec<Strin
     (known, total, gaps)
 }
 
+fn remaining_to(user: &User, target: JapaneseLevel) -> usize {
+    levels_up_to(target)
+        .iter()
+        .map(|level| {
+            let (known, total, _) = level_coverage(user, *level);
+            total - known
+        })
+        .sum()
+}
+
 pub async fn readiness_forecast(
     store: &LearningStore,
     subject: &str,
     arguments: &Value,
 ) -> ToolResult {
     let target = parse_level(arguments)?;
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
     let user = &snapshot.user;
     let mut coverage = Vec::new();
     let mut remaining = 0usize;
@@ -536,17 +612,9 @@ pub async fn load_plan(store: &LearningStore, subject: &str, arguments: &Value) 
     let minutes = arguments
         .get("minutes_per_day")
         .and_then(Value::as_u64)
-        .ok_or_else(|| err_pub("invalid_argument", "minutes_per_day is required", false))?
-        as usize;
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
-    let user = &snapshot.user;
-    let remaining: usize = levels_up_to(target)
-        .iter()
-        .map(|level| {
-            let (known, total, _) = level_coverage(user, *level);
-            total - known
-        })
-        .sum();
+        .ok_or_else(|| invalid("minutes_per_day is required"))? as usize;
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let remaining = remaining_to(&snapshot.user, target);
     let per_day = (minutes / 2).max(1);
     let days = remaining.div_ceil(per_day);
     Ok(ok(
@@ -562,7 +630,7 @@ pub async fn load_plan(store: &LearningStore, subject: &str, arguments: &Value) 
 }
 
 pub async fn create_mock_test(
-    store: &LearningStore,
+    app: &crate::http::AppState,
     subject: &str,
     arguments: &Value,
 ) -> ToolResult {
@@ -572,17 +640,12 @@ pub async fn create_mock_test(
         .and_then(Value::as_u64)
         .map(|v| (v as usize).clamp(1, 40))
         .unwrap_or(20);
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
+    let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
+    let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
     let mut items: Vec<Value> = weak_cards(user)
         .into_iter()
-        .map(|card| {
-            json!({
-                "id": card.card_id().to_string(),
-                "kind": super::tools::card_kind(card.card()),
-                "prompt": card.card().content_key(),
-            })
-        })
+        .map(|card| card_json(card, &lang))
         .collect();
     if items.len() < size {
         let gaps = level_coverage(user, target).2;
@@ -590,28 +653,79 @@ pub async fn create_mock_test(
             if items.len() >= size {
                 break;
             }
-            items.push(json!({ "id": null, "kind": "vocabulary", "prompt": word }));
+            items.push(
+                json!({ "id": Value::Null, "kind": "vocabulary", "front": word, "status": "gap" }),
+            );
         }
     }
     items.truncate(size);
+    let test_id = Ulid::new().to_string();
+    // The test lives in the audit log: it names the subject and the client,
+    // and submit_mock_test accepts only ids it finds there.
+    let Ok(client) = app.db.pool().get().await else {
+        return Err(ToolError::new(
+            "upstream_unavailable",
+            "database is unreachable",
+            true,
+        ));
+    };
+    let detail = json!({ "test_id": test_id, "items": items });
+    client
+        .execute(
+            "INSERT INTO audit_log (at, trailbase_id, client_id, event, detail)
+             VALUES (now(), $1, $2, 'mock_test', $3)",
+            &[&subject.to_string(), &String::new(), &detail],
+        )
+        .await
+        .map_err(|e| {
+            ToolError::new(
+                "upstream_unavailable",
+                format!("audit insert failed: {e}"),
+                true,
+            )
+        })?;
     Ok(ok(
-        json!({ "target": format!("{target:?}"), "items": items }),
+        json!({ "test_id": test_id, "target": format!("{target:?}"), "items": items }),
         &snapshot.snapshot_at,
     ))
 }
 
 pub async fn submit_mock_test(
-    store: &LearningStore,
+    app: &crate::http::AppState,
     subject: &str,
     arguments: &Value,
 ) -> ToolResult {
+    let test_id = arguments
+        .get("test_id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("test_id is required (from create_mock_test)"))?
+        .to_string();
     let answers = arguments
         .get("answers")
         .and_then(Value::as_array)
-        .ok_or_else(|| err_pub("invalid_argument", "answers array is required", false))?
+        .ok_or_else(|| invalid("answers array is required"))?
         .clone();
+    // Only ids of this subject's tests are accepted.
+    let client = app
+        .db
+        .pool()
+        .get()
+        .await
+        .map_err(|_| ToolError::new("upstream_unavailable", "database is unreachable", true))?;
+    let known = client
+        .query_opt(
+            "SELECT 1 FROM audit_log WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
+            &[&subject.to_string(), &test_id],
+        )
+        .await
+        .map_err(|e| ToolError::new("upstream_unavailable", format!("audit read failed: {e}"), true))?
+        .is_some();
+    if !known {
+        return Err(not_found("test_id is not a mock test of this user"));
+    }
     let answers_for_update = answers.clone();
-    let rated = store
+    let rated = app
+        .learning
         .update(subject, move |user| {
             let mut rated = Vec::new();
             for answer in &answers_for_update {
@@ -643,15 +757,16 @@ pub async fn submit_mock_test(
             Ok::<_, origa::domain::OrigaError>(rated)
         })
         .await
-        .map_err(map_learning_pub)?;
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
+        .map_err(map_learning)?;
     let total = answers.len();
     let correct = answers
         .iter()
         .filter(|a| a.get("correct").and_then(Value::as_bool) == Some(true))
         .count();
+    let snapshot = app.learning.read(subject).await.map_err(map_learning)?;
     Ok(ok(
         json!({
+            "test_id": test_id,
             "score_pct": if total == 0 { 0.0 } else { correct as f64 * 100.0 / total as f64 },
             "total": total,
             "correct": correct,
@@ -674,28 +789,24 @@ pub async fn situation_set(store: &LearningStore, subject: &str, arguments: &Val
         "travel" => vec!["旅行", "ホテル", "空港", "切符"],
         _ => Vec::new(),
     };
-    let snapshot = store.read(subject).await.map_err(map_learning_pub)?;
-    let user = &snapshot.user;
-    let items: Vec<Value> = user
+    let custom = arguments
+        .get("custom_text")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let lang = *snapshot.user.native_language();
+    let items: Vec<Value> = snapshot
+        .user
         .knowledge_set()
         .study_cards()
         .values()
         .filter(|card| {
             let key = card.card().content_key();
             keywords.iter().any(|kw| key.contains(kw))
-                || arguments
-                    .get("custom_text")
-                    .and_then(Value::as_str)
-                    .is_some_and(|text| text.contains(&key))
+                || (!custom.is_empty() && custom.contains(&key))
         })
-        .map(|card| {
-            json!({
-                "id": card.card_id().to_string(),
-                "kind": super::tools::card_kind(card.card()),
-                "content_key": card.card().content_key(),
-                "known": card.memory().is_known_card(),
-            })
-        })
+        .map(|card| card_json(card, &lang))
         .collect();
     Ok(ok(
         json!({ "situation": situation, "items": items }),

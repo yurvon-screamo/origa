@@ -694,6 +694,101 @@
   color: var(--fg-muted);
 }
 
+/* ========================================
+   Assistant page and home block (MCP, origa#3165)
+   ======================================== */
+
+.assistant-endpoint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border-dark);
+  background: var(--bg-paper);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.assistant-endpoint__code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--fg-black);
+  overflow-wrap: anywhere;
+}
+
+.assistant-endpoint__copy {
+  font-family: var(--font-body);
+  font-size: var(--text-label-sm);
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.assistant-page__endpoint {
+  margin-bottom: var(--space-xl);
+}
+
+.assistant-page .legal-doc__body h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 6vw, 3rem);
+  font-weight: 300;
+  line-height: 1.1;
+  color: var(--fg-black);
+  margin: 0 0 var(--space-md);
+}
+
+.assistant-page .legal-doc__body h1 + p {
+  color: var(--fg-muted);
+}
+
+.assistant-page .legal-doc__body ol {
+  list-style: decimal;
+  margin: 0 0 var(--space-sm);
+  padding-left: var(--space-xl);
+}
+
+.assistant-page .legal-doc__body h2 {
+  font-size: 1.5rem;
+  margin-top: var(--space-lg);
+}
+
+.assistant-page .legal-doc__body blockquote {
+  border-left: 2px solid var(--border-dark);
+  color: var(--fg-muted);
+}
+
+.assistant-page .legal-doc__body pre {
+  background: var(--bg-aged);
+  border: 1px solid var(--border-light);
+  padding: var(--space-sm) var(--space-md);
+  margin: 0 0 var(--space-sm);
+  overflow-x: auto;
+}
+
+.assistant-page .legal-doc__body pre code {
+  background: none;
+  padding: 0;
+}
+
+.home-assistant {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xl);
+  align-items: center;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-lg);
+}
+
+.home-assistant__text .home-feature-card__text {
+  margin-bottom: var(--space-md);
+}
+
+@media (max-width: 768px) {
+  .home-assistant {
+    grid-template-columns: 1fr;
+    gap: var(--space-lg);
+  }
+}
+
 /* --- Final CTA (dark olive) --- */
 
 .home-cta {

@@ -1,6 +1,7 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)] // integration tests: expect() is the assertion language here
 //! LearningStore against a mock TrailBase and a real Postgres. Skips
 //! without `ORIGA_TEST_DATABASE_URL`.
-
+// integration tests: expect() is the assertion language here
 mod common;
 #[path = "common/jwt.rs"]
 mod jwt_helper;
@@ -33,6 +34,8 @@ struct RowState {
     row: Option<serde_json::Value>,
     foreign: Foreign,
     patches: usize,
+    /// How many more reads answer a row another device changed in between.
+    foreign_reads: usize,
 }
 
 /// When another device pushes after the backend's write.
@@ -57,14 +60,26 @@ async fn list_rows(
         query.get("filter[trailbase_id][$eq]").map(String::as_str),
         Some(SUB)
     );
-    let state = mock.state.lock().await;
+    let mut state = mock.state.lock().await;
+    foreign_read(&mut state);
     // TrailBase v0.35.10 answers a list with an object, not a bare array.
     Json(serde_json::json!({ "records": state.row.iter().cloned().collect::<Vec<_>>() }))
         .into_response()
 }
 
+/// A device pushed between two reads of the backend.
+fn foreign_read(state: &mut RowState) {
+    if state.foreign_reads > 0 {
+        state.foreign_reads -= 1;
+        let row = state.row.as_mut().expect("row exists");
+        row["daily_load"] = serde_json::json!(9);
+        row["updated_at"] = serde_json::json!("2030-01-01T00:00:00+00:00");
+    }
+}
+
 async fn get_row(State(mock): State<Arc<Mock>>, Path(id): Path<i64>) -> Response {
-    let state = mock.state.lock().await;
+    let mut state = mock.state.lock().await;
+    foreign_read(&mut state);
     match &state.row {
         Some(row) if row["id"].as_i64() == Some(id) => Json(row.clone()).into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
@@ -117,6 +132,7 @@ async fn spawn_mock(row: serde_json::Value) -> (TrailBase, Arc<Mock>) {
             row: Some(row),
             foreign: Foreign::Never,
             patches: 0,
+            foreign_reads: 0,
         }),
     });
     let router = Router::new()
@@ -222,6 +238,35 @@ async fn update_retries_when_another_writer_lands_in_between() {
         .expect("the second attempt lands");
     let state = mock.state.lock().await;
     assert_eq!(state.patches, 2, "one clobbered write, one landed");
+    assert_eq!(state.row.as_ref().expect("row")["daily_load"], 3);
+}
+
+#[tokio::test]
+async fn update_does_not_overwrite_a_change_seen_before_the_write() {
+    if test_database_url().is_none() {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    }
+    let _guard = SERIAL.lock().await;
+    let (store, mock) =
+        seeded_store(stored_row("{\"study_cards\":{},\"lesson_history\":[]}")).await;
+    {
+        let mut state = mock.state.lock().await;
+        assert_eq!(state.patches, 0);
+        state.foreign_reads = 1;
+    }
+    store
+        .update(SUB, |user| {
+            user.set_daily_load(DailyLoad::Hard);
+            Ok(())
+        })
+        .await
+        .expect("the retry lands");
+    let state = mock.state.lock().await;
+    assert_eq!(
+        state.patches, 1,
+        "the first attempt never reached the write"
+    );
     assert_eq!(state.row.as_ref().expect("row")["daily_load"], 3);
 }
 

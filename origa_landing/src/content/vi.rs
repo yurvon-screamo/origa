@@ -276,6 +276,20 @@ pub static CONTENT: Content = Content {
     legal_privacy_link: "Chính sách quyền riêng tư",
     legal_terms_link: "Điều khoản sử dụng",
 
+    assistant_title: "Dùng Origa trong trợ lý AI của bạn (MCP) | Origa",
+
+    assistant_desc: "Kết nối Origa với ChatGPT, Gemini, Claude hoặc chatbot MCP bất kỳ: ôn tập, thêm từ và theo dõi tiến độ ngay trong cuộc trò chuyện.",
+
+    assistant_h2: "Origa trong trợ lý AI của bạn",
+
+    assistant_text: "Kết nối chatbot với Origa để ôn tập, thêm từ và theo dõi tiến độ mà không rời cuộc trò chuyện.",
+
+    assistant_copy: "Sao chép địa chỉ",
+
+    assistant_copied: "Đã sao chép",
+
+    assistant_more: "Cách kết nối",
+
     privacy_meta_title: "Privacy Policy | Origa",
     privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics), why it is collected, where it is stored, and your rights.",
     privacy_h1: "Privacy Policy",

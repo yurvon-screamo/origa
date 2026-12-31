@@ -2,12 +2,17 @@
 //!
 //! The backend is a third writer next to the user's devices. TrailBase has
 //! no conditional write (slice 0 probe), so an update is: fetch the row,
-//! mutate it in the domain, write it with a fresh `updated_at`, then read
-//! the stamp back. Another writer that landed in between leaves its own
-//! stamp, and the mutation runs again on the fresh row, at most
-//! `MAX_ATTEMPTS` times. The client merges the remote row before every
-//! push, so its writes do not clobber ours unless its read predates our
-//! write; that window is the accepted residual risk of this design.
+//! mutate it in the domain, read the stamp once more right before the
+//! write, write the whole row with a fresh `updated_at`, then read the
+//! stamp back. A stamp that moved before our write means another writer
+//! landed since our read: the mutation runs again on the fresh row (the
+//! client's change is preserved). A stamp that moved after our write means
+//! a writer landed on top of ours: again a retry. At most `MAX_ATTEMPTS`
+//! times. Residual window, named honestly: a client push that lands
+//! between the second stamp read and our PATCH is overwritten (a few
+//! milliseconds); the client merges the remote row before its own push,
+//! so the reverse direction (we overwrite a read the client already made)
+//! is covered by its merge.
 
 use crate::sessions::{SessionError, SessionStore};
 use crate::trailbase::TrailBase;
@@ -43,10 +48,22 @@ impl KeyedLocks {
     fn lock_for(&self, key: &str) -> Arc<tokio::sync::Mutex<()>> {
         self.inner
             .lock()
-            .expect("the lock map is never poisoned: guards only clone Arcs")
+            .unwrap_or_else(|e| e.into_inner())
             .entry(key.to_string())
             .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
             .clone()
+    }
+
+    /// Drops the locks nobody holds any more, so the map follows the set of
+    /// users active in this process instead of growing with every user ever
+    /// seen. Locks are taken and released under the same std mutex guard of
+    /// the map only for the clone; a held tokio guard keeps its Arc alive
+    /// through the strong count, so dropping the map entry is safe.
+    fn prune(&self) {
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|_, lock| Arc::strong_count(lock) > 1);
     }
 }
 
@@ -83,6 +100,7 @@ impl LearningStore {
 
     /// Reads the user's learning data.
     pub async fn read(&self, trailbase_id: &str) -> Result<Snapshot, LearningError> {
+        self.locks.prune();
         let lock = self.locks.lock_for(trailbase_id);
         let _guard = lock.lock().await;
         self.fetch(trailbase_id).await
@@ -101,6 +119,16 @@ impl LearningStore {
             let before = fetch(&records, trailbase_id).await?;
             let mut user = before.user.clone();
             let outcome = change(&mut user).map_err(|e| LearningError::Domain(e.to_string()))?;
+            // Second read right before the write: a writer that landed while
+            // we were mutating must not be overwritten.
+            let latest = fetch(&records, trailbase_id).await?;
+            if latest.snapshot_at != before.snapshot_at {
+                tracing::warn!(
+                    event = "learning.update_retry",
+                    "row moved before the write"
+                );
+                continue;
+            }
             let written = records
                 .update(before.record_id, &user, trailbase_id)
                 .await?;

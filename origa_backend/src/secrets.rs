@@ -4,16 +4,23 @@
 
 use aes_gcm::aead::Aead;
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
-use sha2::{Digest, Sha256};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 
-#[derive(Debug, thiserror::Error)]
+type HmacSha256 = Hmac<Sha256>;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CipherError {
     #[error("the stored token could not be decrypted")]
     Decrypt,
+    #[error("the token could not be encrypted")]
+    Encrypt,
 }
 
-/// A random nonce is fine for AES-GCM below 2^32 messages per key; one row update
-/// per login or refresh stays far below that.
+/// AES-256-GCM under a key derived from `SECRET_KEY` with HKDF-SHA256 (RFC
+/// 5869: extract with a zero salt, no info), so the stored key bytes are not
+/// the raw hash of the secret. A random nonce per message: fine below 2^32
+/// messages per key, far above one row update per login or refresh.
 #[derive(Clone)]
 pub struct Cipher(Aes256Gcm);
 
@@ -25,22 +32,29 @@ impl std::fmt::Debug for Cipher {
 
 impl Cipher {
     pub fn new(secret_key: &str) -> Self {
-        let digest = Sha256::digest(secret_key.as_bytes());
-        Self(Aes256Gcm::new_from_slice(&digest).expect("SHA-256 yields a 32-byte key"))
+        // HKDF-SHA256 extract (RFC 5869): PRK = HMAC-SHA256(salt = 0^32, ikm).
+        // A 32-byte key is always valid for HMAC-SHA256; the fallback is the
+        // same all-zero key, so the branch is equivalent, not a guess.
+        let zero: aes_gcm::aead::generic_array::GenericArray<u8, _> = Default::default();
+        let mut mac = <HmacSha256 as KeyInit>::new_from_slice(&[0u8; 32])
+            .unwrap_or_else(|_| <HmacSha256 as KeyInit>::new(&zero));
+        mac.update(secret_key.as_bytes());
+        let prk = mac.finalize().into_bytes();
+        Self(Aes256Gcm::new(&prk))
     }
 
-    pub fn encrypt(&self, plaintext: &[u8]) -> Vec<u8> {
+    pub fn encrypt(&self, plaintext: &[u8]) -> Result<Vec<u8>, CipherError> {
         use rand::RngCore;
         let mut nonce_bytes = [0u8; 12];
         rand::rng().fill_bytes(&mut nonce_bytes);
         let ciphertext = self
             .0
             .encrypt(Nonce::from_slice(&nonce_bytes), plaintext)
-            .expect("AES-GCM encryption of in-memory data does not fail");
+            .map_err(|_| CipherError::Encrypt)?;
         let mut out = Vec::with_capacity(nonce_bytes.len() + ciphertext.len());
         out.extend_from_slice(&nonce_bytes);
         out.extend_from_slice(&ciphertext);
-        out
+        Ok(out)
     }
 
     pub fn decrypt(&self, blob: &[u8]) -> Result<Vec<u8>, CipherError> {
@@ -61,15 +75,18 @@ mod tests {
     #[test]
     fn roundtrip_returns_the_plaintext() {
         let cipher = Cipher::new("local-test-key");
-        let blob = cipher.encrypt(b"refresh-token");
-        assert_eq!(cipher.decrypt(&blob).expect("decrypt"), b"refresh-token");
+        let blob = cipher.encrypt(b"refresh-token").expect("encrypt");
+        assert_eq!(
+            cipher.decrypt(&blob).expect("decrypt"),
+            b"refresh-token".to_vec()
+        );
     }
 
     #[test]
     fn two_encryptions_differ_and_do_not_leak_the_plaintext() {
         let cipher = Cipher::new("local-test-key");
-        let a = cipher.encrypt(b"secret");
-        let b = cipher.encrypt(b"secret");
+        let a = cipher.encrypt(b"secret").expect("encrypt");
+        let b = cipher.encrypt(b"secret").expect("encrypt");
         assert_ne!(a, b);
         let text = String::from_utf8_lossy(&a);
         assert!(!text.contains("secret"));
@@ -78,7 +95,7 @@ mod tests {
     #[test]
     fn a_wrong_key_or_a_truncated_blob_fails_to_decrypt() {
         let cipher = Cipher::new("local-test-key");
-        let blob = cipher.encrypt(b"secret");
+        let blob = cipher.encrypt(b"secret").expect("encrypt");
         assert!(Cipher::new("other-key").decrypt(&blob).is_err());
         assert!(cipher.decrypt(&blob[..8]).is_err());
         let mut flipped = blob.clone();

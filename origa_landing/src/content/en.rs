@@ -274,6 +274,20 @@ pub static CONTENT: Content = Content {
     legal_privacy_link: "Privacy Policy",
     legal_terms_link: "Terms of Service",
 
+    assistant_title: "Origa in your AI assistant (MCP) | Origa",
+
+    assistant_desc: "Connect Origa to ChatGPT, Gemini, Claude or any MCP chatbot: review, add words and follow your progress inside the chat.",
+
+    assistant_h2: "Origa in your AI assistant",
+
+    assistant_text: "Connect the chatbot to Origa and review, add words and check your progress without leaving the chat.",
+
+    assistant_copy: "Copy the address",
+
+    assistant_copied: "Copied",
+
+    assistant_more: "How to connect",
+
     privacy_meta_title: "Privacy Policy | Origa",
     privacy_meta_description: "What data Origa collects (account, learning progress, diagnostics, usage analytics), why it is collected, where it is stored, and your rights.",
     privacy_h1: "Privacy Policy",

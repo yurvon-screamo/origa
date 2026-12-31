@@ -60,7 +60,9 @@ async fn serve(
 }
 
 async fn shutdown_signal() {
-    tokio::signal::ctrl_c()
-        .await
-        .expect("ctrl-c handler installs once at startup");
+    if tokio::signal::ctrl_c().await.is_err() {
+        // No ctrl-c handler (not a TTY): serve until the process is killed.
+        tracing::warn!("ctrl-c handler unavailable; shutdown only by signal kill");
+        std::future::pending::<()>().await;
+    }
 }

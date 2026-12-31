@@ -25,8 +25,8 @@ pub const SCOPES: [&str; 3] = ["read", "review", "write"];
 /// Host state of the OAuth routes.
 pub struct HostState {
     pub service: Service,
-    /// Timestamps of dynamic registrations in the last minute (abuse bound).
-    pub register_hits: std::sync::Mutex<Vec<std::time::Instant>>,
+    /// Dynamic registrations in the last minute, by client IP (abuse bound).
+    pub register_hits: std::sync::Mutex<std::collections::HashMap<String, Vec<std::time::Instant>>>,
     pub server: Arc<AuthorizationServer<store::PgStorage, SystemClock>>,
     pub sessions: Arc<sessions::Sessions>,
     pub trailbase: TrailBase,
@@ -75,7 +75,7 @@ pub async fn build(
     spawn_sweeper(server.clone());
     let host = Arc::new(HostState {
         service,
-        register_hits: std::sync::Mutex::new(Vec::new()),
+        register_hits: std::sync::Mutex::new(std::collections::HashMap::new()),
         server: server.clone(),
         sessions,
         trailbase,

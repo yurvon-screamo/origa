@@ -2,35 +2,90 @@
 //! Every call reads the user's row through the learning store; writes go
 //! through the same update path. Scopes: `read` for reads, `review` for
 //! rating, `write` for material and goals.
+//!
+//! Answer contract (plan, appendix A): success is
+//! `{ ok: true, data, snapshot_at }`, failure is
+//! `{ ok: false, error: { code, message, retry } }`, both delivered as a
+//! tool result (`structuredContent` plus a text mirror), never as a
+//! JSON-RPC error. Lists page by `cursor` / `next_cursor`.
 
 use super::Caller;
 use crate::learning::LearningError;
-use crate::oauth::SCOPES;
-use origa::domain::{DailyLoad, RateMode, Rating, RatingContext, User};
-use origa::domain::{StudyCard, StudyTotals};
+use origa::domain::{DailyLoad, RateMode, Rating, RatingContext, StudyCard, StudyTotals, User};
 use serde_json::{Value, json};
 use ulid::Ulid;
 
-type ToolResult = Result<Value, (i32, String)>;
-
-fn err(code: &str, message: &str, retry: bool) -> (i32, String) {
-    let _ = (code, retry);
-    (-32000, message.to_string())
+/// A tool failure as the caller sees it.
+#[derive(Debug, Clone)]
+pub struct ToolError {
+    pub code: &'static str,
+    pub message: String,
+    pub retry: bool,
 }
 
-fn tool_error(code: &str, message: &str, retry: bool) -> Value {
+impl ToolError {
+    pub fn new(code: &'static str, message: impl Into<String>, retry: bool) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            retry,
+        }
+    }
+
+    /// The protocol-level failures (unknown tool, bad request) stay JSON-RPC.
+    pub fn protocol(message: impl Into<String>) -> (i32, String) {
+        (-32602, message.into())
+    }
+}
+
+pub type ToolResult = Result<Value, ToolError>;
+
+/// A resolved tool call: the result value plus the error code for the audit.
+pub struct ToolOutcome(pub Value, pub Option<&'static str>);
+
+pub fn tool_error(error: &ToolError) -> Value {
     json!({
-        "content": [{ "type": "text", "text": message }],
+        "content": [{ "type": "text", "text": error.message }],
         "isError": true,
-        "structuredContent": { "ok": false, "error": { "code": code, "message": message, "retry": retry } }
+        "structuredContent": { "ok": false, "error": {
+            "code": error.code, "message": error.message, "retry": error.retry
+        } }
     })
 }
 
-fn ok(data: Value, snapshot_at: &str) -> Value {
+pub fn ok(data: Value, snapshot_at: &str) -> Value {
     json!({
         "content": [{ "type": "text", "text": data.to_string() }],
         "structuredContent": { "ok": true, "data": data, "snapshot_at": snapshot_at }
     })
+}
+
+/// Domain and store failures to tool error codes (plan, section 5).
+pub fn map_learning(e: LearningError) -> ToolError {
+    match e {
+        LearningError::Conflict => ToolError::new(
+            "conflict_retry",
+            "the data changed during the update, retry",
+            true,
+        ),
+        LearningError::NoData => ToolError::new(
+            "not_found",
+            "the user has no learning data yet; open the app once or import a set",
+            false,
+        ),
+        LearningError::Domain(message) => ToolError::new("invalid_argument", message, false),
+        LearningError::Session(crate::sessions::SessionError::RefreshRejected)
+        | LearningError::Session(crate::sessions::SessionError::Missing) => ToolError::new(
+            "unauthenticated",
+            "the TrailBase session is gone; connect Origa again",
+            false,
+        ),
+        LearningError::Session(_) | LearningError::Record(_) => ToolError::new(
+            "upstream_unavailable",
+            "TrailBase is unreachable right now",
+            true,
+        ),
+    }
 }
 
 pub fn list() -> Value {
@@ -183,51 +238,56 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
     ]
 }
 
-pub async fn call(app: &crate::http::AppState, caller: &Caller, params: &Value) -> ToolResult {
+/// Runs one tool call; the outcome carries the error code for the audit.
+pub async fn call(
+    app: &crate::http::AppState,
+    caller: &Caller,
+    params: &Value,
+) -> Result<ToolOutcome, (i32, String)> {
     let name = params
         .get("name")
         .and_then(Value::as_str)
-        .ok_or((-32602, "tools/call needs a name".to_string()))?;
+        .ok_or_else(|| ToolError::protocol("tools/call needs a name"))?;
     let arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
     let schemas = schemas();
     let Some((_, scope, _, _)) = schemas.iter().find(|(tool, ..)| *tool == name) else {
-        return Err((-32602, format!("unknown tool: {name}")));
+        return Err(ToolError::protocol(format!("unknown tool: {name}")));
     };
-    if !scope_allowed(app, caller, scope).await {
-        return Ok(tool_error(
-            "forbidden_scope",
-            "the token does not carry this scope",
-            false,
+    if !caller.has_scope(scope) {
+        audit(app, caller, name, Some("forbidden_scope")).await;
+        return Ok(ToolOutcome(
+            tool_error(&ToolError::new(
+                "forbidden_scope",
+                "the token does not carry the scope needed by this tool",
+                false,
+            )),
+            Some("forbidden_scope"),
         ));
     }
-    let result = execute(app, caller, name, &arguments).await;
-    audit(app, caller, name, result.is_ok()).await;
-    match result {
-        Ok(value) => Ok(value),
-        Err(admin) => Err(admin),
+    match execute(app, caller, name, &arguments).await {
+        Ok(value) => {
+            audit(app, caller, name, None).await;
+            Ok(ToolOutcome(value, None))
+        },
+        Err(error) => {
+            audit(app, caller, name, Some(error.code)).await;
+            Ok(ToolOutcome(tool_error(&error), Some(error.code)))
+        },
     }
 }
 
-async fn scope_allowed(app: &crate::http::AppState, caller: &Caller, scope: &str) -> bool {
-    let _ = app;
-    caller.has_scope(scope) || (scope == "read" && caller.scopes.is_empty())
-}
-
-async fn audit(app: &crate::http::AppState, caller: &Caller, tool: &str, ok: bool) {
+/// One audit row per tool call: subject, client, scopes, tool, result code.
+async fn audit(app: &crate::http::AppState, caller: &Caller, tool: &str, code: Option<&str>) {
     let Ok(client) = app.db.pool().get().await else {
         tracing::warn!("audit: no database connection");
         return;
     };
+    let detail = json!({ "scopes": caller.scopes, "code": code });
     if let Err(e) = client
         .execute(
             "INSERT INTO audit_log (at, trailbase_id, client_id, event, detail)
              VALUES (now(), $1, $2, $3, $4)",
-            &[
-                &caller.subject,
-                &caller.client_id,
-                &tool,
-                &json!({ "ok": ok }),
-            ],
+            &[&caller.subject, &caller.client_id, &tool, &detail],
         )
         .await
     {
@@ -249,42 +309,68 @@ async fn execute(
         },
         "get_stats" => {
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
-            let limit = limit(arguments, 50);
-            Ok(ok(stats(&snapshot.user, limit), &snapshot.snapshot_at))
+            let (limit, offset) = page(arguments);
+            Ok(ok(
+                stats(&snapshot.user, arguments, limit, offset),
+                &snapshot.snapshot_at,
+            ))
         },
         "get_due_queue" => {
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
-            let limit = limit(arguments, 50);
-            let cards: Vec<Value> = due_cards(&snapshot.user, limit)
+            let (limit, offset) = page(arguments);
+            let lang = *snapshot.user.native_language();
+            let due = due_cards(&snapshot.user);
+            let count = due.len();
+            let next = next_cursor(offset + limit, count);
+            let cards: Vec<Value> = due
                 .into_iter()
-                .map(card_json)
+                .skip(offset)
+                .take(limit)
+                .map(|card| card_json(card, &lang))
                 .collect();
-            Ok(ok(json!({ "cards": cards }), &snapshot.snapshot_at))
+            Ok(ok(
+                json!({ "cards": cards, "count": count, "next_cursor": next }),
+                &snapshot.snapshot_at,
+            ))
         },
         "get_user_material" => {
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
+            let (limit, offset) = page(arguments);
+            let lang = *snapshot.user.native_language();
             let kind = arguments.get("kind").and_then(Value::as_str);
-            let limit = limit(arguments, 50);
-            let mut cards: Vec<Value> = all_cards(&snapshot.user)
+            let status = arguments
+                .get("status")
+                .and_then(Value::as_str)
+                .unwrap_or("all");
+            let cards: Vec<&StudyCard> = all_cards(&snapshot.user)
                 .filter(|card| kind.is_none() || kind == Some(card_kind(card.card())))
-                .map(card_json)
+                .filter(|card| matches_status(card, status))
                 .collect();
-            cards.truncate(limit);
-            Ok(ok(json!({ "cards": cards }), &snapshot.snapshot_at))
+            let next = next_cursor(offset + limit, cards.len());
+            let items: Vec<Value> = cards
+                .into_iter()
+                .skip(offset)
+                .take(limit)
+                .map(|card| card_json(card, &lang))
+                .collect();
+            Ok(ok(
+                json!({ "cards": items, "next_cursor": next }),
+                &snapshot.snapshot_at,
+            ))
         },
         "rate_card" => {
             let id = arguments
                 .get("id")
                 .and_then(Value::as_str)
-                .ok_or_else(|| err("invalid_argument", "id is required", false))?;
+                .ok_or_else(|| ToolError::new("invalid_argument", "id is required", false))?;
             let card_id: Ulid = id
                 .parse()
-                .map_err(|_| err("invalid_argument", "id is not a card ULID", false))?;
+                .map_err(|_| ToolError::new("invalid_argument", "id is not a card ULID", false))?;
             let rating = match arguments.get("rating").and_then(Value::as_str) {
                 Some("again") => Rating::Again,
                 Some("good") => Rating::Good,
                 _ => {
-                    return Err(err(
+                    return Err(ToolError::new(
                         "invalid_argument",
                         "rating must be again or good",
                         false,
@@ -303,24 +389,36 @@ async fn execute(
                 .await
                 .map_err(map_learning)?;
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
+            let lang = *snapshot.user.native_language();
             let card = snapshot
                 .user
                 .knowledge_set()
                 .get_card(card_id)
-                .map(card_json)
+                .map(|card| card_json(card, &lang))
                 .unwrap_or_else(|| json!({ "id": id }));
             Ok(ok(card, &snapshot.snapshot_at))
         },
         "set_goal" => {
-            let load = match arguments.get("daily_load").and_then(Value::as_str) {
-                Some("minimal") => DailyLoad::Minimal,
-                Some("light") => DailyLoad::Light,
-                Some("medium") => DailyLoad::Medium,
-                Some("hard") => DailyLoad::Hard,
-                Some("heavy") => DailyLoad::Heavy,
-                Some("maximum") => DailyLoad::Maximum,
-                _ => return Err(err("invalid_argument", "unknown daily_load", false)),
-            };
+            let load =
+                if let Some(minutes) = arguments.get("minutes_per_day").and_then(Value::as_u64) {
+                    load_for_minutes(minutes)
+                } else {
+                    match arguments.get("daily_load").and_then(Value::as_str) {
+                        Some("minimal") => DailyLoad::Minimal,
+                        Some("light") => DailyLoad::Light,
+                        Some("medium") => DailyLoad::Medium,
+                        Some("hard") => DailyLoad::Hard,
+                        Some("heavy") => DailyLoad::Heavy,
+                        Some("maximum") => DailyLoad::Maximum,
+                        _ => {
+                            return Err(ToolError::new(
+                                "invalid_argument",
+                                "daily_load or minutes_per_day is required",
+                                false,
+                            ));
+                        },
+                    }
+                };
             store
                 .update(&caller.subject, move |user| {
                     user.set_daily_load(load);
@@ -329,7 +427,15 @@ async fn execute(
                 .await
                 .map_err(map_learning)?;
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
-            Ok(ok(profile(&snapshot.user), &snapshot.snapshot_at))
+            let mut data = profile(&snapshot.user);
+            // Echoed for the bot to keep; the app stores only the daily load.
+            if let Some(target) = arguments.get("target_jlpt") {
+                data["target_jlpt"] = target.clone();
+            }
+            if let Some(date) = arguments.get("target_date") {
+                data["target_date"] = date.clone();
+            }
+            Ok(ok(data, &snapshot.snapshot_at))
         },
         "check_text_coverage" => {
             super::extended::check_text_coverage(store, &caller.subject, arguments).await
@@ -352,52 +458,75 @@ async fn execute(
         },
         "get_load_plan" => super::extended::load_plan(store, &caller.subject, arguments).await,
         "create_mock_test" => {
-            super::extended::create_mock_test(store, &caller.subject, arguments).await
+            super::extended::create_mock_test(app, &caller.subject, arguments).await
         },
         "submit_mock_test" => {
-            super::extended::submit_mock_test(store, &caller.subject, arguments).await
+            super::extended::submit_mock_test(app, &caller.subject, arguments).await
         },
         "get_situation_set" => {
             super::extended::situation_set(store, &caller.subject, arguments).await
         },
-        _ => Err((-32602, format!("unknown tool: {name}"))),
+        _ => Err(ToolError::new(
+            "invalid_argument",
+            format!("unknown tool: {name}"),
+            false,
+        )),
     }
 }
 
-pub(crate) fn map_learning_pub(e: LearningError) -> (i32, String) {
-    map_learning(e)
-}
-
-pub(crate) fn err_pub(code: &str, message: &str, retry: bool) -> (i32, String) {
-    let _ = code;
-    let _ = retry;
-    (-32000, message.to_string())
-}
-
-fn map_learning(e: LearningError) -> (i32, String) {
-    match e {
-        LearningError::Conflict => (
-            -32000,
-            "conflict_retry: the data changed, retry".to_string(),
-        ),
-        LearningError::NoData => (
-            -32000,
-            "not_found: the user has no learning data yet".to_string(),
-        ),
-        LearningError::Domain(message) => (-32000, format!("invalid_argument: {message}")),
-        LearningError::Session(_) | LearningError::Record(_) => (
-            -32000,
-            "upstream_unavailable: TrailBase is unreachable".to_string(),
-        ),
+fn load_for_minutes(minutes: u64) -> DailyLoad {
+    match minutes {
+        0..=10 => DailyLoad::Minimal,
+        11..=20 => DailyLoad::Light,
+        21..=35 => DailyLoad::Medium,
+        36..=50 => DailyLoad::Hard,
+        51..=70 => DailyLoad::Heavy,
+        _ => DailyLoad::Maximum,
     }
 }
 
-fn limit(arguments: &Value, default: usize) -> usize {
-    arguments
+/// `limit` (1..=200, default 50) and the `cursor` offset (a decimal string).
+fn page(arguments: &Value) -> (usize, usize) {
+    let limit = arguments
         .get("limit")
         .and_then(Value::as_u64)
         .map(|v| (v as usize).clamp(1, 200))
-        .unwrap_or(default)
+        .unwrap_or(50);
+    let offset = arguments
+        .get("cursor")
+        .and_then(Value::as_str)
+        .and_then(|c| c.parse::<usize>().ok())
+        .unwrap_or(0);
+    (limit, offset)
+}
+
+fn next_cursor(next_offset: usize, total: usize) -> Value {
+    if next_offset < total {
+        json!(next_offset.to_string())
+    } else {
+        Value::Null
+    }
+}
+
+/// Whether a history item falls into `period` ({from, to}, YYYY-MM-DD, inclusive).
+fn in_period(arguments: &Value, item_date: chrono::NaiveDate) -> bool {
+    let Some(period) = arguments.get("period") else {
+        return true;
+    };
+    let within = |bound: &str| -> Option<bool> {
+        period.get(bound).and_then(Value::as_str).and_then(|day| {
+            chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d")
+                .ok()
+                .map(|d| {
+                    if bound == "from" {
+                        item_date >= d
+                    } else {
+                        item_date <= d
+                    }
+                })
+        })
+    };
+    within("from").unwrap_or(true) && within("to").unwrap_or(true)
 }
 
 fn profile(user: &User) -> Value {
@@ -412,16 +541,22 @@ fn profile(user: &User) -> Value {
     })
 }
 
-fn stats(user: &User, limit: usize) -> Value {
+fn stats(user: &User, arguments: &Value, limit: usize, offset: usize) -> Value {
     let totals: StudyTotals = user.knowledge_set().study_totals();
-    let history = user.knowledge_set().lesson_history();
+    let history: Vec<&_> = user
+        .knowledge_set()
+        .lesson_history()
+        .iter()
+        .filter(|item| in_period(arguments, item.timestamp().date_naive()))
+        .collect();
     let days: Vec<Value> = history
         .iter()
         .rev()
+        .skip(offset)
         .take(limit)
         .map(|item| {
             json!({
-                "at": item.timestamp().to_rfc3339(),
+                "day": item.timestamp().date_naive().to_string(),
                 "reviews": item.total_ratings(),
                 "good": item.positive_ratings(),
                 "again": item.negative_ratings(),
@@ -429,13 +564,15 @@ fn stats(user: &User, limit: usize) -> Value {
             })
         })
         .collect();
+    let next = next_cursor(offset + limit, history.len());
     json!({
         "totals": { "cards": totals.total, "new_remaining": totals.new_remaining },
         "days": days,
+        "next_cursor": next,
     })
 }
 
-fn due_cards(user: &User, limit: usize) -> Vec<&StudyCard> {
+fn due_cards(user: &User) -> Vec<&StudyCard> {
     let mut due: Vec<&StudyCard> = user
         .knowledge_set()
         .study_cards()
@@ -448,7 +585,6 @@ fn due_cards(user: &User, limit: usize) -> Vec<&StudyCard> {
             .copied()
             .unwrap_or_default()
     });
-    due.truncate(limit);
     due
 }
 
@@ -456,7 +592,18 @@ fn all_cards(user: &User) -> impl Iterator<Item = &StudyCard> {
     user.knowledge_set().study_cards().values()
 }
 
-pub(crate) fn card_kind(card: &origa::domain::Card) -> &'static str {
+fn matches_status(card: &StudyCard, status: &str) -> bool {
+    match status {
+        "new" => card.is_new(),
+        "learned" => card.memory().is_known_card(),
+        "learning" => !card.is_new() && !card.memory().is_known_card(),
+        "hard" => card.memory().lapses() >= 1,
+        "leech" => card.memory().lapses() >= 3,
+        _ => true,
+    }
+}
+
+pub fn card_kind(card: &origa::domain::Card) -> &'static str {
     match card {
         origa::domain::Card::Vocabulary(_) => "vocabulary",
         origa::domain::Card::Kanji(_) => "kanji",
@@ -467,22 +614,80 @@ pub(crate) fn card_kind(card: &origa::domain::Card) -> &'static str {
     }
 }
 
-fn card_json(card: &StudyCard) -> Value {
+/// A card as the bot needs it: `front` and `back` in the user's language,
+/// FSRS status and due time (plan, appendix A).
+pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Value {
+    let front = card
+        .card()
+        .question(lang)
+        .map(|q| q.text().to_string())
+        .unwrap_or_default();
+    let back = card
+        .card()
+        .answer(lang)
+        .map(|a| a.text_projection())
+        .unwrap_or_default();
+    let status = if card.is_new() {
+        "new"
+    } else if card.memory().is_known_card() {
+        "learned"
+    } else {
+        "learning"
+    };
     json!({
         "id": card.card_id().to_string(),
         "kind": card_kind(card.card()),
+        "front": front,
+        "back": back,
         "content_key": card.card().content_key(),
-        "is_new": card.is_new(),
+        "status": status,
         "due": card.memory().is_due(),
+        "due_at": card.memory().next_review_date().map(|d| d.to_rfc3339()),
+        "is_new": card.is_new(),
+        "lapses": card.memory().lapses(),
+        "reps": card.memory().reps(),
     })
 }
 
-/// Scopes a token may carry, for the gate and the metadata document.
-pub fn scopes() -> Vec<String> {
-    SCOPES.iter().map(|scope| scope.to_string()).collect()
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// Kept for callers that render the tool list against a catalog.
-pub fn catalog_names() -> Vec<&'static str> {
-    schemas().iter().map(|(name, ..)| *name).collect()
+    #[test]
+    fn page_reads_limit_and_decimal_cursor() {
+        assert_eq!(page(&json!({ "limit": 10, "cursor": "20" })), (10, 20));
+        assert_eq!(page(&json!({ "limit": 999 })), (200, 0));
+        assert_eq!(page(&json!({ "cursor": "not-a-number" })), (50, 0));
+    }
+
+    #[test]
+    fn next_cursor_is_null_at_the_end() {
+        assert_eq!(next_cursor(50, 120), json!("50"));
+        assert_eq!(next_cursor(120, 120), Value::Null);
+    }
+
+    #[test]
+    fn minutes_map_onto_the_daily_load() {
+        assert!(matches!(load_for_minutes(5), DailyLoad::Minimal));
+        assert!(matches!(load_for_minutes(30), DailyLoad::Medium));
+        assert!(matches!(load_for_minutes(90), DailyLoad::Maximum));
+    }
+
+    #[test]
+    fn learning_errors_map_to_tool_codes() {
+        let conflict = map_learning(LearningError::Conflict);
+        assert_eq!(conflict.code, "conflict_retry");
+        assert!(conflict.retry);
+        let gone = map_learning(LearningError::Session(
+            crate::sessions::SessionError::RefreshRejected,
+        ));
+        assert_eq!(gone.code, "unauthenticated");
+        assert!(!gone.retry);
+        let tool = tool_error(&gone);
+        assert_eq!(tool["isError"], true);
+        assert_eq!(
+            tool["structuredContent"]["error"]["code"],
+            "unauthenticated"
+        );
+    }
 }

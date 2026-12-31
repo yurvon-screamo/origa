@@ -32,7 +32,7 @@ impl Lang {
         Self::En
     }
 
-    fn pick(
+    pub(crate) fn pick(
         &self,
         en: &'static str,
         ru: &'static str,
@@ -99,7 +99,8 @@ pub fn login_page(lang: Lang, next: &str, error: Option<&str>) -> String {
          <label>{}<input name=\"email\" type=\"email\" required></label>\
          <label>{}<input name=\"password\" type=\"password\" required></label>\
          <input type=\"hidden\" name=\"next\" value=\"{}\">\
-         <button class=\"primary\" type=\"submit\">{}</button></form></main>",
+         <div class=\"row\"><button class=\"primary\" type=\"submit\" name=\"action\" value=\"login\">{}</button>\
+         <button type=\"submit\" name=\"action\" value=\"register\">{}</button></div></form></main>",
         lang.pick(
             "Choose how to sign in:",
             "Выберите способ входа:",
@@ -118,7 +119,14 @@ pub fn login_page(lang: Lang, next: &str, error: Option<&str>) -> String {
         lang.pick("Email", "Почта", "이메일", "Email", "メール"),
         lang.pick("Password", "Пароль", "비밀번호", "Mật khẩu", "パスワード"),
         esc(next),
-        lang.pick("Sign in", "Войти", "로그인", "Đăng nhập", "ログイン"),
+        lang.pick("Sign in", "Войти", "로그인", "Đăng nhập", "로그イン"),
+        lang.pick(
+            "Create account",
+            "Создать аккаунт",
+            "계정 만들기",
+            "Tạo tài khoản",
+            "アカウントを作成",
+        ),
     );
     page(lang, title, &body)
 }

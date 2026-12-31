@@ -1,8 +1,9 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)] // integration tests: expect() is the assertion language here
 //! The TrailBase client and the learning store against a real TrailBase
 //! (the pinned release binary on the e2e fixture). Skips without
 //! `ORIGA_TEST_TRAILBASE_URL`, `ORIGA_TEST_TRAILBASE_ADMIN_PASSWORD` and
 //! `ORIGA_TEST_DATABASE_URL`; the runbook is in the task body of origa#3165.
-
+// integration tests: expect() is the assertion language here
 mod common;
 
 use common::test_database_url;

@@ -1,9 +1,10 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)] // integration tests: expect() is the assertion language here
 //! The OAuth 2.1 flow end to end over HTTP: discovery, dynamic client
 //! registration, password login through the mock TrailBase, consent,
 //! code exchange bound to the MCP resource, and Postgres persistence of
 //! the client and the remembered consent. Skips without
 //! `ORIGA_TEST_DATABASE_URL`.
-
+// integration tests: expect() is the assertion language here
 mod common;
 
 #[path = "common/jwt.rs"]

@@ -16,6 +16,7 @@ pub fn HomePage() -> impl IntoView {
     let app_url = env!("ORIGA_APP_BASE_URL");
 
     let features_href = format!("{prefix}/features");
+    let assistant_href = format!("{prefix}/assistant");
     let download_href = format!("{prefix}/download");
 
     // Real app screens, one per slide: the fastest way for a visitor to
@@ -204,6 +205,18 @@ pub fn HomePage() -> impl IntoView {
                     href=features_href
                 />
             </div>
+        </section>
+
+        <hr class="divider-full" />
+
+        // Section 4b: Origa in an AI assistant (MCP endpoint, origa#3165)
+        <section class="home-assistant">
+            <div class="home-assistant__text">
+                <h2 class="home-features__title">{c.assistant_h2}</h2>
+                <p class="home-feature-card__text">{c.assistant_text}</p>
+                <A href=assistant_href attr:class="landing-feature-card__link">{c.assistant_more}</A>
+            </div>
+            <crate::assistant::EndpointBox locale/>
         </section>
 
         <hr class="divider-full" />

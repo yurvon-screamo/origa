@@ -1,3 +1,4 @@
+mod assistant;
 mod blog;
 mod compare;
 mod docs;
@@ -8,6 +9,7 @@ mod integrations;
 mod privacy;
 mod terms;
 
+pub use assistant::AssistantPage;
 pub use blog::{BlogIndexPage, BlogPostPage};
 pub use compare::ComparePage;
 pub use docs::{DocsArticlePage, DocsIndexPage};

@@ -62,8 +62,9 @@ fn unauthorized(host: &HostState) -> Response {
         .into_response()
 }
 
-/// Validates the bearer token: known, unexpired, ours (resource), and its
-/// client still registered.
+/// Validates the bearer token through the library's introspection: known,
+/// unexpired, not removed by a consent revocation (the store cascade deletes
+/// the client's tokens for the subject), ours (resource), client registered.
 #[allow(clippy::result_large_err)]
 pub async fn authenticate(host: &Arc<HostState>, headers: &HeaderMap) -> Result<Caller, Response> {
     use oauth_as::Storage;
@@ -75,8 +76,7 @@ pub async fn authenticate(host: &Arc<HostState>, headers: &HeaderMap) -> Result<
         .ok_or_else(|| unauthorized(host))?;
     let record = host
         .server
-        .store()
-        .get_token(token)
+        .introspect(token)
         .await
         .ok()
         .flatten()
@@ -131,7 +131,10 @@ async fn handle(
         "initialize" => Ok(initialize(&params)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools::list()),
-        "tools/call" => Box::pin(tools::call(&app, &caller, &params)).await,
+        "tools/call" => match Box::pin(tools::call(&app, &caller, &params)).await {
+            Ok(outcome) => Ok(outcome.0),
+            Err(admin) => Err(admin),
+        },
         _ => Err((-32601, format!("method not found: {method}"))),
     };
     match result {

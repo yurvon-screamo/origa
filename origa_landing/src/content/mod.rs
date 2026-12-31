@@ -386,6 +386,13 @@ pub struct Content {
     pub legal_terms_link: &'static str,
 
     // Privacy Policy page (/privacy)
+    pub assistant_title: &'static str,
+    pub assistant_desc: &'static str,
+    pub assistant_h2: &'static str,
+    pub assistant_text: &'static str,
+    pub assistant_copy: &'static str,
+    pub assistant_copied: &'static str,
+    pub assistant_more: &'static str,
     pub privacy_meta_title: &'static str,
     pub privacy_meta_description: &'static str,
     pub privacy_h1: &'static str,
