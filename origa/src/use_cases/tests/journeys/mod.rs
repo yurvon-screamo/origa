@@ -1,4 +1,5 @@
 mod acquaintance_hand;
+mod add_words_from_text;
 mod analyze_text;
 mod card_lifecycle;
 mod complete_onboarding_scoring;

@@ -390,10 +390,10 @@ async fn preview_stage_counts_a_family_once_and_leaves_the_duplicate_unchecked()
         .expect("query selector must be valid")
         .expect("the preview container must render");
     let text = summary.text_content().unwrap_or_default();
-    // The counter noun is pluralized on master (#1119): "Found 1 word (1 new)"
-    // for a single card; the older invariant form stays accepted too.
+    // Срез 2 (uwuwu#3461): две цифры вместо «(N новых)»: можно завести
+    // и без словарной статьи. Семейство считается один раз.
     assert!(
-        text.contains("Found 1 word") && text.contains("(1 new)"),
+        text.contains("Found 1 word: can add 1") && !text.contains("dictionary entry"),
         "the summary must count the family once, got: {text}"
     );
     let nodes = wrapper
