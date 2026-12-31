@@ -2,7 +2,6 @@ import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { KanjiPage, ProfilePage } from "../../pages";
 import { enrichedContentGate } from "../../helpers/corpus_pin";
-import { contrastRatio } from "../../helpers/contrast";
 import {
   CARD_CACHE_STATE_KEY,
   CDN_CACHE_NAME,

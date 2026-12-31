@@ -6,9 +6,8 @@ use super::kanji_detail_parts::{GlossSenseList, KanjiDetailHeroCard, MobileOverv
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
-    CardActionBar, DeleteConfirmModal, FuriganaText, KanjiViewMode,
-    KanjiWritingSection, LoadingOverlay, ReadingGroup, Tag, Text, TextSize,
-    TypographyVariant,
+    CardActionBar, DeleteConfirmModal, FuriganaText, KanjiViewMode, KanjiWritingSection,
+    LoadingOverlay, ReadingGroup, Tag, Text, TextSize, TypographyVariant,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -162,7 +161,6 @@ pub fn KanjiDetail() -> impl IntoView {
             .to_string()
             .to_uppercase()
     });
-
 
     view! {
         <div class="kanji-detail-container" data-testid="kanji-detail">

@@ -755,9 +755,7 @@ pub(crate) fn generate_kanji_writing(
                 // Rare stroke-only glyphs outside the dictionary often
                 // miss the bundled font subsets and render as tofu;
                 // distractors stay within dictionary characters.
-                if !tiles.contains(&leaf)
-                    && get_kanji_info(&leaf.to_string()).is_ok()
-                {
+                if !tiles.contains(&leaf) && get_kanji_info(&leaf.to_string()).is_ok() {
                     tiles.push(leaf);
                 }
             }

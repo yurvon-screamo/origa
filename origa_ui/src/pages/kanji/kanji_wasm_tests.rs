@@ -86,7 +86,10 @@ async fn kanji_detail_mobile_shows_stroke_order_without_writing_practice() {
         100,
     )
     .await;
-    assert!(section, "the mobile overview must render the stroke section");
+    assert!(
+        section,
+        "the mobile overview must render the stroke section"
+    );
     // …and neither the writing tab nor the drawing practice exists.
     assert!(
         wrapper
