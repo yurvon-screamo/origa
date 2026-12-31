@@ -137,6 +137,25 @@ const FACES: &[FaceSpec] = &[
         display: "block",
         unicode_range: CJK_RANGE,
     },
+    // Kanji constructor tiles (uwuwu #3447): components the JP subset
+    // cannot draw (SIP ideographs, CN-only forms). Subset of BabelStone
+    // Han (Arphic Public License), renamed — see scripts/subset_fonts.py.
+    FaceSpec {
+        logical: "origa-han-basic",
+        family: "Origa Han Tiles",
+        weight: "400",
+        style: "normal",
+        display: "block",
+        unicode_range: "U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF",
+    },
+    FaceSpec {
+        logical: "origa-han-extra",
+        family: "Origa Han Tiles",
+        weight: "400",
+        style: "normal",
+        display: "block",
+        unicode_range: "U+20000-2A6DF,U+2A700-2B73F,U+2B740-2B81F,U+2B820-2CEAF,U+2CEB0-2EBE0,U+2F800-2FA1D,U+30000-3134F,U+31350-323AF,U+323B0-3347F",
+    },
     FaceSpec {
         logical: "noto-sans-kr-400",
         family: "Noto Sans KR",

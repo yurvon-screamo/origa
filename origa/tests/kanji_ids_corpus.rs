@@ -78,18 +78,17 @@ fn kanji_ids_corpus_matches_the_pin_and_carries_the_task_facts() {
     }
 
     // Act + Assert: every written record parses on the client and carries
-    // drawable tiles; the constructor class is a ratchet floor, not the
-    // 95 % data floor — 1681 of 2135 kanji after review round 1 (the
-    // rest have a component no Noto CJK face draws, or a stroke-only
-    // record, and get a two-step review).
+    // drawable tiles (JP subset or the tiles font); the floor is a
+    // ratchet — 2086 of 2135 kanji after review round 1 (two records use
+    // a component no shipped font draws and are dropped by the builder).
     let all = get_all_kanji();
     let raw: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&path).expect("kanji_ids.json exists"))
             .expect("kanji_ids.json parses");
     let records = raw["ids"].as_object().expect("ids object").len();
     assert!(
-        records * 100 >= all.len() * 78,
-        "constructor class {records}/{} fell below the 78 % floor",
+        records * 100 >= all.len() * 95,
+        "constructor class {records}/{} fell below the 95 % floor",
         all.len()
     );
     let with_structure = all
@@ -121,12 +120,8 @@ fn kanji_ids_corpus_matches_the_pin_and_carries_the_task_facts() {
         "too alike for one acquaintance hand"
     );
 
-    // 一 is a leaf: no record, no constructor step. 言 has a component
-    // no Noto CJK face carries (𠄠, SIP): the builder dropped it.
+    // 一 is a leaf: no record, no constructor step. 言 carries a SIP
+    // component (𠄠): the record is present, the tiles font draws it.
     assert_eq!(kanji_structure('一'), None);
-    assert_eq!(
-        kanji_structure('言'),
-        None,
-        "a record with an undrawable tile is not written"
-    );
+    assert_eq!(kanji_structure('言'), Some(&structure("⿳亠𠄠口")));
 }

@@ -695,12 +695,12 @@ fn leaf_layout(
     }
 }
 
-/// A component the JP font can draw as a tile: anything on the BMP
-/// outside the IDS operators. The font subset carries every BMP
-/// component of the IDS data (`scripts/subset_fonts.py`); SIP
-/// components (U+20000+) exist in no Noto CJK face.
+/// A component the tile fonts can draw: anything outside the IDS
+/// operators. The record set is already filtered by the builder script
+/// against the shipped JP + tiles subsets (`build_kanji_ids.py`); this
+/// check keeps a stray record from rendering as tofu.
 pub(crate) fn is_renderable_component(ch: char) -> bool {
-    (ch as u32) <= 0xFFFF && !crate::dictionary::kanji_structure::is_ids_operator(ch)
+    !crate::dictionary::kanji_structure::is_ids_operator(ch)
 }
 
 /// A stroke or radical glyph — a piece a learner reads as a stroke, not

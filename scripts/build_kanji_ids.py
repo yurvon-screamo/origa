@@ -247,10 +247,17 @@ def font_glyphs() -> set[str] | None:
     subset is not on this machine (`scripts/subset_fonts.py` builds it)."""
     from fontTools.ttLib import TTFont
 
-    faces = sorted((corpus_dir() / "fonts").glob("noto-sans-jp-400-*.woff2"))
-    if not faces:
-        return None
-    return {chr(cp) for cp in TTFont(faces[-1]).getBestCmap()}
+    glyphs: set[str] = set()
+    found = False
+    for pattern in (
+        "noto-sans-jp-400-*.woff2",
+        "origa-han-basic-*.woff2",
+        "origa-han-extra-*.woff2",
+    ):
+        for face in sorted((corpus_dir() / "fonts").glob(pattern)):
+            glyphs |= {chr(cp) for cp in TTFont(face).getBestCmap()}
+            found = True
+    return glyphs if found else None
 
 
 def drawable(ids: dict[str, str], glyphs: set[str] | None) -> dict[str, str]:
@@ -282,6 +289,16 @@ def build(rows_dir: Path | None) -> int:
     kanji = [entry["kanji"] for entry in kanji_json["kanji"]]
     char_qids, statements, part_labels = fetch(kanji, rows_dir)
     records = assemble(char_qids, statements, part_labels)
+    # Every component of the unfiltered records, for the tiles-font
+    # subset (`scripts/subset_fonts.py`): the shipped file below is
+    # already filtered by what the fonts can draw, so the font pass
+    # needs the pre-filter set from somewhere. Corpus-local, not deployed.
+    all_components = sorted(
+        {ch for seq in records.values() for ch in seq if ch not in IDC_OPERATORS}
+    )
+    (corpus_dir() / "dictionary" / "kanji_ids_components.txt").write_text(
+        "".join(all_components), encoding="utf-8"
+    )
     # The floor guards the DATA: a kanji Wikidata describes must reach the
     # client. How many get a constructor is a property of the font and
     # the stroke rule, reported, not gated (uwuwu #3447 review round 1).
