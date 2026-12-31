@@ -18,6 +18,7 @@ use flate2::read::DeflateDecoder;
 use crate::corpus::{cdn_dir, corpus_absent};
 use crate::dictionary::grammar::{GrammarData, init_grammar, is_grammar_loaded};
 use crate::dictionary::kanji::{KanjiData, init_kanji, is_kanji_loaded};
+use crate::dictionary::kanji_structure::{init_kanji_structures, is_kanji_structure_loaded};
 use crate::dictionary::phrase::{init_phrase_index, is_phrases_loaded};
 use crate::dictionary::radical::{RadicalData, init_radicals, is_radicals_loaded};
 use crate::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary, is_vocabulary_loaded};
@@ -28,6 +29,7 @@ static VOCABULARY_INIT: Once = Once::new();
 static KANJI_INIT: Once = Once::new();
 static RADICALS_INIT: Once = Once::new();
 static GRAMMAR_INIT: Once = Once::new();
+static KANJI_STRUCTURES_INIT: Once = Once::new();
 static PHRASE_INDEX_INIT: Once = Once::new();
 
 fn decompress(data: Vec<u8>) -> Vec<u8> {
@@ -158,6 +160,27 @@ fn init_kanji_dictionary() {
         let kanji_json =
             std::fs::read_to_string(&kanji_path).expect("kanji.json exists (probed above)");
         init_kanji(KanjiData { kanji_json }).expect("Failed to init kanji dictionary");
+    });
+}
+
+/// Loads `dictionary/kanji_ids.json` (kanji structures) into the
+/// process-wide table. Not part of `init_real_dictionaries`: the file is
+/// newer than the rest of the family, and an older corpus must not turn
+/// every dictionary fixture into a skip. The caller checks
+/// `is_kanji_structure_loaded` after the call.
+pub(crate) fn init_kanji_structures_from_cdn() {
+    KANJI_STRUCTURES_INIT.call_once(|| {
+        if is_kanji_structure_loaded() {
+            return;
+        }
+
+        let path = cdn_dir().join("dictionary").join("kanji_ids.json");
+        if corpus_absent(&path, "kanji structures") {
+            return;
+        }
+
+        let json = std::fs::read_to_string(&path).expect("kanji_ids.json exists (probed above)");
+        init_kanji_structures(&json).expect("Failed to init kanji structures");
     });
 }
 

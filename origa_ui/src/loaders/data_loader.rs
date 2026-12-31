@@ -5,6 +5,7 @@ use origa::dictionary::cdn_blob::{
 };
 use origa::dictionary::grammar::{GrammarData, init_grammar, is_grammar_loaded};
 use origa::dictionary::kanji::{KanjiData, init_kanji, is_kanji_loaded};
+use origa::dictionary::kanji_structure::{init_kanji_structures, is_kanji_structure_loaded};
 use origa::dictionary::precompute_blob::inflate_and_split;
 use origa::dictionary::radical::{RadicalData, init_radicals, is_radicals_loaded};
 use origa::dictionary::vocabulary::{
@@ -403,6 +404,41 @@ pub async fn load_radicals() -> Result<(), OrigaError> {
     init_radicals(data)?;
 
     tracing::info!("📖 Radicals loaded ({:.2}s)", (now_ms() - start) / 1000.0);
+    if let Err(e) = load_kanji_structures().await {
+        tracing::warn!("📖 Kanji structures not loaded ({e})");
+    }
+    Ok(())
+}
+
+/// Kanji structures (`dictionary/kanji_ids.json`, uwuwu #3447) ride the
+/// radicals load: the same component family, the same deflated-JSON blob
+/// path. A failure here only logs — without structures every kanji review
+/// is a two-step one, the app keeps working.
+pub async fn load_kanji_structures() -> Result<(), OrigaError> {
+    if is_kanji_structure_loaded() {
+        return Ok(());
+    }
+
+    let start = now_ms();
+    let json = match load_deflated_json_via(
+        cdn_provider(),
+        "dictionary/kanji_ids.rkyv",
+        "dictionary/kanji_ids.json",
+        "kanji structures",
+    )
+    .await?
+    {
+        Some(json) => json,
+        None => cdn_provider::fetch_text_verified("dictionary/kanji_ids.json").await?,
+    };
+
+    yield_to_browser().await;
+    init_kanji_structures(&json)?;
+
+    tracing::info!(
+        "📖 Kanji structures loaded ({:.2}s)",
+        (now_ms() - start) / 1000.0
+    );
     Ok(())
 }
 

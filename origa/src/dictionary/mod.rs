@@ -5,6 +5,7 @@ pub mod furigana_dict;
 pub mod grammar;
 pub mod grammar_migration;
 pub mod kanji;
+pub mod kanji_structure;
 pub mod phrase;
 pub mod pitch_audio;
 pub mod precompute_blob;

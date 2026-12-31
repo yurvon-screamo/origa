@@ -58,6 +58,7 @@ pub fn get_base_bundle_resources() -> Vec<String> {
     resources.push("dictionary/vocabulary.rkyv".to_string());
     resources.push("dictionary/kanji.rkyv".to_string());
     resources.push("dictionary/radicals.rkyv".to_string());
+    resources.push("dictionary/kanji_ids.rkyv".to_string());
     resources.push("grammar/grammar_v3.rkyv".to_string());
     resources.push("phrases/phrase_index.v3.rkyv".to_string());
 
@@ -372,6 +373,10 @@ fn legacy_cleanup_pairs() -> Vec<(String, String)> {
         "dictionary/radicals.rkyv".to_string(),
     ));
     pairs.push((
+        "dictionary/kanji_ids.json".to_string(),
+        "dictionary/kanji_ids.rkyv".to_string(),
+    ));
+    pairs.push((
         "grammar/grammar_v3.json".to_string(),
         "grammar/grammar_v3.rkyv".to_string(),
     ));
@@ -418,6 +423,7 @@ mod tests {
         assert!(resources.contains(&"dictionary/vocabulary.rkyv".to_string()));
         assert!(resources.contains(&"dictionary/kanji.rkyv".to_string()));
         assert!(resources.contains(&"dictionary/radicals.rkyv".to_string()));
+        assert!(resources.contains(&"dictionary/kanji_ids.rkyv".to_string()));
         assert!(resources.contains(&"grammar/grammar_v3.rkyv".to_string()));
         assert!(resources.contains(&"phrases/phrase_index.v3.rkyv".to_string()));
         assert!(resources.contains(&"pitch/index.rkyv".to_string()));
@@ -435,6 +441,7 @@ mod tests {
         assert!(resources.contains(&"dictionary/vocabulary.rkyv".to_string()));
         assert!(!resources.contains(&"dictionary/kanji.json".to_string()));
         assert!(!resources.contains(&"dictionary/radicals.json".to_string()));
+        assert!(!resources.contains(&"dictionary/kanji_ids.json".to_string()));
         assert!(!resources.contains(&"grammar/grammar_v3.json".to_string()));
         assert!(!resources.contains(&"pitch/index.json".to_string()));
         for chunk in VOCABULARY_CHUNK_PATHS {
@@ -510,6 +517,10 @@ mod tests {
         expected.push((
             "dictionary/radicals.json".to_string(),
             "dictionary/radicals.rkyv".to_string(),
+        ));
+        expected.push((
+            "dictionary/kanji_ids.json".to_string(),
+            "dictionary/kanji_ids.rkyv".to_string(),
         ));
         expected.push((
             "grammar/grammar_v3.json".to_string(),
