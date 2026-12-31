@@ -23,14 +23,34 @@ const PAGE: string = readFileSync(
   "utf8",
 );
 
-/** Число слов к заведению из первого анализа (зависит от языка пользователя). */
-let firstPassAddable = 0;
+/** Состояние сценария: по странице теста, не в переменных модуля. */
+interface OutcomeState {
+  /** Слова к заведению из первого анализа (зависит от языка пользователя). */
+  addable: number;
+  /** Строка превью первого прохода: тот же текст даёт ту же строку. */
+  firstPreview: PreviewSummary;
+  /** Строки с бейджем счётного суффикса: заведутся counter-картой, не словом. */
+  counterRows: number;
+  /** Главная до заведения: число «новых» и «всего». */
+  homeBefore: HomeCounts;
+}
 
-/** Строки с бейджем счётного суффикса: заведутся counter-картой, не словом. */
-let counterRows = 0;
+interface HomeCounts {
+  newWords: number;
+  total: number;
+}
 
-/** Счётчик главной до заведения, по странице теста. */
-const homeTotalBefore = new Map<Page, number>();
+const state = new Map<Page, OutcomeState>();
+
+const stateOf = (page: Page): OutcomeState => {
+  const found = state.get(page);
+  if (found === undefined) {
+    throw new Error(
+      "the scenario skipped «превью показывает не меньше 80 слов»",
+    );
+  }
+  return found;
+};
 
 interface PreviewSummary {
   total: number;
@@ -70,15 +90,36 @@ async function readStoredCardCount(page: Page): Promise<number> {
   return count;
 }
 
-async function readHomeTotal(page: Page): Promise<number> {
+/** Число «новых» и «всего» на карточке обзора главной. */
+async function readHomeCounts(page: Page): Promise<HomeCounts> {
   const overview = page.getByTestId("home-today-overview");
   await expect(overview).toBeVisible({ timeout: 15_000 });
-  const text = await overview.innerText();
-  const match = text.match(/всего\s+(\d+)/i);
-  if (match === null) {
-    throw new Error(`home overview has no total label: ${text}`);
+  // «Новые» — первый span числа карточки (без дельты).
+  const newWords = Number(
+    await overview
+      .locator(".status-card--new .status-number > span")
+      .first()
+      .innerText(),
+  );
+  const totalMatch = (await overview.innerText()).match(/всего\s+(\d+)/i);
+  if (totalMatch === null || Number.isNaN(newWords)) {
+    throw new Error(
+      `home overview has no readable counters: ${await overview.innerText()}`,
+    );
   }
-  return Number(match[1]);
+  return { newWords, total: Number(totalMatch[1]) };
+}
+
+/** Возврат на главную по навигации приложения, без перезагрузки страницы. */
+async function navigateHomeInApp(page: Page): Promise<void> {
+  const homePage = new HomePage(page);
+  // Sidebar скрыт на мобильном, нижняя панель — на десктопе.
+  if (await homePage.bottomTabHome.isVisible().catch(() => false)) {
+    await homePage.navigateViaBottomTab("home");
+  } else {
+    await homePage.sidebarHome.click();
+  }
+  await homePage.expectHomeVisible();
 }
 
 async function submitAllChecked(page: Page): Promise<void> {
@@ -92,7 +133,12 @@ Given("запомнил число новых слов на главной", asy
   const homePage = new HomePage(page);
   await homePage.goto();
   await homePage.expectHomeVisible();
-  homeTotalBefore.set(page, await readHomeTotal(page));
+  state.set(page, {
+    addable: 0,
+    firstPreview: { total: 0, addable: 0 },
+    counterRows: 0,
+    homeBefore: await readHomeCounts(page),
+  });
 });
 
 When("вводит страницу учебника для анализа", async ({ page }) => {
@@ -108,14 +154,18 @@ Then(
     const preview = await readPreview(page);
     expect(preview.addable).toBeGreaterThanOrEqual(80);
     expect(preview.addable).toBe(preview.total);
-    firstPassAddable = preview.addable;
-    counterRows = await page.getByTestId("analyzed-counter-badge").count();
+    const current = stateOf(page);
+    current.firstPreview = preview;
+    current.addable = preview.addable;
+    current.counterRows = await page
+      .getByTestId("analyzed-counter-badge")
+      .count();
   },
 );
 
 Then("превью показывает те же слова и 0 к заведению", async ({ page }) => {
   const preview = await readPreview(page);
-  expect(preview.total).toBeGreaterThanOrEqual(firstPassAddable);
+  expect(preview.total).toBe(stateOf(page).firstPreview.total);
   expect(preview.addable).toBe(0);
 });
 
@@ -146,7 +196,9 @@ Then(
   "тост результата сообщает заведённое число без пропусков",
   async ({ page }) => {
     await expect(page.locator(".toast-message")).toHaveText(
-      new RegExp(`^Заведено ${firstPassAddable}, пропущено 0, не удалось 0$`),
+      new RegExp(
+        `^Заведено ${stateOf(page).addable}, пропущено 0, не удалось 0$`,
+      ),
     );
   },
 );
@@ -156,20 +208,38 @@ Then("в сетке слов все заведённые слова", async ({ p
   await expect(wordsPage.drawer).not.toBeVisible({ timeout: 10_000 });
   await expect
     .poll(async () => await readStoredCardCount(page), { timeout: 30_000 })
-    .toBe(firstPassAddable - counterRows);
+    .toBe(stateOf(page).addable - stateOf(page).counterRows);
+});
+
+When("возвращается на главную по навигации приложения", async ({ page }) => {
+  await navigateHomeInApp(page);
 });
 
 Then(
-  "число новых слов на главной выросло на заведённое число",
+  "число новых слов на главной выросло на заведённое число без перезагрузки",
+  async ({ page }) => {
+    const { addable, homeBefore } = stateOf(page);
+    await expect
+      .poll(
+        async () => (await readHomeCounts(page)).newWords - homeBefore.newWords,
+        {
+          timeout: 15_000,
+        },
+      )
+      .toBe(addable);
+    expect((await readHomeCounts(page)).total - homeBefore.total).toBe(addable);
+    stateOf(page).homeBefore = await readHomeCounts(page);
+  },
+);
+
+Then(
+  "после перезагрузки главное число новых слов сохраняется",
   async ({ page }) => {
     const homePage = new HomePage(page);
     await homePage.goto();
     await homePage.expectHomeVisible();
-    const before = homeTotalBefore.get(page) ?? 0;
     await expect
-      .poll(async () => (await readHomeTotal(page)) - before, {
-        timeout: 15_000,
-      })
-      .toBe(firstPassAddable);
+      .poll(async () => await readHomeCounts(page), { timeout: 15_000 })
+      .toEqual(stateOf(page).homeBefore);
   },
 );
