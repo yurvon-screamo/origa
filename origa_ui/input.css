@@ -93,7 +93,8 @@
     "Cormorant Garamond", "Noto Sans JP", "Origa Han Tiles", "Noto Sans KR",
     sans-serif;
   --font-mono:
-    "IBM Plex Mono", "Noto Sans JP", "Origa Han Tiles", "Noto Sans KR", monospace;
+    "IBM Plex Mono", "Noto Sans JP", "Origa Han Tiles", "Noto Sans KR",
+    monospace;
   /* Body/label voice (uwuwu#2118): variable Noto Sans, CJK fallbacks after.
      Mono role is code/technical data only now. */
   --font-body:

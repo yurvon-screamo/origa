@@ -63,6 +63,10 @@ const CJK_RANGE: &str = "U+3000-303F,U+3040-30FF,U+3400-4DBF,U+4E00-9FFF,U+F900-
 // is subset to the syllables actually used by the KO locale/translations;
 // rare unused syllables degrade per-glyph to the system font instead of tofu.
 const HANGUL_RANGE: &str = "U+1100-11FF,U+3130-318F,U+AC00-D7AF";
+// Kanji constructor tiles (uwuwu #3447): BMP gaps of the JP subset
+// (CN-only forms) plus every SIP ideograph block the IDS data uses.
+const TILES_BASIC_RANGE: &str = "U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF";
+const TILES_EXTRA_RANGE: &str = "U+20000-2A6DF,U+2A700-2B73F,U+2B740-2B81F,U+2B820-2CEAF,U+2CEB0-2EBE0,U+2F800-2FA1D,U+30000-3134F,U+31350-323AF,U+323B0-3347F";
 
 const FACES: &[FaceSpec] = &[
     FaceSpec {
@@ -146,7 +150,7 @@ const FACES: &[FaceSpec] = &[
         weight: "400",
         style: "normal",
         display: "block",
-        unicode_range: "U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF",
+        unicode_range: TILES_BASIC_RANGE,
     },
     FaceSpec {
         logical: "origa-han-extra",
@@ -154,7 +158,7 @@ const FACES: &[FaceSpec] = &[
         weight: "400",
         style: "normal",
         display: "block",
-        unicode_range: "U+20000-2A6DF,U+2A700-2B73F,U+2B740-2B81F,U+2B820-2CEAF,U+2CEB0-2EBE0,U+2F800-2FA1D,U+30000-3134F,U+31350-323AF,U+323B0-3347F",
+        unicode_range: TILES_EXTRA_RANGE,
     },
     FaceSpec {
         logical: "noto-sans-kr-400",
@@ -312,7 +316,10 @@ mod tests {
         for spec in FACES {
             // Hangul joins the JP face in the CJK class: both must hold the
             // invisible fallback rather than flash wrong-glyph system fonts.
-            let is_cjk = spec.unicode_range == CJK_RANGE || spec.unicode_range == HANGUL_RANGE;
+            let is_cjk = spec.unicode_range == CJK_RANGE
+                || spec.unicode_range == HANGUL_RANGE
+                || spec.unicode_range.starts_with("U+2") && spec.logical.starts_with("origa-han")
+                || spec.unicode_range == TILES_BASIC_RANGE;
             let expected = if is_cjk { "block" } else { "swap" };
             assert_eq!(
                 spec.display, expected,

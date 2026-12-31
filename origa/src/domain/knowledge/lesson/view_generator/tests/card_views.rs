@@ -215,13 +215,13 @@ mod kanji_view_tests {
     }
 
     /// uwuwu #3447 (decision 5, review round 1 High/Common 2): no
-    /// constructor from strokes (人, 十 — the owner's «шаг выпадает») and
-    /// none when a component is outside the font (言 = 亠 + 𠄠 + 口, SIP).
+    /// constructor from strokes (人, 十 — the owner's «шаг выпадает»).
+    /// A SIP component (言 = 亠 + 𠄠 + 口) is fine now: the tiles font
+    /// draws it.
     #[rstest::rstest]
     #[case::strokes('人')]
     #[case::strokes_with_dictionary_leaf('十')]
-    #[case::sip_component('言')]
-    fn kanji_writing_drops_stroke_and_unrenderable_decompositions(#[case] kanji: char) {
+    fn kanji_writing_drops_stroke_only_decompositions(#[case] kanji: char) {
         real_dictionaries_or_skip!();
         crate::test_support::init_kanji_structures_from_cdn();
         if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
