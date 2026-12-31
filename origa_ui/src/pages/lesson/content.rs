@@ -421,6 +421,7 @@ pub fn LessonContent() -> impl IntoView {
                             core_count,
                             waiting_for_next: false,
                             pending_rating: None,
+                            triad_wrong: false,
                         });
                     }
                 },

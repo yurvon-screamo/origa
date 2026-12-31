@@ -586,8 +586,8 @@ pub(crate) fn generate_kanji_reading_word(
     let known = knowledge_set.get_known_kanji();
     let mut deck_words: Vec<(usize, String)> = knowledge_set
         .study_cards()
-        .iter()
-        .filter_map(|(_, study_card)| match study_card.card() {
+        .values()
+        .filter_map(|study_card| match study_card.card() {
             Card::Vocabulary(vocab) if vocab.word().text().contains(target) => {
                 let known_in_word = vocab
                     .word()

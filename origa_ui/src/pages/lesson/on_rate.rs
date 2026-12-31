@@ -16,12 +16,11 @@ fn apply_lesson_advance(state: &mut super::lesson_state::LessonState) -> bool {
     let next_index = state.current_index + 1;
     let total = state.card_ids.len();
 
-    let steps = state
-        .card_ids
-        .get(state.current_index)
-        .and_then(|id| state.cards.get(id))
-        .map(|card| super::lesson_progress::slot_card_count(card.view()))
-        .unwrap_or(1);
+    let kind = super::lesson_state::triad_kind(state, state.current_index);
+    let steps = super::lesson_progress::slot_card_count_at(state, state.current_index);
+    if kind != super::lesson_state::TriadKind::Step {
+        state.triad_wrong = false;
+    }
     state.review_count += steps;
     state.waiting_for_next = false;
     state.pending_rating = None;

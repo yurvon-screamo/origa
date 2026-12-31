@@ -91,16 +91,51 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
             return Ok(None);
         }
 
+        let pool_before_distribution: Vec<(Ulid, char)> = new_cards
+            .iter()
+            .filter_map(|(id, study_card)| match study_card.card() {
+                Card::Kanji(kanji_card) => {
+                    let chars: Vec<char> = kanji_card.kanji().text().chars().collect();
+                    (chars.len() == 1).then_some((**id, chars[0]))
+                },
+                _ => None,
+            })
+            .collect();
+
         let selected =
             crate::domain::distribute_new_cards(new_cards, jlpt_content, hand_size, randomizer);
         if selected.is_empty() {
             return Ok(None);
         }
 
-        let hand: Vec<(Ulid, CardType)> = selected
-            .iter()
-            .map(|(card_id, study_card)| (**card_id, CardType::from(study_card.card())))
+        // uwuwu #3447 (NFT-2): look-alike kanji do not meet in one hand —
+        // contrast comes after both are acquainted. A dropped kanji slot
+        // is refilled from the pool by introduction order; none left
+        // means a smaller hand (debts do not grow).
+        let selected_ids: std::collections::HashSet<Ulid> =
+            selected.iter().map(|(id, _)| **id).collect();
+        let mut pool_kanji: Vec<(Ulid, char)> = pool_before_distribution
+            .into_iter()
+            .filter(|(id, _)| !selected_ids.contains(id))
             .collect();
+        pool_kanji.sort_by(|a, b| {
+            let diff = |ch: char| {
+                crate::dictionary::kanji::get_kanji_info(&ch.to_string())
+                    .map(|info| (info.radicals_chars().len(), info.used_in()))
+                    .unwrap_or((usize::MAX, 0))
+            };
+            let (ra, ua) = diff(a.1);
+            let (rb, ub) = diff(b.1);
+            ra.cmp(&rb).then(ub.cmp(&ua)).then(a.0.cmp(&b.0))
+        });
+        let hand = without_too_similar_kanji(
+            selected
+                .iter()
+                .map(|(card_id, study_card)| (**card_id, CardType::from(study_card.card())))
+                .collect(),
+            user.knowledge_set(),
+            &mut pool_kanji.into_iter(),
+        );
         let ordered = group_presentation_order(user.knowledge_set(), &hand);
         info!(
             user_id = %user.id(),
@@ -109,6 +144,50 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
         );
         Ok(Some(ordered))
     }
+}
+
+/// Drops kanji too similar to an already-kept kanji of the hand
+/// (shared component ratio ≥ 0.5, weighted — uwuwu #3447, NFT-2),
+/// refilling each freed slot with the next pool kanji that passes the
+/// same check. Without structure data every ratio is 0 and the hand is
+/// untouched.
+fn without_too_similar_kanji(
+    selected: Vec<(Ulid, CardType)>,
+    knowledge_set: &crate::domain::KnowledgeSet,
+    pool_kanji: &mut impl Iterator<Item = (Ulid, char)>,
+) -> Vec<(Ulid, CardType)> {
+    const SIMILARITY_LIMIT: f32 = 0.5;
+    let mut kept: Vec<(Ulid, CardType)> = Vec::with_capacity(selected.len());
+    let mut kept_chars: Vec<char> = Vec::new();
+    let too_similar = |ch: char, kept_chars: &[char]| {
+        kept_chars
+            .iter()
+            .any(|other| crate::domain::shared_ratio(ch, *other) >= SIMILARITY_LIMIT)
+    };
+    for (card_id, card_type) in selected {
+        let kanji_char = if card_type == CardType::Kanji {
+            kanji_chars_of(knowledge_set, card_id).and_then(|chars| chars.first().copied())
+        } else {
+            None
+        };
+        match kanji_char {
+            Some(ch) if too_similar(ch, &kept_chars) => {
+                for (replacement_id, replacement_char) in pool_kanji.by_ref() {
+                    if !too_similar(replacement_char, &kept_chars) {
+                        kept.push((replacement_id, CardType::Kanji));
+                        kept_chars.push(replacement_char);
+                        break;
+                    }
+                }
+            },
+            Some(ch) => {
+                kept_chars.push(ch);
+                kept.push((card_id, card_type));
+            },
+            None => kept.push((card_id, card_type)),
+        }
+    }
+    kept
 }
 
 fn budget_new_cards_per_day(user: &crate::domain::User) -> usize {
@@ -271,5 +350,43 @@ mod group_presentation_order_tests {
 
         // Assert: без кандзи порядок показа совпадает с приоритетным
         assert_eq!(order.len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod similar_kanji_filter_tests {
+    use super::*;
+    use crate::domain::{Card, KanjiCard};
+
+    /// uwuwu #3447 (NFT-2): 持 and 待 share the weighted-majority
+    /// component 寺 (ratio 2/3 ≥ 0.5), so they never share a hand; the
+    /// freed slot takes the next pool kanji.
+    #[test]
+    fn too_similar_kanji_is_replaced_from_the_pool() {
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let mut knowledge_set = crate::domain::KnowledgeSet::new();
+        let mut selected = Vec::new();
+        for kanji in ["持", "待"] {
+            let created = knowledge_set
+                .create_card(Card::Kanji(KanjiCard::new_test(kanji.to_string())))
+                .unwrap();
+            selected.push((*created.card_id(), CardType::Kanji));
+        }
+        let replacement = knowledge_set
+            .create_card(Card::Kanji(KanjiCard::new_test("語".to_string())))
+            .unwrap();
+        let replacement_id = *replacement.card_id();
+        let mut pool = vec![(replacement_id, '語')].into_iter();
+
+        let hand = without_too_similar_kanji(selected, &knowledge_set, &mut pool);
+
+        let chars: Vec<char> = hand
+            .iter()
+            .map(|(id, _)| kanji_chars_of(&knowledge_set, *id).expect("kanji card")[0])
+            .collect();
+        assert_eq!(chars, ['持', '語']);
     }
 }

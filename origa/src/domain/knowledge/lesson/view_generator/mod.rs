@@ -7,7 +7,7 @@ use rand::Rng;
 
 use super::types::LessonCardView;
 
-mod generation;
+pub(crate) mod generation;
 mod refresh;
 #[cfg(test)]
 mod tests;

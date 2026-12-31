@@ -81,13 +81,21 @@ pub fn LessonCardContainer() -> impl IntoView {
     });
 
     let on_next_card = Callback::new(move |_: ()| {
+        let state = lesson_state.get();
+        // Kanji triad middle steps advance rating-free (uwuwu #3447):
+        // the single review rating lands on the last step.
+        if super::lesson_state::triad_kind(&state, state.current_index)
+            == super::lesson_state::TriadKind::Step
+        {
+            on_rating_free_advance.run(());
+            return;
+        }
         // Pure-manual advance contract: every on_* handler that
         // flips `waiting_for_next` MUST also set `pending_rating`. A `None`
         // here means a handler forgot — fail loudly in debug. In release we
         // fall back to `Rating::Again`, the more conservative SRS choice
         // (re-show the card soon) rather than `Good`, which would silently
         // inflate intervals and skew FSRS parameters.
-        let state = lesson_state.get();
         debug_assert!(
             state.pending_rating.is_some(),
             "on_next_card invoked without pending_rating — handler bug"

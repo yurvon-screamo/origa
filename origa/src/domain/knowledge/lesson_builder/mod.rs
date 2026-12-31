@@ -27,6 +27,7 @@ mod policy;
 mod selection;
 mod slots;
 mod spacing;
+mod triad;
 
 pub(crate) use drop_new_cards::drop_new_cards;
 pub(crate) use interleave::interleave_core_by_type;
@@ -36,6 +37,7 @@ pub(crate) use policy::excluded_by_new_card_policy;
 pub(crate) use selection::build_lesson_core;
 pub(crate) use slots::{distribute_new_cards, jlpt_sort_key};
 pub(crate) use spacing::redistribute_core_for_spacing;
+pub(crate) use triad::expand_kanji_triads;
 
 #[cfg(test)]
 mod determinism_tests;

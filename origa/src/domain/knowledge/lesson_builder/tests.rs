@@ -2865,6 +2865,105 @@ pub(super) fn seeded_lesson(ks: &KnowledgeSet, seed: u64) -> LessonData {
 
 /// The hand as card views: ids are fixed by the fixture, everything in
 /// the hand must follow from the seed.
+/// Loads the real furigana dictionary when the process slot is empty;
+/// false when a fixture without 持参 already owns it.
+fn furigana_dict_with_word(word: &str) -> bool {
+    if crate::dictionary::furigana_dict::get_furigana_dict()
+        .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+    {
+        return true;
+    }
+    if crate::dictionary::furigana_dict::is_furigana_dict_loaded() {
+        return false;
+    }
+    let path = crate::corpus::cdn_dir()
+        .join("dictionaries")
+        .join("JmdictFurigana.txt");
+    if crate::corpus::corpus_absent(&path, "furigana dictionary") {
+        return false;
+    }
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return false;
+    };
+    let _ = crate::dictionary::furigana_dict::init_furigana_dict(&content);
+    crate::dictionary::furigana_dict::get_furigana_dict()
+        .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+}
+
+/// uwuwu #3447 (US-1): a kanji review expands into the consecutive triad
+/// meaning → word reading → constructor under one card id; the first
+/// review after the acquaintance hand is the full group.
+#[test]
+fn kanji_triad_expands_meaning_into_reading_and_writing_slots() {
+    real_dictionaries_or_skip!();
+    crate::test_support::init_kanji_structures_from_cdn();
+    if !crate::dictionary::kanji_structure::is_kanji_structure_loaded()
+        || !furigana_dict_with_word("持参")
+    {
+        return;
+    }
+    let mut ks = KnowledgeSet::new();
+    let kanji_id = Ulid::from(4242u128);
+    ks.study_cards.insert(
+        kanji_id,
+        StudyCard::new(Card::Kanji(KanjiCard::new_test("持".to_string()))),
+    );
+    ks.study_cards.insert(
+        Ulid::from(4243u128),
+        StudyCard::new(Card::Vocabulary(
+            VocabularyCard::from_known_word("持参", &NativeLanguage::Russian)
+                .expect("持参 is in the dictionary"),
+        )),
+    );
+    let meaning =
+        crate::domain::knowledge::lesson::view_generator::generation::generate_kanji_meaning(
+            Card::Kanji(KanjiCard::new_test("持".to_string())),
+            &NativeLanguage::Russian,
+            &mut StdRng::seed_from_u64(1),
+        )
+        .unwrap();
+    let LessonCardView::KanjiMeaning(km) = &meaning else {
+        panic!("fixture: 持 review is a meaning quiz, got {meaning:?}");
+    };
+    let data = LessonData {
+        cards: vec![(kanji_id, LessonCard::new(kanji_id, meaning.clone(), false))],
+        core_count: 1,
+    };
+    let _ = km;
+
+    let expanded = super::expand_kanji_triads(
+        data,
+        &ks,
+        NativeLanguage::Russian,
+        &mut LessonRandomizer::from_seed(7),
+    );
+
+    let kinds: Vec<&str> = expanded
+        .cards
+        .iter()
+        .map(|(_, card)| match card.view() {
+            LessonCardView::KanjiMeaning(_) => "meaning",
+            LessonCardView::KanjiWordReading(kr) => {
+                assert_eq!(kr.word(), "持参");
+                "reading"
+            },
+            LessonCardView::KanjiWriting(_) => "writing",
+            other => panic!("unexpected triad step: {other:?}"),
+        })
+        .collect();
+    assert_eq!(kinds, ["meaning", "reading", "writing"]);
+    assert!(
+        expanded
+            .cards
+            .iter()
+            .all(|(_, card)| card.card_id() == kanji_id),
+        "all steps belong to the one kanji card"
+    );
+    let keys: std::collections::HashSet<Ulid> = expanded.cards.iter().map(|(id, _)| *id).collect();
+    assert_eq!(keys.len(), 3, "slot ids stay unique");
+    assert_eq!(expanded.core_count, 3);
+}
+
 pub(super) fn hand_shape(lesson: &LessonData) -> Vec<&LessonCardView> {
     lesson.cards.iter().map(|(_, card)| card.view()).collect()
 }

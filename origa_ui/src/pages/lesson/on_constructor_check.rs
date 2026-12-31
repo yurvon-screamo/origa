@@ -1,4 +1,4 @@
-use super::lesson_state::LessonState;
+use super::lesson_state::{LessonState, TriadKind, triad_kind};
 use leptos::prelude::*;
 use origa::domain::{LessonCardView, Rating};
 
@@ -27,12 +27,25 @@ pub fn create_on_constructor_check(
         let LessonCardView::KanjiWriting(writing) = lesson_card.view() else {
             return;
         };
-        let rating = Rating::from_outcome(writing.is_correct(&placed));
+        let correct = writing.is_correct(&placed);
+        let kind = triad_kind(&state_snapshot, state_snapshot.current_index);
 
         lesson_state.update(|state| {
             state.showing_answer = true;
             state.waiting_for_next = true;
-            state.pending_rating = Some(rating);
+            match kind {
+                TriadKind::Step => {
+                    state.triad_wrong |= !correct;
+                    state.pending_rating = None;
+                },
+                TriadKind::Last => {
+                    state.triad_wrong |= !correct;
+                    state.pending_rating = Some(Rating::from_outcome(!state.triad_wrong));
+                },
+                TriadKind::Single => {
+                    state.pending_rating = Some(Rating::from_outcome(correct));
+                },
+            }
         });
     })
 }

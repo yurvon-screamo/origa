@@ -527,12 +527,15 @@ impl KnowledgeSet {
             example_companions::attach_example_companions(spaced, self, randomizer);
         // #528 v3: due example SRS cards mix in last («like phrases»):
         // own schedule, deduped against every slot the lesson has.
-        example_companions::mix_due_example_cards(
+        let with_due_examples = example_companions::mix_due_example_cards(
             with_premieres,
             self,
             chrono::Utc::now(),
             randomizer,
-        )
+        );
+        // uwuwu #3447: LAST pass — the kanji triad steps must stay
+        // consecutive; interleave/spacing above would separate them.
+        lesson_builder::expand_kanji_triads(with_due_examples, self, native_language, randomizer)
     }
 
     /// #528 v3: the PREMIERE first review of a freshly created example

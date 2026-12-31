@@ -1,4 +1,4 @@
-use super::lesson_state::LessonState;
+use super::lesson_state::{LessonState, TriadKind, triad_kind};
 use leptos::prelude::*;
 use origa::domain::Rating;
 
@@ -15,11 +15,26 @@ pub fn create_on_dont_know(lesson_state: RwSignal<LessonState>) -> Callback<()> 
         // waiting_for_next, regardless of card type. The previous 1500ms
         // timer branch was the source of the "stuck on the answer window"
         // complaint.
+        // Kanji triad (uwuwu #3447): «не знаю» on a middle step only
+        // marks the group wrong; the rating lands on the last step.
+        let kind = triad_kind(
+            &lesson_state.get_untracked(),
+            lesson_state.get_untracked().current_index,
+        );
         lesson_state.update(|state| {
             state.waiting_for_next = true;
             // Accepted decision (uwuwu#3102): «не знаю» is the user's own
             // rating, not a rule that derives a rating from an answer.
-            state.pending_rating = Some(Rating::Again);
+            match kind {
+                TriadKind::Step => {
+                    state.triad_wrong = true;
+                    state.pending_rating = None;
+                },
+                _ => {
+                    state.triad_wrong = true;
+                    state.pending_rating = Some(Rating::Again);
+                },
+            }
         });
     })
 }
