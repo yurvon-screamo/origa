@@ -69,7 +69,7 @@ export const QUESTION_MARKERS: ReadonlyArray<readonly [LessonKind, string]> = [
   // (KanjiDrawingPractice defaults to an empty test_id and
   // WritingCard passes none), so the canvas carries no testid — the
   // same marker lesson-reading-quiz uses.
-  ["writing", "[data-testid=\"kanji-constructor-bank\"]"],
+  ["writing", '[data-testid="kanji-constructor-bank"]'],
 ];
 
 export const REVEALS = [

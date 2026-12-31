@@ -40,7 +40,12 @@ export const lessonKanjiTriadScenario: ShotScenario = {
       .getByTestId("lesson-page")
       .waitFor({ state: "visible", timeout: 90_000 });
 
-    const walk = { page, sink, captured: new Set<string>(), seen: [] as string[] };
+    const walk = {
+      page,
+      sink,
+      captured: new Set<string>(),
+      seen: [] as string[],
+    };
     for (let card = 1; card <= order.withinCards; card += 1) {
       if (walk.captured.size >= GOALS.size) break;
       if (await walkStep(walk)) break;
@@ -100,7 +105,9 @@ async function walkStep(walk: TriadWalk): Promise<boolean> {
   if (await visible(page, "quiz-option-0")) {
     seen.push("quiz");
     if (!captured.has("kanji-meaning-question")) {
-      await sink.shot("kanji-meaning-question", { marker: "lesson-quiz-kanji" });
+      await sink.shot("kanji-meaning-question", {
+        marker: "lesson-quiz-kanji",
+      });
       captured.add("kanji-meaning-question");
       const wrong = await wrongMeaningOption(page);
       await page.getByTestId(`quiz-option-${wrong}`).click({ timeout: 4_000 });
@@ -121,7 +128,10 @@ async function walkStep(walk: TriadWalk): Promise<boolean> {
       await sink.shot("kanji-reading-answer", { marker });
       captured.add("kanji-reading-answer");
     } else {
-      await page.getByTestId("quiz-option-0").click({ timeout: 4_000 }).catch(() => undefined);
+      await page
+        .getByTestId("quiz-option-0")
+        .click({ timeout: 4_000 })
+        .catch(() => undefined);
       await page.waitForTimeout(600);
     }
     await advance(page);
@@ -131,7 +141,10 @@ async function walkStep(walk: TriadWalk): Promise<boolean> {
   // Any other card shape in the hand: reveal and advance past it.
   seen.push("normal");
   if (await visible(page, "lesson-show-answer-btn")) {
-    await page.getByTestId("lesson-show-answer-btn").click({ timeout: 4_000 }).catch(() => undefined);
+    await page
+      .getByTestId("lesson-show-answer-btn")
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
     await page.waitForTimeout(500);
     await page
       .getByTestId("lesson-rating-btn-again")
@@ -153,7 +166,10 @@ let kanjiDict: KanjiDictEntry[] | null = null;
 
 async function loadKanjiDict(page: Page): Promise<KanjiDictEntry[]> {
   if (kanjiDict) return kanjiDict;
-  for (const base of [`http://localhost:${LOCAL_CDN_PORT}`, "https://s3.origa.jp"]) {
+  for (const base of [
+    `http://localhost:${LOCAL_CDN_PORT}`,
+    "https://s3.origa.jp",
+  ]) {
     const entries = await page.evaluate(async (url) => {
       try {
         const res = await fetch(url);
