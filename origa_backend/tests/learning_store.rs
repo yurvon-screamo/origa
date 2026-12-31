@@ -35,7 +35,8 @@ struct RowState {
     foreign: Foreign,
     patches: usize,
     /// How many more reads answer a row another device changed in between.
-    foreign_reads: usize,
+    foreign_on_read: Option<usize>,
+    reads: usize,
 }
 
 /// When another device pushes after the backend's write.
@@ -69,12 +70,12 @@ async fn list_rows(
 
 /// A device pushed between two reads of the backend.
 fn foreign_read(state: &mut RowState) {
-    if state.foreign_reads > 0 {
-        state.foreign_reads -= 1;
-        // A field the backend's own mutation never touches: only a stale
-        // read can lose it.
+    state.reads += 1;
+    if state.foreign_on_read == Some(state.reads) {
+        // A device imported a set: a field the PATCH body carries, which
+        // only a stale read can lose. The stamp moves with it.
         let row = state.row.as_mut().expect("row exists");
-        row["username"] = serde_json::json!("changed-by-device");
+        row["imported_sets"] = serde_json::json!(r#"["jlpt_n5"]"#);
         row["updated_at"] = serde_json::json!("2030-01-01T00:00:00+00:00");
     }
 }
@@ -134,7 +135,8 @@ async fn spawn_mock(row: serde_json::Value) -> (TrailBase, Arc<Mock>) {
             row: Some(row),
             foreign: Foreign::Never,
             patches: 0,
-            foreign_reads: 0,
+            foreign_on_read: None,
+            reads: 0,
         }),
     });
     let router = Router::new()
@@ -257,7 +259,9 @@ async fn update_does_not_overwrite_a_change_seen_before_the_write() {
         assert_eq!(state.patches, 0);
         // The first read of the update is clean; the second one (the stamp
         // check right before the write) sees the device's change.
-        state.foreign_reads = 2;
+        // The update reads the row, mutates, reads the stamp again: the
+        // device lands between the two reads.
+        state.foreign_on_read = Some(2);
     }
     store
         .update(SUB, |user| {
@@ -276,7 +280,7 @@ async fn update_does_not_overwrite_a_change_seen_before_the_write() {
     // The pin of the second read: without it the PATCH carries the stale
     // row and the device's change is lost.
     assert_eq!(
-        row["username"], "changed-by-device",
+        row["imported_sets"], r#"["jlpt_n5"]"#,
         "the device's change survives"
     );
 }

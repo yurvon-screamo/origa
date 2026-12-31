@@ -49,8 +49,9 @@ fn parse(markdown: &str) -> Vec<(String, String, String)> {
     out
 }
 
-pub fn list() -> Value {
-    let prompts: Vec<Value> = parse(source(Lang::En))
+/// `prompts/list` in the language of the request.
+pub fn list(lang: Lang) -> Value {
+    let prompts: Vec<Value> = parse(source(lang))
         .iter()
         .map(|(name, description, _)| json!({ "name": name, "description": description }))
         .collect();

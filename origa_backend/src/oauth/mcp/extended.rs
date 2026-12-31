@@ -88,15 +88,26 @@ fn add_items(
                 .push(json!({ "kind": item.kind, "surface": item.surface, "reason": "duplicate" }));
             continue;
         }
+        // A grammar item is checked before construction: the reason is
+        // decided here, by value, not read off an error text.
+        if item.kind == "grammar" {
+            let known = item
+                .grammar_rule_id
+                .parse::<Ulid>()
+                .ok()
+                .is_some_and(|id| origa::dictionary::grammar::get_rule_by_id(&id).is_some());
+            if !known {
+                skipped.push(json!({
+                    "kind": item.kind, "surface": item.surface,
+                    "grammar_rule_id": item.grammar_rule_id, "reason": "invalid_grammar_rule_id"
+                }));
+                continue;
+            }
+        }
         let card = match item.kind.as_str() {
             "vocabulary" => VocabularyCard::from_known_word(&surface, lang).map(Card::Vocabulary),
             "kanji" => KanjiCard::new(surface.clone()).map(Card::Kanji),
             "counter" => Ok(Card::Counter(CounterCard::new(surface.clone()))),
-            "grammar" if item.grammar_rule_id.is_empty() => {
-                Err(origa::domain::OrigaError::RepositoryError {
-                    reason: "grammar needs grammar_rule_id".to_string(),
-                })
-            },
             "grammar" => item
                 .grammar_rule_id
                 .parse::<Ulid>()
@@ -116,18 +127,9 @@ fn add_items(
                     json!({ "kind": item.kind, "surface": item.surface, "reason": e.to_string() }),
                 ),
             },
-            Err(e) => {
-                let text = e.to_string();
-                let reason = if text.contains("grammar_rule_id") {
-                    "invalid_grammar_rule_id"
-                } else {
-                    "not_in_dictionary"
-                };
-                skipped.push(json!({
-                    "kind": item.kind, "surface": item.surface,
-                    "grammar_rule_id": item.grammar_rule_id, "reason": reason
-                }))
-            },
+            Err(_) => skipped.push(json!({
+                "kind": item.kind, "surface": item.surface, "reason": "not_in_dictionary"
+            })),
         }
     }
     (created, skipped)
@@ -859,7 +861,7 @@ pub async fn submit_mock_test(
         )));
     }
     let answers_for_update = answers.clone();
-    let rated_count = app
+    let written = app
         .learning
         .update(&caller.subject, move |user| {
             let mut rated = 0usize;
@@ -893,8 +895,22 @@ pub async fn submit_mock_test(
             }
             Ok::<_, origa::domain::OrigaError>(rated)
         })
-        .await
-        .map_err(map_learning)?;
+        .await;
+    // A failed write must not spend the test: the mark goes away and
+    // the caller can submit again.
+    let rated_count = match written {
+        Ok(count) => count,
+        Err(error) => {
+            let _ = client
+                    .execute(
+                        "UPDATE audit_log SET detail = detail - 'submitted'
+                         WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
+                        &[&caller.subject.to_string(), &test_id],
+                    )
+                    .await;
+            return Err(map_learning(error));
+        },
+    };
     let total = answers.len();
     let correct = answers
         .iter()

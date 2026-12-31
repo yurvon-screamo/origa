@@ -6,7 +6,7 @@
 //! them; `DESIGN.md` rules (Cormorant headings, Noto Sans body, no border
 //! radius, hard offset shadows) stay in the page frame.
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -49,8 +49,15 @@ impl Lang {
                     connections_empty: include_str!(concat!($path, "/connections_empty.html")),
                     connections_row: include_str!(concat!($path, "/connections_row.html")),
                     connections_tail: include_str!(concat!($path, "/connections_tail.html")),
+                    // A broken canon file falls back to English, never to
+                    // raw keys; the test below keeps every file parseable.
                     strings: serde_json::from_str(include_str!(concat!($path, "/strings.json")))
-                        .unwrap_or_else(|_| json!({})),
+                        .unwrap_or_else(|_| {
+                            serde_json::from_str(include_str!(
+                                "../../../origa_landing/content/assistant/en/ui/strings.json"
+                            ))
+                            .unwrap_or(Value::Null)
+                        }),
                 }
             };
         }
@@ -143,9 +150,15 @@ fn alert(ui: &Ui, error: Option<&str>) -> String {
 pub fn login_page(lang: Lang, next: &str, error: Option<&str>) -> String {
     let ui = lang.ui();
     let title = ui.text("login_title");
+    // The provider links carry `next` in a query string: percent-encoded
+    // first, otherwise its own `&` cuts the request into pieces.
     let body = fill(
         ui.login,
-        &[("login_title", &title), ("next", next)],
+        &[
+            ("login_title", &title),
+            ("next", next),
+            ("next_url", &super::routes::percent_encode(next)),
+        ],
         &[("error", &alert(&ui, error))],
     );
     page(lang, &title, &body)
@@ -239,6 +252,77 @@ mod tests {
             let full = connections_page(lang, &rows, "csrf", None);
             assert!(full.contains("Bot &lt;b&gt;"), "dynamic text is escaped");
             assert!(!full.contains("{{"), "{lang:?}");
+        }
+    }
+
+    /// Decodes what `percent_encode` wrote (test helper).
+    fn percent_decode(value: &str) -> String {
+        let bytes = value.as_bytes();
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'%' && i + 2 < bytes.len() {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).expect("hex");
+                out.push(u8::from_str_radix(hex, 16).expect("byte"));
+                i += 3;
+            } else {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+        String::from_utf8(out).expect("utf8")
+    }
+
+    #[test]
+    fn provider_links_carry_the_whole_next_request() {
+        let next = "/authorize?response_type=code&client_id=abc&state=s1&scope=read%20review";
+        let login = login_page(Lang::En, next, None);
+        let link = login
+            .split("href=\"")
+            .find(|part| part.starts_with("/oauth/provider/google"))
+            .expect("google link")
+            .split('"')
+            .next()
+            .expect("href");
+        let query = link.split('?').nth(1).expect("query");
+        let pairs: Vec<(&str, &str)> = query
+            .split('&')
+            .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
+            .collect();
+        assert_eq!(pairs.len(), 1, "one parameter, not cut by `&`: {query}");
+        assert_eq!(pairs[0].0, "next");
+        assert_eq!(
+            percent_decode(pairs[0].1),
+            next,
+            "the authorize request survives the round trip"
+        );
+        // The hidden field of the password form keeps the same target.
+        let escaped = next.replace('&', "&amp;");
+        assert!(
+            login.contains(&format!("name=\"next\" value=\"{escaped}\"")),
+            "hidden next"
+        );
+    }
+
+    #[test]
+    fn every_locale_renders_text_not_keys() {
+        let keys = [
+            "login_title",
+            "consent_title",
+            "connections_title",
+            "register_exists",
+            "provider_refused",
+            "login_failed_401",
+        ];
+        for lang in [Lang::En, Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja] {
+            let ui = lang.ui();
+            for key in keys {
+                assert_ne!(
+                    ui.text(key),
+                    key,
+                    "{lang:?}: {key} is missing from strings.json"
+                );
+            }
         }
     }
 

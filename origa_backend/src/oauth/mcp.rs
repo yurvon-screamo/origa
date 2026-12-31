@@ -149,7 +149,7 @@ async fn handle(
             &params,
             super::pages::Lang::from_headers(&headers),
         )),
-        "prompts/list" => Ok(prompts::list()),
+        "prompts/list" => Ok(prompts::list(super::pages::Lang::from_headers(&headers))),
         "prompts/get" => prompts::get(&params, super::pages::Lang::from_headers(&headers)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools::list()),
