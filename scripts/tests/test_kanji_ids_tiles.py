@@ -40,7 +40,9 @@ def test_every_ids_component_is_drawable_by_the_shipped_fonts() -> None:
 
     records = json.loads(ids_path.read_text(encoding="utf-8"))["ids"]
     undrawable = {
-        kanji: sorted({ch for ch in seq if ch not in OPERATORS and ord(ch) not in jp | tiles})
+        kanji: sorted(
+            {ch for ch in seq if ch not in OPERATORS and ord(ch) not in jp | tiles}
+        )
         for kanji, seq in records.items()
     }
     undrawable = {k: v for k, v in undrawable.items() if v}
