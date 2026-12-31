@@ -256,6 +256,7 @@ fn base_lesson_card(view: &LessonCardView) -> Option<&Card> {
         LessonCardView::Quiz(quiz) => quiz.card(),
         LessonCardView::KanjiMeaning(km) => km.card(),
         LessonCardView::KanjiWordReading(kr) => kr.card(),
+        LessonCardView::KanjiWriting(kw) => kw.card(),
         LessonCardView::YesNo(yesno) => yesno.card(),
         LessonCardView::GrammarQuiz(grammar_quiz) => grammar_quiz.card(),
         LessonCardView::CounterBindings { card, .. } => card,

@@ -258,6 +258,128 @@ impl ContrastOption {
     }
 }
 
+/// One zone of the kanji constructor (uwuwu #3447, US-4): a direct child
+/// of the structure root. `children` are the zone's component texts in
+/// reading order (a nested group flattens to its leaves); `answer` is
+/// the concatenation of those texts — the sequence the learner must
+/// place into the zone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConstructorZone {
+    id: usize,
+    layout: crate::dictionary::kanji_structure::Layout,
+    children: Vec<String>,
+    answer: String,
+}
+
+impl ConstructorZone {
+    pub fn new(
+        id: usize,
+        layout: crate::dictionary::kanji_structure::Layout,
+        children: Vec<String>,
+        answer: String,
+    ) -> Self {
+        Self {
+            id,
+            layout,
+            children,
+            answer,
+        }
+    }
+
+    pub fn id(&self) -> usize {
+        self.id
+    }
+
+    pub fn layout(&self) -> crate::dictionary::kanji_structure::Layout {
+        self.layout
+    }
+
+    pub fn children(&self) -> &[String] {
+        &self.children
+    }
+
+    pub fn answer(&self) -> &str {
+        &self.answer
+    }
+}
+
+/// Kanji constructor step (uwuwu #3447, US-4): given the meaning and the
+/// readings, assemble the kanji from component tiles into the zones of
+/// its structure. `tiles` mixes the kanji's own components with
+/// look-alike distractors.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KanjiWritingCard {
+    card: Card,
+    meaning: String,
+    readings: String,
+    root_layout: crate::dictionary::kanji_structure::Layout,
+    zones: Vec<ConstructorZone>,
+    tiles: Vec<char>,
+}
+
+impl KanjiWritingCard {
+    pub fn new(
+        card: Card,
+        meaning: String,
+        readings: String,
+        root_layout: crate::dictionary::kanji_structure::Layout,
+        zones: Vec<ConstructorZone>,
+        tiles: Vec<char>,
+    ) -> Self {
+        Self {
+            card,
+            meaning,
+            readings,
+            root_layout,
+            zones,
+            tiles,
+        }
+    }
+
+    pub fn card(&self) -> &Card {
+        &self.card
+    }
+
+    pub fn meaning(&self) -> &str {
+        &self.meaning
+    }
+
+    pub fn readings(&self) -> &str {
+        &self.readings
+    }
+
+    pub fn root_layout(&self) -> crate::dictionary::kanji_structure::Layout {
+        self.root_layout
+    }
+
+    pub fn zones(&self) -> &[ConstructorZone] {
+        &self.zones
+    }
+
+    pub fn tiles(&self) -> &[char] {
+        &self.tiles
+    }
+
+    /// Per-zone correctness of a placement, zone by zone in zone order.
+    /// A missing zone counts as wrong.
+    pub fn zone_correct(&self, placed: &[Vec<char>]) -> Vec<bool> {
+        self.zones
+            .iter()
+            .enumerate()
+            .map(|(index, zone)| {
+                placed
+                    .get(index)
+                    .map(|tiles| tiles.iter().collect::<String>() == zone.answer)
+                    .unwrap_or(false)
+            })
+            .collect()
+    }
+
+    pub fn is_correct(&self, placed: &[Vec<char>]) -> bool {
+        placed.len() == self.zones.len() && self.zone_correct(placed).iter().all(|v| *v)
+    }
+}
+
 /// Kanji word-reading step (uwuwu #3447, US-3): one word read without
 /// furigana over the studied kanji. `target` is the char index of the
 /// studied kanji in `word`. Options are whole-word readings.
@@ -433,6 +555,7 @@ pub enum LessonCardView {
     GrammarQuiz(GrammarQuizCard),
     KanjiMeaning(KanjiMeaningCard),
     KanjiWordReading(KanjiWordReadingCard),
+    KanjiWriting(KanjiWritingCard),
     /// Пачка связок счётного суффикса (issue #415): каждая цифра ×
     /// суффикс — отдельный показ классическим «знаю / не знаю»,
     /// порядок — `CounterCard::binding_showcase`. Чтение резолвится из
@@ -473,6 +596,7 @@ impl LessonCardView {
             LessonCardView::GrammarQuiz(gq) => gq.card(),
             LessonCardView::KanjiMeaning(km) => km.card(),
             LessonCardView::KanjiWordReading(kr) => kr.card(),
+            LessonCardView::KanjiWriting(kw) => kw.card(),
             LessonCardView::CounterBindings { card, .. } => card,
         }
     }
@@ -508,7 +632,8 @@ impl LessonCardView {
             | LessonCardView::Example { .. }
             | LessonCardView::CounterBindings { .. }
             | LessonCardView::KanjiMeaning(_)
-            | LessonCardView::KanjiWordReading(_) => None,
+            | LessonCardView::KanjiWordReading(_)
+            | LessonCardView::KanjiWriting(_) => None,
         }
     }
 }

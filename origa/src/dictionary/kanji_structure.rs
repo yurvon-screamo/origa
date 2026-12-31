@@ -15,7 +15,7 @@ static KANJI_STRUCTURES: OnceLock<HashMap<char, IdsNode>> = OnceLock::new();
 
 /// Spatial layout of an IDS group. The IDS operator is the first character
 /// of a group; for the surround layouts the first child is the enclosing part.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Layout {
     LeftRight,
     TopBottom,

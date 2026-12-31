@@ -177,6 +177,62 @@ mod kanji_view_tests {
         }
     }
 
+    /// uwuwu #3447 (US-4): the writing step assembles the kanji from
+    /// tiles into structure zones; a wrong zone is reported per zone.
+    #[test]
+    fn kanji_writing_zones_match_the_structure_and_check_per_zone() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let card = Card::Kanji(KanjiCard::new_test("語".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_writing(card, &NativeLanguage::Russian, &mut rng).unwrap();
+
+        let LessonCardView::KanjiWriting(writing) = view else {
+            panic!("a kanji writing step is the constructor, got {view:?}");
+        };
+        // 語 = ⿰言吾 in the IDS data: two zones.
+        assert_eq!(writing.zones().len(), 2);
+        assert_eq!(writing.zones()[0].answer(), "言");
+        assert_eq!(writing.zones()[1].answer(), "吾");
+        for tile in ['言', '吾'] {
+            assert!(
+                writing.tiles().contains(&tile),
+                "tile {tile} is in the bank"
+            );
+        }
+        assert!(writing.tiles().len() <= 8, "the bank stays small");
+        assert!(writing.is_correct(&[vec!['言'], vec!['吾']],));
+        assert!(!writing.is_correct(&[vec!['吾'], vec!['言']]));
+        assert_eq!(
+            writing.zone_correct(&[vec!['言'], vec!['五']]),
+            [true, false]
+        );
+    }
+
+    /// uwuwu #3447 (decision 5): a kanji without a decomposition record
+    /// (一) has no constructor step.
+    #[test]
+    fn kanji_writing_falls_back_without_a_structure_record() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let card = Card::Kanji(KanjiCard::new_test("一".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_writing(card.clone(), &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        assert_eq!(view, LessonCardView::Normal(card));
+    }
+
     /// uwuwu #3447 (US-2): the wrong options are orthographic neighbours,
     /// and each carries the components that tell it from the target, so
     /// the answer card can show the difference after a mistake.

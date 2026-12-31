@@ -16,8 +16,9 @@ use crate::domain::japanese::{JapaneseChar, katakana_to_hiragana};
 use crate::domain::knowledge::kanji_structure::{distinguishing, neighbours};
 
 use super::super::types::{
-    ContrastOption, CounterBindingItem, GrammarInfo, GrammarQuizCard, KanjiMeaningCard,
-    KanjiWordReadingCard, LessonCardView, QuizCard, QuizMode, QuizOption, YesNoCard,
+    ConstructorZone, ContrastOption, CounterBindingItem, GrammarInfo, GrammarQuizCard,
+    KanjiMeaningCard, KanjiWordReadingCard, KanjiWritingCard, LessonCardView, QuizCard, QuizMode,
+    QuizOption, YesNoCard,
 };
 use super::QUIZ_OPTIONS_COUNT;
 
@@ -662,6 +663,115 @@ pub(crate) fn generate_kanji_reading_word(
         }
     }
     Ok(LessonCardView::Normal(original_card))
+}
+
+/// Flattened leaf texts of a structure subtree, in reading order.
+fn subtree_leaves(node: &crate::dictionary::kanji_structure::IdsNode) -> Vec<String> {
+    match node {
+        crate::dictionary::kanji_structure::IdsNode::Leaf(text) => vec![text.clone()],
+        crate::dictionary::kanji_structure::IdsNode::Group { children, .. } => {
+            children.iter().flat_map(subtree_leaves).collect()
+        },
+    }
+}
+
+fn leaf_layout(
+    node: &crate::dictionary::kanji_structure::IdsNode,
+) -> crate::dictionary::kanji_structure::Layout {
+    match node {
+        crate::dictionary::kanji_structure::IdsNode::Group { layout, .. } => *layout,
+        crate::dictionary::kanji_structure::IdsNode::Leaf(_) => {
+            crate::dictionary::kanji_structure::Layout::LeftRight
+        },
+    }
+}
+
+/// Kanji constructor step (uwuwu #3447, US-4): zones are the direct
+/// children of the structure root; tiles are the kanji's own components
+/// plus look-alike neighbours' components, capped at eight. A kanji
+/// without a structure record degrades to the plain showing (the review
+/// then has no writing step — design decision 5).
+pub(crate) fn generate_kanji_writing(
+    original_card: Card,
+    lang: &NativeLanguage,
+    rng: &mut impl Rng,
+) -> Result<LessonCardView, OrigaError> {
+    let kanji_card = match &original_card {
+        Card::Kanji(kc) => kc,
+        Card::Vocabulary(_)
+        | Card::Grammar(_)
+        | Card::Phrase(_)
+        | Card::Counter(_)
+        | Card::Example(_) => return Ok(LessonCardView::Normal(original_card)),
+    };
+    let text: Vec<char> = kanji_card.kanji().text().chars().collect();
+    let Some(&target) = text.first().filter(|_| text.len() == 1) else {
+        return Ok(LessonCardView::Normal(original_card));
+    };
+    let Some(root) = crate::dictionary::kanji_structure::kanji_structure(target) else {
+        return Ok(LessonCardView::Normal(original_card));
+    };
+    let crate::dictionary::kanji_structure::IdsNode::Group {
+        layout: root_layout,
+        children,
+    } = root
+    else {
+        return Ok(LessonCardView::Normal(original_card));
+    };
+    let Ok(info) = get_kanji_info(kanji_card.kanji().text()) else {
+        return Ok(LessonCardView::Normal(original_card));
+    };
+
+    let zones: Vec<ConstructorZone> = children
+        .iter()
+        .enumerate()
+        .map(|(id, child)| {
+            let leaves = subtree_leaves(child);
+            let answer: String = leaves.concat();
+            ConstructorZone::new(id, leaf_layout(child), leaves, answer)
+        })
+        .collect();
+    if zones.is_empty() {
+        return Ok(LessonCardView::Normal(original_card));
+    }
+
+    let mut tiles: Vec<char> = zones
+        .iter()
+        .flat_map(|zone| zone.answer().chars())
+        .collect();
+    for neighbour in neighbours(target, 8) {
+        if tiles.len() >= 8 {
+            break;
+        }
+        if let Some(node) = crate::dictionary::kanji_structure::kanji_structure(neighbour) {
+            let leaves: Vec<char> = subtree_leaves(node)
+                .iter()
+                .flat_map(|t| t.chars())
+                .collect();
+            for leaf in leaves {
+                if tiles.len() >= 8 {
+                    break;
+                }
+                if !tiles.contains(&leaf) {
+                    tiles.push(leaf);
+                }
+            }
+        }
+    }
+    tiles.shuffle(rng);
+
+    let mut readings: Vec<String> = info.kun_readings().to_vec();
+    readings.extend(info.on_readings().iter().cloned());
+    readings.truncate(3);
+
+    Ok(LessonCardView::KanjiWriting(KanjiWritingCard::new(
+        original_card,
+        info.description(lang),
+        readings.join(" · "),
+        *root_layout,
+        zones,
+        tiles,
+    )))
 }
 
 pub(crate) fn generate_grammar_quiz(

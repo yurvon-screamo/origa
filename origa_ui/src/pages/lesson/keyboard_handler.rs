@@ -64,6 +64,15 @@ pub fn create_keyboard_handler(
         // Общий хендлер здесь обязан молчать: иначе 1/2 рейтят СЕМАНТИКУ
         // карты (StandardLesson) и прыгают с карты в середине пачки —
         // двойная обработка одного нажатия.
+        // Конструктор кандзи (uwuwu #3447) владеет своей клавиатурой до
+        // ответа (цифры — зоны, QWERTY-ряд — плитки, Space — проверка);
+        // после ответа работает общий dismiss-путь выше.
+        if !state.showing_answer
+            && current_card.is_some_and(|c| matches!(c.view(), LessonCardView::KanjiWriting(_)))
+        {
+            return;
+        }
+
         if current_card.is_some_and(|c| matches!(c.view(), LessonCardView::CounterBindings { .. }))
         {
             return;

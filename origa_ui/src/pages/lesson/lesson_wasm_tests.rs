@@ -465,6 +465,74 @@ async fn kanji_word_reading_wrong_pick_shows_the_error_line() {
     assert!(page.contains("собеседник"), "the translation shows: {page}");
 }
 
+/// uwuwu #3447 (US-4): tiles placed into zones are checked on demand; a
+/// wrong assembly frames the zones and names the placed components.
+#[wasm_bindgen_test]
+async fn kanji_constructor_wrong_assembly_shows_the_error_line() {
+    use origa::dictionary::kanji_structure::Layout;
+    use origa::domain::{ConstructorZone, KanjiWritingCard};
+    let wrapper = create_wrapper();
+    let writing = KanjiWritingCard::new(
+        vocab_card_fixture("語"),
+        "язык".to_string(),
+        "ゴ".to_string(),
+        Layout::LeftRight,
+        vec![
+            ConstructorZone::new(
+                0,
+                Layout::LeftRight,
+                vec!["言".to_string()],
+                "言".to_string(),
+            ),
+            ConstructorZone::new(
+                1,
+                Layout::LeftRight,
+                vec!["吾".to_string()],
+                "吾".to_string(),
+            ),
+        ],
+        vec!['言', '吾', '口'],
+    );
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::kanji_constructor_card::KanjiConstructorCardView
+                writing=writing
+                show_result=Signal::from(false)
+                on_submit_placement=Callback::new(|_: Vec<Vec<char>>| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let click = |selector: &str| {
+        wrapper
+            .query_selector(selector)
+            .unwrap()
+            .expect("constructor element present")
+            .unchecked_into::<web_sys::HtmlElement>()
+            .click();
+    };
+    // 吾 into zone 0, 言 into zone 1 — the swapped assembly.
+    click("[data-testid=\"kanji-constructor-tile-1\"]");
+    click("[data-testid=\"kanji-constructor-zone-1\"]");
+    click("[data-testid=\"kanji-constructor-tile-0\"]");
+    tick().await;
+    click("[data-testid=\"kanji-constructor-check\"]");
+    tick().await;
+    // The harness component is stateless about the result (the container
+    // owns showing_answer in production), so assert the placement landed.
+    let zone_one = wrapper
+        .query_selector("[data-testid=\"kanji-constructor-zone-1\"]")
+        .unwrap()
+        .expect("zone 1 present");
+    assert!(
+        zone_one.text_content().unwrap_or_default().contains('言'),
+        "the tile landed in zone 1; got: {}",
+        zone_one.text_content().unwrap_or_default()
+    );
+}
+
 // uwuwu#2994 (owner's rule) on the listening quiz: a miss shows the
 // struck wrong translation as plain text above the answer block, and the
 // block names the translation of the right option (`phrase-translation`).

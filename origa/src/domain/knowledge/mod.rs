@@ -37,10 +37,11 @@ pub use grammar::GrammarRuleCard;
 pub use insights_log::InsightsLog;
 pub use kanji::{ExampleKanjiWord, KanjiCard};
 pub use lesson::{
-    ContrastOption, CounterBindingItem, ExampleCandidate, GrammarInfo, GrammarQuizCard,
-    KanjiMeaningCard, KanjiWordReadingCard, LessonCard, LessonCardView, LessonData,
-    LessonRandomizer, LessonViewGenerator, QuizCard, QuizMode, QuizOption, YesNoCard,
-    count_unknown_words, deck_vocabulary_words, pick_easiest_example, refresh_phrase_views,
+    ConstructorZone, ContrastOption, CounterBindingItem, ExampleCandidate, GrammarInfo,
+    GrammarQuizCard, KanjiMeaningCard, KanjiWordReadingCard, KanjiWritingCard, LessonCard,
+    LessonCardView, LessonData, LessonRandomizer, LessonViewGenerator, QuizCard, QuizMode,
+    QuizOption, YesNoCard, count_unknown_words, deck_vocabulary_words, pick_easiest_example,
+    refresh_phrase_views,
 };
 pub use lesson_builder::{MAX_LESSON_SIZE, NewCardPolicy};
 pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};

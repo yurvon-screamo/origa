@@ -8,8 +8,8 @@ pub use easiest_example::{
 };
 pub use randomizer::LessonRandomizer;
 pub use types::{
-    ContrastOption, CounterBindingItem, GrammarInfo, GrammarQuizCard, KanjiMeaningCard,
-    KanjiWordReadingCard, LessonCard, LessonCardView, LessonData, QuizCard, QuizMode, QuizOption,
-    YesNoCard,
+    ConstructorZone, ContrastOption, CounterBindingItem, GrammarInfo, GrammarQuizCard,
+    KanjiMeaningCard, KanjiWordReadingCard, KanjiWritingCard, LessonCard, LessonCardView,
+    LessonData, QuizCard, QuizMode, QuizOption, YesNoCard,
 };
 pub use view_generator::{LessonViewGenerator, refresh_phrase_views};
