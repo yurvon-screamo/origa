@@ -35,6 +35,8 @@ const ISSUER: &str = "http://127.0.0.1:8787";
 #[derive(Default)]
 struct MockState {
     row: Option<Value>,
+    /// While true, TrailBase refuses every PATCH with 503.
+    fail_patches: bool,
 }
 
 async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
@@ -72,6 +74,9 @@ async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
         let state = by_patch.clone();
         async move {
             let mut guard = state.lock().expect("mock lock");
+            if guard.fail_patches {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
             let row = guard.row.as_mut().expect("row exists");
             assert_eq!(row["id"].as_i64(), Some(id));
             for (key, value) in body.as_object().expect("object body") {
@@ -250,6 +255,7 @@ async fn mcp_gate_and_tools() {
     };
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row()),
+        fail_patches: Default::default(),
     }));
     let (router, host) = app(&url, mock_state.clone()).await;
     let client_id = register_client(&router).await;
@@ -452,6 +458,7 @@ async fn anonymous_authorize_goes_to_login_then_mints_a_code() {
     };
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row()),
+        fail_patches: Default::default(),
     }));
     let (router, _host) = app(&url, mock_state).await;
     let client_id = register_client(&router).await;
@@ -565,6 +572,7 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
     };
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row()),
+        fail_patches: Default::default(),
     }));
     let (router, host) = app(&url, mock_state).await;
     let client_id = register_client(&router).await;
@@ -714,8 +722,9 @@ async fn material_of_every_kind_and_card_fields() {
         .expect("dictionary loads");
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row()),
+        fail_patches: Default::default(),
     }));
-    let (router, host) = app(&url, mock_state).await;
+    let (router, host) = app(&url, mock_state.clone()).await;
     let client_id = register_client(&router).await;
     seed_token(
         &host,
@@ -923,6 +932,45 @@ async fn material_of_every_kind_and_card_fields() {
     assert_eq!(
         body["result"]["structuredContent"]["error"]["code"], "already_submitted",
         "{body}"
+    );
+
+    // A submit whose rating write fails is not spent: the first answer asks
+    // for a retry, the second one lands.
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 15, "method": "tools/call", "params": { "name": "create_mock_test", "arguments": { "target_jlpt": "N5", "size": 1 } } }),
+    )
+    .await;
+    let test_id = body["result"]["structuredContent"]["data"]["test_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("second test id: {body}"))
+        .to_string();
+    mock_state.lock().expect("mock lock").fail_patches = true;
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 16, "method": "tools/call", "params": { "name": "submit_mock_test", "arguments": { "test_id": test_id, "answers": [{ "id": card, "correct": false }] } } }),
+    )
+    .await;
+    let error = &body["result"]["structuredContent"]["error"];
+    assert_eq!(
+        error["retry"], true,
+        "a failed write asks for a retry: {body}"
+    );
+    mock_state.lock().expect("mock lock").fail_patches = false;
+    let (_, body) = call(
+        &router,
+        "/mcp",
+        Some("w-token"),
+        json!({ "jsonrpc": "2.0", "id": 17, "method": "tools/call", "params": { "name": "submit_mock_test", "arguments": { "test_id": test_id, "answers": [{ "id": card, "correct": false }] } } }),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["structuredContent"]["ok"], true,
+        "the retry after the failed write lands: {body}"
     );
 
     // Unknown tool is a JSON-RPC error; an invalid argument is a tool error.

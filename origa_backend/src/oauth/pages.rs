@@ -305,6 +305,31 @@ mod tests {
     }
 
     #[test]
+    fn every_locale_strings_file_parses_and_covers_the_english_keys() {
+        let keys = |lang: Lang| -> Vec<String> {
+            let mut keys: Vec<String> = lang
+                .ui()
+                .strings
+                .as_object()
+                .expect("strings.json is an object")
+                .keys()
+                .cloned()
+                .collect();
+            keys.sort();
+            keys
+        };
+        let english = keys(Lang::En);
+        assert!(english.len() >= 20, "the English file itself parsed");
+        for lang in [Lang::Ru, Lang::Ko, Lang::Vi, Lang::Ja] {
+            assert_eq!(
+                keys(lang),
+                english,
+                "{lang:?}: strings.json is broken or incomplete"
+            );
+        }
+    }
+
+    #[test]
     fn every_locale_renders_text_not_keys() {
         let keys = [
             "login_title",

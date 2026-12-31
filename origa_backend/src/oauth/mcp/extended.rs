@@ -88,14 +88,15 @@ fn add_items(
                 .push(json!({ "kind": item.kind, "surface": item.surface, "reason": "duplicate" }));
             continue;
         }
-        // A grammar item is checked before construction: the reason is
-        // decided here, by value, not read off an error text.
+        // A grammar item goes through the domain constructor first, the
+        // single place that knows whether a rule exists; its refusal is
+        // reported by value, not read off an error text.
         if item.kind == "grammar" {
             let known = item
                 .grammar_rule_id
                 .parse::<Ulid>()
                 .ok()
-                .is_some_and(|id| origa::dictionary::grammar::get_rule_by_id(&id).is_some());
+                .is_some_and(|id| GrammarRuleCard::new(id).is_ok());
             if !known {
                 skipped.push(json!({
                     "kind": item.kind, "surface": item.surface,
@@ -773,6 +774,22 @@ async fn db_client(app: &crate::http::AppState) -> Result<deadpool_postgres::Cli
         .map_err(|_| ToolError::new("upstream_unavailable", "database is unreachable", true))
 }
 
+/// Takes the `submitted` mark off a test whose submit did not complete, so
+/// the caller can submit again. A failed release is logged: the test then
+/// stays spent and the next submit answers `already_submitted`.
+async fn release_test(client: &deadpool_postgres::Client, subject: &str, test_id: &str) {
+    if let Err(e) = client
+        .execute(
+            "UPDATE audit_log SET detail = detail - 'submitted'
+             WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
+            &[&subject.to_string(), &test_id.to_string()],
+        )
+        .await
+    {
+        tracing::warn!(error = %e, test_id, "mock test stays marked as submitted after a failed submit");
+    }
+}
+
 pub async fn submit_mock_test(
     app: &crate::http::AppState,
     caller: &super::Caller,
@@ -847,14 +864,7 @@ pub async fn submit_mock_test(
         .filter(|id| !rated.iter().any(|known| known == id))
         .collect();
     if !foreign.is_empty() {
-        // The mark above consumed the test; release it so the caller can retry.
-        let _ = client
-            .execute(
-                "UPDATE audit_log SET detail = detail - 'submitted'
-                 WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
-                &[&caller.subject.to_string(), &test_id],
-            )
-            .await;
+        release_test(&client, &caller.subject, &test_id).await;
         return Err(invalid(format!(
             "answers carry ids outside the test: {}",
             foreign.join(", ")
@@ -901,13 +911,7 @@ pub async fn submit_mock_test(
     let rated_count = match written {
         Ok(count) => count,
         Err(error) => {
-            let _ = client
-                    .execute(
-                        "UPDATE audit_log SET detail = detail - 'submitted'
-                         WHERE event = 'mock_test' AND trailbase_id = $1 AND detail ->> 'test_id' = $2",
-                        &[&caller.subject.to_string(), &test_id],
-                    )
-                    .await;
+            release_test(&client, &caller.subject, &test_id).await;
             return Err(map_learning(error));
         },
     };
