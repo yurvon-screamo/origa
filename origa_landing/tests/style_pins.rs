@@ -100,15 +100,24 @@ fn cjk_locales_lead_the_heading_stack_with_the_gothic_face() {
         );
     }
     for (name, face) in [("cjk-ja", "Noto Sans JP"), ("cjk-ko", "Noto Sans KR")] {
-        let line = input
-            .lines()
-            .find(|l| l.contains(&format!("--font-heading-{name}:")))
-            .unwrap_or_else(|| panic!("cjk heading stack {name}"));
+        // The declaration up to its `;`, whitespace-normalized: the formatter
+        // wraps long values, the pin is about the stack, not the line breaks.
+        let declaration = input
+            .find(&format!("--font-heading-{name}:"))
+            .and_then(|start| {
+                input[start..]
+                    .find(';')
+                    .map(|end| &input[start..start + end])
+            })
+            .unwrap_or_else(|| panic!("cjk heading stack {name}"))
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
         assert!(
-            line.trim_start().starts_with(&format!(
+            declaration.starts_with(&format!(
                 "--font-heading-{name}: \"{face}\", \"Noto Sans\","
             )),
-            "{name} must lead with {face} and take Latin from Noto Sans, got: {line}"
+            "{name} must lead with {face} and take Latin from Noto Sans, got: {declaration}"
         );
     }
     assert!(
