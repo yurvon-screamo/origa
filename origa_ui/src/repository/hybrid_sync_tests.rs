@@ -32,7 +32,7 @@ type MetaStore = InMemorySyncMetaStore;
 
 #[derive(Clone, Default)]
 pub(super) struct SpyLocal {
-    state: Arc<Mutex<Option<User>>>,
+    pub(super) state: Arc<Mutex<Option<User>>>,
     saves: Arc<Mutex<Vec<Ulid>>>,
     fail_saves: bool,
 }

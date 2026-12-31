@@ -22,6 +22,9 @@ mod sync_clock_skew_tests;
 #[cfg(test)]
 #[path = "hybrid_sync_tests.rs"]
 mod sync_tests;
+#[cfg(test)]
+#[path = "hybrid_sync_window_tests.rs"]
+mod sync_window_tests;
 
 /// Shared in-flight gate serializing `merge_current_user` passes. Clones of
 /// the repository share one gate, so the lesson-complete screen's sync and
@@ -377,12 +380,17 @@ pub(crate) async fn sync_merge(
         },
         Some(mut local_user) => {
             tracing::info!("Merging remote into local user");
+            // Captured before the merge: `User::merge` adopts the remote's
+            // canonical id, and the full cycle's re-read matches the local
+            // record against the id the local store actually keys on.
+            let local_record_id = local_user.id();
             local_user.merge(&remote_user);
             full_sync_cycle(
                 local,
                 remote,
                 meta_store,
                 local_user,
+                local_record_id,
                 record_id,
                 &wire_skeleton,
             )
@@ -403,26 +411,33 @@ pub(crate) async fn sync_merge_gated(
     gate: &SyncGate,
 ) -> Result<(), OrigaError> {
     let _permit = gate.lock().await;
-    // RESIDUAL RACE (pre-existing ADR-045 limitation, documented — not
-    // fixed here): a local save whose `mark_dirty` lands inside the window
-    // between this sync's `local.get_current_user()` and its own
-    // `mark_dirty` loses the CAS epoch — the sync pushes a snapshot taken
-    // before that save, overwrites the local record with it, and clears
-    // the dirty flag, deferring the save to the next unrelated mutation.
-    // The gate narrows this window (no concurrent sync can interleave its
-    // meta writes) but cannot close it for user-action saves.
+    // A user-action save landing between the snapshot read and the full
+    // cycle's local write is merged back by `fresh_local_merged` (the
+    // former ADR-045 residual race, uwuwu#3461); the gate keeps concurrent
+    // syncs from interleaving their meta writes.
     sync_merge(local, remote, meta_store).await
 }
 
-/// The full path: mark dirty (crash-safety), write local, push remote, then
-/// record the post-push bookkeeping from the pushed payload with the epoch
-/// captured after the own `mark_dirty` (concurrent mutations keep the flag
-/// set).
+/// The full path: mark dirty (crash-safety), re-read the local record,
+/// write local, push remote, then record the post-push bookkeeping from the
+/// pushed payload with the epoch captured after the own `mark_dirty`
+/// (concurrent mutations keep the flag set).
+///
+/// The re-read closes the documented ADR-045 residual race for user-action
+/// saves: the caller's snapshot was read before the network fetch, and a
+/// `save` landing in between (words created, a card rated) used to be
+/// overwritten locally and missing from the push (uwuwu#3461). The fresh
+/// local record is the base and the snapshot merges into it, so identity
+/// fields keep the remote authority of `User::merge` while cards, memory
+/// and tombstones of the in-window save survive. What remains open is the
+/// span between the re-read and the local write itself: no network await
+/// sits there, only the IndexedDB write queue.
 async fn full_sync_cycle(
     local: &impl UserRepository,
     remote: &impl RemoteUserSource,
     meta_store: &impl SyncMetaStore,
     user: User,
+    local_record_id: ulid::Ulid,
     record_id: i64,
     pre_push_skeleton: &serde_json::Value,
 ) -> Result<(), OrigaError> {
@@ -430,10 +445,28 @@ async fn full_sync_cycle(
     // remote push must leave the flag set so the next sync re-pushes.
     let meta = mark_dirty(meta_store).await?;
     let observed_epoch = meta.dirty_epoch;
+    let user = fresh_local_merged(local, user, local_record_id).await?;
     local.save(&user).await?;
     let saved = remote.save_with_record_id(record_id, &user).await?;
 
     record_pushed_fingerprint(Some(pre_push_skeleton), &saved, meta_store, observed_epoch).await
+}
+
+/// The local record as it is now, with the sync snapshot merged in. A
+/// missing record, or one keyed on another user, keeps the snapshot.
+async fn fresh_local_merged(
+    local: &impl UserRepository,
+    snapshot: User,
+    local_record_id: ulid::Ulid,
+) -> Result<User, OrigaError> {
+    let Some(mut fresh) = local.get_current_user().await? else {
+        return Ok(snapshot);
+    };
+    if fresh.id() != local_record_id {
+        return Ok(snapshot);
+    }
+    fresh.merge(&snapshot);
+    Ok(fresh)
 }
 
 /// Overlays `wire` onto the skeleton (wire wins on key collisions) and
