@@ -4,7 +4,7 @@
 #   docker build -f origa_backend/Dockerfile -t origa-backend .
 FROM rust:1-slim AS build
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev \
+    && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev pkg-config libssl-dev perl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY . .
