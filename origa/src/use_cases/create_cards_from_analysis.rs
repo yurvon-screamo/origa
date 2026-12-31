@@ -11,6 +11,11 @@ pub struct WordToCreate {
     /// создаётся counter-карта, а не словарная (issue #415). `None` —
     /// пути без анализа (импорт сетов): прежнее поведение.
     pub part_of_speech: Option<crate::domain::PartOfSpeech>,
+    /// Значение, найденное анализом текста для точной основы (uwuwu#3461,
+    /// срез 3). `Some` — анализ доказал, что перевод есть: создание берёт
+    /// основу как есть и не переименовывает карту повторной токенизацией.
+    /// `None` — пути без анализа (импорт сетов): прежнее поведение.
+    pub meaning: Option<String>,
 }
 
 impl WordToCreate {
@@ -18,6 +23,20 @@ impl WordToCreate {
         Self {
             base_form: base_form.into(),
             part_of_speech: None,
+            meaning: None,
+        }
+    }
+
+    /// Слово из анализа текста: основа, POS и значение — как нашёл анализ.
+    pub fn analyzed(
+        base_form: impl Into<String>,
+        part_of_speech: Option<crate::domain::PartOfSpeech>,
+        meaning: Option<String>,
+    ) -> Self {
+        Self {
+            base_form: base_form.into(),
+            part_of_speech,
+            meaning,
         }
     }
 }
@@ -26,6 +45,10 @@ pub struct CreateCardsFromAnalysisResult {
     pub created_cards: Vec<StudyCard>,
     pub skipped_words: Vec<String>,
     pub failed_words: Vec<(String, String)>,
+    /// Исходная ошибка отправки на сервер, когда локальная запись уже
+    /// сохранена (uwuwu#3461, срез 1): карты заведены на устройстве, но
+    /// сервер их не получил. `None` — отправка прошла или путь без сети.
+    pub sync_error: Option<String>,
 }
 
 pub struct CreateCardsFromAnalysisUseCase<'a, R: UserRepository> {
@@ -87,7 +110,16 @@ impl<'a, R: UserRepository> CreateCardsFromAnalysisUseCase<'a, R> {
             user.mark_sets_as_imported(ids);
         }
 
-        self.repository.save_sync(&user).await?;
+        // Локальная запись обязана лечь до ответа: при ошибке отправки
+        // повторяем локальный `save`, и только его успех превращает ошибку
+        // синка в `sync_error` результата вместо потери созданного.
+        let sync_error = match self.repository.save_sync(&user).await {
+            Ok(()) => None,
+            Err(e) => {
+                self.repository.save(&user).await?;
+                Some(e.to_string())
+            },
+        };
 
         info!(
             created_count = created_cards.len(),
@@ -100,6 +132,7 @@ impl<'a, R: UserRepository> CreateCardsFromAnalysisUseCase<'a, R> {
             created_cards,
             skipped_words,
             failed_words,
+            sync_error,
         })
     }
 
@@ -114,6 +147,21 @@ impl<'a, R: UserRepository> CreateCardsFromAnalysisUseCase<'a, R> {
             let mut counter = crate::domain::CounterCard::new(&word.base_form);
             counter.ensure_registry_bindings();
             return user.create_card(Card::Counter(counter));
+        }
+
+        // Срез 3: слово из анализа создаётся по точной основе и POS
+        // анализа, а не по первой токен-основе повторной токенизации.
+        if word
+            .meaning
+            .as_deref()
+            .is_some_and(|meaning| !meaning.trim().is_empty())
+        {
+            let vocab_card = VocabularyCard::from_known_word_with_pos(
+                &word.base_form,
+                word.part_of_speech.clone(),
+                user.native_language(),
+            )?;
+            return user.create_card(Card::Vocabulary(vocab_card));
         }
 
         let result = VocabularyCard::from_text(&word.base_form, user.native_language());
@@ -162,6 +210,7 @@ mod tests {
             .execute(
                 vec![WordToCreate {
                     base_form: "本".to_string(),
+                    meaning: None,
                     part_of_speech: Some(PartOfSpeech::Suffix),
                 }],
                 None,
@@ -189,6 +238,7 @@ mod tests {
             .execute(
                 vec![WordToCreate {
                     base_form: "本".to_string(),
+                    meaning: None,
                     part_of_speech: Some(PartOfSpeech::Noun),
                 }],
                 None,
