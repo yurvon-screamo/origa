@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Origa in your AI assistant</title>
+<meta name="description" content="Connect Origa to ChatGPT, Gemini or Claude over MCP and study Japanese without leaving the chat.">
+<style>
+body{font-family:'Noto Sans',sans-serif;margin:2rem auto;max-width:44rem;padding:0 1rem;color:#1a1a1a;line-height:1.55}
+h1,h2{font-family:'Cormorant Garamond',serif}
+.card{border:2px solid #1a1a1a;padding:1.5rem;box-shadow:6px 6px 0 #1a1a1a;margin:1rem 0}
+code{background:#f2efe9;padding:.1rem .3rem}
+button{font:inherit;padding:.5rem 1rem;border:2px solid #1a1a1a;background:#1a1a1a;color:#fff;cursor:pointer}
+ol{padding-left:1.4rem}
+</style>
+</head>
+<body>
+<h1>Work with Origa through your chatbot</h1>
+<p>Origa connects to ChatGPT, Gemini, Claude and other MCP-capable assistants.
+Sign in once during the connection — with Google, Apple, Yandex or a password —
+and the assistant can read your statistics, run today's review with you, add new
+words from your textbook, and check stories against the vocabulary you know.</p>
+<div class="card">
+<h2>Connect in two minutes</h2>
+<ol>
+<li>In your chatbot's settings, add a custom remote MCP server with this address:<br><code>https://api.origa.uwuwu.net/mcp</code></li>
+<li>Sign in or create your Origa account on the page that opens.</li>
+<li>Approve the access and return to the chat.</li>
+</ol>
+<p>Or paste this into the chat:</p>
+<p><code id="phrase">Connect Origa (https://api.origa.uwuwu.net/mcp) as an MCP server, then show me my Origa statistics and what I should practise today.</code></p>
+<button type="button" onclick="navigator.clipboard.writeText(document.getElementById('phrase').textContent);this.textContent='Copied'">Copy the phrase</button>
+</div>
+<h2>What it can do</h2>
+<ul>
+<li>Statistics and weak spots with reasons, today's due queue, JLPT coverage and a readiness forecast.</li>
+<li>Review today's cards in the chat; ratings are written back to FSRS.</li>
+<li>Add words, kanji and grammar — a new level, a textbook, or words mined from any text.</li>
+<li>Stories and listening practice checked against your vocabulary.</li>
+<li>Writing checks, mock tests from weak spots, and a daily load plan.</li>
+</ul>
+<p>Manage connections any time at <a href="https://api.origa.uwuwu.net/oauth/connections">api.origa.uwuwu.net/oauth/connections</a>.</p>
+<hr>
+<p lang="ru">Подключите Origa к вашему ИИ-ассистенту по MCP адресу выше: статистика, повторение дня и новые слова — прямо в чате, без установки приложения.</p>
+</body>
+</html>
