@@ -13,6 +13,9 @@
 //! resumes from the JS event loop), so a global default subscriber is the
 //! only reliable capture point for async code paths.
 
+// Test-only file (mounted under `cfg(test)` by its parent module): `unwrap`/`expect` are its
+// assertion and fixture language.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(all(target_arch = "wasm32", test))]
 
 use std::sync::{Arc, Mutex, OnceLock};

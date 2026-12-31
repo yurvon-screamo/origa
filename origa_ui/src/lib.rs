@@ -11,6 +11,8 @@ pub mod i18n;
 mod loaders;
 mod pages;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod panic_family_wasm_tests;
 mod repository;
 mod routes;

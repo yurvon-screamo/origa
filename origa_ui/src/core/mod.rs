@@ -12,6 +12,8 @@ pub(crate) mod log_capture;
 pub mod platform;
 pub mod review_request;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod review_request_wasm_tests;
 pub mod selftest;
 pub mod share_intake;

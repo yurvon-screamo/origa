@@ -6,6 +6,9 @@
 //! platform gate reads `platform_name()`, which derives "android"/"web"
 //! from the UA string). Both restore the page's original state on drop.
 
+// Test-only file (mounted under `cfg(test)` by its parent module): `unwrap`/`expect` are its
+// assertion and fixture language.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(all(target_arch = "wasm32", test))]
 
 use leptos::wasm_bindgen::JsCast;

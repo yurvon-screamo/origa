@@ -13,6 +13,8 @@ pub mod today_overview;
 pub mod welcome_card;
 
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod home_wasm_tests;
 
 pub use accuracy_chart::AccuracyChartCard;

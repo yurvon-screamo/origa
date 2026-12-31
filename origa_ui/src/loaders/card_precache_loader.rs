@@ -390,6 +390,7 @@ fn example_card_precaches_its_tts_clip() {
 /// cache is not poisoned as Complete), a partial run settles Complete.
 #[cfg(all(target_arch = "wasm32", test))]
 mod wasm_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // helpers of a WASM test module sit outside `#[test]` bodies
     use super::*;
     use crate::core::log_capture;
     use crate::core::tauri_mock::OnlineOverride;

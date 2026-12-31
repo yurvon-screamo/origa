@@ -827,6 +827,7 @@ mod tests {
 /// empty-DSN no-op contract.
 #[cfg(all(target_arch = "wasm32", test))]
 mod wasm_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // helpers of a WASM test module sit outside `#[test]` bodies
     use super::*;
     use wasm_bindgen_test::*;
 

@@ -6,6 +6,8 @@ pub(crate) mod intro_step;
 pub(crate) mod jlpt_step;
 pub(crate) mod load_step;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod onboarding_wasm_tests;
 mod progress;
 mod scoring_card_view;

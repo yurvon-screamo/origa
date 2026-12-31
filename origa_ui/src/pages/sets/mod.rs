@@ -10,6 +10,8 @@ mod set_word_item;
 mod sets_level_group;
 mod sets_type_group;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod sets_wasm_tests;
 mod types;
 

@@ -304,4 +304,6 @@ pub async fn send_request_idle(
 
 #[cfg(all(target_arch = "wasm32", test))]
 #[path = "net_timeout_wasm_tests.rs"]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod net_timeout_wasm_tests;

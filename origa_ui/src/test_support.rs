@@ -29,6 +29,9 @@
 //! component through a `ChildrenFn` prop of an intermediate component whose
 //! view type is concrete at that point.
 
+// Test-only file (mounted under `cfg(test)` by its parent module): `unwrap`/`expect` are its
+// assertion and fixture language.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(all(target_arch = "wasm32", test))]
 
 use leptos::prelude::*;

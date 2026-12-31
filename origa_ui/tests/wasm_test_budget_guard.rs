@@ -19,6 +19,7 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 // reads repo files; wasm-pack compiles this suite too
+// reads repo files; wasm-pack compiles this suite too
 
 // Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
 // exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).

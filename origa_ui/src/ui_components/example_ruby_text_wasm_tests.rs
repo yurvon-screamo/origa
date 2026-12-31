@@ -7,6 +7,7 @@
 //! depends on the global dictionary state, which the wasm suite does not
 //! control — a dictionary-less run degrades gaps to plain runs by design.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 #![cfg(all(target_arch = "wasm32", test))]
 
 use std::collections::HashSet;

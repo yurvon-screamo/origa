@@ -14,8 +14,8 @@
 //!
 //! This is a manual debug tool, not a regression test. Delete if it rots.
 
-// Build-time code: it panics with a message instead of returning `Result` (the
-// contract of `build.rs`); none of it ships in the binary.
+// Developer tool, not shipped code: it panics with a message instead of
+// returning `Result`; the production rule against `unwrap`/`expect` does not apply.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::env;
 use std::time::Duration;

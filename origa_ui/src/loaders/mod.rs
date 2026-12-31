@@ -8,6 +8,8 @@ pub mod grammar_precompute_loader;
 pub mod jft_cando_loader;
 pub mod jlpt_content_loader;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod kanji_art_heal_wasm_tests;
 pub mod kanji_art_manifest;
 pub mod kanji_bundle_store;

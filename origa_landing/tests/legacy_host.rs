@@ -10,7 +10,9 @@
 //! to `origa.jp` and never to a day-cached redirect back to the old host.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use axum::body::Body;
 use http::StatusCode;
 use http::header::{CACHE_CONTROL, HOST, LOCATION};

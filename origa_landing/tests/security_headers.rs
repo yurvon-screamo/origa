@@ -7,7 +7,9 @@
 //! chain, which never pass through the inner stack.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use axum::body::Body;
 use http::{Request, StatusCode, header::HeaderName};
 use http_body_util::BodyExt;

@@ -1,6 +1,3 @@
-// Build-time code: it panics with a message instead of returning `Result` (the
-// contract of `build.rs`); none of it ships in the binary.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::sync::Arc;
 
 use super::super::shared::{

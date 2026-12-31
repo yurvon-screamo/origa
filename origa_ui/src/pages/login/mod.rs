@@ -1,10 +1,14 @@
 pub mod auth_handlers;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod auth_handlers_wasm_tests;
 pub(crate) mod email_password_form;
 mod header;
 mod language_toggle;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod login_wasm_tests;
 pub mod oauth_buttons;
 pub mod oauth_listeners;
