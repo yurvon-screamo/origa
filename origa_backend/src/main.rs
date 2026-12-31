@@ -1,12 +1,6 @@
-//! `origa-backend`: the Origa backend service. One binary, one deploy: the
-//! OAuth 2.1 authorization server in front of the TrailBase login and the MCP
-//! endpoint for AI chat bots (task origa#3165).
+//! `origa-backend`: the Origa backend service binary (task origa#3165).
 
-mod config;
-mod db;
-mod http;
-
-use crate::config::Config;
+use origa_backend::{config, db, http, learning, secrets, sessions, trailbase};
 
 #[tokio::main]
 async fn main() {
@@ -18,11 +12,23 @@ async fn main() {
 
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
     init_tracing();
-    let config = Config::from_env()?;
+    let config = config::Config::from_env()?;
     tracing::info!(?config, "starting origa-backend");
     db::migrations::migrate(&config.database_url, config.migration_lock_key).await?;
-    let state = http::shared_state(db::Db::new(db::pool(&config.database_url)?));
-    serve(config, state).await
+    let db = db::Db::new(db::pool(&config.database_url)?);
+    let upstream = trailbase::TrailBase::new(config.trailbase_url());
+    let cipher = secrets::Cipher::new(config.secret_key());
+    let session_store = sessions::SessionStore::new(&db, cipher, upstream.clone());
+    let state = http::AppState {
+        db,
+        trailbase: upstream,
+        sessions: session_store.clone(),
+        learning: learning::LearningStore::new(
+            trailbase::TrailBase::new(config.trailbase_url()),
+            session_store,
+        ),
+    };
+    serve(config, http::shared_state(state)).await
 }
 
 fn init_tracing() {
@@ -35,9 +41,12 @@ fn init_tracing() {
         .init();
 }
 
-async fn serve(config: Config, state: http::SharedState) -> Result<(), Box<dyn std::error::Error>> {
-    let listener = tokio::net::TcpListener::bind(&config.listen_addr).await?;
-    tracing::info!(addr = %config.listen_addr, "listening");
+async fn serve(
+    config: config::Config,
+    state: http::SharedState,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let listener = tokio::net::TcpListener::bind(config.listen_addr()).await?;
+    tracing::info!(addr = %config.listen_addr(), "listening");
     axum::serve(listener, http::router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await?;

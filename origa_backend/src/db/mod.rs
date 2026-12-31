@@ -50,6 +50,10 @@ impl Db {
         }
     }
 
+    pub fn pool(&self) -> &Pool {
+        &self.pool
+    }
+
     /// One round trip; used by the health check.
     pub async fn ping(&self) -> Result<(), DbError> {
         let client = self

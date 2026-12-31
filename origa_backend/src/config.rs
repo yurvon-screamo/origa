@@ -62,6 +62,18 @@ fn required(name: &'static str) -> Result<String, ConfigError> {
 }
 
 impl Config {
+    pub fn listen_addr(&self) -> &str {
+        &self.listen_addr
+    }
+
+    pub fn secret_key(&self) -> &str {
+        &self.secret_key
+    }
+
+    pub fn trailbase_url(&self) -> &str {
+        &self.trailbase_url
+    }
+
     pub fn from_env() -> Result<Self, ConfigError> {
         Ok(Self {
             listen_addr: read_env("ORIGA_LISTEN_ADDR")?

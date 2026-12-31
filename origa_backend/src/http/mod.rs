@@ -3,19 +3,24 @@
 
 mod health;
 
-use crate::db::Db;
+use crate::learning::LearningStore;
+use crate::sessions::SessionStore;
+use crate::trailbase::TrailBase;
 use axum::Router;
 use std::sync::Arc;
 
 /// Everything the handlers need.
 pub struct AppState {
-    pub db: Db,
+    pub db: crate::db::Db,
+    pub trailbase: TrailBase,
+    pub sessions: SessionStore,
+    pub learning: LearningStore,
 }
 
 pub type SharedState = Arc<AppState>;
 
-pub fn shared_state(db: Db) -> SharedState {
-    Arc::new(AppState { db })
+pub fn shared_state(state: AppState) -> SharedState {
+    Arc::new(state)
 }
 
 pub fn router(state: SharedState) -> Router {

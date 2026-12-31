@@ -8,16 +8,17 @@
 -- table of its own. The tokens are the session
 -- the backend uses to read and write learning data on the user's behalf.
 CREATE TABLE trailbase_user (
-    trailbase_id   UUID PRIMARY KEY,
+    trailbase_id   TEXT PRIMARY KEY,
     provider       TEXT NOT NULL,
     email          TEXT,
     email_verified BOOLEAN NOT NULL,
     access_token   BYTEA NOT NULL,
     refresh_token  BYTEA NOT NULL,
-    access_expires_at  TIMESTAMPTZ NOT NULL,
-    refresh_expires_at TIMESTAMPTZ NOT NULL,
-    created_at     TIMESTAMPTZ NOT NULL,
-    updated_at     TIMESTAMPTZ NOT NULL
+    -- Epoch seconds; simple integers, no timestamp arithmetic in SQL.
+    access_expires_at  BIGINT NOT NULL,
+    refresh_expires_at BIGINT NOT NULL,
+    created_at     BIGINT NOT NULL,
+    updated_at     BIGINT NOT NULL
 );
 -- oauth-as Storage records as JSONB: the library owns the shapes.
 CREATE TABLE oauth_client (
@@ -37,7 +38,7 @@ CREATE INDEX oauth_record_expiry_idx ON oauth_record(expires_at);
 CREATE TABLE audit_log (
     id          BIGSERIAL PRIMARY KEY,
     at          TIMESTAMPTZ NOT NULL,
-    trailbase_id UUID,
+    trailbase_id TEXT,
     client_id   TEXT,
     event       TEXT NOT NULL,
     detail      JSONB
