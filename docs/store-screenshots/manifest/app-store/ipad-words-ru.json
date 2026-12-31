@@ -2,7 +2,7 @@
   "id": "app-store/ipad-words-ru",
   "store": "app-store",
   "file": "app-store/ipad-words--ru.png",
-  "sha256": "4f9659369588332523aa74b1bbd74421ae2687ee53ef3582ea755ececbece4d8",
+  "sha256": "92375068a446ef80f5b69ec63253b9a0240bff5ce3fa2edd857c3a05aae28c12",
   "bytes": 482727,
   "width": 1280,
   "height": 800,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "app-store-ipad",
   "proof": "stamped",
-  "capturedAt": "2026-12-31T17:37:46.785Z",
-  "commit": "3680a6a025ff86aac93c291bb56a4240a2864bd5"
+  "capturedAt": "2026-12-31T18:27:18.333Z",
+  "commit": "692aa6d052c74031c1d724c6e66baf4bba270d5f"
 }
