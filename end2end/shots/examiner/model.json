@@ -460,9 +460,6 @@
     "lesson-acquaintance-word:word-training-answer": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "kanji:kanji-detail-tabs": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
-    },
     "kanji:kanji-detail-overview": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },

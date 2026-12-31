@@ -931,19 +931,18 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
-    "id": "variation:kanji-detail-tabs",
+    "id": "variation:kanji-detail-overview",
     "kind": "variation",
     "route": "/kanji/:id",
     "source": "KanjiDetail",
     "scenario": "kanji",
     "screens": [
-      "kanji-detail-tabs",
       "kanji-detail-overview"
     ],
     "viewports": [
       "mobile"
     ],
-    "viewportsReason": "табы кандзи — мобильная навигация; на desktop блок скрыт CSS",
+    "viewportsReason": "мобильный обзор страницы кандзи (справочник порядка черт, uwuwu#3447); на desktop блок скрыт CSS",
     "status": "covered"
   },
   {
@@ -2305,19 +2304,18 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
-    "id": "variation:kanji-detail-tabs",
+    "id": "variation:kanji-detail-overview",
     "kind": "variation",
     "route": "/kanji/:id",
     "source": "KanjiDetail",
     "scenario": "kanji",
     "screens": [
-      "kanji-detail-tabs",
       "kanji-detail-overview"
     ],
     "viewports": [
       "mobile"
     ],
-    "viewportsReason": "табы кандзи — мобильная навигация; на desktop блок скрыт CSS",
+    "viewportsReason": "мобильный обзор страницы кандзи (справочник порядка черт, uwuwu#3447); на desktop блок скрыт CSS",
     "status": "covered",
     "feature": "kanji",
     "published": []
