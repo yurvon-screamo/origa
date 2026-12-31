@@ -36,7 +36,7 @@ const TASK_ROW_OUTCOMES: Readonly<Record<string, CoverageStatus>> = {
   "variation:lesson-review-body-yesno": "covered",
   "variation:lesson-review-body-audio-recall": "covered",
   "variation:lesson-review-body-counter-bindings": "covered",
-  "variation:lesson-review-body-writing": "covered",
+  "variation:lesson-kanji-constructor": "covered",
   "page:grammar-detail": "covered",
   "variation:grammar-practice": "covered",
   "variation:grammar-practice-answer-complete": "covered",

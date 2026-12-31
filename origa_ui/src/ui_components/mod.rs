@@ -26,7 +26,6 @@ mod furigana;
 pub(crate) mod furigana_hover;
 mod input;
 pub(crate) mod kanji_animation;
-mod kanji_drawing;
 mod language_toggle;
 mod layout;
 mod legal_links;
@@ -72,7 +71,6 @@ mod form_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod kanji_animation_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
-mod kanji_drawing_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
@@ -133,7 +131,6 @@ pub use font_face::inject_font_faces;
 pub use furigana::FuriganaText;
 pub use input::Input;
 pub use kanji_animation::{KanjiAnimation, KanjiViewMode, KanjiWritingSection};
-pub use kanji_drawing::KanjiDrawingPractice;
 pub use language_toggle::NativeLanguageToggle;
 pub use layout::{CardLayout, CardLayoutSize, PageLayout, PageLayoutVariant};
 pub use legal_links::legal_links;

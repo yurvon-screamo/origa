@@ -13,7 +13,6 @@ import {
   platformFontsForNode,
   expectCustomFont,
 } from "../../helpers/font_probe";
-import { waitPracticeSettled } from "../../helpers/practice_settle";
 
 /**
  * Ceilings from two measurements of this step. In CI (run 48125910709)
@@ -25,14 +24,6 @@ import { waitPracticeSettled } from "../../helpers/practice_settle";
  */
 const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
 const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
-
-// The phone detail layout mounts a second DOM branch for the writing
-// practice with its own test_id prefix (`kanji-detail-writing-mobile`),
-// so every practice element is addressable by data-testid.
-const MOBILE_WRITING_CANVAS =
-  '[data-testid="kanji-detail-writing-mobile-canvas"]';
-const MOBILE_WRITING_CLEAR =
-  '[data-testid="kanji-detail-writing-mobile-clear-btn"]';
 
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(
@@ -265,127 +256,6 @@ Then("отображается содержимое деталей кандзи"
   await expect(page.getByTestId("kanji-detail")).toBeVisible({
     timeout: 10_000,
   });
-});
-
-Then("отображается поле написания кандзи", async ({ page }) => {
-  const kanjiPage = new KanjiPage(page);
-  // The BDD project is desktop Chrome: the writing column is inline.
-  // The phone's «НАПИСАНИЕ» tab is exercised by the kanji-writing-practice
-  // shot, not by this step.
-  await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 120_000 });
-});
-
-When("пользователь открывает вкладку написания кандзи", async ({ page }) => {
-  await page.getByTestId("kanji-detail-tabs-writing").click();
-  await expect(page.locator(MOBILE_WRITING_CANVAS)).toBeVisible({
-    timeout: 60_000,
-  });
-});
-
-Then("холст письма целиком выше нижней панели навигации", async ({ page }) => {
-  const canvas = page.locator(MOBILE_WRITING_CANVAS);
-  await expect(canvas).toBeVisible({ timeout: 15_000 });
-  // The controls row (Clear) sits BELOW the canvas on
-  // the detail page, so the canvas alone is no longer the lowest
-  // element of the practice block — the acceptance protocol measures
-  // the lowest of (canvas, controls row) against the tab bar. The
-  // branch must be TERMINAL before measuring: while the art loads,
-  // load_error is still false and the controls row already renders,
-  // so "first visible of clear/error" settles
-  // on the loading layout and races the art resolution. Terminal
-  // signs: the error block visible, or the canvas `data-art-ready`
-  // (strokes parsed).
-  // The error branch here is a FAIL, not a measured fallback: this
-  // scenario's kanji art is pinned into the e2e corpus manifest
-  // (kanji_animations/南.svg in end2end/cdn-manifest.txt), so reaching
-  // the error branch in CI means the fixture mirror lost the art —
-  // a broken contour that must go red, not a layout to accept.
-  const settled = await waitPracticeSettled(
-    page,
-    "kanji-detail-writing-mobile-progress",
-    "kanji-detail-writing-mobile-canvas",
-  );
-  expect(
-    settled,
-    "the writing practice must settle (art resolved or error shown) within 60s",
-  ).not.toBeNull();
-  expect(
-    settled,
-    "kanji art unavailable in the e2e corpus mirror is a broken fixture contour: " +
-      "the scenario kanji's SVG must be listed in end2end/cdn-manifest.txt " +
-      "(kanji_animations/南.svg) so the CI mirror serves it; measuring the " +
-      "error branch instead would silently unpin the controls row",
-  ).toBe("ready");
-  await expect(page.locator(MOBILE_WRITING_CLEAR)).toBeVisible({
-    timeout: 15_000,
-  });
-  // uwuwu#2553: the agent-invented hint toggle is removed with its
-  // roots — the settled practice renders no hint button at all.
-  await expect(
-    page.locator('[data-testid="kanji-detail-writing-mobile-hint-btn"]'),
-  ).toHaveCount(0);
-  const measuredSelectors = [MOBILE_WRITING_CANVAS, MOBILE_WRITING_CLEAR];
-  const probe = await page.evaluate((selectors) => {
-    const scrollable =
-      document.documentElement.scrollHeight >
-      document.documentElement.clientHeight;
-    if (scrollable) {
-      window.scrollTo(0, document.documentElement.scrollHeight);
-    }
-    const bar = document.querySelector('[data-testid="bottom-tab"]');
-    if (!bar) return null;
-    const rects = selectors.map((selector) => {
-      const el = document.querySelector(selector);
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { selector, top: r.top, bottom: r.bottom };
-    });
-    if (rects.some((r) => r === null)) return null;
-    const br = bar.getBoundingClientRect();
-    return {
-      scrollable,
-      rects: rects.map((r) => r!),
-      barTop: br.top,
-      viewportHeight: window.innerHeight,
-    };
-  }, measuredSelectors);
-  expect(
-    probe,
-    "canvas, controls and bottom tab bar must be rendered",
-  ).not.toBeNull();
-  const m = probe!;
-  const canvasRect = m.rects[0];
-  expect(
-    canvasRect.top,
-    "canvas top must be inside the viewport",
-  ).toBeGreaterThanOrEqual(0);
-  for (const rect of m.rects) {
-    expect(
-      m.barTop - rect.bottom,
-      `${rect.selector} must end at least 16px above the bottom tab bar at max scroll (bottom=${rect.bottom.toFixed(1)}, barTop=${m.barTop.toFixed(1)}, scrollable=${m.scrollable})`,
-    ).toBeGreaterThanOrEqual(16);
-  }
-});
-
-Then("поле рисования имеет видимую границу", async ({ page }) => {
-  const kanjiPage = new KanjiPage(page);
-  await expect(kanjiPage.drawingCanvas).toBeVisible({ timeout: 10_000 });
-  const style = await kanjiPage.drawingCanvas.evaluate((element) => {
-    const computed = getComputedStyle(element);
-    return {
-      width: computed.borderTopWidth,
-      border: computed.borderTopColor,
-      paper: computed.backgroundColor,
-    };
-  });
-  expect(
-    Number.parseFloat(style.width),
-    "the drawing field must show a boundary, not blend into the card",
-  ).toBeGreaterThan(0);
-  expect(
-    contrastRatio(style.border, style.paper),
-    "the boundary must stay readable against the canvas paper",
-  ).toBeGreaterThanOrEqual(3);
 });
 
 Then("чтения кандзи отображаются отдельными тегами", async ({ page }) => {

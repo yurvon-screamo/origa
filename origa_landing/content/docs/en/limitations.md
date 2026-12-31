@@ -37,9 +37,9 @@ The first time you sign in, Origa downloads dictionaries and content. The first 
 
 Your progress is stored locally and synced to the server. If you are offline, progress is queued and synced when you reconnect. You cannot push progress to another device without an internet connection.
 
-## Writing practice is animation-based
+## No handwriting recognition
 
-The kanji writing feature shows the correct stroke order as an animation you follow along with. It does not currently recognize free-form handwriting.
+Origa does not recognize free-form handwriting. Kanji assembly uses component tiles instead of drawing, and the stroke-order reference on the kanji page is view-only.
 
 ## Two-button rating
 

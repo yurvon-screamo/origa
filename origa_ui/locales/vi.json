@@ -603,7 +603,6 @@
     "drawing_instruction": "Vẽ kanji theo đường nét đứt",
     "drawing_clear": "Xóa",
     "drawing_skip": "Bỏ qua",
-    "writing_practice": "Luyện viết",
     "stroke_order": "Thứ tự nét",
     "vocabulary": "Từ vựng",
     "radicals": "Bộ thủ",
@@ -611,7 +610,6 @@
     "kun_reading": "Âm Kun",
     "reading_rare_hint": "hiếm",
     "tab_overview": "Tổng quan",
-    "tab_writing": "Viết",
     "tab_stats": "Thống kê"
   },
   "sets": {

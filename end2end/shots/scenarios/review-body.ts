@@ -69,7 +69,7 @@ export const QUESTION_MARKERS: ReadonlyArray<readonly [LessonKind, string]> = [
   // (KanjiDrawingPractice defaults to an empty test_id and
   // WritingCard passes none), so the canvas carries no testid — the
   // same marker lesson-reading-quiz uses.
-  ["writing", "canvas.kanji-drawing-canvas"],
+  ["writing", "[data-testid=\"kanji-constructor-bank\"]"],
 ];
 
 export const REVEALS = [
@@ -364,17 +364,24 @@ async function stepThroughCard(
 
   const kind = await detectKind(page);
   console.log(`[shots] card ${card}: kind ${kind}`);
-  // The writing card reveals by DRAWING strokes — it has no reveal
-  // control at all, so the reveal probe can never pass and a walk
-  // cannot advance past it. Stop here BEFORE the probe: with the check
-  // buried in the no-reveal branch a first-screen writing card would
-  // burn ~18 s of pointless probing and then die on the stale-selector
-  // guard. No frame either: the exam model grades the review-body
-  // wildcard against reveal/rating controls a canvas screen does not
-  // show — an uncalibrated capture would read as a finding.
+  // The kanji constructor (kind "writing") reveals by CHECKING the
+  // placement: click the check button, then the next-card button —
+  // the generic reveal probe can never pass it, so it is advanced
+  // here directly, before the probe. No frame: the constructor has
+  // its own scenario (lesson-kanji-triad).
   if (kind === "writing") {
-    console.log(`[shots] card ${card}: writing card, the walk stops here`);
-    return { kind, framed: false, stop: true };
+    console.log(`[shots] card ${card}: kanji constructor, checking it`);
+    await page
+      .getByTestId("kanji-constructor-check")
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(500);
+    await page
+      .getByTestId("lesson-card-next-btn")
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(400);
+    return { kind, framed: false, stop: false };
   }
   const framed = await frameWhenAllowed(
     frameKind(kind),

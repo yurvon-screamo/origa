@@ -54,7 +54,7 @@ A lesson is a sequence of cards. You see a question, reveal the answer, and rate
 
 If there are new cards for today, the lesson starts with the acquaintance stage: you browse the new group (a word with furigana and translation, kanji, grammar) and then run a short training round on it. The stage ends with a "To reviews" screen, after which the regular part of the lesson begins. Details are in [how lessons work](/docs/lesson).
 
-The regular part uses a two-button rating, "Don't know" or "Know" (in acquaintance training it is "Remember" / "Don't remember"). Cards come in several shapes: recognition (Japanese to your language), recall (your language to Japanese), listening, writing, kanji reading, and grammar. Origa picks the mix based on what you have learned and what is due for review.
+The regular part uses a two-button rating, "Don't know" or "Know" (in acquaintance training it is "Remember" / "Don't remember"). Cards come in several shapes: recognition (Japanese to your language), recall (your language to Japanese), listening, kanji building, and grammar. Origa picks the mix based on what you have learned and what is due for review.
 
 When the lesson ends, your progress syncs to the server. From here you can start another lesson or return to the dashboard.
 

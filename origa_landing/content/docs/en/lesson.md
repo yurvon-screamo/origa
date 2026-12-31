@@ -21,7 +21,7 @@ Each lesson pulls three kinds of cards:
 
 - **New cards.** Drawn from your active vocabulary, kanji, grammar, counter, or phrase sets. The number per day comes from the pace you chose during onboarding (or changed later in your profile). Vocabulary, kanji, grammar, and counters first pass through the acquaintance stage (next section); new phrases go straight to reviews.
 - **Due reviews.** Cards whose previous interval has expired. These take priority over new cards.
-- **Mixed views.** The same word can appear in different shapes (recognition, recall, listening, writing), so you encounter it from multiple angles.
+- **Mixed views.** The same word can appear in different shapes (recognition, recall, listening, building), so you encounter it from multiple angles.
 
 Origa decides the mix based on what is due, what is new, and what view types are available for each piece of content. If nothing is due and no new cards are available, the lesson is empty.
 
@@ -58,13 +58,13 @@ You will meet several shapes during a lesson:
 - **Recognition.** You see a Japanese word or sentence and pick or type the meaning in your language.
 - **Recall.** The reverse: your language is shown, and you recall the Japanese.
 - **Listening.** A phrase plays; you transcribe or pick the matching text.
-- **Writing.** A kanji is shown with its stroke order animated; you follow along to learn the correct writing.
+- **Building.** Given the meaning and readings, you assemble the kanji from component tiles placed into its structural zones.
 - **Kanji reading.** You read a word with hidden furigana and supply the pronunciation.
 - **Grammar.** A grammar pattern is shown in context; you complete or identify it.
 - **Counter bindings.** A counter suffix (for example 本) reviews its number bindings one by one: the front is a number with the suffix (8本), the answer is its reading, and the rating is the classic know / don't-know.
 - **Example sentences.** A sentence built around a word you are learning appears without its translation. You reveal the translation first, then mark whether you understood the sentence.
 
-Not every card has every shape. A vocabulary card can be recognition or recall; a kanji card can also be writing or reading; a grammar card has grammar-specific shapes; a counter card is reviewed classically on its meaning.
+Not every card has every shape. A vocabulary card can be recognition or recall; a kanji card is reviewed in three steps: meaning, word reading, and assembly; a grammar card has grammar-specific shapes; a counter card is reviewed classically on its meaning.
 
 ## Rating
 

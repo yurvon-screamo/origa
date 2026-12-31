@@ -180,7 +180,9 @@ const ratingScreen: FakeScreen = [
 ];
 const completeScreen: FakeScreen = [el("lesson-complete-screen")];
 const writingScreen: FakeScreen = [
-  { tag: "canvas", classes: ["kanji-drawing-canvas"] },
+  el("kanji-constructor-bank"),
+  el("kanji-constructor-check"),
+  el("lesson-card-next-btn"),
 ];
 
 function normalLesson(cards = 2): FakeScreen[] {
@@ -189,9 +191,10 @@ function normalLesson(cards = 2): FakeScreen[] {
   return [...screens, completeScreen];
 }
 
-test("a writing card holding the first screen stops the walk honestly — no stale-selector throw", async () => {
-  // One lesson: the writing card opens the review body; whatever could
-  // follow never gets reached — the walk must stop before it.
+test("a constructor card holding the first screen is checked and walked past", async () => {
+  // One lesson: the constructor opens the review body; the walk checks
+  // it empty and advances — unlike the removed sensor-writing card it
+  // has a check control and a way past.
   const page = new FakePage([[writingScreen, revealScreen]]);
   const sink = fakeSink();
 
@@ -201,8 +204,8 @@ test("a writing card holding the first screen stops the walk honestly — no sta
     pinned("writing"),
   );
 
-  assert.deepEqual(kinds, new Set());
-  assert.deepEqual(sink.names, []);
+  assert.deepEqual(kinds, new Set(["normal"]));
+  assert.deepEqual(sink.names, ["review-body-normal-2"]);
 });
 
 test("the walk stops on the first captured card once the order is met", async () => {
@@ -221,7 +224,7 @@ test("the walk stops on the first captured card once the order is met", async ()
   assert.deepEqual(sink.names, ["review-body-normal-1"]);
 });
 
-test("a writing card deeper in the lesson stops with the frames already collected", async () => {
+test("a constructor card deeper in the lesson is walked past with the frames already collected", async () => {
   const page = new FakePage([[...normalLesson(2).slice(0, 4), writingScreen]]);
   const sink = fakeSink();
 

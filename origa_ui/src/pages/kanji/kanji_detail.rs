@@ -6,8 +6,8 @@ use super::kanji_detail_parts::{GlossSenseList, KanjiDetailHeroCard, MobileOverv
 use crate::i18n::use_i18n;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
-    CardActionBar, DeleteConfirmModal, FuriganaText, KanjiDrawingPractice, KanjiViewMode,
-    KanjiWritingSection, LoadingOverlay, ReadingGroup, TabItem, Tabs, Tag, Text, TextSize,
+    CardActionBar, DeleteConfirmModal, FuriganaText, KanjiViewMode,
+    KanjiWritingSection, LoadingOverlay, ReadingGroup, Tag, Text, TextSize,
     TypographyVariant,
 };
 use leptos::prelude::*;
@@ -163,29 +163,6 @@ pub fn KanjiDetail() -> impl IntoView {
             .to_uppercase()
     });
 
-    let active_tab: RwSignal<String> = RwSignal::new("overview".to_string());
-    let tab_items = Signal::derive(move || {
-        vec![
-            TabItem {
-                id: "overview".to_string(),
-                label: i18n
-                    .get_keys()
-                    .kanji_page()
-                    .tab_overview()
-                    .inner()
-                    .to_string(),
-            },
-            TabItem {
-                id: "writing".to_string(),
-                label: i18n
-                    .get_keys()
-                    .kanji_page()
-                    .tab_writing()
-                    .inner()
-                    .to_string(),
-            },
-        ]
-    });
 
     view! {
         <div class="kanji-detail-container" data-testid="kanji-detail">
@@ -277,7 +254,6 @@ pub fn KanjiDetail() -> impl IntoView {
                 let card_id_for_known = card_id;
                 let card_id_for_fav = card_id;
 
-                let active_tab_cell = active_tab;
 
                 let on_readings_stored: Vec<crate::ui_components::ReadingItem> =
                     on_readings.clone();
@@ -290,9 +266,6 @@ pub fn KanjiDetail() -> impl IntoView {
                 let kanji_char_stored = kanji_char.clone();
                 let breadcrumbs_label = breadcrumbs_kanji_label;
 
-                let writing_practice_title = Signal::derive(move || {
-                    i18n.get_keys().kanji_page().writing_practice().inner().to_string()
-                });
                 let stroke_order_title = Signal::derive(move || {
                     i18n.get_keys().kanji_page().stroke_order().inner().to_string()
                 });
@@ -386,17 +359,6 @@ pub fn KanjiDetail() -> impl IntoView {
                             </div>
                         </div>
 
-                        // Right column: Writing Practice
-                        <div class="kanji-detail-practice-cell">
-                            <div class="kanji-detail-section-card">
-                                <div class="kanji-detail-section-title">{writing_practice_title}</div>
-                                <KanjiDrawingPractice
-                                    kanji=kanji_stored.get_value()
-                                    test_id="kanji-detail-writing"
-                                />
-                            </div>
-                        </div>
-
                         // Full-width bottom: Stroke Order
                         <div class="kanji-detail-stroke-cell">
                             <div class="kanji-detail-section-card">
@@ -471,17 +433,7 @@ pub fn KanjiDetail() -> impl IntoView {
                             </div>
                         </div>
 
-                        <div class="kanji-detail-section">
-                            <Tabs
-                                tabs=tab_items
-                                active=active_tab_cell
-                                test_id=Signal::derive(|| "kanji-detail-tabs".to_string())
-                                class="tabs--underline".to_string()
-                            />
-                        </div>
-
-                        <Show when=move || active_tab_cell.get() == "overview">
-                            <MobileOverview
+                        <MobileOverview
                                 has_radicals=has_radicals
                                 radicals_stored=radicals_stored
                                 radicals_title=radicals_title
@@ -490,22 +442,17 @@ pub fn KanjiDetail() -> impl IntoView {
                                 example_words=example_words
                                 known_kanji=known_kanji.get()
                             />
-                        </Show>
 
-                        <Show when=move || active_tab_cell.get() == "writing">
-                            <div>
-                                <KanjiWritingSection
-                                    kanji=kanji_stored.get_value()
-                                    mode=KanjiViewMode::Frames
-                                />
-                            </div>
-                            <div class="kanji-detail-section">
-                                <KanjiDrawingPractice
-                                    kanji=kanji_stored.get_value()
-                                    test_id="kanji-detail-writing-mobile"
-                                />
-                            </div>
-                        </Show>
+                        // uwuwu #3447: the writing-practice tab is gone;
+                        // the stroke-order reference stays, view-only.
+                        <div class="kanji-detail-section">
+                            <div class="kanji-detail-section-title">{stroke_order_title}</div>
+                            <KanjiWritingSection
+                                kanji=kanji_stored.get_value()
+                                mode=KanjiViewMode::Frames
+                            />
+                        </div>
+
                     </div>
 
                     <DeleteConfirmModal

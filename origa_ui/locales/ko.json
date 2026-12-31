@@ -603,7 +603,6 @@
     "drawing_instruction": "점선 윤곽선을 따라 한자를 그리세요",
     "drawing_clear": "지우기",
     "drawing_skip": "건너뛰기",
-    "writing_practice": "쓰기 연습",
     "stroke_order": "획순",
     "vocabulary": "어휘",
     "radicals": "부수",
@@ -611,7 +610,6 @@
     "kun_reading": "훈독",
     "reading_rare_hint": "드묾",
     "tab_overview": "개요",
-    "tab_writing": "쓰기",
     "tab_stats": "통계"
   },
   "sets": {

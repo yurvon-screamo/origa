@@ -603,7 +603,6 @@
     "drawing_instruction": "Обведите кандзи по пунктирной линии",
     "drawing_clear": "Очистить",
     "drawing_skip": "Пропустить",
-    "writing_practice": "Практика написания",
     "stroke_order": "Порядок черт",
     "vocabulary": "Словарь",
     "radicals": "Радикалы",
@@ -611,7 +610,6 @@
     "kun_reading": "кунъёми",
     "reading_rare_hint": "редко",
     "tab_overview": "Обзор",
-    "tab_writing": "Написание",
     "tab_stats": "Статистика"
   },
   "sets": {
