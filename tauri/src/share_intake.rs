@@ -425,12 +425,17 @@ pub(crate) fn cleanup_stale_share_files(app: &AppHandle) {
 }
 
 /// Parses launch arguments into existing file paths. Deep-link URLs
-/// (`origa://…`, owned by the deep-link plugin) and flags are skipped.
+/// (`origa://…`, owned by the deep-link plugin), flags and the path of
+/// the running executable are skipped. The executable comes in through
+/// the warm single-instance channel: on Windows that plugin hands over
+/// the full argv of the second launch, argv[0] included (uwuwu#3444).
 pub(crate) fn parse_shared_paths(argv: &[String]) -> Vec<std::path::PathBuf> {
+    let own_exe = std::env::current_exe().ok();
     argv.iter()
         .filter(|arg| !arg.starts_with("origa://") && !arg.starts_with('-'))
         .map(std::path::PathBuf::from)
         .filter(|path| path.is_file())
+        .filter(|path| own_exe.as_ref().is_none_or(|exe| exe != path))
         .collect()
 }
 
@@ -610,6 +615,29 @@ mod tests {
         let parsed = parse_shared_paths(&argv);
         assert_eq!(parsed, vec![existing.clone()]);
         let _ = std::fs::remove_file(&existing);
+    }
+
+    /// uwuwu#3444: on Windows the single-instance plugin hands the warm
+    /// instance the full argv of the second launch, and argv[0] there is
+    /// the path of the executable itself. The desktop OAuth return
+    /// (`origa://auth/callback`, second launch through the protocol
+    /// handler) therefore carried `origa-app.exe` into the import — the
+    /// user saw «Формат файла не поддерживается: origa-app.exe» after
+    /// every Google login.
+    #[test]
+    fn shared_paths_never_include_the_running_executable() {
+        let exe = std::env::current_exe().expect("current exe path");
+        assert!(exe.is_file(), "the test binary is an existing file");
+        // The real warm activation after the OAuth return: the protocol
+        // handler launches the app with its own path plus the callback URL.
+        let argv = vec![
+            exe.to_string_lossy().to_string(),
+            "origa://auth/callback?code=abc".to_string(),
+        ];
+        assert!(
+            parse_shared_paths(&argv).is_empty(),
+            "the executable path must not be treated as a shared file"
+        );
     }
 
     #[test]
