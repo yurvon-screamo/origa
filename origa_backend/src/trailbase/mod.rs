@@ -18,7 +18,12 @@ pub fn http_client(timeout: Duration) -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(timeout)
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new())
+        .unwrap_or_else(|e| {
+                // The service still starts, but a lost timeout is a lost
+                // protection against a hanging login: the loss is logged.
+                tracing::warn!(error = %e, "reqwest client with a timeout failed to build; using the client without a timeout");
+                reqwest::Client::new()
+            })
 }
 
 #[derive(Debug, thiserror::Error)]
