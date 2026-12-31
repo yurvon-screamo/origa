@@ -1,0 +1,395 @@
+//! The OAuth 2.1 flow end to end over HTTP: discovery, dynamic client
+//! registration, password login through the mock TrailBase, consent,
+//! code exchange bound to the MCP resource, and Postgres persistence of
+//! the client and the remembered consent. Skips without
+//! `ORIGA_TEST_DATABASE_URL`.
+
+mod common;
+
+#[path = "common/jwt.rs"]
+mod jwt_helper;
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use axum::routing::post;
+use axum::{Json, Router};
+use common::test_database_url;
+use http_body_util::BodyExt;
+use jwt_helper::access_token;
+use origa_backend::db;
+use origa_backend::http::AppState;
+use origa_backend::learning::LearningStore;
+use origa_backend::oauth::store::PgStorage;
+use origa_backend::secrets::Cipher;
+use origa_backend::sessions::SessionStore;
+use origa_backend::trailbase::TrailBase;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use tower::ServiceExt;
+
+const SUB: &str = "A2rIWFcSTym4bqxjoG0H2Q==";
+const ISSUER: &str = "http://127.0.0.1:8787";
+
+async fn mock_trailbase() -> TrailBase {
+    let router = Router::new().route(
+        "/api/auth/v1/login",
+        post(|| async move {
+            Json(json!({
+                "auth_token": access_token(SUB, "probe@example.org"),
+                "refresh_token": "refresh-1"
+            }))
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("port");
+    let base = format!("http://{}", listener.local_addr().expect("addr"));
+    tokio::spawn(async move {
+        axum::serve(listener, router).await.expect("mock serves");
+    });
+    TrailBase::new(&base)
+}
+
+async fn app(url: &str) -> Router {
+    db::migrations::migrate(url, 7_316_500_004)
+        .await
+        .expect("migrations");
+    let db = db::Db::new(db::pool(url).expect("pool"));
+    let trailbase = mock_trailbase().await;
+    let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
+    let config = origa_backend::config::Config {
+        listen_addr: "127.0.0.1:0".into(),
+        database_url: url.into(),
+        api_url: ISSUER.into(),
+        trailbase_url: "http://127.0.0.1:9".into(),
+        cdn_base_url: "https://cdn.example.org".into(),
+        cdn_dir: None,
+        secret_key: "test-key".into(),
+        token_pepper: "test-pepper".into(),
+        migration_lock_key: 7_316_500_004,
+    };
+    let host = origa_backend::oauth::build(&config, &db, trailbase.clone(), sessions.clone())
+        .await
+        .expect("oauth build");
+    let state = Arc::new(AppState {
+        db,
+        trailbase: trailbase.clone(),
+        sessions: sessions.clone(),
+        learning: LearningStore::new(trailbase, sessions),
+        oauth: host,
+    });
+    origa_backend::http::router(state)
+}
+
+async fn call(
+    router: &Router,
+    method: Method,
+    uri: &str,
+    cookie: Option<&str>,
+    body: Option<(&'static str, String)>,
+) -> (StatusCode, axum::http::HeaderMap, String) {
+    let mut builder = Request::builder().method(method).uri(uri);
+    if let Some(cookie) = cookie {
+        builder = builder.header("cookie", cookie);
+    }
+    let request = match body {
+        Some((content_type, payload)) => builder
+            .header("content-type", content_type)
+            .body(Body::from(payload))
+            .expect("request builds"),
+        None => builder.body(Body::empty()).expect("request builds"),
+    };
+    let response = router
+        .clone()
+        .oneshot(request)
+        .await
+        .expect("service answers");
+    let status = response.status();
+    let headers = response.headers().clone();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    (
+        status,
+        headers,
+        String::from_utf8_lossy(&bytes).into_owned(),
+    )
+}
+
+fn pkce() -> (String, String) {
+    let verifier = "test-verifier-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789".to_string();
+    let challenge = {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(verifier.as_bytes());
+        let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        let mut out = String::new();
+        for chunk in digest.chunks(3) {
+            let b = [
+                chunk[0],
+                *chunk.get(1).unwrap_or(&0),
+                *chunk.get(2).unwrap_or(&0),
+            ];
+            let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+            out.push(alphabet[(n >> 18) as usize & 63] as char);
+            out.push(alphabet[(n >> 12) as usize & 63] as char);
+            if chunk.len() > 1 {
+                out.push(alphabet[(n >> 6) as usize & 63] as char);
+            }
+            if chunk.len() > 2 {
+                out.push(alphabet[n as usize & 63] as char);
+            }
+        }
+        out
+    };
+    (verifier, challenge)
+}
+
+#[tokio::test]
+async fn full_flow_and_persistence() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let router = app(&url).await;
+
+    // Discovery.
+    let (status, _, body) = call(
+        &router,
+        Method::GET,
+        "/.well-known/oauth-authorization-server",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "discovery: {body}");
+    let meta: Value = serde_json::from_str(&body).expect("discovery json");
+    assert_eq!(meta["issuer"], ISSUER);
+    assert_eq!(meta["token_endpoint"], format!("{ISSUER}/token"));
+
+    // Protected resource metadata for /mcp.
+    let (status, _, body) = call(
+        &router,
+        Method::GET,
+        "/.well-known/oauth-protected-resource/mcp",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "prm: {body}");
+    let prm: Value = serde_json::from_str(&body).expect("prm json");
+    assert_eq!(prm["resource"], format!("{ISSUER}/mcp"));
+
+    // Dynamic client registration.
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/register",
+        None,
+        Some((
+            "application/json",
+            json!({
+                "client_name": "Test Bot",
+                "redirect_uris": ["https://client.example.org/callback"],
+                "grant_types": ["authorization_code", "refresh_token"],
+                "response_types": ["code"],
+                "scope": "read review",
+                "token_endpoint_auth_method": "none"
+            })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "register: {body}");
+    let registered: Value = serde_json::from_str(&body).expect("register json");
+    let client_id = registered["client_id"]
+        .as_str()
+        .expect("client_id")
+        .to_string();
+
+    // Password login through the backend page.
+    let (status, headers, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/login",
+        None,
+        Some((
+            "application/x-www-form-urlencoded",
+            "email=probe%40example.org&password=pw&next=%2Foauth%2Fconnections".to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "login: {body}");
+    let set_cookie = headers
+        .get("set-cookie")
+        .and_then(|v| v.to_str().ok())
+        .expect("session cookie")
+        .to_string();
+    let sid_cookie = set_cookie
+        .split(';')
+        .next()
+        .expect("cookie pair")
+        .to_string();
+    assert!(sid_cookie.starts_with("origa_session="));
+
+    // Authorize: first hit renders the consent page.
+    let (verifier, challenge) = pkce();
+    let authorize_uri = format!(
+        "/authorize?response_type=code&client_id={client_id}\
+         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
+         &scope=read+review&code_challenge={challenge}&code_challenge_method=S256\
+         &resource={ISSUER}%2Fmcp&state=xyz"
+    );
+    let (status, _, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "consent page: {body}");
+    assert!(
+        body.contains(&client_id),
+        "consent names the client: {body}"
+    );
+    let csrf = body
+        .split("name=\"csrf\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("csrf in the consent page")
+        .to_string();
+
+    // Approve and remember: redirect back with a code.
+    let form = format!(
+        "csrf={csrf}&client_id={client_id}&scope=read+review\
+         &return_to={}&decision=remember",
+        urlencoding(&authorize_uri)
+    );
+    let (status, headers, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/consent",
+        Some(&sid_cookie),
+        Some(("application/x-www-form-urlencoded", form)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "consent submit: {body}");
+    // The browser returns to /authorize, which now mints the code.
+    let back = headers["location"].to_str().expect("location").to_string();
+    let back = back.replace(' ', "+");
+    let (status, headers, body) = call(&router, Method::GET, &back, Some(&sid_cookie), None).await;
+    assert!(
+        status.is_redirection(),
+        "authorize after consent: {status} {body}"
+    );
+    let location = headers["location"].to_str().expect("location").to_string();
+    assert!(
+        location.starts_with("https://client.example.org/callback?"),
+        "redirect: {location}"
+    );
+    let code = location
+        .split("code=")
+        .nth(1)
+        .and_then(|rest| rest.split('&').next())
+        .expect("code in the redirect")
+        .to_string();
+    assert!(location.contains("state=xyz"));
+
+    // A second authorize now skips the prompt (remembered consent).
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert!(
+        status.is_redirection(),
+        "remembered consent redirects: {status} {body}"
+    );
+    assert!(
+        headers["location"]
+            .to_str()
+            .expect("location")
+            .contains("code=")
+    );
+
+    // Token exchange, bound to the resource.
+    let token_form = format!(
+        "grant_type=authorization_code&code={code}\
+         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
+         &client_id={client_id}&code_verifier={verifier}&resource={ISSUER}%2Fmcp"
+    );
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/token",
+        None,
+        Some(("application/x-www-form-urlencoded", token_form)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "token: {body}");
+    let tokens: Value = serde_json::from_str(&body).expect("token json");
+    assert!(
+        tokens["access_token"].is_string(),
+        "access token issued: {tokens}"
+    );
+    assert!(tokens["refresh_token"].is_string());
+
+    // A token for a foreign resource is refused.
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/token",
+        None,
+        Some((
+            "application/x-www-form-urlencoded",
+            "grant_type=authorization_code&code=nope&client_id=x&code_verifier=y&resource=https%3A%2F%2Fevil.example.org%2Fmcp"
+                .to_string(),
+        )),
+    )
+    .await;
+    assert_ne!(status, StatusCode::OK, "foreign resource refused: {body}");
+
+    // Persistence: a fresh store over the same Postgres sees the client and
+    // the remembered consent.
+    let db = db::Db::new(db::pool(&url).expect("pool"));
+    let reopened = PgStorage::open(&db).await.expect("reopen storage");
+    use oauth_as::Storage;
+    let client = reopened
+        .get_client(&oauth_as::ClientId::new(client_id.clone()))
+        .await
+        .expect("get client")
+        .expect("client persisted");
+    assert_eq!(client.client_id.as_str(), client_id);
+    let consent = reopened
+        .find_consent(&oauth_as::ClientId::new(client_id), SUB)
+        .await
+        .expect("find consent")
+        .expect("consent persisted");
+    assert!(consent.scope.to_string().contains("read"));
+}
+
+fn urlencoding(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'~'
+            | b'/'
+            | b'%'
+            | b'+' => out.push(byte as char),
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}

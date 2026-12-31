@@ -78,6 +78,15 @@ impl Config {
         self.cdn_dir.as_deref()
     }
 
+    pub fn api_url(&self) -> &str {
+        &self.api_url
+    }
+
+    /// Canonical MCP resource identifier: tokens are bound to it (RFC 8707).
+    pub fn mcp_resource(&self) -> String {
+        format!("{}/mcp", self.api_url.trim_end_matches('/'))
+    }
+
     pub fn trailbase_url(&self) -> &str {
         &self.trailbase_url
     }

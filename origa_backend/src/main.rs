@@ -1,6 +1,6 @@
 //! `origa-backend`: the Origa backend service binary (task origa#3165).
 
-use origa_backend::{config, db, http, learning, secrets, sessions, trailbase};
+use origa_backend::{config, db, http, learning, oauth, secrets, sessions, trailbase};
 
 #[tokio::main]
 async fn main() {
@@ -22,10 +22,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let upstream = trailbase::TrailBase::new(config.trailbase_url());
     let cipher = secrets::Cipher::new(config.secret_key());
     let session_store = sessions::SessionStore::new(&db, cipher, upstream.clone());
+    let host = oauth::build(&config, &db, upstream.clone(), session_store.clone()).await?;
     let state = http::AppState {
         db,
         trailbase: upstream,
         sessions: session_store.clone(),
+        oauth: host,
         learning: learning::LearningStore::new(
             trailbase::TrailBase::new(config.trailbase_url()),
             session_store,

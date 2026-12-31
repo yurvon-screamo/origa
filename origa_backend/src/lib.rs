@@ -7,6 +7,7 @@ pub mod db;
 pub mod dictionary;
 pub mod http;
 pub mod learning;
+pub mod oauth;
 pub mod secrets;
 pub mod sessions;
 pub mod trailbase;

@@ -15,6 +15,7 @@ pub struct AppState {
     pub trailbase: TrailBase,
     pub sessions: SessionStore,
     pub learning: LearningStore,
+    pub oauth: std::sync::Arc<crate::oauth::HostState>,
 }
 
 pub type SharedState = Arc<AppState>;
@@ -24,5 +25,8 @@ pub fn shared_state(state: AppState) -> SharedState {
 }
 
 pub fn router(state: SharedState) -> Router {
-    Router::new().merge(health::router()).with_state(state)
+    Router::new()
+        .merge(health::router())
+        .merge(crate::oauth::routes::router())
+        .with_state(state)
 }

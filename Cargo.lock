@@ -5661,6 +5661,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "oauth-as"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9358909da93b5e023da7d35f2ed290796eb208c63384c2b00c784923b0bc3259"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "getrandom 0.3.4",
+ "hmac 0.12.1",
+ "http 1.5.0",
+ "http-body",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tokio",
+]
+
+[[package]]
 name = "objc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6335,6 +6355,9 @@ dependencies = [
  "aes-gcm",
  "axum",
  "deadpool-postgres",
+ "http 1.5.0",
+ "http-body-util",
+ "oauth-as",
  "origa",
  "rand 0.9.5",
  "refinery",
@@ -6345,8 +6368,10 @@ dependencies = [
  "thiserror 2.0.20",
  "tokio",
  "tokio-postgres",
+ "tower",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -6916,6 +6941,8 @@ dependencies = [
  "bytes",
  "fallible-iterator 0.2.0",
  "postgres-protocol",
+ "serde_core",
+ "serde_json",
 ]
 
 [[package]]
