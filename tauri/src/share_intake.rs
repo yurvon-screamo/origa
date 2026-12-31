@@ -435,8 +435,60 @@ pub(crate) fn parse_shared_paths(argv: &[String]) -> Vec<std::path::PathBuf> {
         .filter(|arg| !arg.starts_with("origa://") && !arg.starts_with('-'))
         .map(std::path::PathBuf::from)
         .filter(|path| path.is_file())
-        .filter(|path| own_exe.as_ref().is_none_or(|exe| exe != path))
+        .filter(|path| {
+            own_exe
+                .as_ref()
+                .is_none_or(|exe| !names_the_same_file(exe, path))
+        })
         .collect()
+}
+
+/// Whether two paths name one file, whatever spelling they use. The warm
+/// argv arrives from the command line of a second launch (the protocol
+/// handler, a shortcut): on Windows that spelling may differ from the
+/// running executable's own path by letter case or by a short `PROGRA~1`
+/// component. Canonical paths settle both; when either cannot be
+/// resolved, Windows compares the components ignoring ASCII case, the
+/// other platforms byte for byte (their file systems are case-sensitive).
+fn names_the_same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    if let (Ok(ca), Ok(cb)) = (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        return paths_match(&ca, &cb);
+    }
+    paths_match(a, b)
+}
+
+fn paths_match(a: &std::path::Path, b: &std::path::Path) -> bool {
+    let (la, lb) = (a.components().count(), b.components().count());
+    if la != lb {
+        return false;
+    }
+    a.components()
+        .zip(b.components())
+        .all(|(ca, cb)| component_eq(ca.as_os_str(), cb.as_os_str()))
+}
+
+#[cfg(windows)]
+fn component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    windows_component_eq(a, b)
+}
+
+#[cfg(not(windows))]
+fn component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    a == b
+}
+
+fn windows_component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    a.to_string_lossy()
+        .eq_ignore_ascii_case(&b.to_string_lossy())
+}
+
+/// `paths_match` under the Windows rule, for the pins of that rule.
+#[cfg(test)]
+fn win_paths_match(a: &std::path::Path, b: &std::path::Path) -> bool {
+    a.components()
+        .zip(b.components())
+        .all(|(ca, cb)| windows_component_eq(ca.as_os_str(), cb.as_os_str()))
+        && a.components().count() == b.components().count()
 }
 
 /// Extension without the dot for a shared file name ("" when absent).
@@ -637,6 +689,42 @@ mod tests {
         assert!(
             parse_shared_paths(&argv).is_empty(),
             "the executable path must not be treated as a shared file"
+        );
+        // The same file under another spelling: a `..` detour resolves
+        // to the same canonical path on every platform.
+        let dir = exe.parent().unwrap();
+        let detour = dir
+            .join("..")
+            .join(dir.file_name().unwrap())
+            .join(exe.file_name().unwrap());
+        assert!(
+            detour.is_file(),
+            "the detour spelling names the test binary"
+        );
+        assert!(
+            parse_shared_paths(&[detour.to_string_lossy().to_string()]).is_empty(),
+            "another spelling of the executable path must not be a shared file either"
+        );
+    }
+
+    /// The spelling Windows may hand over: letter case of the executable
+    /// and of a directory differ from `current_exe()`. The comparison is
+    /// pinned on the pure matcher with the Windows rule, since the case
+    /// sensitivity of the test host's file system is not the subject.
+    #[test]
+    fn windows_path_spelling_matches_the_same_file() {
+        let exe = std::path::Path::new(r"C:\Program Files\Origa\origa-app.exe");
+        let upper = std::path::Path::new(r"C:\PROGRAM FILES\ORIGA\ORIGA-APP.EXE");
+        assert!(
+            win_paths_match(exe, upper),
+            "case must not tell two spellings apart"
+        );
+        let other = std::path::Path::new(r"C:\Program Files\Origa\origa-app-old.exe");
+        assert!(!win_paths_match(exe, other));
+        let shorter = std::path::Path::new(r"C:\Program Files\origa-app.exe");
+        assert!(
+            !win_paths_match(exe, shorter),
+            "a different component count is another file"
         );
     }
 
