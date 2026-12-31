@@ -3,6 +3,7 @@
 //! Auth is the OAuth access token, bound to this resource and its client
 //! (task origa#3165, slice 4). The shape follows the uwuwu-server host.
 
+pub mod extended;
 pub mod tools;
 
 use super::HostState;

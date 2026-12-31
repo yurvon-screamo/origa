@@ -28,6 +28,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         trailbase: upstream,
         sessions: session_store.clone(),
         oauth: host,
+        dictionary_source: source,
         learning: learning::LearningStore::new(
             trailbase::TrailBase::new(config.trailbase_url()),
             session_store,

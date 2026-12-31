@@ -77,6 +77,7 @@ async fn app(url: &str) -> Router {
         sessions: sessions.clone(),
         learning: LearningStore::new(trailbase, sessions),
         oauth: host,
+        dictionary_source: origa_backend::dictionary::Source::http("https://cdn.example.org"),
     });
     origa_backend::http::router(state)
 }

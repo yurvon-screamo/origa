@@ -105,7 +105,7 @@ pub(crate) use knowledge::collect_known_vocabulary_words;
 pub use memory::{
     CardState, Difficulty, GhostRung, GhostState, MemoryHistory, MemoryState, Rating, Stability,
 };
-pub use score_content::ScoreContentResult;
+pub use score_content::{ScoreContentResult, score_content};
 pub use srs::{RateMode, RatingContext};
 pub use tokenizer::{
     DictionaryData, PartOfSpeech, PrecomputedEntry, PrecomputedToken, SUDACHIDICT_DIR, TokenInfo,

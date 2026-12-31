@@ -16,6 +16,7 @@ pub struct AppState {
     pub sessions: SessionStore,
     pub learning: LearningStore,
     pub oauth: std::sync::Arc<crate::oauth::HostState>,
+    pub dictionary_source: crate::dictionary::Source,
 }
 
 pub type SharedState = Arc<AppState>;

@@ -18,7 +18,29 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
+
+/// Words of the well-known sets loaded at startup (JLPT sets today),
+/// keyed by set id. Read by `import_set` and `list_sets`.
+static SET_WORDS: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
+
+/// Words of a loaded well-known set, when the id is known.
+pub fn set_words(set_id: &str) -> Option<Vec<String>> {
+    SET_WORDS.get().and_then(|sets| sets.get(set_id).cloned())
+}
+
+/// Set ids loaded at startup, with their sizes.
+pub fn loaded_sets() -> Vec<(String, usize)> {
+    SET_WORDS
+        .get()
+        .map(|sets| {
+            sets.iter()
+                .map(|(id, words)| (id.clone(), words.len()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
 
 const WORD_PIN: &str = include_str!("../../origa/tests/fixtures/word_identity_corpus.sha256");
 const GRAMMAR_PIN: &str = include_str!("../../origa/tests/fixtures/cdn_grammar_v3.sha256");
@@ -54,6 +76,17 @@ pub enum Source {
 }
 
 impl Source {
+    /// HTTP source over a reqwest client (tests and production).
+    pub fn http(base_url: &str) -> Self {
+        Self::Http {
+            client: reqwest::Client::builder()
+                .timeout(Duration::from_secs(60))
+                .build()
+                .expect("reqwest client with a timeout builds without TLS setup"),
+            base: base_url.trim_end_matches('/').to_string(),
+        }
+    }
+
     pub fn from_env(cdn_dir: Option<&str>, cdn_base_url: &str) -> Self {
         if let Some(dir) = cdn_dir {
             return Self::Dir(PathBuf::from(dir));
@@ -71,6 +104,11 @@ impl Source {
                 .expect("reqwest client with a timeout builds without TLS setup"),
             base: cdn_base_url.trim_end_matches('/').to_string(),
         }
+    }
+
+    /// Reads one corpus file (used by set import at call time).
+    pub async fn fetch_bytes(&self, path: &str) -> Result<Vec<u8>, DictionaryError> {
+        self.bytes(path).await
     }
 
     async fn bytes(&self, path: &str) -> Result<Vec<u8>, DictionaryError> {
@@ -248,6 +286,7 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     let mut content = JlptContent::new();
     content.index_kanji();
     content.index_grammar();
+    let mut loaded_sets_map: HashMap<String, Vec<String>> = HashMap::new();
     for level in JapaneseLevel::ALL {
         let path = resolve_set_path(&jlpt_set_id(level));
         let json = text(&path)?;
@@ -257,6 +296,7 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
         }
         let file: WordsFile = serde_json::from_str(&json)
             .map_err(|e| DictionaryError::Parse(format!("{path}: {e}")))?;
+        loaded_sets_map.insert(jlpt_set_id(level), file.words.clone());
         content
             .words_by_level
             .entry(level)
@@ -265,6 +305,7 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     }
     content.index_counters();
     set_jlpt_content(content);
+    let _ = SET_WORDS.set(loaded_sets_map);
 
     tracing::info!(
         elapsed_secs = started.elapsed().as_secs_f64(),

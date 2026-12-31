@@ -150,6 +150,7 @@ async fn app(url: &str, mock_state: Arc<Mutex<MockState>>) -> (Router, Arc<oauth
         sessions: sessions.clone(),
         learning: LearningStore::new(trailbase, sessions),
         oauth: host.clone(),
+        dictionary_source: origa_backend::dictionary::Source::http("https://cdn.example.org"),
     });
     (build_router(state), host)
 }
