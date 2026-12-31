@@ -70,6 +70,14 @@ impl Config {
         &self.secret_key
     }
 
+    pub fn cdn_base_url(&self) -> &str {
+        &self.cdn_base_url
+    }
+
+    pub fn cdn_dir(&self) -> Option<&str> {
+        self.cdn_dir.as_deref()
+    }
+
     pub fn trailbase_url(&self) -> &str {
         &self.trailbase_url
     }

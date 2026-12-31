@@ -4,6 +4,7 @@
 
 pub mod config;
 pub mod db;
+pub mod dictionary;
 pub mod http;
 pub mod learning;
 pub mod secrets;

@@ -16,6 +16,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!(?config, "starting origa-backend");
     db::migrations::migrate(&config.database_url, config.migration_lock_key).await?;
     let db = db::Db::new(db::pool(&config.database_url)?);
+    let source =
+        origa_backend::dictionary::Source::from_env(config.cdn_dir(), config.cdn_base_url());
+    origa_backend::dictionary::load(&source).await?;
     let upstream = trailbase::TrailBase::new(config.trailbase_url());
     let cipher = secrets::Cipher::new(config.secret_key());
     let session_store = sessions::SessionStore::new(&db, cipher, upstream.clone());
