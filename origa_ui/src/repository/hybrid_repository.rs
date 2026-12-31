@@ -454,6 +454,12 @@ async fn full_sync_cycle(
 
 /// The local record as it is now, with the sync snapshot merged in. A
 /// missing record, or one keyed on another user, keeps the snapshot.
+///
+/// Known remainder (uwuwu#3461 review): `User::merge` copies the scalar
+/// profile fields (`daily_load`, `native_language`, `username`) from the
+/// snapshot, which was read before the network fetch. A settings change
+/// made inside the sync window reverts to its earlier value; cards,
+/// memory and favorites are not affected.
 async fn fresh_local_merged(
     local: &impl UserRepository,
     snapshot: User,

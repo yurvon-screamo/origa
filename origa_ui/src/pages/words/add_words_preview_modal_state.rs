@@ -131,6 +131,83 @@ pub fn format_create_outcome(
     }
 }
 
+/// Строка превью (срез 2): вторая половина печатается только когда есть
+/// слова без словарной статьи, иначе «можно завести N» без шума о нуле.
+pub fn format_preview_summary(
+    found_template: &str,
+    found_all_template: &str,
+    words: &str,
+    addable: usize,
+    unavailable: usize,
+) -> String {
+    let template = if unavailable == 0 {
+        found_all_template
+    } else {
+        found_template
+    };
+    template
+        .replace("{words}", words)
+        .replace("{addable}", &addable.to_string())
+        .replace("{unavailable}", &unavailable.to_string())
+}
+
+/// Итог «Завести», готовый к показу и применению (срез 1): тост плюс базы
+/// созданных и провалившихся слов. Считается без DOM, рядом с правилами
+/// `apply_create_outcome` и `format_create_outcome`.
+pub struct CreateOutcome {
+    pub toast: crate::ui_components::ToastData,
+    pub created_bases: HashSet<String>,
+    pub failed_bases: HashSet<String>,
+}
+
+pub fn create_outcome(
+    result: &origa::use_cases::CreateCardsFromAnalysisResult,
+    i18n: crate::i18n::I18nContext<crate::i18n::Locale>,
+    toast_id: usize,
+) -> CreateOutcome {
+    let created_bases: HashSet<String> = result
+        .created_cards
+        .iter()
+        .filter_map(|study_card| match study_card.card() {
+            origa::domain::Card::Vocabulary(vocab) => Some(vocab.word().text().to_string()),
+            origa::domain::Card::Counter(counter) => Some(counter.suffix().to_string()),
+            _ => None,
+        })
+        .collect();
+    let failed_bases: HashSet<String> = result
+        .failed_words
+        .iter()
+        .map(|(word, _)| word.clone())
+        .collect();
+    let failed_count = result.failed_words.len();
+    let sync_failed = result.sync_error.is_some();
+    let keys = i18n.get_keys_untracked();
+    let message = format_create_outcome(
+        keys.words().create_result().inner(),
+        keys.words().not_synced().inner(),
+        result.created_cards.len(),
+        result.skipped_words.len(),
+        failed_count,
+        sync_failed,
+    );
+    CreateOutcome {
+        toast: crate::ui_components::ToastData {
+            id: toast_id,
+            toast_type: if failed_count > 0 || sync_failed {
+                crate::ui_components::ToastType::Warning
+            } else {
+                crate::ui_components::ToastType::Success
+            },
+            title: keys.words().create_result_title().inner().to_string(),
+            message,
+            duration_ms: None,
+            closable: true,
+        },
+        created_bases,
+        failed_bases,
+    }
+}
+
 #[derive(Clone)]
 pub struct PreviewModalState {
     pub input_mode: RwSignal<InputMode>,
@@ -412,6 +489,23 @@ mod tests {
         );
         assert!(!words[1].is_known, "failed word stays new");
         assert_eq!(selected, HashSet::from(["飲む".to_string()]));
+    }
+
+    #[test]
+    fn format_preview_summary_omits_the_zero_unavailable_part() {
+        // Arrange
+        let found = "Found {words}: can add {addable}, {unavailable} without a dictionary entry";
+        let found_all = "Found {words}: can add {addable}";
+
+        // Act + Assert
+        assert_eq!(
+            format_preview_summary(found, found_all, "80 words", 80, 0),
+            "Found 80 words: can add 80"
+        );
+        assert_eq!(
+            format_preview_summary(found, found_all, "80 words", 70, 10),
+            "Found 80 words: can add 70, 10 without a dictionary entry"
+        );
     }
 
     #[test]

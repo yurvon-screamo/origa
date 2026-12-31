@@ -393,9 +393,7 @@ async fn preview_stage_counts_a_family_once_and_leaves_the_duplicate_unchecked()
     // Срез 2 (uwuwu#3461): две цифры вместо «(N новых)»: можно завести
     // и без словарной статьи. Семейство считается один раз.
     assert!(
-        text.contains("Found 1 word")
-            && text.contains("can add 1")
-            && text.contains("0 without a dictionary entry"),
+        text.contains("Found 1 word: can add 1") && !text.contains("dictionary entry"),
         "the summary must count the family once, got: {text}"
     );
     let nodes = wrapper

@@ -2,7 +2,8 @@ use crate::core::share_intake::{self, ShareWire};
 use crate::i18n::{format_word_count, t, use_i18n};
 use crate::pages::words::add_words_preview_modal_handlers::create_preview_modal_handlers;
 use crate::pages::words::add_words_preview_modal_state::{
-    AnalysisStage, InputMode, PreviewModalState, addable_base_forms, analysis_stage, preview_counts,
+    AnalysisStage, InputMode, PreviewModalState, addable_base_forms, analysis_stage,
+    format_preview_summary, preview_counts,
 };
 use crate::pages::words::analyzed_word_item::AnalyzedWordItem;
 use crate::pages::words::anki_import_stage::AnkiImportStage;
@@ -511,10 +512,13 @@ pub(super) fn PreviewStage(
         <div data-testid="words-drawer-preview">
             <Text size=TextSize::Small variant=TypographyVariant::Muted>
                 {move || {
-                    i18n.get_keys().words().found_words().inner().to_string()
-                        .replace("{words}", &format_word_count(i18n, counts.total))
-                        .replace("{addable}", &counts.addable.to_string())
-                        .replace("{unavailable}", &counts.unavailable.to_string())
+                    format_preview_summary(
+                        i18n.get_keys().words().found_words().inner(),
+                        i18n.get_keys().words().found_words_all().inner(),
+                        format_word_count(i18n, counts.total).as_str(),
+                        counts.addable,
+                        counts.unavailable,
+                    )
                 }}
             </Text>
         </div>

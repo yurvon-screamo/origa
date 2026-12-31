@@ -462,6 +462,7 @@
     "analyze": "Analyze",
     "analyzing": "Analyzing...",
     "found_words": "Found {words}: can add {addable}, {unavailable} without a dictionary entry",
+    "found_words_all": "Found {words}: can add {addable}",
     "create_result_title": "Words added",
     "create_result": "Created {created}, skipped {skipped}, failed {failed}",
     "not_synced": "Saved on this device, not sent to the server",

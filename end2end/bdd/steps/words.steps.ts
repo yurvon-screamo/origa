@@ -63,7 +63,7 @@ Then(
     const wordsPage = new WordsPage(page);
     // Две цифры превью (uwuwu#3461): можно завести и без словарной статьи.
     await expect(page.getByTestId("words-drawer-preview")).toHaveText(
-      /Найдено 1 слово: можно завести 1, без словарной статьи 0/,
+      /Найдено 1 слово: можно завести 1$/,
     );
     await expect(wordsPage.analyzedWordItems).toHaveCount(2);
     const baseRow = wordsPage.analyzedWordItems

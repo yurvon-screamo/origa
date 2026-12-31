@@ -1,14 +1,15 @@
 use super::add_words_preview_modal_state::{
-    PreviewModalState, apply_create_outcome, format_create_outcome,
+    PreviewModalState, apply_create_outcome, create_outcome,
 };
 use crate::i18n::{I18nContext, Locale};
-use crate::ui_components::{ToastData, ToastType};
+use crate::ui_components::ToastData;
 use leptos::ev::MouseEvent;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::Card;
-use std::collections::HashSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tracing::error;
+
+static CREATE_TOAST_SEQ: AtomicUsize = AtomicUsize::new(0);
 
 pub struct PreviewModalHandlers {
     pub on_analyze: Callback<()>,
@@ -65,50 +66,16 @@ pub fn create_preview_modal_handlers(
                         if disposed.is_disposed() {
                             return;
                         }
-                        let created_count = result.created_cards.len();
-                        let skipped_count = result.skipped_words.len();
-                        let failed_count = result.failed_words.len();
-                        let sync_failed = result.sync_error.is_some();
-                        let created_bases: HashSet<String> = result
-                            .created_cards
-                            .iter()
-                            .filter_map(|study_card| match study_card.card() {
-                                Card::Vocabulary(vocab) => Some(vocab.word().text().to_string()),
-                                Card::Counter(counter) => Some(counter.suffix().to_string()),
-                                _ => None,
-                            })
-                            .collect();
-                        let failed_bases: HashSet<String> = result
-                            .failed_words
-                            .iter()
-                            .map(|(word, _)| word.clone())
-                            .collect();
-
-                        let keys = i18n_for_async.get_keys_untracked();
-                        let message = format_create_outcome(
-                            keys.words().create_result().inner(),
-                            keys.words().not_synced().inner(),
-                            created_count,
-                            skipped_count,
-                            failed_count,
-                            sync_failed,
+                        // Правила итога живут в state (`create_outcome`,
+                        // `apply_create_outcome`), здесь только их применение.
+                        let outcome = create_outcome(
+                            &result,
+                            i18n_for_async,
+                            CREATE_TOAST_SEQ.fetch_add(1, Ordering::Relaxed),
                         );
-                        let toast_type = if failed_count > 0 || sync_failed {
-                            ToastType::Warning
-                        } else {
-                            ToastType::Success
-                        };
-                        let toast_id = toasts_for_async.get().len();
-                        toasts_for_async.update(|list| {
-                            list.push(ToastData {
-                                id: toast_id,
-                                toast_type,
-                                title: keys.words().create_result_title().inner().to_string(),
-                                message,
-                                duration_ms: None,
-                                closable: true,
-                            });
-                        });
+                        let failed_count = result.failed_words.len();
+                        let created_count = result.created_cards.len();
+                        toasts_for_async.update(|list| list.push(outcome.toast));
 
                         is_creating.set(false);
                         if created_count > 0 {
@@ -121,8 +88,8 @@ pub fn create_preview_modal_handlers(
                             let (words, selected) = apply_create_outcome(
                                 &state_for_async.analyzed_words.get_untracked(),
                                 &state_for_async.selected_words.get_untracked(),
-                                &created_bases,
-                                &failed_bases,
+                                &outcome.created_bases,
+                                &outcome.failed_bases,
                             );
                             state_for_async.analyzed_words.set(words);
                             state_for_async.selected_words.set(selected);
