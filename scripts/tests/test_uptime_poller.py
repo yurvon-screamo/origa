@@ -81,6 +81,7 @@ CNAME_TARGETS = {
     # Main names since origa#3235.
     "origa.jp": "xynjyzc3.up.railway.app.",
     "s3.origa.jp": "origa-content.t3.tigrisbucket.io.",
+    "umami.origa.jp": "ayqpxoee.up.railway.app.",
 }
 
 CHECK_KEYS = [
@@ -199,7 +200,7 @@ def _base_env(tmp_path: Path) -> dict[str, str]:
     # Healthy DNS topology (plain CNAME everywhere, geo split on s3 only).
     for host, target in CNAME_TARGETS.items():
         env[_env_key("FAKE_DIG", host, WORLD_RESOLVER, "CNAME")] = target
-        if host in ("s3.origa.uwuwu.net", "s3.origa.jp"):
+        if host in ("s3.origa.uwuwu.net", "s3.origa.jp", "umami.origa.jp"):
             continue
         env[_env_key("FAKE_DIG", host, RU_PRIMARY, "CNAME")] = target
         env[_env_key("FAKE_DIG", host, RU_SECONDARY, "CNAME")] = target
@@ -207,6 +208,8 @@ def _base_env(tmp_path: Path) -> dict[str, str]:
     env[_env_key("FAKE_DIG", "s3.origa.uwuwu.net", RU_SECONDARY, "A")] = RF_IP
     env[_env_key("FAKE_DIG", "s3.origa.jp", RU_PRIMARY, "A")] = RF_IP
     env[_env_key("FAKE_DIG", "s3.origa.jp", RU_SECONDARY, "A")] = RF_IP
+    env[_env_key("FAKE_DIG", "umami.origa.jp", RU_PRIMARY, "A")] = RF_IP
+    env[_env_key("FAKE_DIG", "umami.origa.jp", RU_SECONDARY, "A")] = RF_IP
     # Liveness probe queries without a record type (stub maps to ANY suffix).
     env[_env_key("FAKE_DIG", "uwuwu.net", RU_PRIMARY, "ANY")] = "bunny-ns-answer"
     env[_env_key("FAKE_DIG", "uwuwu.net", RU_SECONDARY, "ANY")] = "bunny-ns-answer"

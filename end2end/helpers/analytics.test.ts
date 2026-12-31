@@ -403,7 +403,7 @@ test("collectUmamiEvents records failed tracker requests and ignores unrelated o
   const collector = await collectUmamiEvents(page);
 
   emit("requestfailed", {
-    url: () => "https://umami.origa.uwuwu.net/script.js",
+    url: () => "https://umami.origa.jp/script.js",
     failure: () => ({ errorText: "net::ERR_ABORTED" }),
   });
   emit("requestfailed", {
@@ -412,7 +412,7 @@ test("collectUmamiEvents records failed tracker requests and ignores unrelated o
   });
 
   assert.deepEqual(collector.failedRequests, [
-    "https://umami.origa.uwuwu.net/script.js :: net::ERR_ABORTED",
+    "https://umami.origa.jp/script.js :: net::ERR_ABORTED",
   ]);
 });
 
