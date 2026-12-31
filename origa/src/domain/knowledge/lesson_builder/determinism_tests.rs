@@ -121,7 +121,7 @@ fn ghost_hand_keeps_the_same_order_whatever_the_insertion_order() {
     // Act
     let pick = |ks: &KnowledgeSet| -> Vec<Ulid> {
         let all: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect();
-        super::selection::collect_ghost_hand(&all, &HashSet::new(), now)
+        super::selection::collect_ghost_hand(&all, &[], &HashSet::new(), now)
             .into_iter()
             .map(|(id, _)| *id)
             .collect()

@@ -18,7 +18,9 @@
 //! promises for the product as a whole.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::fs;
 use std::path::PathBuf;
 
@@ -657,7 +659,7 @@ async fn privacy_and_capture_pages_render_honest_texts_in_all_locales() {
             "{prefix}/privacy must render its h1"
         );
         assert!(
-            body.contains("umami.origa.uwuwu.net"),
+            body.contains("umami.origa.jp"),
             "{prefix}/privacy must render the analytics disclosure"
         );
         assert!(

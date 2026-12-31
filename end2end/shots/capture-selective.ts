@@ -12,7 +12,12 @@ import {
   parseInventoryToml,
   serializeInventoryToml,
 } from "./inventory-toml.ts";
-import { pixelDigest, sha256Hex, type ShotEntry } from "./manifest.ts";
+import {
+  pixelDigest,
+  readProof,
+  sha256Hex,
+  type ShotEntry,
+} from "./manifest.ts";
 import {
   NOISE_MAX_CHANNEL_DELTA,
   RASTER_JITTER_MAX_DELTA,
@@ -60,6 +65,11 @@ export interface SelectiveCaptureResult {
    * count as unchanged and keep the bytes of the base. One line per frame.
    */
   noise: string[];
+  /**
+   * Frames from `changed` whose pixels equal the base and only the stamped
+   * carrier digest moved (a source-only change of a scoped frame).
+   */
+  restamps: string[];
 }
 
 const FEATURES_RELPATH = "end2end/documentation/features";
@@ -343,6 +353,7 @@ export async function applySelectiveCapture(
   const changed: string[] = [];
   const unchanged: string[] = [];
   const noise: string[] = [];
+  const restamps: string[] = [];
   const sources = new Map<string, { entry: ShotEntry; png: Buffer }>();
   for (const entry of options.entries) {
     const key = proofFrameKey(entry);
@@ -377,6 +388,24 @@ export async function applySelectiveCapture(
             ? `${key}: ${difference.differing} пикселей в измеренной огибающей дрожания растеризации (не более ${RASTER_JITTER_MAX_DELTA}/255) — сохранены байты базы`
             : `${key}: ${difference.differing} пикселей с отличием не более ${NOISE_MAX_CHANNEL_DELTA}/255 — сохранены байты базы`,
         );
+      }
+    }
+    // A scoped frame whose pixels did not move but whose carrier digest
+    // did (a source-only change) is written as a restamp: the same pixels
+    // with the stamp of this run. Without it the delivery gate stays red on
+    // the stale digest, and no standard capture can ever clear it. A noise
+    // verdict is no exception: its base bytes carry the stale stamp, so the
+    // restamp writes the bytes of this run instead.
+    if (!isChanged && base !== null) {
+      const sourceDigest = readProof(current)?.sourceDigest;
+      if (
+        sourceDigest !== undefined &&
+        readProof(base)?.sourceDigest !== sourceDigest
+      ) {
+        isChanged = true;
+        frame = current;
+        digest = pixelDigest(current);
+        restamps.push(key);
       }
     }
     verdicts[key] = {
@@ -419,5 +448,5 @@ export async function applySelectiveCapture(
     await mergeFrame(docDir, source.entry, options.uploadFor?.(source.entry));
   }
   await writeStoreProof(join(options.repoRoot, options.proofPath), proof);
-  return { proof, changed, unchanged, noise };
+  return { proof, changed, unchanged, noise, restamps };
 }

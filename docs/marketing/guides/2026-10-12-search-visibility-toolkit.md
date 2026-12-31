@@ -22,7 +22,7 @@
 
 ### Доступ (один раз, делает владелец)
 
-1. Search Console → property `origa.uwuwu.net` (домен-проперти) → Настройки → Ассоциации → Service account: добавить email сервис-аккаунта с ролью **Full**.
+1. Search Console → property `origa.jp` (домен-проперти; до переезда 29.12.2026: `origa.uwuwu.net`) → Настройки → Ассоциации → Service account: добавить email сервис-аккаунта с ролью **Full**.
 2. JSON-ключ сервис-аккаунта — в `marketing/.env` (gitignored), имя переменной `GSC_SERVICE_ACCOUNT_JSON=<путь к файлу>`. Значения в чат не постить.
 3. Проверка: `GET /webmasters/v3/sites` — свойство должно вернуться с `permissionLevel: siteFullUser` и выше.
 
@@ -37,10 +37,10 @@ creds = service_account.Credentials.from_service_account_file(
 svc = build("searchconsole", "v1", credentials=creds)
 
 # ВАЖНО: siteUrl должен совпадать с типом проперти в GSC.
-# У нас проперти — URL-prefix `https://origa.uwuwu.net/`; запросы к
-# `sc-domain:origa.uwuwu.net` вернут 403 forbidden даже при полном доступе.
+# У нас проперти — URL-prefix `https://origa.jp/`; запросы к
+# `sc-domain:origa.jp` вернут 403 forbidden даже при полном доступе.
 # Список доступных проперти: svc.sites().list().execute()
-SITE = "https://origa.uwuwu.net/"
+SITE = "https://origa.jp/"
 
 row = svc.searchanalytics().query(
     siteUrl=SITE,
@@ -130,7 +130,7 @@ API-ключ выдаётся владельцу в Bing Webmaster → Settings 
 
 ```bash
 curl -H "Authorization: Basic <apikey>" \
-  "https://ssl.bing.com/webmaster/api.svc/json/GetQueryStats?siteUrl=https%3A%2F%2Foriga.uwuwu.net"
+  "https://ssl.bing.com/webmaster/api.svc/json/GetQueryStats?siteUrl=https%3A%2F%2Foriga.jp"
 # ключевые слова: GetKeywordStats?country=vn&language=vi-VN — язык строго с дефисом (§15.2)
 ```
 

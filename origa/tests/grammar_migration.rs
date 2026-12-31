@@ -7,6 +7,9 @@
 //! rule), so the fixtures insert ghost cards directly into the study map —
 //! exactly the state released clients end up in after the corpus swap.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::dictionary::grammar::{GrammarData, init_grammar, is_grammar_loaded};
 use origa::domain::{Card, GrammarRuleCard, NativeLanguage, User};
 use origa::use_cases::migrate_user_cards;

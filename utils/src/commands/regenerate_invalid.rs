@@ -198,10 +198,16 @@ pub async fn run_regenerate_invalid(
             let api_key = api_key.clone();
 
             let handle = tokio::spawn(async move {
-                let _permit = semaphore.acquire().await.expect("semaphore closed");
-
-                let entry =
-                    translate_word(&word, &api_base, &api_key, to_russian, to_english).await;
+                // A closed semaphore means the run is over; the word is reported
+                // as failed instead of taking the task down.
+                let entry = match semaphore.acquire().await {
+                    Ok(_permit) => {
+                        translate_word(&word, &api_base, &api_key, to_russian, to_english).await
+                    },
+                    Err(_) => Err(OrigaError::LlmError {
+                        reason: "semaphore closed".to_string(),
+                    }),
+                };
 
                 (word, entry)
             });
@@ -213,7 +219,15 @@ pub async fn run_regenerate_invalid(
             futures::future::join_all(handles)
                 .await
                 .into_iter()
-                .map(|r| r.expect("task panicked"))
+                // A panicked translation task is logged and left out; the
+                // word stays in the invalid list for the next run.
+                .filter_map(|r| match r {
+                    Ok(joined) => Some(joined),
+                    Err(e) => {
+                        tracing::error!(error = %e, "translation task panicked");
+                        None
+                    },
+                })
                 .collect();
 
         let mut modified_indices = HashSet::new();

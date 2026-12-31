@@ -5,6 +5,7 @@
 //! reloads the document exactly once. The Tauri WebView reload is
 //! replaced by a counting stub, so the test page itself is never reloaded.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 #![cfg(all(target_arch = "wasm32", test))]
 
 use crate::core::analytics_identity::install_identity_effect;

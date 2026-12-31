@@ -5,6 +5,7 @@
 //! `ConnectivityBanner`, `OfflineBundleCard`, `RecoveryBanner`,
 //! `Sidebar`, `BottomTabBar`.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 #![cfg(all(target_arch = "wasm32", test))]
 
 use leptos::prelude::*;
@@ -1117,6 +1118,50 @@ async fn recovery_banner_visible_while_the_plan_is_pending() {
     assert!(
         retry.is_ok_and(|b| b.is_some()),
         "the banner carries its Retry button"
+    );
+}
+
+/// uwuwu#3440: the banner used to carry `pt-2` and no bottom padding, so
+/// its text sat visibly higher than the centre. The spacing is symmetric.
+#[wasm_bindgen_test]
+async fn recovery_banner_padding_is_symmetric() {
+    let wrapper = create_wrapper();
+    mount_recovery_banner(&wrapper, |auth| {
+        auth.recovery_pending.set(true);
+        for flag in [
+            auth.is_vocabulary_loaded,
+            auth.is_kanji_loaded,
+            auth.is_grammar_loaded,
+            auth.is_radicals_loaded,
+            auth.is_phrases_loaded,
+            auth.is_pitch_audio_loaded,
+            auth.is_furigana_loaded,
+            auth.is_jlpt_content_loaded,
+        ] {
+            flag.set(true);
+        }
+    });
+
+    tick().await;
+
+    let banner = wrapper
+        .query_selector("[data-testid=\"recovery-banner\"]")
+        .unwrap()
+        .unwrap()
+        .dyn_into::<web_sys::HtmlElement>()
+        .unwrap();
+    let classes = banner.class_name();
+    assert!(
+        classes
+            .split_whitespace()
+            .any(|class| class.starts_with("py-")),
+        "the banner padding must be symmetric (py-*), got: {classes}"
+    );
+    assert!(
+        !classes
+            .split_whitespace()
+            .any(|class| class.starts_with("pt-") || class.starts_with("pb-")),
+        "a one-sided vertical padding breaks the symmetry, got: {classes}"
     );
 }
 

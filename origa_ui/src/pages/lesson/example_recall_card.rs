@@ -140,8 +140,9 @@ pub fn ExampleRecallCard(
             }>
                 <div class="absolute top-2 right-2">
                     {move || {
-                        let we = example.get().expect("checked by Show");
-                        view! {
+                        // The enclosing `Show` gates this closure on the example.
+                        let we = example.get()?;
+                        Some(view! {
                             <AudioButtons
                                 text=we.detail.text
                                 // #528: generated IndexTTS clip (immutable
@@ -151,6 +152,7 @@ pub fn ExampleRecallCard(
                                 test_id=Signal::derive(|| "lesson-example-audio".to_string())
                             />
                         }
+                        .into_any())
                     }}
                 </div>
             </Show>

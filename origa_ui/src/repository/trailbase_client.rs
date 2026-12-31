@@ -18,7 +18,7 @@ pub type TrailBaseRecordApi = RecordApi<TrailBaseClient>;
 // HTTP transport layer: fetch, json, login, OAuth, token exchange.
 // Session lifecycle (refresh, logout, password change): see trailbase_session.rs
 
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 pub enum AuthError {
     #[error("Session expired, please login again")]
     SessionExpired,

@@ -15,7 +15,7 @@
 
 Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. OCR and audio-file transcription run on your device (except on macOS, which uses the system speech recognition service); live speech recognition uses the OS service on macOS/iOS/Android and Whisper WASM elsewhere. An internet connection is needed for sign-in, content download and sync.
 
-**Website:** <https://origa.uwuwu.net> · **Web app:** <https://app.origa.uwuwu.net>
+**Website:** <https://origa.jp> · **Web app:** <https://app.origa.uwuwu.net>
 
 ![Origa main dashboard](origa_landing/public/images/en.hero.png)
 
@@ -72,7 +72,7 @@ Spaced repetition algorithms (FSRS), built-in OCR, text and audio recognition. O
 
 ## 📥 Download
 
-The easiest way to install Origa is the [download page](https://origa.uwuwu.net/download). It offers the right build for your system.
+The easiest way to install Origa is the [download page](https://origa.jp/download). It offers the right build for your system.
 
 [![Download on the App Store](origa_landing/public/badges/app-store-en.svg)](https://apps.apple.com/app/origa-jlpt-learn-japanese/id6795012532)
 
@@ -97,7 +97,7 @@ pkgver=VERSION
 pkgrel=1
 pkgdesc="Origa desktop (local build from release rpm)"
 arch=('x86_64')
-url="https://origa.uwuwu.net"
+url="https://origa.jp"
 license=('LicenseRef-BSL-1.1')
 depends=('webkit2gtk-4.1' 'gtk3')
 provides=('origa')

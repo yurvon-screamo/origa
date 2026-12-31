@@ -42,9 +42,9 @@ Dependabot maintains only `package-lock.json` for this directory, so `bun.lock` 
 `build.rs` panics without the app URL. Set the variables, then start the server through the guarded make target:
 
 ```bash
-export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"
-export ORIGA_APP_BASE_URL="https://app.origa.uwuwu.net"   # or the CI pair: ORIGA_BASE_URI + ORIGA_APP_URI_PREFIX
-export ORIGA_LANDING_BASE_URL="https://origa.uwuwu.net"   # optional: this is the default
+export ORIGA_CDN_BASE_URL="https://s3.origa.jp"
+export ORIGA_APP_BASE_URL="https://app.origa.uwuwu.net"   # the app host keeps its own domain (origa#3235)
+export ORIGA_LANDING_BASE_URL="https://origa.jp"   # optional: this is the default
 make serve-landing                                       # from the repo root
 ```
 
@@ -54,7 +54,7 @@ The integration tests need the feature `ssr`; `cargo test --workspace` does not 
 
 ```bash
 export ORIGA_APP_BASE_URL="https://app.origa.uwuwu.net"
-export ORIGA_LANDING_BASE_URL="https://origa.uwuwu.net"
+export ORIGA_LANDING_BASE_URL="https://origa.jp"
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 cargo test -p origa_landing --features ssr
 ```

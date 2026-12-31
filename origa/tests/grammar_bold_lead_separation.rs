@@ -24,6 +24,9 @@
 //! loudly on both, because it unpacks the corpus and the pin from the
 //! artifact. See `common/grammar_corpus.rs`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "common/grammar_corpus.rs"]
 mod grammar_corpus;
 

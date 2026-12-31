@@ -19,6 +19,9 @@
 //!
 //! Run: `cargo test -p origa --test near_miss_coverage -- --nocapture`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::sync::Once;
 
 use origa::dictionary::grammar::{

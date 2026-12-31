@@ -6,6 +6,9 @@
 //! `DEFAULT_TRAILBASE` / `DEFAULT_CDN`: the fallback branch returns exactly
 //! that constant, so any change to its value breaks the test.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "../build_config.rs"]
 mod build_config;
 
@@ -34,12 +37,12 @@ fn trailbase_uses_explicit_value_when_set() {
 
 #[test]
 fn cdn_uses_production_default_when_unset() {
-    assert_eq!(resolve_cdn(None), "https://s3.origa.uwuwu.net");
+    assert_eq!(resolve_cdn(None), "https://s3.origa.jp");
 }
 
 #[test]
 fn cdn_uses_production_default_when_empty() {
-    assert_eq!(resolve_cdn(Some("")), "https://s3.origa.uwuwu.net");
+    assert_eq!(resolve_cdn(Some("")), "https://s3.origa.jp");
 }
 
 #[test]

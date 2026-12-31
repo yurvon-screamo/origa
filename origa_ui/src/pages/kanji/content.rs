@@ -12,8 +12,7 @@ use origa::domain::{Card, CardType};
 #[component]
 pub fn KanjiContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let ctx = create_card_list_context(
         repository,
@@ -24,9 +23,7 @@ pub fn KanjiContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
 
     // On/kun readings resolve through the kanji dictionary; the readiness
     // signal re-runs a query typed while that dictionary still loads (#837).
-    let kanji_ready = use_context::<AuthStore>()
-        .expect("AuthStore not provided")
-        .is_kanji_loaded;
+    let kanji_ready = expect_context::<AuthStore>().is_kanji_loaded;
 
     let ctx_for_render = ctx.clone();
     let empty_message = Signal::derive(move || t_string!(i18n, kanji_page.not_found).to_string());

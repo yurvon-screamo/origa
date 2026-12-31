@@ -72,8 +72,9 @@ pub fn katakana_to_hiragana(text: &str) -> String {
     text.chars()
         .map(|c| {
             if ('\u{30A1}'..='\u{30F6}').contains(&c) {
-                char::from_u32(c as u32 - 0x60)
-                    .expect("katakana→hiragana range 0x3041..0x3096 is valid unicode")
+                // The offset stays inside the hiragana block, so the mapping
+                // always yields a char; the original is kept if it ever did not.
+                char::from_u32(c as u32 - 0x60).unwrap_or(c)
             } else {
                 c
             }
@@ -89,8 +90,7 @@ pub fn hiragana_to_katakana(text: &str) -> String {
     text.chars()
         .map(|c| {
             if ('\u{3041}'..='\u{3096}').contains(&c) {
-                char::from_u32(c as u32 + 0x60)
-                    .expect("hiragana→katakana range 0x30A1..0x30F6 is valid unicode")
+                char::from_u32(c as u32 + 0x60).unwrap_or(c)
             } else {
                 c
             }

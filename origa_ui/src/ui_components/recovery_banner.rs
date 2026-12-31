@@ -24,7 +24,7 @@ fn recovery_banner_visible(
 #[component]
 pub fn RecoveryBanner(#[prop(into)] on_retry: Callback<()>) -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
 
     // Every input is tracked: the banner follows each flag on its own.
     let visible = {
@@ -41,7 +41,7 @@ pub fn RecoveryBanner(#[prop(into)] on_retry: Callback<()>) -> impl IntoView {
     view! {
         <Show when=move || visible.get()>
             <div
-                class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 pt-2 bg-[var(--warning)] text-[var(--bg-paper)] text-label"
+                class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-3 bg-[var(--warning)] text-[var(--bg-paper)] text-label"
                 role="status"
                 aria-live="polite"
                 data-testid="recovery-banner"

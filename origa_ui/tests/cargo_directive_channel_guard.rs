@@ -20,8 +20,13 @@
 //! Genuine stderr diagnostics (messages that do not start with `cargo:`)
 //! stay legal: only the directive channel is guarded, not stderr itself.
 
-#![cfg(not(target_arch = "wasm32"))] // std::fs path walking (wasm-pack compiles this suite too)
+#![cfg(not(target_arch = "wasm32"))]
+// std::fs path walking (wasm-pack compiles this suite too)
+// std::fs path walking (wasm-pack compiles this suite too)
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::fs;
 use std::path::{Path, PathBuf};
 

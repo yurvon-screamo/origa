@@ -39,7 +39,7 @@ Mỗi thẻ có hai thao tác: **Kế tiếp** (phím cách) và **Đã biết r
 
 Khi mọi thẻ đã được trình bày, nhóm chuyển sang một vòng luyện ngắn. Các thẻ quay vòng trong nhóm: bạn xem một mặt, mở đáp án, và đánh giá **Nhớ** hoặc **Không nhớ**.
 
-Từ được luyện theo cả hai chiều: trước là "tiếng Nhật → tiếng Việt", và khi bạn gợi nhớ chắc chắn, "tiếng Việt → tiếng Nhật". "Không nhớ" đặt lại tiến trình của thẻ đó: chuỗi trả lời đúng bắt đầu lại từ đầu. Hán tự và ngữ pháp luyện cho đến khi gợi nhớ ổn định.
+Từ được luyện theo cả hai chiều: trước là "tiếng Nhật → tiếng Việt", và khi bạn gợi nhớ chắc chắn, "tiếng Việt → tiếng Nhật". "Không nhớ" trừ đi một lượt trả lời đúng khỏi tiến trình của thẻ đó. Hán tự và ngữ pháp luyện cho đến khi gợi nhớ ổn định.
 
 Dải tiến trình ở đầu trang cho biết bao nhiêu thẻ của nhóm đã đóng. Khi tất cả đóng xong, màn "Làm quen hoàn tất" xuất hiện. Nút "Sang ôn tập" đưa bạn về phần thường của bài học.
 
@@ -70,7 +70,7 @@ Không phải thẻ nào cũng có mọi dạng. Thẻ từ vựng có thể nh�
 
 Cặp nút nào hiện ra tùy phần của bài học: lúc luyện làm quen là **Nhớ** / **Không nhớ**, lúc ôn thường là **Không biết** / **Biết**. Cả hai đều là một tín hiệu nhị phân duy nhất cho bộ lập lịch.
 
-- **Không nhớ / Không biết** lên lịch cho thẻ quay lại sớm. "Không nhớ" lúc luyện làm quen còn đặt lại tiến trình của thẻ đó.
+- **Không nhớ / Không biết** lên lịch cho thẻ quay lại sớm. "Không nhớ" lúc luyện làm quen còn trừ đi một lượt trả lời đúng khỏi thẻ đó.
 - **Nhớ / Biết** đẩy thẻ lên trước: lúc luyện nó đưa nhóm tới gần hoàn tất; lúc ôn nó kéo dài khoảng cách trước lần hiển thị kế. Chuỗi càng dài, khoảng cách càng dài.
 
 Bộ lập lịch phía sau là FSRS, cùng họ thuật toán với các hệ thống lặp lại ngắt quãng hiện đại. Nó điều chỉnh theo đường cong trí nhớ của bạn trên từng thẻ.

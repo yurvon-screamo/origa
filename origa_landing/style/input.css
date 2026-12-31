@@ -221,6 +221,26 @@
   unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7AF;
   src: url("/fonts/landing/noto-sans-kr-400-adffe30e.woff2") format("woff2");
 }
+/* Light cut for the JA / KO headings (set at weight 300 like the Cormorant
+   headings of the other locales). Same glyph set as the 400 file above:
+   scripts/subset_landing_heading_fonts.py derives it from that file. */
+@font-face {
+  font-family: "Noto Sans JP";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  unicode-range:
+    U+3000-303F, U+3040-30FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+  src: url("/fonts/landing/noto-sans-jp-300-a5a8ea7e.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Noto Sans KR";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7AF;
+  src: url("/fonts/landing/noto-sans-kr-300-ce1f416e.woff2") format("woff2");
+}
 @font-face {
   font-family: "IBM Plex Mono";
   font-style: normal;
@@ -302,6 +322,19 @@
   --text-label-sm: 12px;
   --text-body: 16px;
   --text-lg: 19px;
+
+  /* JA and KO headings (uwuwu#3439, uwuwu#3454): the CJK glyphs come from
+     Noto Sans JP / KR, and Latin letters and digits used to fall through to
+     Cormorant Garamond, whose smaller x-height and other metrics set the
+     digit «5» of «ひとつの言語に5つのアプリ» under the baseline of its
+     neighbours. In headings of these two locales the gothic faces lead the
+     stack; Latin letters and digits come from Noto Sans, the same family
+     and metrics. The token is a heading stack, not a serif one: it carries
+     a sans stack under a name that says so. */
+  --font-heading-cjk-ja:
+    "Noto Sans JP", "Noto Sans", "Noto Sans KR", sans-serif;
+  --font-heading-cjk-ko:
+    "Noto Sans KR", "Noto Sans", "Noto Sans JP", sans-serif;
 }
 
 * {
@@ -421,4 +454,35 @@ input[type="submit"] {
   .btn {
     min-height: 44px;
   }
+}
+
+/* Headings only (uwuwu#3454): the rest of the page keeps the Cormorant
+   stack, so the brand name in the header and every other consumer of
+   --font-serif look the same in all five locales. The selector repeats
+   the two heading rules of landing.css that out-specify a bare
+   `html[lang] :is(h1, h2, h3)` (`.blog-post__body h1:first-of-type`,
+   `.docs-article__body h1:first-of-type`): `:is()` takes the specificity
+   of its most specific argument, so the override wins the cascade there
+   too. `style_pins.rs` compares it against every heading rule that sets
+   --font-serif, so a new one cannot slip past. */
+html[lang="ja"]
+  :is(
+    h1,
+    h2,
+    h3,
+    .blog-post__body h1:first-of-type,
+    .docs-article__body h1:first-of-type
+  ) {
+  font-family: var(--font-heading-cjk-ja);
+}
+
+html[lang="ko"]
+  :is(
+    h1,
+    h2,
+    h3,
+    .blog-post__body h1:first-of-type,
+    .docs-article__body h1:first-of-type
+  ) {
+  font-family: var(--font-heading-cjk-ko);
 }

@@ -9,12 +9,17 @@
 //! legacy-slug 308 redirect.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use http::StatusCode;
 
 use common::get;
 
 mod common;
+
+/// Canonical origin baked in at build time (see `src/components/seo.rs`).
+const BASE_URL: &str = env!("ORIGA_LANDING_BASE_URL");
 
 // =========================================================================
 // Published article slugs
@@ -895,15 +900,15 @@ async fn ja_blog_article_renders_native_without_noindex() {
         "JA native article must not carry noindex"
     );
     assert!(
-        body.contains(
-            r#"rel="canonical" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese""#
-        ),
+        body.contains(&format!(
+            r#"rel="canonical" href="{BASE_URL}/ja/blog/anki-alternative-japanese""#
+        )),
         "JA native article canonical must point at the JA URL"
     );
     assert!(
-        body.contains(
-            r#"hreflang="ja" href="https://origa.uwuwu.net/ja/blog/anki-alternative-japanese""#
-        ),
+        body.contains(&format!(
+            r#"hreflang="ja" href="{BASE_URL}/ja/blog/anki-alternative-japanese""#
+        )),
         "JA native article must declare its own hreflang=ja alternate"
     );
 }
@@ -1325,16 +1330,16 @@ async fn ko_vi_blog_og_image_url_is_locale_specific() {
     // pass localizes them).
     let (_, ko_body) = get("/ko/blog/anki-alternative-japanese").await;
     assert!(
-        ko_body.contains(
-            r#"property="og:image" content="https://origa.uwuwu.net/images/ko.hero.png""#
-        ),
+        ko_body.contains(&format!(
+            r#"property="og:image" content="{BASE_URL}/images/ko.hero.png""#
+        )),
         "KO article og:image must be ko.hero.png"
     );
     let (_, vi_body) = get("/vi/blog/anki-alternative-japanese").await;
     assert!(
-        vi_body.contains(
-            r#"property="og:image" content="https://origa.uwuwu.net/images/vi.hero.png""#
-        ),
+        vi_body.contains(&format!(
+            r#"property="og:image" content="{BASE_URL}/images/vi.hero.png""#
+        )),
         "VI article og:image must be vi.hero.png"
     );
 }

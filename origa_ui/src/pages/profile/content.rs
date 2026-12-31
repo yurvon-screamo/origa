@@ -23,7 +23,7 @@ const AUTOSAVE_STATUS_DISPLAY_MS: u32 = 1500;
 
 #[component]
 pub fn ProfileContent() -> impl IntoView {
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let disposed = StoredValue::new(());
 
     // This page renders the AuthStore snapshot, which was taken at login.

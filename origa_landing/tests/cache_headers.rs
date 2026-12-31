@@ -9,7 +9,9 @@
 //!   `IMMUTABLE_CACHE` on a 404, and the CDN would pin "not found" for a year.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use axum::body::Body;
 use http::{
     Request, StatusCode,

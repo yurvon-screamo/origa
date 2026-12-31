@@ -51,6 +51,7 @@ pub fn HandProgressStrip(
                         view! {
                             <div class="flex-1 min-w-[14px] max-w-[24px] h-2 border border-[var(--border-dark)] bg-[var(--bg-paper)] overflow-hidden">
                                 <div
+                                    data-testid="acquaintance-strip-fill"
                                     class="h-full bg-[var(--accent-olive)]"
                                     style=format!("width: {percent}%")
                                 ></div>

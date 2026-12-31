@@ -5,6 +5,9 @@
 //! real dictionaries. Keeping the resolution and symlink logic here makes
 //! their skip markers and cleanup behave identically.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::path::{Path, PathBuf};
 use std::process::Output;
 

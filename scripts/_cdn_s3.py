@@ -34,7 +34,11 @@ if TYPE_CHECKING:
     from boto3.s3.transfer import TransferConfig
     from botocore.client import BaseClient
 
-S3_BUCKET = "origa"
+# The main CDN bucket. `origa-content` (account of 2026-12-30) serves
+# `s3.origa.jp`; the lost-account bucket `origa` keeps serving the old name
+# `s3.origa.uwuwu.net` through CloudFront and is reached with the explicit
+# override ``ORIGA_CDN_BUCKET=origa`` and the old keys.
+S3_BUCKET = os.environ.get("ORIGA_CDN_BUCKET", "origa-content") or "origa-content"
 S3_PROFILE = "origa-t3"
 S3_ENDPOINT = "https://t3.storage.dev"
 DOWNLOAD_CHUNK_SIZE = 64 * 1024

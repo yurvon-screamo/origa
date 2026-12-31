@@ -6,6 +6,9 @@
 //! drift guard for `DEFAULT_LANDING` (a revert to the stale `origa.app`
 //! breaks it).
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "../build_config.rs"]
 mod build_config;
 
@@ -13,10 +16,7 @@ use build_config::{DEFAULT_LANDING, resolve_env};
 
 #[test]
 fn resolve_env_uses_default_when_unset() {
-    assert_eq!(
-        resolve_env(None, DEFAULT_LANDING),
-        "https://origa.uwuwu.net"
-    );
+    assert_eq!(resolve_env(None, DEFAULT_LANDING), "https://origa.jp");
 }
 
 /// The empty-shell-var bug case: a var SET to `""` must still fall back to the
@@ -24,10 +24,7 @@ fn resolve_env_uses_default_when_unset() {
 /// the `Err` of an unset var), producing relative canonical/OG/JSON-LD URLs.
 #[test]
 fn resolve_env_uses_default_when_empty() {
-    assert_eq!(
-        resolve_env(Some(""), DEFAULT_LANDING),
-        "https://origa.uwuwu.net"
-    );
+    assert_eq!(resolve_env(Some(""), DEFAULT_LANDING), "https://origa.jp");
 }
 
 #[test]
@@ -60,9 +57,7 @@ fn build_script_read_vars(source: &str) -> std::collections::BTreeSet<String> {
 /// The scan proves the literal directive line exists in `main`; actual
 /// emission on an env change is covered by the live `cargo build` probe
 /// (changing `ORIGA_APP_BASE_URL` with untouched files must rerun the
-/// script and rewrite the emitted `rustc-env`). Directives are owed even
-/// for conditionally read vars (`ORIGA_BASE_URI`/`ORIGA_APP_URI_PREFIX`):
-/// cargo tracks the value regardless of which read branch executes.
+/// script and rewrite the emitted `rustc-env`).
 #[test]
 fn every_read_env_var_declares_a_rerun_watch() {
     // Arrange
@@ -76,8 +71,6 @@ fn every_read_env_var_declares_a_rerun_watch() {
     for expected in [
         "ORIGA_LANDING_BASE_URL",
         "ORIGA_APP_BASE_URL",
-        "ORIGA_BASE_URI",
-        "ORIGA_APP_URI_PREFIX",
         "ORIGA_BUILD_DATE",
     ] {
         assert!(
@@ -95,4 +88,18 @@ fn every_read_env_var_declares_a_rerun_watch() {
              value would stay baked in until the next watched-file change"
         );
     }
+}
+
+/// The Docker image bakes its own default of the landing origin
+/// (`origa_landing/Dockerfile`, `ARG ORIGA_LANDING_BASE_URL`): it must agree
+/// with `DEFAULT_LANDING`, otherwise a build without the build argument
+/// ships another canonical host than a cargo build does.
+#[test]
+fn dockerfile_default_landing_matches_default_landing() {
+    let dockerfile = include_str!("../Dockerfile");
+    let expected = format!("ARG ORIGA_LANDING_BASE_URL={DEFAULT_LANDING}");
+    assert!(
+        dockerfile.contains(&expected),
+        "Dockerfile must default ORIGA_LANDING_BASE_URL to {DEFAULT_LANDING}"
+    );
 }

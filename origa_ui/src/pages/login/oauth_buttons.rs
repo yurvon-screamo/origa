@@ -83,7 +83,7 @@ pub fn OAuthButtons(
     #[prop(optional)] debug_sink: Option<OAuthDebugSink>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let auth_store = expect_context::<AuthStore>();
     let auth_store_apple = auth_store.clone();
     let auth_store_google = auth_store.clone();
     let auth_store_yandex = auth_store.clone();
@@ -326,8 +326,9 @@ async fn open_oauth_url(
     let redirect_uri = if tauri::is_tauri() {
         native_oauth_redirect_uri(tauri::is_apple())
     } else {
-        let window = web_sys::window().expect("window not available");
-        let base_url = window.location().origin().unwrap_or_default();
+        let base_url = web_sys::window()
+            .map(|window| window.location().origin().unwrap_or_default())
+            .unwrap_or_default();
         format!("{base_url}/login")
     };
 

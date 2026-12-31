@@ -50,7 +50,7 @@ pub(crate) fn resolve_cdn(env_value: Option<&str>) -> String {
     }
 }
 
-/// Production website ID on the self-hosted Umami instance (umami.origa.uwuwu.net,
+/// Production website ID on the self-hosted Umami instance (umami.origa.jp,
 /// website «Origa App» — the app's own website since the landing/app split,
 /// uwuwu#3138; the landing keeps reporting to «Origa»). Website IDs are public
 /// identifiers — every visitor's page HTML exposes them in the tracker tag —

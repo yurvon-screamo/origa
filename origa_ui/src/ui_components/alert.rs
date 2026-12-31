@@ -64,6 +64,7 @@ pub fn Alert(
 
 #[cfg(all(target_arch = "wasm32", test))]
 mod long_message_wasm_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // helpers of a WASM test module sit outside `#[test]` bodies
     use super::*;
     use crate::test_support::{create_wrapper, inject_app_stylesheet, mount_with_i18n};
     use wasm_bindgen_test::*;

@@ -763,6 +763,8 @@ pub async fn store_text_in_cache(path: &str, text: &str) -> Result<(), OrigaErro
 
 #[cfg(all(target_arch = "wasm32", test))]
 #[path = "cdn_offline_wasm_tests.rs"]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod cdn_offline_wasm_tests;
 
 #[cfg(test)]

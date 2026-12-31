@@ -6,6 +6,8 @@ pub(crate) mod intro_step;
 pub(crate) mod jlpt_step;
 pub(crate) mod load_step;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod onboarding_wasm_tests;
 mod progress;
 mod scoring_card_view;
@@ -127,8 +129,7 @@ pub fn Onboarding() -> impl IntoView {
     let selected_language: RwSignal<NativeLanguage> =
         RwSignal::new(locale_to_native_language(&i18n.get_locale_untracked()));
 
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
     let navigate = use_navigate();
     let navigate_for_init = navigate.clone();
     let navigate_for_skip = navigate.clone();

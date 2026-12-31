@@ -6,6 +6,9 @@
 //! for a single test in the CI `test` job. Allowlisted holes carry a
 //! reason in `fixtures/popup_hole_allowlist.tsv`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "translation_smoke/bootstrap.rs"]
 mod bootstrap;
 

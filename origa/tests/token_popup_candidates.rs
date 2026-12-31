@@ -8,6 +8,9 @@
 //! word SudachiDict mistags as a proper noun) reddens here instead of
 //! failing the capture with "token present".
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "translation_smoke/bootstrap.rs"]
 mod bootstrap;
 

@@ -8,7 +8,9 @@
 //! minimal.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use axum::body::Body;
 use http::{Request, StatusCode};
 use http_body_util::BodyExt;
@@ -16,6 +18,9 @@ use origa_landing::content::Locale;
 use tower::ServiceExt;
 
 mod common;
+
+/// Canonical origin baked in at build time (see `src/components/seo.rs`).
+const BASE_URL: &str = env!("ORIGA_LANDING_BASE_URL");
 
 async fn get_body(uri: &str) -> String {
     // Delegate status handling so the 200-assertion lives in one place; the
@@ -381,7 +386,7 @@ async fn ja_landing_renders_japanese_hero_with_lang_ja() {
         "JA hero title missing"
     );
     assert!(
-        body.contains(r#"rel="canonical" href="https://origa.uwuwu.net/ja""#),
+        body.contains(&format!(r#"rel="canonical" href="{BASE_URL}/ja""#)),
         "JA home canonical must be /ja"
     );
     assert!(
@@ -390,11 +395,11 @@ async fn ja_landing_renders_japanese_hero_with_lang_ja() {
     );
     // The static-page hreflang cluster advertises every locale including JA.
     assert!(
-        body.contains(r#"hreflang="ja" href="https://origa.uwuwu.net/ja""#),
+        body.contains(&format!(r#"hreflang="ja" href="{BASE_URL}/ja""#)),
         "JA home must list itself under hreflang=ja"
     );
     assert!(
-        body.contains(r#"hreflang="vi" href="https://origa.uwuwu.net/vi""#),
+        body.contains(&format!(r#"hreflang="vi" href="{BASE_URL}/vi""#)),
         "JA home must still list the VI alternate"
     );
 }
@@ -797,16 +802,16 @@ async fn ko_vi_home_og_image_url_is_locale_specific() {
     // (pixels interim, same as blog).
     let ko_body = get_body("/ko").await;
     assert!(
-        ko_body.contains(
-            r#"property="og:image" content="https://origa.uwuwu.net/images/ko.hero.png""#
-        ),
+        ko_body.contains(&format!(
+            r#"property="og:image" content="{BASE_URL}/images/ko.hero.png""#
+        )),
         "KO home og:image must be ko.hero.png"
     );
     let vi_body = get_body("/vi").await;
     assert!(
-        vi_body.contains(
-            r#"property="og:image" content="https://origa.uwuwu.net/images/vi.hero.png""#
-        ),
+        vi_body.contains(&format!(
+            r#"property="og:image" content="{BASE_URL}/images/vi.hero.png""#
+        )),
         "VI home og:image must be vi.hero.png"
     );
 }
@@ -880,9 +885,9 @@ async fn fallback_renders_use_canonical_og_image() {
             "{uri} must be a noindex fallback for this test to apply"
         );
         assert!(
-            body.contains(
-                r#"property="og:image" content="https://origa.uwuwu.net/images/en.hero.png""#
-            ),
+            body.contains(&format!(
+                r#"property="og:image" content="{BASE_URL}/images/en.hero.png""#
+            )),
             "{uri} fallback og:image must be en.hero.png"
         );
     }
@@ -901,9 +906,9 @@ async fn fallback_renders_use_canonical_twitter_image() {
             "{uri} must be a noindex fallback for this test to apply"
         );
         assert!(
-            body.contains(
-                r#"name="twitter:image" content="https://origa.uwuwu.net/images/en.hero.png""#
-            ),
+            body.contains(&format!(
+                r#"name="twitter:image" content="{BASE_URL}/images/en.hero.png""#
+            )),
             "{uri} fallback twitter:image must be en.hero.png"
         );
         assert!(

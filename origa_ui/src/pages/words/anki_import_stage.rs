@@ -38,8 +38,7 @@ pub fn AnkiImportStage(
     #[prop(optional, into)] test_id: Signal<String>,
 ) -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let stage = RwSignal::new(Stage::Idle);
     let error_message = RwSignal::new(String::new());

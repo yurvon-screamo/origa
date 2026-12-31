@@ -7,6 +7,9 @@
 //! diagnostics, whether `install -r` was reached) is asserted. No device or
 //! network is needed, so these tests run in the normal host test contour.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};

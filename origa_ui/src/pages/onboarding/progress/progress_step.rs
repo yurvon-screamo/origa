@@ -21,8 +21,7 @@ pub fn ProgressStep(#[prop(optional, into)] test_id: Signal<String>) -> impl Int
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let state =
-        use_context::<RwSignal<OnboardingState>>().expect("OnboardingState context not found");
+    let state = expect_context::<RwSignal<OnboardingState>>();
 
     let selected_apps = Memo::new(move |_| state.get().selected_apps.clone());
     let available_sets = Signal::derive(move || state.get().available_sets.clone());

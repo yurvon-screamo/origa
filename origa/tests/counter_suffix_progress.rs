@@ -9,6 +9,9 @@
 //! публичные методы и сериализацию карты. Юниты предикатов и строгой
 //! записи L-1 живут рядом с кодом в `domain/user.rs`.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::sync::Once;
 
 use origa::dictionary::counters::init_counters;

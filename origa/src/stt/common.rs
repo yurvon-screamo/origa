@@ -154,6 +154,7 @@ mod tests {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
+#[allow(clippy::unwrap_used, clippy::expect_used)] // the fixture builder is not a `#[test]` body
 mod argmax_tests {
     use super::argmax_last_position;
     use crate::domain::OrigaError;

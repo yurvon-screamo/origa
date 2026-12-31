@@ -13,8 +13,7 @@ pub fn LoadStep(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoVie
         if val.is_empty() { None } else { Some(val) }
     };
 
-    let state =
-        use_context::<RwSignal<OnboardingState>>().expect("OnboardingState context not found");
+    let state = expect_context::<RwSignal<OnboardingState>>();
 
     let local_load = RwSignal::new(state.get_untracked().daily_load);
 

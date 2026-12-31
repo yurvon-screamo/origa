@@ -337,6 +337,7 @@ mod tests {
 /// delete it while the store is still empty (migration preserves it).
 #[cfg(all(target_arch = "wasm32", test))]
 mod wasm_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // helpers of a WASM test module sit outside `#[test]` bodies
     use wasm_bindgen_test::*;
 
     use super::{PKCE_VERIFIER_KEY, SESSION_KEY, TrailBaseSession, purge_localstorage_copies};

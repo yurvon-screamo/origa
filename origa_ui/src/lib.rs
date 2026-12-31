@@ -11,6 +11,8 @@ pub mod i18n;
 mod loaders;
 mod pages;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod panic_family_wasm_tests;
 mod repository;
 mod routes;
@@ -56,8 +58,13 @@ pub fn init_tracing() {
             max_level,
         ))
         .with(tracing_console::ConsoleSentryLayer::new());
-    tracing::subscriber::set_global_default(subscriber)
-        .expect("Не удалось установить глобальный subscriber для tracing");
+    // The only failure is a second initialization of the same process
+    // (the tests and the warm-up shells do that): the first subscriber stays.
+    let installed = tracing::subscriber::set_global_default(subscriber);
+    debug_assert!(
+        installed.is_ok(),
+        "Не удалось установить глобальный subscriber для tracing"
+    );
 }
 
 /// Inject the Umami Cloud analytics tracker into `<head>`.

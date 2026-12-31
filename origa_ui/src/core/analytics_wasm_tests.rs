@@ -4,6 +4,7 @@
 //! tracker script to `<head>`. The e2e guard (smoke.feature) covers the OFF
 //! path instead; these two complement so neither regression is silent.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 #![cfg(all(target_arch = "wasm32", test))]
 
 use crate::core::analytics::{
@@ -57,7 +58,7 @@ fn inject_umami_pins_collection_endpoint_to_script_origin() {
     let host_url = script
         .get_attribute("data-host-url")
         .expect("data-host-url attribute present");
-    assert_eq!(host_url, "https://umami.origa.uwuwu.net");
+    assert_eq!(host_url, "https://umami.origa.jp");
     let src = script.get_attribute("src").expect("src attribute present");
     assert!(
         src.starts_with(&format!("{host_url}/")),

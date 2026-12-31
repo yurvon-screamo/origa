@@ -55,8 +55,7 @@ fn find_word_card(user: &User, word: &str) -> Option<(Ulid, StudyCard)> {
 #[component]
 pub fn WordDetail() -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let params = use_params_map();
     let word = move || params.get().get("word").unwrap_or_default();
@@ -216,10 +215,11 @@ pub fn WordDetail() -> impl IntoView {
                 </div>
                 <Show when=move || study_card.get().is_some()>
                     {move || {
-                        let card = study_card.get().expect("checked by Show");
+                        // The enclosing `Show` gates this closure on the card.
+                        let card = study_card.get()?;
                         let status = CardStatus::from_study_card(&card);
                         let card_id = *card.card_id();
-                        view! {
+                        Some(view! {
                             <CardActionBar
                                 tag_variant=Signal::derive(move || status.tag_variant())
                                 tag_label=Signal::derive(move || status.label(&i18n))
@@ -234,6 +234,7 @@ pub fn WordDetail() -> impl IntoView {
                                 show_tag=Signal::derive(|| false)
                             />
                         }
+                        .into_any())
                     }}
                 </Show>
             </div>

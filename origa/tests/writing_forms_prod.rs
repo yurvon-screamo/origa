@@ -2,6 +2,9 @@
 //! Отдельный test binary нужен, потому что словарь живёт в process-wide
 //! OnceLock и в остальных тестах ставится обрезанной фикстурой.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::dictionary::furigana_dict::init_furigana_dict;
 use origa::use_cases::lemma_forms;
 

@@ -9,6 +9,8 @@ mod grammar_detail_mobile;
 mod grammar_practice_session;
 pub(crate) mod grammar_warnings;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod grammar_wasm_tests;
 mod header;
 pub(crate) mod nuances_section;

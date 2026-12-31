@@ -35,6 +35,8 @@ mod lesson_progress;
 mod lesson_seed;
 mod lesson_state;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod lesson_wasm_tests;
 mod na_adjective_helper;
 mod next_card_button;

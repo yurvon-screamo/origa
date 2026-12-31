@@ -40,7 +40,7 @@ struct CardAction {
 
 #[component]
 pub fn DownloadPage() -> impl IntoView {
-    let locale = use_context::<Locale>().expect("Locale context missing");
+    let locale = expect_context::<Locale>();
     let c = locale.content();
 
     view! {

@@ -1,5 +1,9 @@
 # CloudFront distributions (2026-09-19 migration)
 
+Since 2026-12-30 the main CDN name `s3.origa.jp` does not use CloudFront:
+it is the Tigris custom domain of the bucket `origa-content`. The
+CDN distribution below serves the old name `s3.origa.uwuwu.net` only.
+
 Live configuration of the three production distributions (account
 310356785854, `us-east-1` for ACM + distributions). The JSONs are the exact
 `distribution-config` payloads used to create them — reusable for
@@ -7,7 +11,7 @@ Live configuration of the three production distributions (account
 
 | File | Distribution ID | CNAME | Origin |
 |---|---|---|---|
-| `cf-dist-cdn-net.json` | E2PA2EEZKABSOK | `s3.origa.uwuwu.net` | `origa.t3.tigrisfiles.io` (Tigris bucket `origa`, public) |
+| `cf-dist-cdn-net.json` | E2PA2EEZKABSOK | `s3.origa.uwuwu.net` (the old name for older releases) | `origa.t3.tigrisfiles.io` (Tigris bucket `origa` of the lost account, public) |
 | `cf-dist-api-net.json` | E246LJ2I68OZBT | `app.origa.uwuwu.net` | `9fmm6y4e.up.railway.app` (TrailBase) |
 | `cf-dist-landing-net.json` | E1PUUG8XMRV8EV | `origa.uwuwu.net` | `c2qj368z.up.railway.app` (landing) |
 
@@ -31,7 +35,10 @@ Live configuration of the three production distributions (account
   custom `origa-manifest-nocache` instead.
 - One certificate per distribution; `*.uwuwu.net` does NOT cover
   `s3.origa.uwuwu.net` (wildcard matches one level) — the live cert is
-  `*.origa.uwuwu.net` + `origa.uwuwu.net`.
+  `*.origa.uwuwu.net` + `origa.uwuwu.net`. `s3.origa.jp` is NOT on CloudFront
+  (decision of 2026-12-30): it is the Tigris custom domain of the bucket
+  `origa-content`, certificate issued by Tigris; the Bunny script
+  (`../bunny-dns/`) sends the world there and RF to the RF VM.
 - Origin read timeout max is 60s.
 
 ## 2026-09-19 hotfix

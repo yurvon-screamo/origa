@@ -42,6 +42,14 @@ _ENTRY_RE = re.compile(r'^"([^"]+)"\s*=\s*"(.*)"\s*;', re.MULTILINE)
 
 def _read_strings(path: Path) -> dict[str, str]:
     raw = path.read_bytes()
+    # Xcode's CopyStringsFile rewrites every `.strings` into a binary
+    # plist (`builtin-copyStrings --outputencoding binary`), so that is
+    # what a built bundle carries; the text form is only the source file.
+    if raw.startswith(b"bplist"):
+        entries = plistlib.loads(raw)
+        if isinstance(entries, dict):
+            return {str(key): str(value) for key, value in entries.items()}
+        return {}
     for encoding in ("utf-8-sig", "utf-16"):
         try:
             text = raw.decode(encoding)

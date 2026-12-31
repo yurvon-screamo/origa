@@ -92,16 +92,18 @@ fn collapse_kun_readings(
         if members.len() < 2 {
             continue;
         }
+        // `members.len() >= 2` above; the shortest reading is the fallback.
+        let Some(&shortest) = members
+            .iter()
+            .min_by_key(|&&index| (readings[index].chars().count(), index))
+        else {
+            continue;
+        };
         let representative = members
             .iter()
             .copied()
             .find(|&index| popular_readings.contains(&katakana_to_hiragana(&readings[index])))
-            .unwrap_or_else(|| {
-                *members
-                    .iter()
-                    .min_by_key(|&&index| (readings[index].chars().count(), index))
-                    .expect("collapse group is never empty")
-            });
+            .unwrap_or(shortest);
         removed.extend(
             members
                 .iter()

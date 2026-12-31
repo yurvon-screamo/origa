@@ -130,13 +130,13 @@ test("a URL glued to the next WASM constant is still found", async () => {
 test("a corpus-less production CDN matches the production URL", async () => {
   const chunks = await mockBundle(
     "http://localhost:4000",
-    "https://s3.origa.uwuwu.net/fonts/cormorant.woff2",
+    "https://s3.origa.jp/fonts/cormorant.woff2",
   );
 
   assert.deepEqual(
     verifyBakedUrls(chunks, {
       trailbaseUrl: "http://localhost:4000",
-      cdnBaseUrl: "https://s3.origa.uwuwu.net",
+      cdnBaseUrl: "https://s3.origa.jp",
     }),
     [],
   );
@@ -154,7 +154,7 @@ test("an endpoint crossing a chunk boundary is still found", () => {
 
   const errors = verifyBakedUrls(chunks, {
     trailbaseUrl: url,
-    cdnBaseUrl: "https://s3.origa.uwuwu.net",
+    cdnBaseUrl: "https://s3.origa.jp",
   });
 
   assert.equal(errors.length, 1);
@@ -187,7 +187,7 @@ test("a port prefix is rejected even when the URL ends at a chunk edge", () => {
 
   const errors = verifyBakedUrls(chunksOf(bytes), {
     trailbaseUrl: url,
-    cdnBaseUrl: "https://s3.origa.uwuwu.net",
+    cdnBaseUrl: "https://s3.origa.jp",
   });
 
   assert.equal(errors.length, 2);
@@ -196,7 +196,7 @@ test("a port prefix is rejected even when the URL ends at a chunk edge", () => {
 
 test("a production URL in index.html does not satisfy the CDN arm", async () => {
   const index =
-    '<link href="https://s3.origa.uwuwu.net/fonts/cormorant.woff2">' +
+    '<link href="https://s3.origa.jp/fonts/cormorant.woff2">' +
     '<script src="origa_ui-abc123.js"></script>';
   const chunks = await scanBundle(index, async () =>
     Buffer.from("http://localhost:4000"),
@@ -204,7 +204,7 @@ test("a production URL in index.html does not satisfy the CDN arm", async () => 
 
   const errors = verifyBakedUrls(chunks, {
     trailbaseUrl: "http://localhost:4000",
-    cdnBaseUrl: "https://s3.origa.uwuwu.net",
+    cdnBaseUrl: "https://s3.origa.jp",
   });
 
   assert.equal(errors.length, 1);

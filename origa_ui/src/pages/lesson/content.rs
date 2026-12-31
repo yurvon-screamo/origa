@@ -48,9 +48,8 @@ fn parse_grammar_practice_query(raw_query: &str) -> Option<LessonMode> {
 #[component]
 pub fn LessonContent() -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
-    let auth_store = use_context::<AuthStore>().expect("AuthStore not provided");
+    let repository = expect_context::<HybridUserRepository>();
+    let auth_store = expect_context::<AuthStore>();
 
     #[cfg(feature = "grammar_practice_lesson_mode")]
     let resolved_mode: LessonMode = {
@@ -138,7 +137,7 @@ pub fn LessonContent() -> impl IntoView {
     }
 
     // Активна ли сейчас префаза руки — производное от стадии в домене.
-    let acq_ctx = use_context::<AcquaintanceContext>().expect("acquaintance context not provided");
+    let acq_ctx = expect_context::<AcquaintanceContext>();
     let acq_state_signal = acq_ctx.state;
     let acq_slides_signal = acq_ctx.slides;
     let acq_hand_active = move || {

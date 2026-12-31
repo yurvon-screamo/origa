@@ -16,8 +16,7 @@ use ulid::Ulid;
 #[component]
 pub fn PhrasesContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     // #540-В1: the page is data-lazy. The full id list is only recorded
     // (for the search-driven backfill); details load per visible slice.
@@ -25,8 +24,7 @@ pub fn PhrasesContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     // The search box lives in the session store (same slot `card_list_view`
     // reads), so a query survives navigating away and back. The backfill
     // effect below observes it through this signal.
-    let search = use_context::<ListUiStore>()
-        .expect("ListUiStore not provided")
+    let search = expect_context::<ListUiStore>()
         .slot(ListPage::Phrases)
         .search;
     let search_backfill_loading: RwSignal<bool> = RwSignal::new(false);

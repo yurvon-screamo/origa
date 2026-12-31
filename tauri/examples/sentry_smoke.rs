@@ -4,7 +4,7 @@
 //!
 //! ```powershell
 //! $env:SENTRY_DSN = "https://<key>@<host>/<project>"
-//! $env:ORIGA_CDN_BASE_URL = "https://s3.origa.uwuwu.net"  # required by build.rs
+//! $env:ORIGA_CDN_BASE_URL = "https://s3.origa.jp"  # required by build.rs
 //! cargo run --example sentry_smoke --release
 //! ```
 //!
@@ -14,6 +14,9 @@
 //!
 //! This is a manual debug tool, not a regression test. Delete if it rots.
 
+// Developer tool, not shipped code: it panics with a message instead of
+// returning `Result`; the production rule against `unwrap`/`expect` does not apply.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::env;
 use std::time::Duration;
 

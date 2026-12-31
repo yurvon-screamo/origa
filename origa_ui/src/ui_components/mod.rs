@@ -52,6 +52,8 @@ mod skeleton;
 #[cfg(all(target_arch = "wasm32", test))]
 pub(crate) mod component_i18n_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod component_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod content_wasm_tests;
@@ -60,6 +62,8 @@ mod context_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod example_ruby_text_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod feedback_modal_wasm_tests;
 mod feedback_wasm_tests;
 mod filter_tag;
@@ -70,8 +74,12 @@ mod kanji_animation_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod kanji_drawing_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod layout_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod overlay_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
 mod router_wasm_tests;

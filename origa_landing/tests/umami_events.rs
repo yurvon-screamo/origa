@@ -17,7 +17,9 @@
 //! `data-umami-event="open_webapp"`, but the tracker selects attributes.
 
 #![cfg(feature = "ssr")]
-
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use http::StatusCode;
 use scraper::{Html, Selector};
 
@@ -161,8 +163,8 @@ async fn landing_tracker_tag_collects_performance_and_errors_on_both_domains() {
     let (status, body) = get("/").await;
     assert_eq!(status, StatusCode::OK);
     let doc = Html::parse_document(&body);
-    let selector = Selector::parse("script[src='https://umami.origa.uwuwu.net/script.js']")
-        .expect("valid selector");
+    let selector =
+        Selector::parse("script[src='https://umami.origa.jp/script.js']").expect("valid selector");
     let tag = doc
         .select(&selector)
         .next()
@@ -170,8 +172,8 @@ async fn landing_tracker_tag_collects_performance_and_errors_on_both_domains() {
 
     assert_eq!(
         tag.value().attr("data-website-id"),
-        Some("57c7d57f-3bd9-48cf-b9ee-ea02c95d967a"),
-        "the landing keeps reporting to the existing Origa website"
+        Some("8d01049f-f967-4b45-a757-8412e3f12dfc"),
+        "the landing reports to the Origa JP website (uwuwu#3451)"
     );
     assert_eq!(
         tag.value().attr("data-performance"),

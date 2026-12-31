@@ -11,8 +11,11 @@
 **Переводчик — `ep1`** ([HF: origa-translator-ep1](https://huggingface.co/yurvon-screamo/origa-translator-ep1))
 LoRA-адаптер (r=16 α=32, 24.16M обучаемых параметров, 205 модулей текстового стека) поверх `google/gemma-4-E2B-it-qat-w4a16-ct`. Обучен 1 эпоху на 600k парах фраз (150k × 4 локали), val_loss 0.6720.
 
-**Судья** ([HF: origa-judge](https://huggingface.co/yurvon-screamo/origa-judge))
-`intfloat/multilingual-e5-base` (mean-pooling) + InfoNCE-головы. Обучен на 60 004 парах (v3 + 32 размеченных прод-фейла). Внутренняя оценка: 82.8% на golden_v4c (662 пары, 7 итераций аудита). Судья ранжирует кандидатов (Best-of-N). Абсолютные пороги по локалям поставляются калибровочным слоем: `judge_api.Judge.verdict()` даёт вердикт «годен/нет» по порогам, фиттированным на размеченных парах (`calibrate_judge.py`). Пороги откалиброваны по аудиту (авторские метки golden_v4c); волна разметки прод-потока (200 пар/локаль, LLM-метки, #713) квантифицировала остаточный блайнд-спот: тонкие фейлы скорятся внутри гуд-распределения (блоки `wave_v1` per-locale), поэтому сканы сохраняют двойное подтверждение — [#713](https://github.com/yurvon-screamo/origa/issues/713).
+**Судья**
+Продакшн-судья: `d1_2b_judge_v62`, LoRA-адаптер (r=16 α=32) над `LiquidAI/d1-2B`, сырой генеративный рид-аут. Покрывает шесть локалей, именно его запускает `judge/scan_prod.py`; реестр `eval_results_summary.json` помечает его выбранным (0.779 на golden_v4c, zh 1.0). Обучение и сканы: [judge/README.md](judge/README.md). Адаптер v62 машинно-локальный и на Hugging Face не опубликован.
+
+**Судья v3 — исторический** ([HF: origa-judge](https://huggingface.co/yurvon-screamo/origa-judge))
+`intfloat/multilingual-e5-base` (mean-pooling) + InfoNCE-головы. Первый судья (четыре локали), больше не продакшн-судья; оставлен для истории. Обучен на 60 004 парах (mean-pooling) + InfoNCE-головы. Обучен на 60 004 парах (v3 + 32 размеченных прод-фейла). Внутренняя оценка: 82.8% на golden_v4c (662 пары, 7 итераций аудита). Судья ранжирует кандидатов (Best-of-N). Абсолютные пороги по локалям поставляются калибровочным слоем: `judge_api.Judge.verdict()` даёт вердикт «годен/нет» по порогам, фиттированным на размеченных парах (`calibrate_judge.py`). Пороги откалиброваны по аудиту (авторские метки golden_v4c); волна разметки прод-потока (200 пар/локаль, LLM-метки, #713) квантифицировала остаточный блайнд-спот: тонкие фейлы скорятся внутри гуд-распределения (блоки `wave_v1` per-locale), поэтому сканы сохраняют двойное подтверждение — [#713](https://github.com/yurvon-screamo/origa/issues/713).
 
 ## Цифры качества
 
@@ -55,7 +58,7 @@ tok = AutoTokenizer.from_pretrained(BASE)
 
 Без `low_cpu_mem_usage=False` + `CompressedTensorsConfig(run_compressed=False)` слои загружаются как заглушки без упакованных весов, и PEFT падает.
 
-Инференс судьи: поднять `intfloat/multilingual-e5-base` через vLLM pooling с `--pooler-config '{"pooling_type":"MEAN"}'` (дефолтный LAST pooling ломает совместимость с головами) и `--attention-backend TRITON_ATTN`. Вызывать через `scripts/judge_api.py` — типизированный API вопросов (noul/choice/score) поверх голов.
+Инференс судьи v3 (исторические e5-головы; продакшн-судья v62 запускается через `judge/scan_prod.py`): поднять `intfloat/multilingual-e5-base` через vLLM pooling с `--pooler-config '{"pooling_type":"MEAN"}'` (дефолтный LAST pooling ломает совместимость с головами) и `--attention-backend TRITON_ATTN`. Вызывать через `scripts/judge_api.py` — типизированный API вопросов (noul/choice/score) поверх голов.
 
 ## Скрипты
 

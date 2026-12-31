@@ -10,6 +10,8 @@ mod audio_input_stage;
 mod audio_transcribe;
 mod content;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod disposed_read_wasm_tests;
 mod header;
 mod image_input_stage;
@@ -25,6 +27,8 @@ mod record_capture;
 #[cfg(target_arch = "wasm32")]
 mod record_panel;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod record_panel_wasm_tests;
 mod record_session;
 #[cfg(target_arch = "wasm32")]
@@ -36,6 +40,8 @@ mod word_detail;
 #[cfg(all(target_arch = "wasm32", test))]
 mod word_detail_wasm_tests;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod words_wasm_tests;
 
 pub use content::WordsContent;

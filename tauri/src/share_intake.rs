@@ -71,7 +71,7 @@ pub(crate) fn is_listener_ready() -> bool {
 }
 
 fn store_pending(payload: &ShareWire) {
-    let mut pending = PENDING.lock().expect("share-intake pending lock");
+    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     *pending = Some(payload.clone());
 }
 
@@ -193,7 +193,7 @@ pub fn get_pending_share() -> Option<ShareWire> {
     if let Some(wire) = take_android_pending() {
         return Some(wire);
     }
-    let mut pending = PENDING.lock().expect("share-intake pending lock");
+    let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     pending.take()
 }
 
@@ -425,13 +425,71 @@ pub(crate) fn cleanup_stale_share_files(app: &AppHandle) {
 }
 
 /// Parses launch arguments into existing file paths. Deep-link URLs
-/// (`origa://…`, owned by the deep-link plugin) and flags are skipped.
+/// (`origa://…`, owned by the deep-link plugin), flags and the path of
+/// the running executable are skipped. The executable comes in through
+/// the warm single-instance channel: on Windows that plugin hands over
+/// the full argv of the second launch, argv[0] included (uwuwu#3444).
 pub(crate) fn parse_shared_paths(argv: &[String]) -> Vec<std::path::PathBuf> {
+    let own_exe = std::env::current_exe().ok();
     argv.iter()
         .filter(|arg| !arg.starts_with("origa://") && !arg.starts_with('-'))
         .map(std::path::PathBuf::from)
         .filter(|path| path.is_file())
+        .filter(|path| {
+            own_exe
+                .as_ref()
+                .is_none_or(|exe| !names_the_same_file(exe, path))
+        })
         .collect()
+}
+
+/// Whether two paths name one file, whatever spelling they use. The warm
+/// argv arrives from the command line of a second launch (the protocol
+/// handler, a shortcut): on Windows that spelling may differ from the
+/// running executable's own path by letter case or by a short `PROGRA~1`
+/// component. Canonical paths settle both; when either cannot be
+/// resolved, Windows compares the components ignoring ASCII case, the
+/// other platforms byte for byte (their file systems are case-sensitive).
+fn names_the_same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    if let (Ok(ca), Ok(cb)) = (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        return paths_match(&ca, &cb);
+    }
+    paths_match(a, b)
+}
+
+fn paths_match(a: &std::path::Path, b: &std::path::Path) -> bool {
+    let (la, lb) = (a.components().count(), b.components().count());
+    if la != lb {
+        return false;
+    }
+    a.components()
+        .zip(b.components())
+        .all(|(ca, cb)| component_eq(ca.as_os_str(), cb.as_os_str()))
+}
+
+#[cfg(windows)]
+fn component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    windows_component_eq(a, b)
+}
+
+#[cfg(not(windows))]
+fn component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    a == b
+}
+
+#[cfg(any(windows, test))]
+fn windows_component_eq(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    a.to_string_lossy()
+        .eq_ignore_ascii_case(&b.to_string_lossy())
+}
+
+/// `paths_match` under the Windows rule, for the pins of that rule.
+#[cfg(test)]
+fn win_paths_match(a: &std::path::Path, b: &std::path::Path) -> bool {
+    a.components()
+        .zip(b.components())
+        .all(|(ca, cb)| windows_component_eq(ca.as_os_str(), cb.as_os_str()))
+        && a.components().count() == b.components().count()
 }
 
 /// Extension without the dot for a shared file name ("" when absent).
@@ -582,7 +640,7 @@ mod tests {
 
     #[test]
     fn pending_slot_is_take_once_and_last_write_wins() {
-        let mut pending = PENDING.lock().expect("test lock");
+        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
         assert!(pending.is_none());
         *pending = Some(wire());
         // A newer share overwrites the unconsumed older one.
@@ -610,6 +668,65 @@ mod tests {
         let parsed = parse_shared_paths(&argv);
         assert_eq!(parsed, vec![existing.clone()]);
         let _ = std::fs::remove_file(&existing);
+    }
+
+    /// uwuwu#3444: on Windows the single-instance plugin hands the warm
+    /// instance the full argv of the second launch, and argv[0] there is
+    /// the path of the executable itself. The desktop OAuth return
+    /// (`origa://auth/callback`, second launch through the protocol
+    /// handler) therefore carried `origa-app.exe` into the import — the
+    /// user saw «Формат файла не поддерживается: origa-app.exe» after
+    /// every Google login.
+    #[test]
+    fn shared_paths_never_include_the_running_executable() {
+        let exe = std::env::current_exe().expect("current exe path");
+        assert!(exe.is_file(), "the test binary is an existing file");
+        // The real warm activation after the OAuth return: the protocol
+        // handler launches the app with its own path plus the callback URL.
+        let argv = vec![
+            exe.to_string_lossy().to_string(),
+            "origa://auth/callback?code=abc".to_string(),
+        ];
+        assert!(
+            parse_shared_paths(&argv).is_empty(),
+            "the executable path must not be treated as a shared file"
+        );
+        // The same file under another spelling: a `..` detour resolves
+        // to the same canonical path on every platform.
+        let dir = exe.parent().unwrap();
+        let detour = dir
+            .join("..")
+            .join(dir.file_name().unwrap())
+            .join(exe.file_name().unwrap());
+        assert!(
+            detour.is_file(),
+            "the detour spelling names the test binary"
+        );
+        assert!(
+            parse_shared_paths(&[detour.to_string_lossy().to_string()]).is_empty(),
+            "another spelling of the executable path must not be a shared file either"
+        );
+    }
+
+    /// The spelling Windows may hand over: letter case of the executable
+    /// and of a directory differ from `current_exe()`. The comparison is
+    /// pinned on the pure matcher with the Windows rule, since the case
+    /// sensitivity of the test host's file system is not the subject.
+    #[test]
+    fn windows_path_spelling_matches_the_same_file() {
+        let exe = std::path::Path::new(r"C:\Program Files\Origa\origa-app.exe");
+        let upper = std::path::Path::new(r"C:\PROGRAM FILES\ORIGA\ORIGA-APP.EXE");
+        assert!(
+            win_paths_match(exe, upper),
+            "case must not tell two spellings apart"
+        );
+        let other = std::path::Path::new(r"C:\Program Files\Origa\origa-app-old.exe");
+        assert!(!win_paths_match(exe, other));
+        let shorter = std::path::Path::new(r"C:\Program Files\origa-app.exe");
+        assert!(
+            !win_paths_match(exe, shorter),
+            "a different component count is another file"
+        );
     }
 
     #[test]

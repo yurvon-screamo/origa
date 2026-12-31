@@ -4,7 +4,7 @@ FROM ubuntu:26.04 AS builder
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG ORIGA_LANDING_BASE_URL=https://origa.uwuwu.net
+ARG ORIGA_LANDING_BASE_URL=https://origa.jp
 ENV ORIGA_LANDING_BASE_URL=${ORIGA_LANDING_BASE_URL}
 
 ARG ORIGA_APP_BASE_URL

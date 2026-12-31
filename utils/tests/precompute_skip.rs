@@ -7,6 +7,9 @@
 //! `~/origa-cdn`; without one those tests exit early with the repo's
 //! `[skip]` corpus marker.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 mod common;
 
 use std::collections::BTreeMap;

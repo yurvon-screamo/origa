@@ -336,7 +336,8 @@ impl AcquaintanceContext {
         draw(&mut lock_randomizer(&self.acquaintance_randomizer))
     }
 
-    /// Завершение руки: сидирование первого ревью назавтра + списание лимита
+    /// Завершение руки: сидирование первого ревью на 04:00 следующего учебного
+    /// дня + списание лимита
     /// одной операцией (S2), затем сразу ревью урока — без итогового
     /// экрана. Вызывается из конца тренировки (`HandCompleted`) и из
     /// показа, когда выведены все карты.
@@ -378,7 +379,8 @@ impl AcquaintanceContext {
         // are silent no-ops in reactive_graph.
         spawn_local(async move {
             // Сидирование выполняет CompleteAcquaintanceHandUseCase (S2):
-            // первый ревью назавтра всем картам руки + лимит одной операцией.
+            // первый ревью на 04:00 следующего учебного дня всем картам руки + лимит
+            // одной операцией.
             if let Err(e) = CompleteAcquaintanceHandUseCase::new(&repo)
                 .execute(ids)
                 .await

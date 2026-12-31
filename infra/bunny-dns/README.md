@@ -1,22 +1,32 @@
 # Bunny Scriptable DNS: s3 geo-steering + RF failover (script ID 91629)
 
 `handleQuery.js` is deployed as Bunny DNS script `origa-s3-geo` (ID 91629) and
-attached (SCRIPT records, TTL 60) to **two** names in the `uwuwu.net` zone
-(873317):
+attached (SCRIPT records, TTL 60) to **four** names in two zones:
 
-- `s3.origa`      → RF: A 193.233.217.243 while the RF VM is online (nginx
-  SNI-demux → Tigris); world — and RF during VM death — CNAME
+- `s3.origa.uwuwu.net` → RF: A 193.233.217.243 while the RF VM is online
+  (nginx SNI-demux → Tigris); world — and RF during VM death — CNAME
   `d3gbi3wo8j4c2w.cloudfront.net` (CloudFront in front of the public Tigris
-  bucket)
-- `content.origa` → CNAME `origa.t3.tigrisbucket.io` for everyone
+  bucket). Zone `uwuwu.net` (873317); the soft fallback CDN name (origa#3235).
+- `s3.origa.jp` → RF: the RF VM's A record while the VM is online (same
+  gate as above); world — and RF during VM death — CNAME
+  `origa-content.t3.tigrisbucket.io` (the Tigris bucket `origa-content`
+  behind its own custom domain and certificate, no CloudFront), TTL 60.
+  Zone `origa.jp` (1100689); the main CDN name since origa#3235.
+- `umami.origa.jp` → RF: the RF VM's A record while the VM is online (same
+  gate as above; nginx SNI-demux → the Railway edge of the analytics
+  service); world — and RF during VM death — CNAME
+  `ayqpxoee.up.railway.app` (the Railway edge of the Umami custom domain),
+  TTL 300. Zone `origa.jp` (1100689); since uwuwu#3451.
+- `content.origa.uwuwu.net` → CNAME `origa.t3.tigrisbucket.io` for everyone
   (diagnostic name, no RF branch)
 
 Everything else in the zone is plain records and stays out of the script:
-`origa`, `app.origa`, `umami.origa` are plain CNAMEs to the Railway edge
+`origa`, `app.origa`, `umami.origa.uwuwu.net` are plain CNAMEs to the Railway edge
 since ADR-072 (2026-11-06) — script-attached names break LE-issuance paths
 that resolve through Google resolvers, so never re-attach Railway-LE names;
 `pass` is a plain A record (85.192.63.249) and was never in the blast
-radius. The script answers only the two attached names (hostname guard) and
+radius. In the `origa.jp` zone only `s3.origa` and `umami.origa` are attached; the apex
+`origa.jp` (CNAME to the Railway edge) stays unattached for the same reason. The script answers only the four attached names (hostname guard) and
 returns `undefined` for anything else — a newly attached name without a
 branch fails loudly (grey answer) instead of silently resolving elsewhere.
 
@@ -26,8 +36,11 @@ On the RF geo branch the script consults Bunny's built-in background
 monitoring: `Monitoring.getStatus("193.233.217.243").isOnline`.
 
 - VM online → RF resolvers get the A record, TTL 60.
-- VM offline → RF resolvers get the same CloudFront CNAME the world gets,
-  TTL 300: degraded but working, instead of silently dead.
+- VM offline → RF resolvers get the same CNAME the world gets for that
+  name (the world targets are listed in the header above): the Tigris
+  CNAME of `origa-content`, TTL 60, for `s3.origa.jp`; the CloudFront
+  CNAME, TTL 300, for `s3.origa.uwuwu.net`; the Railway CNAME, TTL 300, for
+  `umami.origa.jp`. Degraded but working, instead of silently dead.
 - Any non-`true` status (offline, unknown shape, `Monitoring` global absent)
   is treated as offline — **fail-closed**: degrade to the working world path,
   never grey-answer.
@@ -46,12 +59,14 @@ dies is a possible future task, deliberately out of scope here.
 ## Convergence (asymmetric by design)
 
 - **Failover (VM dies):** the RF A answer carries TTL 60 and Bunny re-checks
-  ~every 10 s, so RF clients land on CloudFront within roughly a minute of
-  the actual death.
+  ~every 10 s, so RF clients land on the failover CNAME within roughly a
+  minute of the actual death (both names).
 - **Recovery (VM returns):** clients that already received the failover
-  CNAME hold it up to TTL 300, so the return to the A record converges up
-  to ~5 minutes after Bunny sees the VM alive again. The slower recovery is
-  the cost of the stable CNAME answer — not a bug. Measured numbers from
+  CNAME hold it for its TTL, so the return to the A record converges up to
+  ~1 minute after Bunny sees the VM alive again for `s3.origa.jp` (Tigris
+  CNAME, TTL 60) and up to ~5 minutes for `s3.origa.uwuwu.net` (CloudFront
+  CNAME, TTL 300). The slower recovery on the old name is the cost of the
+  stable CNAME answer — not a bug. Measured numbers from
   the drills live in the Bunny-failover task body and the wiki Deployment
   doc.
 
@@ -70,12 +85,13 @@ nohup sh -c 'sleep 240 && iptables -D INPUT -p icmp --icmp-type echo-request -j 
 Then watch, from anywhere:
 
 ```bash
-watch -n 15 'dig +short s3.origa.uwuwu.net @77.88.8.8; echo ---; dig +short s3.origa.uwuwu.net @1.1.1.1'
+watch -n 15 'for h in s3.origa.jp s3.origa.uwuwu.net; do dig +short $h @77.88.8.8; echo ---; dig +short $h @1.1.1.1; echo ===; done'
 ```
 
-Expected: the RU resolver flips to the CloudFront CNAME within the failover
-window, and back to the A record after the revert; the world answer never
-changes. Dropping ping does not touch nginx or the xray VPN (TCP).
+Expected: the RU resolver flips to the failover CNAME of each name (the
+Tigris CNAME for `s3.origa.jp`, the CloudFront CNAME for
+`s3.origa.uwuwu.net`) within the failover window, and back to the A record
+after the revert; the world answer never changes. Dropping ping does not touch nginx or the xray VPN (TCP).
 
 Coordination: if the uptime poller (monitoring task 20261104060619) is
 already live, its DNS assert "s3 RU → strictly A VM" fires during the drill
@@ -143,9 +159,11 @@ curl -fsS -H "AccessKey: $BUNNY_API_KEY" https://api.bunny.net/compute/script \
 
 Rollback: `git revert` the change commit, redeploy. Convergence depends on
 what clients currently hold: a stale RF A record expires within TTL 60, but
-clients that already received the failover CNAME keep it up to TTL 300 — in
+clients that already received the failover CNAME keep it for its TTL — in
 the main rollback scenario (the gate falsely failing over) the return to
-the previous answer is bounded by TTL 300, not 60 (see Convergence above).
+the previous answer is bounded by TTL 60 for `s3.origa.jp` and TTL 300 for
+`s3.origa.uwuwu.net`, not by the TTL 60 of the A record (see Convergence
+above).
 The same rollback treats a misbehaving
 gate: the previous script revision has no monitoring dependency. The smoke
 test runs outside CI on purpose (`infra/**` is not in ci.yml path filters);

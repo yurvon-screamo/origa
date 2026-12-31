@@ -1,6 +1,9 @@
 //! Правило уровня онбординга (uwuwu#3104, UC-3104-5). Механика JLPT под
 //! замену, uwuwu#3164: правило собрано в одном месте, чтобы замена его нашла.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::domain::JapaneseLevel;
 use origa::domain::{cumulative_jlpt_levels, jlpt_set_id, jlpt_set_level, onboarding_target_level};
 

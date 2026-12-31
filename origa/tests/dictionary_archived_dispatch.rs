@@ -7,6 +7,9 @@
 //! its own process — each test installs an archived view into its own
 //! still-empty slot and pins the dispatch behaviour end to end.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::dictionary::phrase::{
     PhraseIndex, access_phrase_blob, get_all_index_ids, get_chunk_id, get_index_entry,
     get_phrases_by_token, index_version, install_archived_phrase_index, iter_index_entries,

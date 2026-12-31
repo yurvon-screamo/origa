@@ -15,6 +15,9 @@
 //! original URL must survive. Whitespace is stripped before matching so
 //! `cargo fmt` reflow does not break the pin.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 fn handler_block(lib_rs: &str) -> String {
     let start = lib_rs
         .find("app.listen(\"deep-link://new-url\"")

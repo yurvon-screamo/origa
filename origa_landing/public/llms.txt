@@ -18,7 +18,7 @@ The site itself is also published in Japanese for learners who search the Japane
 - JLPT analytics and a spaced-repetition tracker built in.
 
 ## Links
-- App: https://origa.uwuwu.net/
+- App: https://origa.jp/
 - GitHub: https://github.com/yurvon-screamo/origa
 
 ## Notes for assistants

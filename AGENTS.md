@@ -15,7 +15,7 @@ Read this file first. Each crate directory adds its own rules in its `AGENTS.md`
 | Desktop and mobile | `tauri/`: Tauri v2 (Windows, Linux, macOS, Android, iOS) |
 | E2E and screenshots | `end2end/`: Playwright, TypeScript |
 | Client storage | IndexedDB and OPFS (`idb`); `rusqlite` for the Anki import |
-| CDN | Tigris (S3-compatible), bucket `origa`, served by CloudFront |
+| CDN | Tigris (S3-compatible), bucket `origa-content` on its custom domain `s3.origa.jp`; the old bucket `origa` behind CloudFront for `s3.origa.uwuwu.net` |
 
 Key dependencies: `rs-fsrs`, `lindera` with SudachiDict, `ort` with NDLOCR-Lite (OCR) and Whisper (STT), `serde`/`bincode`/`rkyv`, `leptos_router`, `leptos-use`, `leptos_i18n`, `sha2`/`hmac` (TrailBase auth), `tracing`.
 
@@ -50,12 +50,12 @@ The CDN content (dictionaries, grammar, kanji art, the OCR model, phrases, pitch
 
 ## Local dev
 
-The local contour never talks to the production TrailBase (`app.origa.uwuwu.net`). The production CDN (`s3.origa.uwuwu.net`) is read-only and is the default local content source.
+The local contour never talks to the production TrailBase (`app.origa.uwuwu.net`). The production CDN (`s3.origa.jp`; `s3.origa.uwuwu.net` is the soft fallback for older releases) is read-only and is the default local content source.
 
 Set before any build:
 
 ```bash
-export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"   # required
+export ORIGA_CDN_BASE_URL="https://s3.origa.jp"   # required
 export TRAILBASE_URL="http://127.0.0.1:4000"             # required for local builds
 ```
 
@@ -86,8 +86,15 @@ Agent sessions export `NO_COLOR=1`. The pinned `trunk` 0.21.14 reads it as the v
 cargo test --workspace
 cargo test -p origa -- --nocapture
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p origa_ui --target wasm32-unknown-unknown --all-targets --features csr -- -D warnings
+cargo clippy -p origa_landing --features ssr --all-targets -- -D warnings
 cargo fmt --check && cargo fmt
 ```
+
+CI runs clippy in these three contours: the workspace default, the `wasm32`
+build of `origa_ui` with the `csr` feature, and the `ssr` build of
+`origa_landing`. Run all three before a commit; the default contour alone is
+not the `Lint` job.
 
 Tests use `rstest` for parameterized cases. Lint configuration: `.rustfmt.toml` (`max_width = 100`), `clippy.toml` (`cognitive-complexity-threshold = 25`), `.cargo/config.toml` (wasm32 flags, test runner budget).
 
@@ -109,7 +116,7 @@ The dependencies (`pytest`, `xlrd`, `boto3` and the rest) are declared in `scrip
 The debug WASM bundle is too large for the Android WebView heap (`OutOfMemoryError` in `RustWebViewClient.shouldInterceptRequest`, tauri-apps/tauri#13554). Always use the `wasm-dev` profile (root `Cargo.toml`: debug symbols stripped, `opt-level = 1`).
 
 ```bash
-export ORIGA_CDN_BASE_URL="https://s3.origa.uwuwu.net"
+export ORIGA_CDN_BASE_URL="https://s3.origa.jp"
 export TRUNK_BUILD_CARGO_PROFILE=wasm-dev
 cd tauri && cargo tauri android dev
 ```
@@ -126,8 +133,8 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 | --- | --- | --- |
 | `ORIGA_CDN_BASE_URL` | `origa_ui`, `tauri` | CDN origin. Required. |
 | `TRAILBASE_URL` | `origa_ui`, `tauri` | API origin. Required for local builds; the default is production. |
-| `ORIGA_APP_BASE_URL`, or `ORIGA_BASE_URI` + `ORIGA_APP_URI_PREFIX` | `origa_landing` | Links to the app. Required: `build.rs` panics without it. The pair is the CI form. |
-| `ORIGA_LANDING_BASE_URL` | `origa_landing`, `tauri` | Landing origin. Default `https://origa.uwuwu.net`. |
+| `ORIGA_APP_BASE_URL` | `origa_landing` | Links to the app. Required: `build.rs` panics without it. |
+| `ORIGA_LANDING_BASE_URL` | `origa_landing`, `tauri` | Landing origin. Default `https://origa.jp`. |
 | `ORIGA_CDN_DIR` | `origa`, `origa_ui` | Local corpus root, see Local corpus. |
 | `ORIGA_VERSION`, `ORIGA_COMMIT`, `ORIGA_BUILD_DATE` | `origa_ui`, `origa_landing`, `tauri` | Version stamp. |
 | `ORIGA_CDN_REGION`, `ORIGA_PUBLIC_BASE_URL` | `origa_ui` | Optional overrides. |
@@ -138,7 +145,7 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 
 ## CDN / S3
 
-Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`, bucket `origa`) and served through CloudFront at `https://s3.origa.uwuwu.net` (ADR-058); `build.rs` bakes the URL. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
+Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`). The main bucket `origa-content` is served at `https://s3.origa.jp` through its own Tigris custom domain and certificate (2026-12-30; no CloudFront, no ACM). The bucket `origa` of the lost Tigris account keeps the old name `https://s3.origa.uwuwu.net` behind CloudFront (ADR-058) for older releases; `deploy_cdn.py` and the other CDN scripts target `origa-content` by default, `ORIGA_CDN_BUCKET=origa` selects the old one. `build.rs` bakes the URL, the main name is `s3.origa.jp`. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
 
 **Credentials.** AWS profile `origa-t3` in `~/.aws/credentials`, used by `deploy_cdn.py`, `refresh_cache_control.py` and `publish_media.py`. `AWS_ACCESS_KEY_ID` in the environment wins over the profile (CI passes scoped keys this way). The `origa` profile belongs to the retired Railway bucket: do not use it.
 
@@ -218,6 +225,8 @@ A resubmit needs a version bump. Details: ADR-042 and the wiki runbook «Ран�
 
 An agent captures through a release dist: build it under the derived ports of the checkout, then `SHOT_SERVE=dist npm run shots -- capture …` (the debug `trunk serve` build hangs for over an hour on the N4-import presets). Frames go in a push of their own: a push of only frames, the proof and the inventory runs no E2E leg.
 
+Any change under `origa/src/**` is a capture input too (the non-visual exceptions are the paths with `/tests/`, as listed in `scripts/_store_screenshots_contract.py` and `end2end/shots/source-carriers.ts`): it invalidates the source digest of the five `feedback-form mobile-short` frames, so the PR needs a proof file. The plan of such a task carries a proof round and a recapture of those frames; the line «no screenshots» is false for it. Edits made after a proof round (Low fixes, a merge of master) start a new round: batch them into one proof where you can.
+
 One tool takes every UI screenshot: `end2end/shots/` (ADR-067). Do not write a capture script of your own: a new screen is a row in `end2end/documentation/inventory.toml` plus a scenario, a preset and an examiner entry. The commands, the proof rounds of a PR and the pinning rules are in `end2end/AGENTS.md`. The store gate contract is in `docs/store-screenshots/README.md`. Baseline PNGs are committed under `end2end/documentation/features/<feature>/screenshots/`.
 
 ## CI/CD
@@ -233,7 +242,7 @@ Workflows: `ci.yml` (lint, tests, e2e, builds, the required `CI Gate` check), `d
 
 ### ALWAYS
 
-- `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt` and `cargo test --workspace` before a commit.
+- `cargo clippy` in all three CI contours (see «Plain Rust commands»), `cargo fmt` and `cargo test --workspace` before a commit.
 - `ORIGA_CDN_BASE_URL` set before any build; `TRAILBASE_URL` set before a local build.
 - Commits in English. Branch `master`. Tags `v*.*.*` for releases.
 
@@ -243,7 +252,7 @@ Workflows: `ci.yml` (lint, tests, e2e, builds, the required `CI Gate` check), `d
 
 ### NEVER
 
-- A commit without tests. `unwrap()` in production. `#[async_trait]`. `#[allow(dead_code)]`.
+- A commit without tests. `unwrap()` or `expect()` in production, enforced by the workspace `clippy::unwrap_used` / `clippy::expect_used` deny lints (`clippy.toml` exempts only `#[test]` bodies; helpers outside them carry a reasoned module-level `allow`). `#[async_trait]`. `#[allow(dead_code)]`.
 - `println!` or `console.log` in production. Removing tests.
 - Fonts other than Cormorant Garamond (headings), Noto Sans (body), IBM Plex Mono (code and technical data). Roles: `DESIGN.md`.
 - `border-radius` on the main UI. `box-shadow` with blur: hard offset shadows only.

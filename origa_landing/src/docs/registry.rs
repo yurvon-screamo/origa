@@ -376,22 +376,20 @@ pub fn list_by_locale(locale: Locale) -> Vec<&'static DocPage> {
 pub fn sidebar_entries(locale: Locale) -> Vec<(&'static str, String, String)> {
     SIDEBAR_SLUGS
         .iter()
-        .map(|slug| {
-            let page = find(locale, slug)
-                .or_else(|| find(Locale::En, slug))
-                .expect("SIDEBAR_SLUGS entry must exist in the registry");
+        .filter_map(|slug| {
+            // A sidebar slug without a page in its locale nor in EN is a
+            // registry defect; it is left out instead of taking the page down.
+            let page = find(locale, slug).or_else(|| find(Locale::En, slug))?;
             let href = format!("{}/docs/{slug}", locale.path_prefix());
-            (*slug, page.frontmatter.title.clone(), href)
+            Some((*slug, page.frontmatter.title.clone(), href))
         })
         .collect()
 }
 
 /// The index page for `locale`, falling back to EN when the locale has no
 /// index translation. Used by the DocsIndexPage component.
-pub fn index_page(locale: Locale) -> &'static DocPage {
-    find(locale, "index")
-        .or_else(|| find(Locale::En, "index"))
-        .expect("docs index page must exist in EN")
+pub fn index_page(locale: Locale) -> Option<&'static DocPage> {
+    find(locale, "index").or_else(|| find(Locale::En, "index"))
 }
 
 #[cfg(test)]

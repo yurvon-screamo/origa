@@ -25,7 +25,7 @@ use ulid::Ulid;
 
 #[component]
 pub fn LessonCardContainer() -> impl IntoView {
-    let lesson_ctx = use_context::<LessonContext>().expect("lesson context");
+    let lesson_ctx = expect_context::<LessonContext>();
     let lesson_state = lesson_ctx.lesson_state;
     let audio_mode_active = lesson_ctx.audio_mode_active;
     let is_rating = RwSignal::new(None::<Ulid>);

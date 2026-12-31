@@ -109,6 +109,20 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
     assertRed("README s3 section must carry the RF VM IP");
   });
 
+  it("README s3.origa.jp target drift fails the target pin", () => {
+    mutate(
+      "README.md",
+      "origa-content.t3.tigrisbucket.io",
+      "drifted.tigrisbucket.io",
+    );
+    assertRed("README s3.origa.jp section must carry the Tigris CNAME");
+  });
+
+  it("README umami.origa.jp target drift fails the target pin", () => {
+    mutate("README.md", "ayqpxoee.up.railway.app", "drifted.up.railway.app");
+    assertRed("README umami.origa.jp section must carry the Railway CNAME");
+  });
+
   it("README content-target drift fails the target pin", () => {
     mutate("README.md", "origa.t3.tigrisbucket.io", "drifted.tigrisbucket.io");
     assertRed("README content section must carry the Tigris CNAME");
@@ -117,15 +131,15 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
   it("rewritten guard wording in README fails the guard pin", () => {
     mutate(
       "README.md",
-      "answers only the two attached names",
+      "answers only the four attached names",
       "answers every name in the zone",
     );
     assertRed();
   });
 
-  it("a third attached section in README fails the exactly-two pin", () => {
+  it("a fifth attached section in README fails the exactly-four pin", () => {
     // Insert after content.origa, not before it: the target pin destructures
-    // [s3, content] from the documented order and would otherwise fail here
+    // [s3, s3jp, content] from the documented order and would otherwise fail here
     // too, masking a silent loss of the exactly-two assertion.
     mutate(
       "README.md",
@@ -141,6 +155,16 @@ describe("doc-contract pins stay effective (red-pin gate)", () => {
       'hostname !== "content.origa.uwuwu.net"',
       'hostname !== "gone.origa.uwuwu.net"',
     );
+    assertRed();
+  });
+
+  it("a script guard missing the origa.jp analytics name fails the attached-names pin", () => {
+    mutate("handleQuery.js", '    hostname !== "umami.origa.jp" &&\n', "");
+    assertRed();
+  });
+
+  it("a script guard missing the origa.jp CDN name fails the attached-names pin", () => {
+    mutate("handleQuery.js", '    hostname !== "s3.origa.jp" &&\n', "");
     assertRed();
   });
 

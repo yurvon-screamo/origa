@@ -5,6 +5,9 @@
 //! USERPROFILE) reddens CI instead of passing silently.
 
 // The included file carries its own `use` items (OsStr, PathBuf).
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 include!("../build_corpus.rs");
 
 fn resolve(explicit: Option<&str>, home: Option<&str>, userprofile: Option<&str>) -> PathBuf {

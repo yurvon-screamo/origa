@@ -13,6 +13,9 @@
 //! by surface substring. The examples word index is not used — it does
 //! not cover every sentence the production tokenizer emits the surface in.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "translation_smoke/bootstrap.rs"]
 mod bootstrap;
 

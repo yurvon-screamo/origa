@@ -12,12 +12,15 @@
 //! the capabilities file stays static, and this template only serves as a
 //! reference shape that drift-detection asserts against.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #[path = "../build_config.rs"]
 mod build_config;
 
 use build_config::{
-    DEFAULT_CDN, DEFAULT_LANDING, DEFAULT_SENTRY_INGEST_HOST, DEFAULT_TRAILBASE, apply_merge_patch,
-    build_csp, extract_sentry_ingest_host, resolve_env,
+    DEFAULT_CDN, DEFAULT_LANDING, DEFAULT_SENTRY_INGEST_HOST, DEFAULT_TRAILBASE, LEGACY_CDN,
+    LEGACY_LANDING, apply_merge_patch, build_csp, extract_sentry_ingest_host, resolve_env,
 };
 
 /// Reference template for `tauri/capabilities/default.json`. Byte-identical to
@@ -30,8 +33,9 @@ use build_config::{
 /// whitespace on the next source line, so the `\t` that follows survives into
 /// the output. There is intentionally NO trailing whitespace before any `\`
 /// (rustfmt-safe and editor auto-trim-safe).
-fn build_capabilities_content(landing: &str, trailbase: &str) -> String {
+fn build_capabilities_content(landing: &str, legacy_landing: &str, trailbase: &str) -> String {
     let landing_url = format!("{landing}/*");
+    let legacy_landing_url = format!("{legacy_landing}/*");
     let trailbase_url = format!("{trailbase}/*");
     format!(
         "{{\n\
@@ -48,6 +52,7 @@ fn build_capabilities_content(landing: &str, trailbase: &str) -> String {
 \t\t\t\"identifier\": \"opener:default\",\n\
 \t\t\t\"allow\": [\n\
 \t\t\t\t{{ \"url\": \"{landing_url}\" }},\n\
+\t\t\t\t{{ \"url\": \"{legacy_landing_url}\" }},\n\
 \t\t\t\t{{ \"url\": \"{trailbase_url}\" }}\n\
 \t\t\t]\n\
 \t\t}}\n\
@@ -157,7 +162,7 @@ fn build_csp_substitutes_staging_hosts() {
 /// (or vice versa).
 #[test]
 fn capabilities_template_with_production_defaults_matches_committed_file() {
-    let content = build_capabilities_content(DEFAULT_LANDING, DEFAULT_TRAILBASE);
+    let content = build_capabilities_content(DEFAULT_LANDING, LEGACY_LANDING, DEFAULT_TRAILBASE);
     let committed = include_str!("../capabilities/default.json");
 
     assert_eq!(content, committed);
@@ -193,10 +198,12 @@ fn capabilities_mobile_has_no_updater_permission() {
 fn capabilities_template_substitutes_staging_hosts() {
     let content = build_capabilities_content(
         "https://landing.staging.example.com",
+        "https://legacy.staging.example.com",
         "https://api.staging.example.com",
     );
 
     assert!(content.contains("https://landing.staging.example.com/*"));
+    assert!(content.contains("https://legacy.staging.example.com/*"));
     assert!(content.contains("https://api.staging.example.com/*"));
 
     // The full permission structure must survive host substitution — these
@@ -351,7 +358,7 @@ fn apply_merge_patch_no_signing_key_disables_updater_artifacts() {
 /// makes this a real drift guard: changing the constant breaks the assertion.
 #[test]
 fn resolve_env_uses_default_when_unset() {
-    assert_eq!(resolve_env(None, DEFAULT_CDN), "https://s3.origa.uwuwu.net");
+    assert_eq!(resolve_env(None, DEFAULT_CDN), "https://s3.origa.jp");
 }
 
 /// `resolve_env` falls back to the default when the env var is SET to an empty
@@ -360,10 +367,7 @@ fn resolve_env_uses_default_when_unset() {
 /// as "use default", so the host is never dropped from the CSP.
 #[test]
 fn resolve_env_uses_default_when_empty() {
-    assert_eq!(
-        resolve_env(Some(""), DEFAULT_CDN),
-        "https://s3.origa.uwuwu.net"
-    );
+    assert_eq!(resolve_env(Some(""), DEFAULT_CDN), "https://s3.origa.jp");
 }
 
 /// `resolve_env` passes a non-empty env value through unchanged.
@@ -379,10 +383,34 @@ fn resolve_env_uses_explicit_value_when_set() {
 /// canonical landing host. A revert to the stale `origa.app` breaks this.
 #[test]
 fn default_landing_drift_guard() {
-    assert_eq!(
-        resolve_env(None, DEFAULT_LANDING),
-        "https://origa.uwuwu.net"
+    assert_eq!(resolve_env(None, DEFAULT_LANDING), "https://origa.jp");
+}
+
+/// origa#3235: the previous names stay allowed next to the main ones, so a
+/// release that opens an old link or a build with the old CDN baked in keeps
+/// working for the lifetime of the old domain (JP-3235-3).
+#[test]
+fn production_csp_and_capabilities_keep_the_previous_names() {
+    let csp = build_csp(
+        DEFAULT_CDN,
+        DEFAULT_LANDING,
+        DEFAULT_TRAILBASE,
+        DEFAULT_SENTRY_INGEST_HOST,
     );
+    for name in [DEFAULT_CDN, LEGACY_CDN, DEFAULT_LANDING, LEGACY_LANDING] {
+        assert!(csp.contains(name), "CSP must allow {name}");
+    }
+    assert!(csp.contains(&format!("font-src 'self' {DEFAULT_CDN} {LEGACY_CDN};")));
+
+    for file in [
+        include_str!("../capabilities/default.json"),
+        include_str!("../capabilities/mobile.json"),
+    ] {
+        for name in [DEFAULT_LANDING, LEGACY_LANDING, DEFAULT_TRAILBASE] {
+            let pattern = format!("\"url\": \"{name}/*\"");
+            assert!(file.contains(&pattern), "capabilities must allow {name}");
+        }
+    }
 }
 
 /// Drift guard for `DEFAULT_TRAILBASE`.

@@ -1,3 +1,6 @@
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Drift guards for the formatter scope established in uwuwu#966 / PR #977.
 //!
 //! `tauri/gen/**` is a hand-edited tree (ADR-033 §5, `_build-tauri-apple.yml`).

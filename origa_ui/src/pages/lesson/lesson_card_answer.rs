@@ -244,9 +244,10 @@ pub fn LessonCardAnswer(
                     grammar_info_stored
                         .get_value()
                         .as_ref()
+                        // The enclosing `Show` gates on `rule_id().is_some()`.
                         .map(|info| {
-                            let rule_id = info.rule_id().unwrap();
-                            view! {
+                            let rule_id = info.rule_id()?;
+                            Some(view! {
                                 <GrammarDetailsExpand
                                     rule_id
                                     is_expanded=is_grammar_expanded
@@ -254,6 +255,7 @@ pub fn LessonCardAnswer(
                                     native_language=native_language
                                 />
                             }
+                            .into_any())
                         })
                 }}
             </Show>

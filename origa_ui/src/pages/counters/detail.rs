@@ -70,8 +70,7 @@ fn multi_class(base: &str, multi: &str, suffix: &str) -> String {
 #[component]
 pub fn CountersDetail() -> impl IntoView {
     let i18n = use_i18n();
-    let repository =
-        use_context::<HybridUserRepository>().expect("repository context not provided");
+    let repository = expect_context::<HybridUserRepository>();
 
     let params = use_params_map();
     let card_id_result: Memo<Option<Ulid>> = Memo::new(move |_| {

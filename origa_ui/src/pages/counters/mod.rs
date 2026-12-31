@@ -6,6 +6,8 @@ mod counter_card_item;
 mod counter_item;
 mod counter_list;
 #[cfg(all(target_arch = "wasm32", test))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+// WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod counters_wasm_tests;
 mod detail;
 mod header;

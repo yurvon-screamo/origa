@@ -45,6 +45,9 @@
 //! - **W4** stayed at 0 — every vocabulary entry that resolves to ``Some`` has
 //!   at least one non-whitespace line.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use origa::domain::{NativeLanguage, tokenize_text};
 
 use super::bootstrap::ensure_all_dictionaries;

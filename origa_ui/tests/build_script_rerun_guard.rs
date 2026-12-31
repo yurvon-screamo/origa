@@ -22,8 +22,13 @@
 //! state: adding corpus files without a build in between leaves a stale
 //! output — rebuild before judging a red pin in that situation.
 
-#![cfg(not(target_arch = "wasm32"))] // std::fs does not exist on wasm32 (wasm-pack compiles this suite too)
+#![cfg(not(target_arch = "wasm32"))]
+// std::fs does not exist on wasm32 (wasm-pack compiles this suite too)
+// std::fs does not exist on wasm32 (wasm-pack compiles this suite too)
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

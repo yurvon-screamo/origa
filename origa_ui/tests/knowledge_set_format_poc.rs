@@ -35,6 +35,9 @@
 //! This is a `#[test]`; run with `cargo test -p origa_ui --test
 //! knowledge_set_format_poc -- --nocapture --ignored` to read the table.
 
+// Test code: `unwrap()`/`expect()` are the assertion language of tests (clippy.toml
+// exempts `#[test]` bodies; integration tests and their helpers are not `#[cfg(test)]`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use std::io::Read;
 use std::io::Write;
 use std::time::Instant;
