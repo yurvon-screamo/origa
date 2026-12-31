@@ -1,0 +1,239 @@
+{
+  "schema": 2,
+  "scope": "full",
+  "capturedAt": "2026-12-31T16:02:06.049Z",
+  "frames": {
+    "feedback-form--feedback-modal-filled--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "caccdceb07dab9fe9affb451f7f162a06235924173daf03670b06e1a72982696",
+      "basePixelDigest": "80220c509bce0cae0425b2b98cddaefbefcf417f1b0547bc77775406d72da4f5",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-filled--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "cfc95b93bca0adde0f458cdfed2ad9095b01a7593cb62906ff4e5de1a547a3dc",
+      "basePixelDigest": "08f5dcaf93b1f6487061020098f86bca104934273bb4e89114e9f23b8616c062",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "d82f77d12cde3b1a9027d4c4d3c109e3c09e0ab2c5f0ed80787b6517b1318c75",
+      "basePixelDigest": "02c2ab977435e3fc5ff4bab248c7fab92ec55644888898308e75796c1b0426b8",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:02:06.049Z"
+    },
+    "feedback-form--feedback-modal-focus--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "205bad152ecddcbe808568aec9679b9108aa218688e5868e8f05dcb7a555d23d",
+      "basePixelDigest": "84f1a9e52fea9b55703d5f7f34ef0f9406763ceb6d9c2baac6b5fe3cc953765b",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-focus--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "5cd4d5bdcaa2c299571cf4a7de9540d471f7c51a8c3f84dc88aaa6b8830a0e64",
+      "basePixelDigest": "81b6f3d320b9c59636069c2ffd3ec2469c8238972088875e3b377537aec311e7",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "c548021a8c53dff098d5e252caa31c92d0413eae69ced72222ad6539ef5ef7b3",
+      "basePixelDigest": "9f59008b6b194fc07031f6eb169af544e3be44f3ccdc2f0da21908decb50f881",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:02:06.049Z"
+    },
+    "feedback-form--feedback-modal-reasons--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "ff5c1a3fc67f9dd6957c493eaa0527c88ce283af5d9f3e7ebd763767c2361321",
+      "basePixelDigest": "45ac8245026053c898b05e5c137b83602acf2258822ae3ca22887b6d5d92ebbe",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-reasons--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "a4c38826e3b590d6c2d8a87336c1c3364ba2f1983b864d5d9c8a71f931be7456",
+      "basePixelDigest": "1c87e69f8ec77c067d83aaa892b7899244f88216b3fe740bcfe83a5c0066766a",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "c03b49b3e5dfcb5417aab76bb5fe4272ef803233302254979263c96513433c2e",
+      "basePixelDigest": "793007d428018eca9de9698d74696e59dfc5be553882c5a6263fed85ec8fe756",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:02:06.049Z"
+    },
+    "feedback-form--feedback-modal-subject--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "9ee6d3ed73c9b9fee6875e5f382e36014e1f5f03927c333a89300c2ff44b632d",
+      "basePixelDigest": "222b89cd40018967cba64fa9ebe0f745c519e612b707dda25b218b9b65f8032d",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-subject--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "09c989b207385e4e60388d098415e16928af3ff47d3316da441dbe556330ffb3",
+      "basePixelDigest": "10444078a672a7a7040679f9251c25ab8ac52d3c8ec98ffa420249a628ce8ea4",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "364dbb00cb71d7991f10569be05e31611ad6c048b0b1733acab52d780c9f2167",
+      "basePixelDigest": "bbaf7ca2948e7d7688a07e3b028b3190c0682f023e00a4acb3629723c29c2533",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:02:06.049Z"
+    },
+    "feedback-form--lesson-header-report-disabled--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "1f2e0d7b085753b4ae58ad964732fe9e44334e37c37c73a9ed0807415554c77c",
+      "basePixelDigest": "f0af308ba6f497bf2d4d156d8d27544dbd4b06e40015111184a52299b8d82371",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--lesson-header-report-disabled--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "6cca95fc0055ef57a04b856f3dd0a411d84957bcf37e2f3bd24f717818383be3",
+      "basePixelDigest": "4e2cfe0e4d7efc7e4c240388df072bf0f5254f878f2c61dc3d26f782eacbbb71",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "a817bdcd2b74feea94385953b7b3e0e3c528c2d11f3f13eef1d78ae9894632fa",
+      "basePixelDigest": "efff3b2a6c0583ea2f740511c88af1e526faa1dba0ba12503776bcb3f44a1038",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:02:06.049Z"
+    },
+    "kanji-detail--kanji-detail--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "3ec64385e660214f5dfb5b0f293f27a27d2dc1a526f91bc1da40b2f4dfcfdbe9",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "kanji-detail--kanji-detail--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "650195196050d79317c336965db903ee65f4b45a11cb30b04068811dda67b773",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-constructor-answer--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "90b17c2562177c6607ab2105a4028ca35043b697fa2e07fbeb8fdbeeac0ea6a5",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-constructor-answer--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "7e7eb4864ab556ea3fe4b86b5e0cc4fc25f23966c8f9a7fcb92b17b93a0354bb",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-constructor-question--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "0b463e4d73ee12f6815eb98b0ef16aaf2503d59f63b77cda0e5200c4b9ad66d5",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-constructor-question--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "44171742579e8c9bc694cdf8d34569d0cd4066d3a135ac05ce37661105c150db",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-meaning-answer--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "a41a91da69de72a1dcedf4f7bf5b9579288c941c3d925e7ee063c244c6c192b7",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-meaning-answer--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "d2053dd86c4a48e450c6d4d389225eb5075b545aada892695a0174e1601a9a70",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-meaning-question--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "a29b71cfc8d1cab7fe8121a8666588a44b00d45e80eae8392c24e92db464a8d4",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-meaning-question--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "aa6c9b93eff8de8622db010945c10f6ffea871aa68646257b319f442b273ddaa",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-reading-answer--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "11c475c3f0a696f4036344c8552645edd9285934fea9faaa7896b2d46b1c448c",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-reading-answer--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "11eda249408d7b30ecc6d42a6994810ae0f3baae557acac5fbb4fef557f5fc3d",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-reading-question--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "355f8b341909322e143930e0bba0cd5788e99e701ca131aab83d8830290bee99",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    },
+    "lesson-kanji-triad--kanji-reading-question--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "81fd00bdefe69a70e56424c243f876bb1ed3f3fac46cf17a7e7410e2345ac1ee",
+      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "captureCommit": "5274c18dd75dff58a60e19c5e3194f8c0418a30a",
+      "baseCommit": "4efac7af52dc8af2864d180b5b4b2519cbeab176",
+      "capturedAt": "2026-12-31T16:01:33.041Z"
+    }
+  }
+}
