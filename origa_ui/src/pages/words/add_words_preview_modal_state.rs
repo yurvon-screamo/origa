@@ -342,30 +342,37 @@ impl PreviewModalState {
     ) -> impl Future<Output = Result<CreateCardsFromAnalysisResult, String>> {
         let inputs = self.creation_inputs();
         let repository = self.repository.clone();
+        let disposed = self.disposed;
 
         async move {
             let (words_to_create, is_creating, error) = inputs;
             is_creating.set(true);
             error.set(None);
+            // После каждого await: владелец мог быть размонтирован, запись
+            // в disposed-сигнал падает (uwuwu#3461).
+            let settle = |message: Option<String>| {
+                if !disposed.is_disposed() {
+                    error.set(message);
+                    is_creating.set(false);
+                }
+            };
 
             // Creation tokenizes the previewed words (#521).
             if let Err(e) = crate::loaders::dictionary::ensure_tokenizer_loaded().await {
                 tracing::warn!("tokenizer unavailable for creation: {e:?}");
-                error.set(Some(e.to_string()));
-                is_creating.set(false);
+                settle(Some(e.to_string()));
                 return Err(e.to_string());
             }
 
             let use_case = CreateCardsFromAnalysisUseCase::new(&repository);
             match use_case.execute(words_to_create, None).await {
                 Ok(result) => {
-                    is_creating.set(false);
+                    settle(None);
                     Ok(result)
                 },
                 Err(e) => {
                     error!(error = %e, "OCR preview card creation failed");
-                    error.set(Some(e.to_string()));
-                    is_creating.set(false);
+                    settle(Some(e.to_string()));
                     Err(e.to_string())
                 },
             }
