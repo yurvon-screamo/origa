@@ -338,10 +338,10 @@ fn single_quiz_fixture_miss() -> origa::domain::QuizCard {
 /// with the components that differ, above the struck pick.
 #[wasm_bindgen_test]
 async fn kanji_meaning_wrong_pick_shows_the_contrast_pair() {
-    use origa::domain::{ContrastOption, KanjiCard, QuizCard, QuizMode};
+    use origa::domain::{ContrastOption, QuizCard, QuizMode};
     let wrapper = create_wrapper();
     let quiz = QuizCard::new(
-        origa::domain::Card::Kanji(KanjiCard::new("持".to_string()).expect("kanji card")),
+        serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"持"}}}"#).expect("kanji card"),
         vec![
             origa::domain::QuizOption::new_simple("держать".to_string(), true),
             origa::domain::QuizOption::new_simple("ждать".to_string(), false),
@@ -418,10 +418,10 @@ async fn kanji_meaning_wrong_pick_shows_the_contrast_pair() {
 /// reading options; a wrong pick reveals the error line above the fold.
 #[wasm_bindgen_test]
 async fn kanji_word_reading_wrong_pick_shows_the_error_line() {
-    use origa::domain::{KanjiCard, KanjiWordReadingCard, QuizMode};
+    use origa::domain::{KanjiWordReadingCard, QuizMode};
     let wrapper = create_wrapper();
     let reading = KanjiWordReadingCard::new(
-        origa::domain::Card::Kanji(KanjiCard::new("相".to_string()).expect("kanji card")),
+        serde_json::from_str(r#"{"Kanji":{"kanji":{"text":"相"}}}"#).expect("kanji card"),
         "相手".to_string(),
         "собеседник".to_string(),
         vec![
@@ -9043,7 +9043,9 @@ mod cascade_dispose_hunt {
             "task-panic detector must arm"
         );
 
-        for branch in 0..8usize {
+        // Six Show branches of LessonCardContainer (uwuwu#3447: writing
+        // and kanji-reading-quiz branches are gone).
+        for branch in 0..6usize {
             assert!(
                 arm_task_panic_detector().await,
                 "task-panic detector must arm"
