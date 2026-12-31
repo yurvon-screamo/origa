@@ -87,13 +87,14 @@ fn landing_tag_matches_the_wasm_injection() {
 
 #[test]
 fn landing_and_app_report_to_different_websites() {
-    // UM-3138-1 (uwuwu#3138): the landing stays on the existing website,
-    // the app moves to its own — the two ids must differ, and each pins
+    // UM-3138-1 (uwuwu#3138) split the landing and the app onto different
+    // websites; uwuwu#3451 moved the landing to the «Origa JP» website on
+    // the new analytics domain. The two ids must differ, and each pins
     // its literal so a silent swap of either side breaks this guard.
     let landing_id = value_after(LANDING_APP_RS, "data-website-id=\"");
     let default_id = value_after(BUILD_CONFIG_RS, "const DEFAULT_UMAMI_WEBSITE_ID: &str = \"");
 
-    assert_eq!(landing_id, "57c7d57f-3bd9-48cf-b9ee-ea02c95d967a");
+    assert_eq!(landing_id, "8d01049f-f967-4b45-a757-8412e3f12dfc");
     assert_eq!(default_id, "f5455092-147a-407d-8552-6307194df7b6");
     assert_ne!(
         landing_id, default_id,

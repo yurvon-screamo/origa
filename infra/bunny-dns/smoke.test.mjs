@@ -26,6 +26,7 @@ const RF_VM_IP = "193.233.217.243";
 const S3_WORLD_CNAME = "d3gbi3wo8j4c2w.cloudfront.net";
 const S3_JP_WORLD_CNAME = "origa-content.t3.tigrisbucket.io";
 const CONTENT_CNAME = "origa.t3.tigrisbucket.io";
+const UMAMI_JP_WORLD_CNAME = "ayqpxoee.up.railway.app";
 
 class ARecord {
   constructor(ip, ttl) {
@@ -135,6 +136,10 @@ describe("handleQuery (Bunny script 91629)", () => {
 
       assert.equal(handleQuery(query("origa.uwuwu.net", "RU")), undefined);
       assert.equal(handleQuery(query("app.origa.uwuwu.net", "RU")), undefined);
+      assert.equal(
+        handleQuery(query("umami.origa.uwuwu.net", "RU")),
+        undefined,
+      );
       assert.equal(handleQuery(query("evil.example.com", "RU")), undefined);
     });
 
@@ -339,14 +344,15 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
     delete globalThis.Monitoring;
   });
 
-  it("pins exactly two attached names in README to the script's hostname guard", async () => {
+  it("pins every attached name in README to the script's hostname guard", async () => {
     const documented = attachedDocSections().map((section) => section.name);
     assert.deepEqual(documented, [
       "s3.origa.uwuwu.net",
       "s3.origa.jp",
+      "umami.origa.jp",
       "content.origa.uwuwu.net",
     ]);
-    assert.match(readme, /to \*\*three\*\* names/);
+    assert.match(readme, /to \*\*four\*\* names/);
 
     const handleQuery = await import("./handleQuery.js").then((m) => m.default);
     const candidates = [
@@ -366,7 +372,7 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
   });
 
   it("pins README targets to the answers the script actually returns", async () => {
-    const [s3, s3jp, content] = attachedDocSections();
+    const [s3, s3jp, umamijp, content] = attachedDocSections();
     const handleQuery = await import("./handleQuery.js").then((m) => m.default);
 
     const worldAnswer = handleQuery(query("s3.origa.uwuwu.net", "US"));
@@ -397,6 +403,19 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
     assert.ok(jpRfAnswer instanceof ARecord);
     assert.equal(jpRfAnswer.ip, rfAnswer.ip);
 
+    // umami.origa.jp (uwuwu#3451): RF A under the same gate, its own CNAME.
+    const umamiWorldAnswer = handleQuery(query("umami.origa.jp", "US"));
+    const umamiRfAnswer = handleQuery(query("umami.origa.jp", "RU"));
+    assert.ok(umamiWorldAnswer instanceof CnameRecord);
+    assert.equal(umamiWorldAnswer.hostname, UMAMI_JP_WORLD_CNAME);
+    assert.equal(umamiWorldAnswer.ttl, 300);
+    assert.ok(
+      umamijp.text.includes(umamiWorldAnswer.hostname),
+      "README umami.origa.jp section must carry the Railway CNAME",
+    );
+    assert.ok(umamiRfAnswer instanceof ARecord);
+    assert.equal(umamiRfAnswer.ip, rfAnswer.ip);
+
     assert.ok(rfAnswer instanceof ARecord);
     assert.ok(worldAnswer instanceof CnameRecord);
     assert.ok(contentAnswer instanceof CnameRecord);
@@ -425,7 +444,7 @@ describe("README ↔ handleQuery.js doc-contract pins", () => {
         `${name} must grey-answer`,
       );
     }
-    assert.match(readme, /answers only the three attached names/);
+    assert.match(readme, /answers only the four attached names/);
     assert.match(readme, /returns `undefined` for anything else/);
   });
 });

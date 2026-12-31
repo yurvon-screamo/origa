@@ -58,7 +58,7 @@ pub(crate) const DEFAULT_SENTRY_INGEST_HOST: &str = "o4511840951992320.ingest.us
 /// of a wildcard on the multi-tenant `sentry.io` SaaS — see ADR-036 §7.
 ///
 /// Umami analytics is allow-listed under ONE pinned self-hosted host
-/// (`https://umami.origa.uwuwu.net`, ADR-054 amendment): it serves the
+/// (`https://umami.origa.jp`, ADR-054 amendment): it serves the
 /// tracker script (`script-src`) AND receives the beacons (`connect-src`) —
 /// the collection endpoint is pinned explicitly via the tracker tag's
 /// `data-host-url` (`origa_ui/src/core/analytics.rs::UMAMI_HOST_URL`), so
@@ -88,7 +88,7 @@ pub(crate) fn build_csp(
 ) -> String {
     let (legacy_cdn, legacy_landing) = (LEGACY_CDN, LEGACY_LANDING);
     format!(
-        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.pyke.io https://js.sentry-cdn.com https://browser.sentry-cdn.com https://umami.origa.uwuwu.net; connect-src 'self' ipc: http://ipc.localhost data: {cdn} {legacy_cdn} {landing} {legacy_landing} {trailbase} https://huggingface.co https://signal.pyke.io https://cdn.pyke.io https://cdn.jsdelivr.net https://browser.sentry-cdn.com https://{sentry_ingest_host} https://umami.origa.uwuwu.net; img-src 'self' data: blob: {cdn} {legacy_cdn}; media-src 'self' blob: data: {cdn} {legacy_cdn}; style-src 'self' 'unsafe-inline'; font-src 'self' {cdn} {legacy_cdn}; form-action 'self' https://accounts.google.com https://oauth.yandex.ru; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:"
+        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdn.pyke.io https://js.sentry-cdn.com https://browser.sentry-cdn.com https://umami.origa.jp; connect-src 'self' ipc: http://ipc.localhost data: {cdn} {legacy_cdn} {landing} {legacy_landing} {trailbase} https://huggingface.co https://signal.pyke.io https://cdn.pyke.io https://cdn.jsdelivr.net https://browser.sentry-cdn.com https://{sentry_ingest_host} https://umami.origa.jp; img-src 'self' data: blob: {cdn} {legacy_cdn}; media-src 'self' blob: data: {cdn} {legacy_cdn}; style-src 'self' 'unsafe-inline'; font-src 'self' {cdn} {legacy_cdn}; form-action 'self' https://accounts.google.com https://oauth.yandex.ru; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:"
     )
 }
 

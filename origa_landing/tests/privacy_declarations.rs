@@ -659,7 +659,7 @@ async fn privacy_and_capture_pages_render_honest_texts_in_all_locales() {
             "{prefix}/privacy must render its h1"
         );
         assert!(
-            body.contains("umami.origa.uwuwu.net"),
+            body.contains("umami.origa.jp"),
             "{prefix}/privacy must render the analytics disclosure"
         );
         assert!(

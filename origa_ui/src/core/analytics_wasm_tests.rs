@@ -58,7 +58,7 @@ fn inject_umami_pins_collection_endpoint_to_script_origin() {
     let host_url = script
         .get_attribute("data-host-url")
         .expect("data-host-url attribute present");
-    assert_eq!(host_url, "https://umami.origa.uwuwu.net");
+    assert_eq!(host_url, "https://umami.origa.jp");
     let src = script.get_attribute("src").expect("src attribute present");
     assert!(
         src.starts_with(&format!("{host_url}/")),

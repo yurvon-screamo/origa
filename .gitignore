@@ -141,3 +141,6 @@ translator/.venv/
 # formatting those untracked files would fail the qlty formatter gate on
 # its own artifacts. The pattern is excluded in .qlty/qlty.toml too.
 .qlty/out/
+
+# scratch output of a font generator run (never served)
+*.raw.woff2
