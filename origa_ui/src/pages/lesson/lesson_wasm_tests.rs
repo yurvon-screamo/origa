@@ -7252,7 +7252,6 @@ async fn lesson_container_reveal_advance_cycle_covers_all_card_branches() {
     let wrapper = create_wrapper();
 
     let _mount = mount_with_router_and_stores(&wrapper, None, move || {
-        let i18n = crate::i18n::use_i18n();
         let writing_marker = String::new();
         set_writing_marker.set(Some(writing_marker.clone()));
 
@@ -9057,7 +9056,6 @@ mod cascade_dispose_hunt {
             let wrapper = create_wrapper();
             let wanted = branch;
             let handle = mount_with_router_and_stores(&wrapper, None, move || {
-                let i18n = crate::i18n::use_i18n();
                 let writing_marker = String::new();
                 let cards = all_branch_cards(&writing_marker);
                 let (card, _marker, answer_only, drive) = &cards[wanted];

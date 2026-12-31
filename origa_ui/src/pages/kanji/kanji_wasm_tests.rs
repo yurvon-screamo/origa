@@ -3,8 +3,6 @@
 #![cfg(all(target_arch = "wasm32", test))]
 
 use leptos::prelude::*;
-use leptos::task::tick;
-use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::pages::kanji::KanjiDetail;
