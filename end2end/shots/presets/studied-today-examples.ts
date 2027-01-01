@@ -5,7 +5,8 @@ import type { PresetContext } from "./index.ts";
 
 const day = 24 * 60 * 60 * 1000;
 
-const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+const iso = (ms: number) =>
+  new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** The three example cards of uwuwu#3488, one chunk each. */
 export const STUDIED_EXAMPLE_CARDS: Array<{
@@ -25,7 +26,9 @@ export const STUDIED_EXAMPLE_CARDS: Array<{
  * Same wire shape as `due-examples`; the review date is now and the
  * next review is a month ahead, so the cards are studied, not due.
  */
-export async function studiedTodayExamples(context: PresetContext): Promise<void> {
+export async function studiedTodayExamples(
+  context: PresetContext,
+): Promise<void> {
   if (await isOnboardingShown(context.page)) {
     await skipOnboarding(context.page);
   }
