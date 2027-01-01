@@ -5,7 +5,12 @@ use super::*;
 /// Appends the text node: furigana markup when tokenization is available,
 /// the raw text otherwise. Skipped subtrees (existing ruby markup) pass
 /// through verbatim.
-pub(crate) fn write_text_node(text: &str, in_skip: bool, known_kanji: &HashSet<char>, output: &mut String) {
+pub(crate) fn write_text_node(
+    text: &str,
+    in_skip: bool,
+    known_kanji: &HashSet<char>,
+    output: &mut String,
+) {
     if in_skip {
         output.push_str(text);
         return;

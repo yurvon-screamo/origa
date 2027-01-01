@@ -1,10 +1,10 @@
-use leptos::prelude::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_c::*;
+use leptos::prelude::*;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -13,7 +13,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 const PADDING_LEFT: u32 = 64;
 // Правое поле держит половину последней подписи: «29 окт» ≈58 ед. при
@@ -53,7 +52,6 @@ struct CircleData {
     key: (i64, i64),
 }
 
-
 fn format_axis_value(v: f64) -> String {
     if v >= 1000.0 {
         format!("{:.1}k", v / 1000.0)
@@ -76,8 +74,6 @@ struct DisplayDomain {
     inset: f64,
 }
 
-
-
 /// Позиция значения по вертикали. `use_inset` — true для линии и точек
 /// (внутренний прямоугольник с запасом от краёв области осей), false для
 /// делений (крайние деления стоят на границах области осей).
@@ -92,7 +88,6 @@ fn value_to_y(value: f64, domain: &DisplayDomain, chart_height: u32, use_inset: 
     let ratio = ((value - domain.low) / range).clamp(0.0, 1.0);
     bottom - ratio * (bottom - top)
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -292,4 +287,3 @@ mod tests {
         assert_eq!(format_axis_value_with_suffix(1500.0, "%"), "1.5k%");
     }
 }
-

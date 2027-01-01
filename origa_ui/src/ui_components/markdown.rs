@@ -5,15 +5,15 @@ use ego_tree::NodeRef;
 use leptos::prelude::*;
 use origa::domain::{furiganize_text, furiganize_text_precomputed};
 
-use crate::store::auth_store::AuthStore;
-use pulldown_cmark::{Options, Parser, html};
-use scraper::{Html, Node};
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_c::*;
+use crate::store::auth_store::AuthStore;
+use pulldown_cmark::{Options, Parser, html};
+use scraper::{Html, Node};
 #[allow(unused_imports)]
 mod part_c;
 
@@ -22,7 +22,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub enum MarkdownVariant {
@@ -36,7 +35,6 @@ pub enum MarkdownVariant {
 /// emergency word-break ignores kinsoku rules (UAX #14 LB13), so a wrapped
 /// line can start with "," / ";" / "!" / "、" — gluing is required.
 const TRAILING_PUNCT: &str = "、。，．，．；：！？;:,.!?…»」』）)]";
-
 
 fn render_markdown(content: &str) -> String {
     let mut options = Options::empty();
@@ -83,9 +81,6 @@ fn write_element_start(elem: &scraper::node::Element, output: &mut String) {
     }
     output.push('>');
 }
-
-
-
 
 #[cfg(test)]
 mod tests {

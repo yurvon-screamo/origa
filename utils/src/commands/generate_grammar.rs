@@ -1,3 +1,9 @@
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_a::*;
+#[allow(unused_imports, wildcard_imports)]
+use self::part_b::*;
+#[allow(unused_imports, wildcard_imports)]
+use self::part_c::*;
 use crate::api::{ReasoningConfig, generate_grammar_description};
 use futures::stream::{FuturesUnordered, StreamExt};
 use origa::domain::OrigaError;
@@ -6,12 +12,6 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
-use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
-use self::part_c::*;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -20,8 +20,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
-
 
 fn save_grammar_json(path: &PathBuf, data: &Value) -> Result<(), OrigaError> {
     let json = serde_json::to_string_pretty(data).map_err(|e| OrigaError::TokenizerError {
@@ -58,7 +56,6 @@ struct GeneratedContent {
     en_related_patterns: Option<String>,
 }
 
-
 fn extract_rule_id(rule: &Value) -> String {
     rule.get("rule_id")
         .and_then(|v| v.as_str())
@@ -87,5 +84,3 @@ fn extract_title(rule: &Value) -> String {
         .unwrap_or("unknown")
         .to_string()
 }
-
-

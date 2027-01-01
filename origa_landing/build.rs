@@ -16,14 +16,13 @@ use self::part_c::*;
 #[path = "build/part_c.rs"]
 mod part_c;
 
-#[allow(unused_imports)]
-#[path = "build/part_a.rs"]
-mod part_a;
 #[path = "build_config.rs"]
 mod build_config;
 #[path = "css_rebuild.rs"]
 mod css_rebuild;
-
+#[allow(unused_imports)]
+#[path = "build/part_a.rs"]
+mod part_a;
 
 // FNV-1a cache tag over the BUILT stylesheet, exported as
 // `LANDING_CSS_VERSION`. app.rs appends it to the stylesheet URL

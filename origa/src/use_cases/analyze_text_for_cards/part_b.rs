@@ -44,7 +44,11 @@ pub(crate) fn writing_anchors(tokens: &[TokenInfo], text: &str) -> Vec<WritingAn
 /// Индексы токенов, чьи склейки хираганских поверхностей точно равны одной из
 /// форм опоры (お + もう → おもう, う + たった → うたった). Префиксы и сокуон
 /// совпадением не считаются — самостоятельные слова не пропадают.
-pub(crate) fn matched_run_end(tokens: &[TokenInfo], start: usize, forms: &[String]) -> Option<usize> {
+pub(crate) fn matched_run_end(
+    tokens: &[TokenInfo],
+    start: usize,
+    forms: &[String],
+) -> Option<usize> {
     let mut spelled = String::new();
     for (offset, token) in tokens.iter().enumerate().skip(start) {
         let surface = token.orthographic_surface_form();

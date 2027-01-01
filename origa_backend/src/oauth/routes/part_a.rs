@@ -205,7 +205,10 @@ pub fn approval_decision(host: &Arc<HostState>, req: &ApprovalRequest<'_>) -> Ap
         .unwrap_or_else(|_| http::Response::new(oauth_as::http::Body::empty()));
     ApprovalDecision::Respond(Box::new(response))
 }
-pub(crate) async fn connections(State(app): State<crate::http::SharedState>, headers: HeaderMap) -> Response {
+pub(crate) async fn connections(
+    State(app): State<crate::http::SharedState>,
+    headers: HeaderMap,
+) -> Response {
     let state = app.oauth.clone();
     let lang = Lang::from_headers(&headers);
     let Some(sid) = cookie(&headers, SESSION_COOKIE) else {

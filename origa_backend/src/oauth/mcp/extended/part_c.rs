@@ -50,7 +50,10 @@ pub async fn check_writing(store: &LearningStore, subject: &str, arguments: &Val
 }
 /// The words of a well-known set: from the startup index, else from the CDN
 /// file verified the same way as at startup (manifest hash + pin when pinned).
-pub(crate) async fn set_words(app: &crate::http::AppState, set_id: &str) -> Result<Vec<String>, ToolError> {
+pub(crate) async fn set_words(
+    app: &crate::http::AppState,
+    set_id: &str,
+) -> Result<Vec<String>, ToolError> {
     if let Some(words) = dictionary::set_words(set_id) {
         return Ok(words);
     }

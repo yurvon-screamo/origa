@@ -1,6 +1,12 @@
 //! OAuth host routes: the library service passthrough, the login pages and
 //! callbacks, the consent submit and the connections page.
 
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_a::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_b::*;
+#[allow(unused_imports, wildcard_imports)]
+use self::part_c::*;
 use super::HostState;
 use super::pages::{Lang, connections_page, consent_page, login_page};
 use super::sessions::{
@@ -20,12 +26,6 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
-use self::part_c::*;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -34,7 +34,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 pub fn router() -> Router<crate::http::SharedState> {
     Router::new()
@@ -113,11 +112,8 @@ fn session_subject(state: &Arc<HostState>, headers: &HeaderMap) -> Option<String
     state.sessions.subject(&sid)
 }
 
-
-
 /// How long a client name stays in the memo of the consent page.
 const CLIENT_NAME_TTL: Duration = Duration::from_secs(600);
-
 
 async fn login_form(
     State(app): State<crate::http::SharedState>,
@@ -136,9 +132,6 @@ async fn login_form(
     html(login_page(lang, &next, None))
 }
 
-
-
-
 fn pkce_verifier() -> String {
     let mut bytes = [0u8; 32];
     rand::RngCore::fill_bytes(&mut rand::rng(), &mut bytes);
@@ -148,5 +141,3 @@ fn pkce_verifier() -> String {
 fn pkce_challenge(verifier: &str) -> String {
     encode_base64url(&Sha256::digest(verifier.as_bytes()))
 }
-
-

@@ -1,11 +1,10 @@
 //! Part of `extended.rs`, extracted without behavior change (uwuwu#3493).
 
-use super::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_b::*;
+use super::*;
 #[allow(unused_imports)]
 mod part_b;
-
 
 pub async fn error_breakdown(
     store: &LearningStore,
@@ -104,7 +103,6 @@ pub async fn readiness_forecast(
         &snapshot.snapshot_at,
     ))
 }
-
 
 pub async fn situation_set(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
     let situation = arguments

@@ -118,7 +118,9 @@ pub(crate) fn generate_sitemap(manifest_dir: &str) {
 /// (plus each docs `index.md`) for a `lastmod:` line inside the YAML header.
 /// Files without a parsable `lastmod:` are silently skipped — they fall back
 /// to the default date rather than failing the build over a content nit.
-pub(crate) fn collect_article_lastmods(manifest_dir: &str) -> std::collections::HashMap<String, String> {
+pub(crate) fn collect_article_lastmods(
+    manifest_dir: &str,
+) -> std::collections::HashMap<String, String> {
     use std::collections::HashMap;
     let mut map = HashMap::new();
     let base = std::path::Path::new(manifest_dir).join("content");

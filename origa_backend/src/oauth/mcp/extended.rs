@@ -3,6 +3,12 @@
 //! functions (`score_content`, dictionary constructors, JLPT content);
 //! this module only adapts them to tool arguments.
 
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_a::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_b::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_c::*;
 use super::tools::{ToolError, ToolResult, card_json, card_kind, map_learning, ok};
 use crate::dictionary;
 use crate::learning::LearningStore;
@@ -12,12 +18,6 @@ use origa::domain::{
 };
 use serde_json::{Value, json};
 use ulid::Ulid;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_c::*;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -26,7 +26,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 const MAX_ITEMS: usize = 50;
 
@@ -44,7 +43,6 @@ struct MaterialItem {
     surface: String,
     grammar_rule_id: String,
 }
-
 
 fn text_argument(arguments: &Value) -> Result<String, ToolError> {
     let text = arguments
@@ -68,7 +66,6 @@ pub async fn check_text_coverage(
     Ok(ok(data, &snapshot.snapshot_at))
 }
 
-
 async fn intake(store: &LearningStore, subject: &str, items: Vec<MaterialItem>) -> ToolResult {
     let (created, skipped) = store
         .update(subject, move |user| {
@@ -91,8 +88,6 @@ pub async fn add_material(store: &LearningStore, subject: &str, arguments: &Valu
 pub async fn commit_cards(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
     intake(store, subject, material_items(arguments, "cards")?).await
 }
-
-
 
 pub async fn list_sets(
     app: &crate::http::AppState,
@@ -124,7 +119,6 @@ pub async fn list_sets(
     ))
 }
 
-
 fn weak_cards(user: &User) -> Vec<&StudyCard> {
     let mut cards: Vec<&StudyCard> = user
         .knowledge_set()
@@ -135,8 +129,6 @@ fn weak_cards(user: &User) -> Vec<&StudyCard> {
     cards.sort_by_key(|card| std::cmp::Reverse(card.memory().lapses()));
     cards
 }
-
-
 
 fn parse_level(arguments: &Value) -> Result<JapaneseLevel, ToolError> {
     let raw = arguments
@@ -168,7 +160,6 @@ fn level_coverage_words(level: JapaneseLevel) -> Vec<String> {
         .unwrap_or_default()
 }
 
-
 fn remaining_to(user: &User, target: JapaneseLevel) -> usize {
     levels_up_to(target)
         .iter()
@@ -178,8 +169,6 @@ fn remaining_to(user: &User, target: JapaneseLevel) -> usize {
         })
         .sum()
 }
-
-
 
 async fn db_client(app: &crate::http::AppState) -> Result<deadpool_postgres::Client, ToolError> {
     app.db
@@ -204,5 +193,3 @@ async fn release_test(client: &deadpool_postgres::Client, subject: &str, test_id
         tracing::warn!(error = %e, test_id, "mock test stays marked as submitted after a failed submit");
     }
 }
-
-

@@ -1,3 +1,7 @@
+#[allow(unused_imports, wildcard_imports)]
+use self::part_a::*;
+#[allow(unused_imports, wildcard_imports)]
+use self::part_b::*;
 use super::lesson_builder::MAX_LESSON_SIZE;
 use super::*;
 use crate::domain::DailyBudget;
@@ -6,16 +10,11 @@ use crate::domain::JlptContent;
 use crate::domain::NativeLanguage;
 use crate::domain::memory::{KNOWN_CARD_STABILITY_THRESHOLD, MemoryState};
 use crate::domain::value_objects::Question;
-#[allow(unused_imports, wildcard_imports)]
-use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
-use self::part_b::*;
 #[allow(unused_imports)]
 mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 fn create_vocab_card(word: &str) -> Card {
     Card::Vocabulary(VocabularyCard::new(
@@ -42,7 +41,6 @@ fn create_known_memory_state() -> MemoryState {
 
 static PHRASE_INDEX_INIT: std::sync::Once = std::sync::Once::new();
 
-
 fn phrase_id_hello() -> Ulid {
     Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HJ").expect("valid ULID")
 }
@@ -58,7 +56,6 @@ fn phrase_id_morning() -> Ulid {
 fn phrase_id_thanks() -> Ulid {
     Ulid::from_string("01KPJ5S3N1DRFFD236Z4EZ03HM").expect("valid ULID")
 }
-
 
 #[test]
 fn cards_to_lesson_includes_favorite_cards() {
@@ -78,7 +75,6 @@ fn cards_to_lesson_includes_favorite_cards() {
     );
     assert!(result.contains_key(&card_id));
 }
-
 
 #[test]
 fn handle_favorite_rating_easy_increases_streak() {
@@ -380,16 +376,6 @@ fn merge_study_cards_updates_existing() {
     );
 }
 
-
-
-
-
-
-
-
-
-
-
 mod deleted_companion_words {
     use super::*;
     use crate::domain::{RateMode, Rating};
@@ -517,8 +503,6 @@ mod deleted_companion_words {
     }
 }
 
-
-
 #[test]
 fn bulk_import_rejects_duplicate_created_within_batch() {
     // Arrange
@@ -594,7 +578,6 @@ fn bulk_import_delete_then_recreate_same_word_succeeds() {
     assert_eq!(knowledge_set.study_cards().len(), 1);
 }
 
-
 #[test]
 fn bulk_import_content_update_drops_index_but_still_rejects_duplicates() {
     // Arrange
@@ -652,7 +635,6 @@ fn bulk_import_merge_drops_index_but_still_rejects_duplicates() {
     );
 }
 
-
 #[test]
 fn mark_card_as_known_seeds_memory_and_stamps() {
     // Arrange
@@ -670,7 +652,6 @@ fn mark_card_as_known_seeds_memory_and_stamps() {
         "fresh mark must stamp marked_known_at"
     );
 }
-
 
 #[test]
 fn mark_card_as_known_leaves_active_ghost_intact() {
@@ -771,7 +752,6 @@ fn rate_card_on_phrase_card_skips_insight_log() {
     assert_eq!(knowledge_set.insights().total_reviews(), 0);
 }
 
-
 #[test]
 fn cleanup_merges_alias_memory_and_tombstones_the_loser() {
     // Arrange
@@ -828,7 +808,6 @@ fn cleanup_is_idempotent_and_leaves_independent_articles_alone() {
     assert_eq!(set.study_cards().len(), 3);
 }
 
-
 #[test]
 fn merge_moves_remote_variant_reviews_into_the_canonical_winner() {
     // Arrange: the pulling device has only the canonical word; the pushed
@@ -855,7 +834,6 @@ fn merge_moves_remote_variant_reviews_into_the_canonical_winner() {
     assert!(local.deleted_cards().contains(&variant_id));
     assert!(local.deleted_companion_words_for_test().is_empty());
 }
-
 
 #[test]
 fn bulk_import_rejects_variant_when_canonical_exists() {
@@ -911,8 +889,6 @@ fn cleanup_reports_unresolved_candidates_present_in_the_deck() {
     assert!(report.unresolved.iter().any(|word| word == surface));
 }
 
-
-
 #[test]
 fn merge_does_not_transfer_reviews_of_a_manually_deleted_vocabulary_card() {
     let loser_id = ulid::Ulid::new();
@@ -933,7 +909,6 @@ fn merge_does_not_transfer_reviews_of_a_manually_deleted_vocabulary_card() {
 
     assert!(local.study_cards().is_empty());
 }
-
 
 #[test]
 fn merge_manual_vocabulary_deletion_does_not_move_reviews_to_a_live_neighbour() {
@@ -1039,5 +1014,3 @@ fn merge_same_id_keeps_local_content_and_merges_reviews() {
     assert!(matches!(merged.card(), Card::Vocabulary(v) if v.word().text() == "祭り"));
     assert_eq!(merged.memory().reps(), 3);
 }
-
-

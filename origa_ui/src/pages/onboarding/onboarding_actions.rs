@@ -15,15 +15,15 @@ use origa::use_cases::{
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::onboarding_state::OnboardingState;
-use super::onboarding_state::OnboardingStep::Summary;
-use super::telemetry::{track_onboarding_complete, track_step_complete};
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_c::*;
+use super::onboarding_state::OnboardingState;
+use super::onboarding_state::OnboardingStep::Summary;
+use super::telemetry::{track_onboarding_complete, track_step_complete};
 #[allow(unused_imports)]
 mod part_c;
 
@@ -33,7 +33,6 @@ mod part_b;
 #[allow(unused_imports)]
 mod part_a;
 
-
 /// Sequence for save-error toast ids. Every push takes a fresh id: the
 /// `ToastContainer` renders through `<For key=toast.id>`, so reusing an id
 /// would leave the FIRST toast node (with its own auto-dismiss timer) in
@@ -41,6 +40,3 @@ mod part_a;
 /// one. At most one error toast exists at a time regardless: the push
 /// retains out every previous error toast first.
 static SAVE_ERROR_TOAST_SEQ: AtomicUsize = AtomicUsize::new(0);
-
-
-

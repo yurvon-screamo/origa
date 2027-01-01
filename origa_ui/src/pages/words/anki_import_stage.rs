@@ -1,3 +1,5 @@
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_a::*;
 use crate::core::file_picker::PickerKind;
 use crate::i18n::{format_card_count_acc, t, use_i18n};
 use crate::pages::words::native_file_button::NativeFilePickerButton;
@@ -18,11 +20,8 @@ use std::sync::Arc;
 use tracing::error;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_a::*;
 #[allow(unused_imports)]
 mod part_a;
-
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum Stage {
@@ -35,4 +34,3 @@ enum Stage {
     Done,
     Error,
 }
-

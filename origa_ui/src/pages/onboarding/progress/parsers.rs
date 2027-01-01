@@ -1,10 +1,10 @@
-use origa::domain::JapaneseLevel;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_c::*;
+use origa::domain::JapaneseLevel;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -13,7 +13,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 pub fn extract_number_from_text(
     text: &str,
@@ -30,7 +29,6 @@ pub fn extract_number_from_text(
     };
     number_str.parse::<usize>().ok()
 }
-
 
 #[cfg(test)]
 mod parser_tests {

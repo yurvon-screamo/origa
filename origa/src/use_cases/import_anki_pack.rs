@@ -1,3 +1,9 @@
+#[allow(unused_imports, wildcard_imports)]
+use self::part_a::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_b::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_c::*;
 use crate::domain::{Card, OrigaError, VocabularyCard};
 use crate::traits::UserRepository;
 use crate::use_cases::anki_identity::collapse_pending_cards;
@@ -6,12 +12,6 @@ use serde_json::Value;
 use std::io::{Cursor, Read};
 use tracing::{debug, info, warn};
 use zip::ZipArchive;
-#[allow(unused_imports, wildcard_imports)]
-use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_c::*;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -20,7 +20,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 const ANKI_DB_FILES: &[&str] = &[
     "collection.anki21b",
@@ -51,8 +50,6 @@ pub struct ImportAnkiPackResult {
     pub skipped_words: Vec<String>,
 }
 
-
-
 pub fn parse_cards(
     models: &Value,
     notes_fields: &[String],
@@ -70,11 +67,9 @@ pub fn parse_cards(
     Ok(cards)
 }
 
-
 pub struct ImportAnkiPackUseCase<'a, R: UserRepository> {
     repository: &'a R,
 }
-
 
 fn open_db(db_bytes: &[u8]) -> Result<Connection, OrigaError> {
     let mut conn = Connection::open_in_memory().map_err(|e| OrigaError::AnkiInvalidFile {
@@ -100,9 +95,6 @@ fn query_models(conn: &Connection) -> Result<String, OrigaError> {
         })
 }
 
-
-
-
 fn parse_fields(flds: &str, word_idx: usize, trans_idx: Option<usize>) -> (String, Option<String>) {
     let fields: Vec<&str> = flds.split(FIELD_SEP).collect();
     let word = clean_html(fields.get(word_idx).unwrap_or(&""));
@@ -116,5 +108,3 @@ fn parse_fields(flds: &str, word_idx: usize, trans_idx: Option<usize>) -> (Strin
     });
     (word, translation)
 }
-
-

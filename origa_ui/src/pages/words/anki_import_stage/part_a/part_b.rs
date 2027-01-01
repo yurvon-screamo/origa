@@ -10,20 +10,15 @@ mod part_c;
 #[component]
 
 pub fn AnkiImportStage(
-
     is_open: RwSignal<bool>,
 
     refresh_trigger: RwSignal<u32>,
 
     #[prop(optional, into)] test_id: Signal<String>,
-
 ) -> impl IntoView {
-
     let i18n = use_i18n();
 
     let repository = expect_context::<HybridUserRepository>();
-
-
 
     let stage = RwSignal::new(Stage::Idle);
 
@@ -44,25 +39,26 @@ pub fn AnkiImportStage(
     let disposed = StoredValue::new(());
 
     let on_drop_file: Arc<dyn Fn(web_sys::File) + Send + Sync> =
-
         Arc::new(move |file: web_sys::File| {
-
             stage.set(Stage::Loading);
 
-
-
             spawn_local(async move {
-
-                process_dropped_anki_file(file, stage, error_message, detected_fields, file_bytes, disposed, i18n).await;
+                process_dropped_anki_file(
+                    file,
+                    stage,
+                    error_message,
+                    detected_fields,
+                    file_bytes,
+                    disposed,
+                    i18n,
+                )
+                .await;
             });
-
         });
 
     let dd = use_drag_and_drop(on_drop_file.clone());
 
     let is_drag_over = dd.is_drag_over();
-
-
 
     // Used only by the native picker button; the drop zone goes through
 
@@ -77,19 +73,13 @@ pub fn AnkiImportStage(
     let dd_on_drop = dd.on_drop();
 
     let test_id_val = move || {
-
         let val = test_id.get();
 
         if val.is_empty() { None } else { Some(val) }
-
     };
 
-
-
     Effect::new(move |_| {
-
         if !is_open.get() {
-
             stage.set(Stage::Idle);
 
             error_message.set(String::new());
@@ -105,205 +95,126 @@ pub fn AnkiImportStage(
             extracted_cards.set(Vec::new());
 
             imported_count.set(0);
-
         }
-
     });
 
-
-
     let on_file_change = move |ev: leptos::ev::Event| {
-
         let target = match ev.target() {
-
             Some(t) => t,
 
             None => return,
-
         };
 
         let input: HtmlInputElement = match target.dyn_into() {
-
             Ok(i) => i,
 
             Err(_) => return,
-
         };
 
         let files = match input.files() {
-
             Some(f) => f,
 
             None => return,
-
         };
 
         if let Some(file) = files.get(0) {
-
             dd.call_on_drop_file(file);
-
         }
-
     };
 
-
-
     let field_options = Signal::derive(move || {
-
         detected_fields
-
             .get()
-
             .iter()
-
             .map(|f| DropdownItem {
-
                 value: f.name.clone(),
 
                 label: f.name.clone(),
-
             })
-
             .collect::<Vec<_>>()
-
     });
 
-
-
     let on_next = Callback::new(move |_: leptos::ev::MouseEvent| {
-
         let word_field = selected_word_field.get();
 
         if word_field.is_empty() {
-
             return;
-
         }
 
         let trans_field = selected_translation_field.get();
 
         let trans_opt = if trans_field.is_empty() {
-
             None
-
         } else {
-
             Some(trans_field)
-
         };
 
         let bytes = file_bytes.get_value();
-
-
 
         stage.set(Stage::Loading);
 
         let i18n = i18n;
 
-
-
         spawn_local(async move {
-
             gloo_timers::future::sleep(std::time::Duration::from_millis(50)).await;
 
-
-
             if disposed.is_disposed() {
-
                 return;
-
             }
 
-
-
             match extract_cards(&bytes, &word_field, trans_opt.as_deref()) {
-
                 Ok((cards, _)) => {
-
                     if cards.is_empty() {
-
                         stage.set(Stage::Error);
 
                         error_message.set(
-
                             i18n.get_keys()
-
                                 .words()
-
                                 .anki_import()
-
                                 .cards_not_found()
-
                                 .inner()
-
                                 .to_string(),
-
                         );
 
                         return;
-
                     }
 
                     extracted_cards.set(cards);
 
                     stage.set(Stage::Preview);
-
                 },
 
                 Err(e) => {
-
                     error!(error = %e, "Anki card extraction failed");
 
                     stage.set(Stage::Error);
 
                     error_message.set(
-
                         i18n.get_keys()
-
                             .words()
-
                             .anki_import()
-
                             .extraction_error()
-
                             .inner()
-
                             .to_string()
-
                             .replacen("{}", &e.to_string(), 1),
-
                     );
-
                 },
-
             }
-
         });
-
     });
-
-
 
     let on_back = Callback::new(move |_: leptos::ev::MouseEvent| {
-
         stage.set(Stage::FieldSelect);
-
     });
 
-
-
     let on_import = {
-
         let repository = repository.clone();
 
         Callback::new(move |_: leptos::ev::MouseEvent| {
-
             let cards = extracted_cards.get();
 
             if cards.is_empty() {
-
                 return;
-
             }
 
             stage.set(Stage::Importing);
@@ -320,42 +231,29 @@ pub fn AnkiImportStage(
 
             let error_message = error_message;
 
-
-
             spawn_local(async move {
-
                 // Anki import tokenizes the extracted questions (#521).
 
                 if let Err(e) = crate::loaders::dictionary::ensure_tokenizer_loaded().await {
-
                     tracing::warn!("tokenizer unavailable for Anki import: {e:?}");
 
                     if !disposed.is_disposed() {
-
                         error_message.set(e.to_string());
 
                         stage.set(Stage::Done);
 
                         is_open_sig.set(false);
-
                     }
 
                     return;
-
                 }
-
-
 
                 let use_case = ImportAnkiPackUseCase::new(&repo);
 
                 match use_case.execute(cards).await {
-
                     Ok(result) => {
-
                         if disposed.is_disposed() {
-
                             return;
-
                         }
 
                         imported_count.set(result.total_created_count);
@@ -365,62 +263,39 @@ pub fn AnkiImportStage(
                         refresh.update(|v| *v += 1);
 
                         is_open_sig.set(false);
-
                     },
 
                     Err(e) => {
-
                         error!(error = %e, "Anki pack import failed");
 
                         if disposed.is_disposed() {
-
                             return;
-
                         }
 
                         stage.set(Stage::Error);
 
                         error_message.set(
-
                             i18n.get_keys()
-
                                 .words()
-
                                 .anki_import()
-
                                 .import_error()
-
                                 .inner()
-
                                 .to_string()
-
                                 .replacen("{}", &e.to_string(), 1),
-
                         );
-
                     },
-
                 }
-
             });
-
         })
-
     };
 
-
-
     let on_retry = Callback::new(move |_: leptos::ev::MouseEvent| {
-
         stage.set(Stage::Idle);
 
         error_message.set(String::new());
 
         file_bytes.set_value(Vec::new());
-
     });
-
-
 
     view! {
 
@@ -849,5 +724,4 @@ pub fn AnkiImportStage(
         </div>
 
     }
-
 }

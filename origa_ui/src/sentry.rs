@@ -18,14 +18,13 @@
 //! On the WASM side there is no `flush(None)` concern: the JS SDK flushes
 //! asynchronously, so the panic hook never blocks.
 
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_a::*;
 use js_sys::Reflect;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Document, Element};
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_a::*;
 #[allow(unused_imports)]
 mod part_a;
-
 
 /// Build-time-injected Sentry configuration. Empty values disable Sentry
 /// (the dev/Dependabot path). See `build.rs`.
@@ -53,7 +52,6 @@ pub fn init() {
     init_with(DSN, RELEASE, ENVIRONMENT);
 }
 
-
 /// The `beforeSend` predicate of the bootstrap init: stack-less WASM traps
 /// group poorly — every "RuntimeError: unreachable" lands in one card so
 /// one failure class is one issue (page context stays on the event's tags).
@@ -73,7 +71,6 @@ pub(crate) const BEFORE_SEND_FN: &str = r#"function(event) {
     } catch (e) { /* never drop an event over grouping */ }
     return event;
 }"#;
-
 
 /// Sentry fingerprint of a WASM-layer event: the event class, stable
 /// between releases. Every `error!` and panic text is wrapped in `new Error`
@@ -164,7 +161,6 @@ fn is_locator(inner: &str) -> bool {
     }
 }
 
-
 /// `<crate>-<version>` → `<crate>` when the suffix after the last `-` is a
 /// version (`0.2.128`); anything else is the crate name as is.
 fn crate_name(crate_ver: &str) -> &str {
@@ -210,7 +206,6 @@ fn message_head(text: &str, limit: usize) -> String {
     }
     head
 }
-
 
 /// Send a non-exception message event (a metric-style breadcrumb: counters
 /// of a startup migration). Tags keep one event name as one issue — the
@@ -270,7 +265,6 @@ fn tags_object(tags: &[(&str, &str)]) -> js_sys::Object {
     tag_object
 }
 
-
 /// Window field holding events captured before the SDK is ready.
 const PENDING_MESSAGES_KEY: &str = "__pendingSentryMessages";
 
@@ -297,7 +291,6 @@ fn extract_public_key(dsn: &str) -> Option<&str> {
     }
     Some(key)
 }
-
 
 #[cfg(test)]
 mod tests {

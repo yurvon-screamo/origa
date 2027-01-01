@@ -6,13 +6,13 @@ use std::sync::Arc;
 use origa::domain::OrigaError;
 use tokio::sync::Semaphore;
 
-use crate::api::translate_word;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_c::*;
+use crate::api::translate_word;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -22,20 +22,16 @@ mod part_b;
 #[allow(unused_imports)]
 mod part_a;
 
-
 #[derive(Debug, serde::Deserialize)]
 struct ValidationRecord {
     word: String,
     valid: bool,
 }
 
-
-
 struct ChunkFile {
     path: PathBuf,
     data: serde_json::Map<String, serde_json::Value>,
 }
-
 
 fn save_chunk(chunk: &ChunkFile) -> Result<(), OrigaError> {
     let json =
@@ -59,4 +55,3 @@ fn save_modified_chunks(
     }
     Ok(())
 }
-

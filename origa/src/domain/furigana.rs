@@ -1,5 +1,11 @@
 use std::collections::HashSet;
 
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_a::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_b::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_c::*;
 use crate::dictionary::furigana_dict::{
     FuriganaEntry, FuriganaStore, ReadingSpan, get_furigana_dict, is_furigana_dict_loaded,
 };
@@ -9,12 +15,6 @@ use crate::domain::{
     OrigaError, hiragana_to_katakana, japanese::JapaneseChar, lookup_precomputed,
     tokenizer::tokenize_text,
 };
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
-pub use self::part_c::*;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -24,16 +24,12 @@ mod part_b;
 #[allow(unused_imports)]
 mod part_a;
 
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FuriganaSegment {
     text: String,
     reading: Option<String>,
     is_known: bool,
 }
-
-
-
 
 /// Curated preferred readings, keyed by the exact `lookup_word` key.
 /// One row (uwuwu#1982): 敵's dictionary lists かたき first, but every
@@ -464,7 +460,6 @@ pub(crate) fn curated_entry<'a>(
     curated_entry_in(PREFERRED_READINGS, key, entries)
 }
 
-
 /// Resolves the furigana of a whole string treated as one dictionary
 /// word. Mirrors the `Single` branch of the annotator's
 /// `resolve_annotation` (katakana-normalized reading, span layout), but
@@ -487,14 +482,10 @@ fn annotate_single_word(text: &str, dict: &FuriganaStore) -> Option<AnnotatedSpa
     })
 }
 
-
-
-
 pub fn furiganize_text(text: &str, known_kanji: &HashSet<char>) -> Result<String, OrigaError> {
     let segments = furiganize_segments(text, known_kanji)?;
     Ok(furiganize_text_html(&segments))
 }
-
 
 #[cfg(test)]
 mod tests {

@@ -1,11 +1,10 @@
 //! Part of `import_anki_pack.rs`, extracted without behavior change (uwuwu#3493).
 
-use super::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_b::*;
+use super::*;
 #[allow(unused_imports)]
 mod part_b;
-
 
 pub(crate) fn find_field_indices(
     models: &Value,
@@ -82,4 +81,3 @@ pub(crate) fn clean_html(raw: &str) -> String {
 
     result.split_whitespace().collect::<Vec<_>>().join(" ")
 }
-

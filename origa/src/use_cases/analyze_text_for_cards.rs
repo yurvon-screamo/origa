@@ -8,14 +8,14 @@ use crate::{
 };
 use std::collections::HashSet;
 
-use serde::{Deserialize, Serialize};
-use tracing::{debug, info};
 #[allow(unused_imports, wildcard_imports)]
 use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_c::*;
+use serde::{Deserialize, Serialize};
+use tracing::{debug, info};
 #[allow(unused_imports)]
 mod part_c;
 
@@ -24,7 +24,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnalyzedWord {
@@ -43,7 +42,6 @@ pub struct AnalyzedWord {
     #[serde(default)]
     pub duplicate_in_selection: bool,
 }
-
 
 /// Основы кандидатов, которые можно завести.
 pub fn addable_base_forms(words: &[AnalyzedWord]) -> HashSet<String> {
@@ -66,13 +64,11 @@ pub struct AnalyzeTextForCardsUseCase<'a, R: UserRepository> {
     repository: &'a R,
 }
 
-
 fn is_numeral_token(token: &crate::domain::tokenizer::TokenInfo) -> bool {
     token.part_of_speech() == &PartOfSpeech::Numeral
         || (token.part_of_speech() == &PartOfSpeech::Noun
             && is_numeral_surface(token.orthographic_surface_form()))
 }
-
 
 fn user_knows_counter(user: &User, suffix: &str) -> bool {
     user.knowledge_set()
@@ -89,7 +85,6 @@ struct WritingAnchor {
     forms: Vec<String>,
 }
 
-
 /// Вариант ли это написания опоры — только точное совпадение склейки с одной
 /// из её форм. Части слова, совпадающие по префиксу, не отбрасываются.
 fn is_variant_of_anchor(
@@ -100,7 +95,6 @@ fn is_variant_of_anchor(
 ) -> bool {
     variants.binary_search(&index).is_ok() && anchors.iter().any(|anchor| anchor.lemma != base)
 }
-
 
 #[cfg(test)]
 mod tests {

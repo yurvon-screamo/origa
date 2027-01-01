@@ -411,7 +411,13 @@ impl KnowledgeSet {
         study_card.apply_counter_binding_review(number, rating)
     }
 
-    pub(crate) fn update_history(&mut self, rating: Rating, was_new: bool, is_phrase: bool, mode: RateMode) {
+    pub(crate) fn update_history(
+        &mut self,
+        rating: Rating,
+        was_new: bool,
+        is_phrase: bool,
+        mode: RateMode,
+    ) {
         self.stats
             .update(&self.study_cards, rating, was_new, is_phrase, mode);
     }

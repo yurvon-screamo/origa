@@ -30,13 +30,13 @@ use origa::domain::local_day;
 use origa::domain::recalculate_jlpt_progress_if_loaded;
 use origa::traits::UserRepository;
 
-use std::collections::HashSet;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_c::*;
+use std::collections::HashSet;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -45,7 +45,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 #[cfg(test)]
 mod tests {
@@ -128,12 +127,9 @@ fn init_should_apply(painted_by: StatsPainter) -> bool {
     !matches!(painted_by, StatsPainter::Sync)
 }
 
-
 /// Whether any imported set belongs to the Irodori/JFT track. Users without
 /// Irodori imports never trigger the readiness-card fetch: the card stays
 /// hidden and no CDN request is made.
 fn has_irodori_imports(imported_sets: &HashSet<String>) -> bool {
     imported_sets.iter().any(|id| id.starts_with("irodori_"))
 }
-
-

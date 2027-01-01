@@ -9,13 +9,13 @@ use origa::domain::OrigaError;
 use origa::traits::CdnProvider;
 use wasm_bindgen_futures::JsFuture;
 
-use crate::core::config::cdn_url;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_c::*;
+use crate::core::config::cdn_url;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -24,7 +24,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 pub const CDN_CACHE_NAME: &str = "origa-cdn-v1";
 
@@ -35,7 +34,6 @@ pub enum FetchDecision {
     FetchFromNetwork,
     FailOffline,
 }
-
 
 /// Process-global "the CDN is not reachable" verdict. Set by the
 /// startup manifest probe / a non-HTTP (stalled or refused) manifest
@@ -120,7 +118,6 @@ struct BlobUrlCache {
     order: VecDeque<String>,
 }
 
-
 fn blob_url_cache() -> &'static Mutex<BlobUrlCache> {
     BLOB_URL_CACHE.get_or_init(|| {
         Mutex::new(BlobUrlCache {
@@ -129,8 +126,6 @@ fn blob_url_cache() -> &'static Mutex<BlobUrlCache> {
         })
     })
 }
-
-
 
 fn ensure_leading_slash(path: &str) -> String {
     if path.starts_with('/') {
@@ -155,7 +150,6 @@ pub(crate) fn cdn_cache_url(path: &str) -> String {
     format!("{}{}", base, ensure_leading_slash(path))
 }
 
-
 async fn fetch_text_from_cdn(path: &str) -> Result<(web_sys::Response, String), OrigaError> {
     let url = cdn_url(&ensure_leading_slash(path));
     crate::utils::net_timeout::fetch_text_idle(&url).await
@@ -165,7 +159,6 @@ async fn fetch_bytes_from_cdn(path: &str) -> Result<(web_sys::Response, Vec<u8>)
     let url = cdn_url(&ensure_leading_slash(path));
     crate::utils::net_timeout::fetch_bytes_idle(&url).await
 }
-
 
 /// Purge half of the stale-blob heal (uwuwu #1484): vocabulary/pitch
 /// loaders purge a stale-generation entry before the refetch. The Cache
@@ -193,7 +186,6 @@ pub enum BlobLoadRejection {
     /// load instead; a purge would not change what the CDN serves.
     Rejected(String),
 }
-
 
 /// Verdict of comparing a cache-served text body against the manifest
 /// hash of its path.
@@ -227,7 +219,6 @@ pub fn text_freshness(text: &str, manifest_hash: Option<&str>) -> TextFreshness 
     }
 }
 
-
 /// Cache-first text fetch with manifest verification. A cache hit whose
 /// body hash diverges from the remote manifest is refetched over the
 /// network, overwriting the cache entry (via [`fetch_text_bypassing_cache`]).
@@ -252,8 +243,6 @@ pub fn get_cached_blob_url(path: &str) -> Option<String> {
     cache.get(&key).cloned()
 }
 
-
-
 pub async fn is_cached(path: &str) -> bool {
     let Ok(cache) = open_cache().await else {
         return false;
@@ -264,8 +253,6 @@ pub async fn is_cached(path: &str) -> bool {
     };
     !result.is_null() && !result.is_undefined()
 }
-
-
 
 #[cfg(all(target_arch = "wasm32", test))]
 #[path = "cdn_offline_wasm_tests.rs"]

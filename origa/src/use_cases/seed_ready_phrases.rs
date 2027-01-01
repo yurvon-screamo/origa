@@ -5,18 +5,18 @@ use std::hash::{Hash, Hasher};
 use tracing::info;
 use ulid::Ulid;
 
-use crate::dictionary::grammar::{get_all_rule_ids, is_grammar_loaded};
-use crate::dictionary::phrase::{
-    get_all_index_ids, get_index_entry, get_phrases_by_token, is_phrases_loaded,
-};
-use crate::domain::{Card, OrigaError, PhraseCard, StudyCard};
-use crate::traits::UserRepository;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_c::*;
+use crate::dictionary::grammar::{get_all_rule_ids, is_grammar_loaded};
+use crate::dictionary::phrase::{
+    get_all_index_ids, get_index_entry, get_phrases_by_token, is_phrases_loaded,
+};
+use crate::domain::{Card, OrigaError, PhraseCard, StudyCard};
+use crate::traits::UserRepository;
 #[allow(unused_imports)]
 mod part_c;
 
@@ -26,12 +26,10 @@ mod part_b;
 #[allow(unused_imports)]
 mod part_a;
 
-
 #[derive(Clone)]
 pub struct SeedReadyPhrasesUseCase<'a, R: UserRepository> {
     repository: &'a R,
 }
-
 
 fn compute_combined_hash(known_words: &HashSet<String>, known_grammar: &HashSet<Ulid>) -> u32 {
     use std::collections::hash_map::DefaultHasher;
@@ -65,8 +63,6 @@ fn collect_existing_phrase_ids(study_cards: &HashMap<Ulid, StudyCard>) -> HashSe
         })
         .collect()
 }
-
-
 
 #[cfg(test)]
 mod tests {

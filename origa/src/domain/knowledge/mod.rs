@@ -68,16 +68,16 @@ use ulid::Ulid;
 
 use chrono::Utc;
 
-use crate::domain::{
-    DailyBudget, JlptContent, NativeLanguage, OrigaError, RateMode, Rating, RatingContext,
-    local_day, srs::rate_memory,
-};
 #[allow(unused_imports, wildcard_imports)]
 use self::part_a::*;
 #[allow(unused_imports, wildcard_imports)]
 use self::part_b::*;
 #[allow(unused_imports, wildcard_imports)]
 pub use self::part_c::*;
+use crate::domain::{
+    DailyBudget, JlptContent, NativeLanguage, OrigaError, RateMode, Rating, RatingContext,
+    local_day, srs::rate_memory,
+};
 #[allow(unused_imports)]
 mod part_c;
 
@@ -86,7 +86,6 @@ mod part_b;
 
 #[allow(unused_imports)]
 mod part_a;
-
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KnowledgeSet {
@@ -123,11 +122,8 @@ struct ImportDedupIndex {
     word_keys: HashSet<String>,
 }
 
-
-
 impl Default for KnowledgeSet {
     fn default() -> Self {
         Self::new()
     }
 }
-
