@@ -115,14 +115,6 @@
       "baseCommit": "d1e08055fe040c36dbc7b6d180962de7581891e6",
       "capturedAt": "2027-01-01T05:21:33.879Z"
     },
-    "kanji--kanji-detail-tabs--mobile--ru-RU": {
-      "changed": false,
-      "pixelDigest": "ff20b4eacb52c1bd325718cfa810965325ce29580ba24f6aa7660ec8ff15a6da",
-      "basePixelDigest": "ff20b4eacb52c1bd325718cfa810965325ce29580ba24f6aa7660ec8ff15a6da",
-      "captureCommit": "faa13e59e9f9a4e9f22cb8f99e05f1a92de719ff",
-      "baseCommit": "9061bf278b451de1edf7792d6f9538409f9e654b",
-      "capturedAt": "2026-12-31T23:10:58.879Z"
-    },
     "kanji--kanji-list--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "325943c56c50ffe134d564886ede5f2495209cf6932b83edf03f294681cbd332",
