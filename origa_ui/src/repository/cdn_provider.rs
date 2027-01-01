@@ -10,6 +10,21 @@ use origa::traits::CdnProvider;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::core::config::cdn_url;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_a::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_b::*;
+#[allow(unused_imports, wildcard_imports)]
+pub use self::part_c::*;
+#[allow(unused_imports)]
+mod part_c;
+
+#[allow(unused_imports)]
+mod part_b;
+
+#[allow(unused_imports)]
+mod part_a;
+
 
 pub const CDN_CACHE_NAME: &str = "origa-cdn-v1";
 
@@ -21,18 +36,6 @@ pub enum FetchDecision {
     FailOffline,
 }
 
-/// Pure form of the provider policy: a cache hit always wins; a miss
-/// goes to the network unless the CDN was already proven unreachable
-/// this run (instant refusal instead of a doomed request).
-pub fn fetch_decision(cache_hit: bool, cdn_unreachable: bool) -> FetchDecision {
-    if cache_hit {
-        FetchDecision::ServeFromCache
-    } else if cdn_unreachable {
-        FetchDecision::FailOffline
-    } else {
-        FetchDecision::FetchFromNetwork
-    }
-}
 
 /// Process-global "the CDN is not reachable" verdict. Set by the
 /// startup manifest probe / a non-HTTP (stalled or refused) manifest
@@ -117,33 +120,6 @@ struct BlobUrlCache {
     order: VecDeque<String>,
 }
 
-impl BlobUrlCache {
-    fn get(&self, key: &str) -> Option<&String> {
-        self.urls.get(key)
-    }
-
-    fn insert(&mut self, key: String, url: String) {
-        if self.urls.insert(key.clone(), url).is_some() {
-            return;
-        }
-        while self.order.len() >= MAX_BLOB_URL_CACHE_SIZE {
-            let Some(evicted_key) = self.order.pop_front() else {
-                break;
-            };
-            if let Some(evicted_url) = self.urls.remove(&evicted_key) {
-                let _ = web_sys::Url::revoke_object_url(&evicted_url);
-            }
-        }
-        self.order.push_back(key);
-    }
-
-    #[cfg(test)]
-    fn remove(&mut self, key: &str) {
-        if self.urls.remove(key).is_some() {
-            self.order.retain(|k| k != key);
-        }
-    }
-}
 
 fn blob_url_cache() -> &'static Mutex<BlobUrlCache> {
     BLOB_URL_CACHE.get_or_init(|| {
@@ -154,46 +130,7 @@ fn blob_url_cache() -> &'static Mutex<BlobUrlCache> {
     })
 }
 
-async fn open_cache() -> Result<web_sys::Cache, OrigaError> {
-    let window = web_sys::window().ok_or_else(|| OrigaError::RepositoryError {
-        reason: "No window found".to_string(),
-    })?;
 
-    let caches = window.caches().map_err(|e| OrigaError::RepositoryError {
-        reason: format!("Cache API not available: {:?}", e),
-    })?;
-
-    let cache = JsFuture::from(caches.open(CDN_CACHE_NAME))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to open cache: {:?}", e),
-        })?;
-
-    cache.dyn_into().map_err(|e| OrigaError::RepositoryError {
-        reason: format!("Failed to cast Cache: {:?}", e),
-    })
-}
-
-/// Store a simple marker value in the CDN cache.
-pub async fn store_cache_marker(key: &str, value: &str) -> Result<(), OrigaError> {
-    let cache = open_cache().await?;
-    let response = web_sys::Response::new_with_opt_str(Some(value)).map_err(|e| {
-        OrigaError::RepositoryError {
-            reason: format!("Failed to create marker response: {:?}", e),
-        }
-    })?;
-    let url = cdn_cache_url(key);
-    let request =
-        web_sys::Request::new_with_str(&url).map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to create marker request: {:?}", e),
-        })?;
-    JsFuture::from(cache.put_with_request(&request, &response))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to store marker: {:?}", e),
-        })?;
-    Ok(())
-}
 
 fn ensure_leading_slash(path: &str) -> String {
     if path.starts_with('/') {
@@ -218,54 +155,6 @@ pub(crate) fn cdn_cache_url(path: &str) -> String {
     format!("{}{}", base, ensure_leading_slash(path))
 }
 
-async fn get_text_from_cache(cache: &web_sys::Cache, path: &str) -> Option<String> {
-    let url = cdn_cache_url(path);
-    let result = JsFuture::from(cache.match_with_str(&url)).await.ok()?;
-    if result.is_null() || result.is_undefined() {
-        return None;
-    }
-    let response: web_sys::Response = result.dyn_into().ok()?;
-    if !response.ok() {
-        return None;
-    }
-    let text = JsFuture::from(response.text().ok()?).await.ok()?;
-    text.as_string()
-}
-
-async fn get_bytes_from_cache(cache: &web_sys::Cache, path: &str) -> Option<Vec<u8>> {
-    let url = cdn_cache_url(path);
-    let result = JsFuture::from(cache.match_with_str(&url)).await.ok()?;
-    if result.is_null() || result.is_undefined() {
-        return None;
-    }
-    let response: web_sys::Response = result.dyn_into().ok()?;
-    if !response.ok() {
-        return None;
-    }
-    let ab = JsFuture::from(response.array_buffer().ok()?).await.ok()?;
-    let arr = js_sys::Uint8Array::new(&ab);
-    Some(arr.to_vec())
-}
-
-async fn save_response_to_cache(
-    cache: &web_sys::Cache,
-    path: &str,
-    response: &web_sys::Response,
-) -> Result<(), OrigaError> {
-    let url = cdn_cache_url(path);
-    let request =
-        web_sys::Request::new_with_str(&url).map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to create cache request: {:?}", e),
-        })?;
-
-    JsFuture::from(cache.put_with_request(&request, response))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to save to cache: {:?}", e),
-        })?;
-
-    Ok(())
-}
 
 async fn fetch_text_from_cdn(path: &str) -> Result<(web_sys::Response, String), OrigaError> {
     let url = cdn_url(&ensure_leading_slash(path));
@@ -277,80 +166,6 @@ async fn fetch_bytes_from_cdn(path: &str) -> Result<(web_sys::Response, Vec<u8>)
     crate::utils::net_timeout::fetch_bytes_idle(&url).await
 }
 
-impl CdnProvider for CacheFirstCdnProvider {
-    fn fetch_text(&self, path: &str) -> impl Future<Output = Result<String, OrigaError>> {
-        let path = path.to_string();
-        async move {
-            let cache = open_cache().await?;
-
-            let cache_hit = get_text_from_cache(&cache, &path).await;
-            if fetch_decision(cache_hit.is_some(), is_cdn_unreachable())
-                == FetchDecision::FailOffline
-            {
-                tracing::debug!(path = %path, "Cache miss, CDN unreachable — refusing");
-                return Err(cdn_unreachable_error(&path));
-            }
-            if let Some(text) = cache_hit {
-                tracing::debug!(path = %path, "Cache hit (text)");
-                return Ok(text);
-            }
-
-            tracing::debug!(path = %path, "Cache miss, fetching from CDN");
-            let (response, text) = fetch_text_from_cdn(&path).await?;
-
-            if let Err(e) = save_response_to_cache(&cache, &path, &response).await {
-                tracing::warn!(path = %path, error = ?e, "Failed to cache text response");
-            }
-
-            Ok(text)
-        }
-    }
-
-    fn fetch_bytes(&self, path: &str) -> impl Future<Output = Result<Vec<u8>, OrigaError>> {
-        let path = path.to_string();
-        async move {
-            let cache = open_cache().await?;
-
-            let cache_hit = get_bytes_from_cache(&cache, &path).await;
-            if fetch_decision(cache_hit.is_some(), is_cdn_unreachable())
-                == FetchDecision::FailOffline
-            {
-                tracing::debug!(path = %path, "Cache miss, CDN unreachable — refusing");
-                return Err(cdn_unreachable_error(&path));
-            }
-            if let Some(bytes) = cache_hit {
-                tracing::debug!(path = %path, "Cache hit (bytes)");
-                return Ok(bytes);
-            }
-
-            tracing::debug!(path = %path, "Cache miss, fetching from CDN");
-            let (response, bytes) = fetch_bytes_from_cdn(&path).await?;
-
-            if let Err(e) = save_response_to_cache(&cache, &path, &response).await {
-                tracing::warn!(path = %path, error = ?e, "Failed to cache bytes response");
-            }
-
-            Ok(bytes)
-        }
-    }
-}
-
-/// Removes one entry from the CDN cache. Used by content-specific
-/// self-heal paths (kanji art / JLPT bundles): a poisoned cache body
-/// (HTTP 200 the origin never produced) never revalidates under the
-/// cache-first policy, so the healer purges the entry explicitly. The
-/// purge runs BEFORE the network refetch so the poison is gone from the
-/// cache even when the refetch fails offline — the next read is then an
-/// honest cache miss instead of the same garbage.
-pub async fn purge_entry(path: &str) -> Result<(), OrigaError> {
-    let cache = open_cache().await?;
-    JsFuture::from(cache.delete_with_str(&cdn_cache_url(path)))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to delete cache entry: {e:?}"),
-        })?;
-    Ok(())
-}
 
 /// Purge half of the stale-blob heal (uwuwu #1484): vocabulary/pitch
 /// loaders purge a stale-generation entry before the refetch. The Cache
@@ -379,91 +194,6 @@ pub enum BlobLoadRejection {
     Rejected(String),
 }
 
-/// Deflated-rkyv blob read path with the stale-generation heal (uwuwu
-/// #1484), shared by the vocabulary and pitch loaders: fetch, validate
-/// through `view_of` (inflate → per-family schema → guard → zero-copy
-/// access); a stale generation purges the cache entry and refetches once —
-/// cache-first would serve it forever, online the refetch is an honest
-/// cache miss, offline it fails and the caller falls back to its JSON
-/// source. `Ok(None)` means "no usable blob — use the fallback chain".
-pub async fn load_deflated_rkyv_blob<P, T: 'static>(
-    provider: &P,
-    path: &str,
-    resource: &str,
-    view_of: impl Fn(&[u8]) -> Result<&'static T, BlobLoadRejection>,
-) -> Result<Option<&'static T>, OrigaError>
-where
-    P: origa::traits::CdnProvider,
-{
-    let blob = match provider.fetch_bytes(path).await {
-        Ok(blob) => blob,
-        Err(e) => {
-            tracing::warn!("📖 {resource} blob unavailable ({e:?}), using fallback chain");
-            return Ok(None);
-        },
-    };
-
-    let view = match view_of(&blob) {
-        Ok(view) => Some(view),
-        Err(BlobLoadRejection::StaleGeneration) => {
-            tracing::warn!(
-                "📖 {resource} blob of a stale generation, purging cache entry and refetching"
-            );
-            purge_stale_blob_entry(path).await;
-            match provider.fetch_bytes(path).await {
-                Ok(refetched) => match view_of(&refetched) {
-                    Ok(view) => Some(view),
-                    Err(rejection) => {
-                        tracing::warn!(
-                            "📖 {resource} blob rejected after refetch ({rejection:?}), using fallback chain"
-                        );
-                        None
-                    },
-                },
-                Err(e) => {
-                    tracing::warn!(
-                        "📖 {resource} blob refetch unavailable ({e:?}), using fallback chain"
-                    );
-                    None
-                },
-            }
-        },
-        Err(rejection) => {
-            let reason = match rejection {
-                BlobLoadRejection::Rejected(reason) => reason,
-                BlobLoadRejection::StaleGeneration => "stale generation".to_string(),
-            };
-            tracing::warn!("📖 {resource} blob rejected ({reason}), using fallback chain");
-            None
-        },
-    };
-
-    if view.is_some() {
-        tracing::debug!("📖 {resource} blob consumed, zero-copy");
-    }
-    Ok(view)
-}
-
-/// Network-only text fetch that overwrites the cache entry with the
-/// fresh body — the refetch half of the self-heal pair above. The
-/// unreachable guard mirrors `FetchDecision::FailOffline`: a CDN proven
-/// unreachable must refuse instantly instead of hanging every healed
-/// kanji on the full idle deadline.
-pub async fn fetch_text_bypassing_cache(path: &str) -> Result<String, OrigaError> {
-    if is_cdn_unreachable() {
-        tracing::debug!(path = %path, "Bypass fetch refused — CDN unreachable");
-        return Err(cdn_unreachable_error(path));
-    }
-
-    let (response, text) = fetch_text_from_cdn(path).await?;
-
-    let cache = open_cache().await?;
-    if let Err(e) = save_response_to_cache(&cache, path, &response).await {
-        tracing::warn!(path = %path, error = ?e, "Failed to cache refreshed text response");
-    }
-
-    Ok(text)
-}
 
 /// Verdict of comparing a cache-served text body against the manifest
 /// hash of its path.
@@ -497,69 +227,6 @@ pub fn text_freshness(text: &str, manifest_hash: Option<&str>) -> TextFreshness 
     }
 }
 
-/// Injectable orchestration of [`fetch_text_verified`]: cache-first text
-/// from any [`CdnProvider`], freshness verified against `manifest_hash`,
-/// fresh refetch delegated to the `refetch` closure (the real one
-/// overwrites the cache entry; tests inject a stub — the production bypass
-/// needs the browser Cache API and cannot run in native tests).
-///
-/// Fail-open contract: a refetch failure keeps the already-fetched (stale)
-/// body. That is exactly what callers got before this heal existed — an
-/// unreachable network must degrade to a working stale resource, not
-/// convert it into a loader error. The divergence persists and the next
-/// start re-attempts the heal. A refetched body that STILL diverges is
-/// served too (best available) and logged — an edge/origin persistently
-/// serving divergent content stays visible in the logs instead of
-/// silently looping detect→refetch on every start.
-///
-/// `Unverified` (no manifest hash — native build, offline start, untracked
-/// path) intentionally trusts the cache. This is the opposite verdict of
-/// the blob-guard family (`GuardExpectation::Mismatch` for a missing
-/// path) and cannot be unified: an rkyv blob carries its guard in the
-/// header, so an untracked path IS detectably anomalous; a plain text body
-/// has nothing to compare against a manifest entry that does not exist —
-/// trusting the cache is the only coherent option.
-///
-/// The hash cost is one sha256 pass over the body per call. Dictionary
-/// loaders run once per app start (OnceLock guards), so even the largest
-/// current consumer (grammar_v3.json, ~10 MB) pays a one-off start-up
-/// cost. rkyv blobs stay out of this path — they carry their own
-/// manifest_guard header and are verified without a text hash pass.
-async fn resolve_verified_text<P, F, Fut>(
-    cdn: &P,
-    path: &str,
-    manifest_hash: Option<&str>,
-    refetch: F,
-) -> Result<String, OrigaError>
-where
-    P: CdnProvider,
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<String, OrigaError>>,
-{
-    let text = cdn.fetch_text(path).await?;
-    match text_freshness(&text, manifest_hash) {
-        TextFreshness::Verified | TextFreshness::Unverified => Ok(text),
-        TextFreshness::Stale => match refetch().await {
-            Ok(fresh) => {
-                if text_freshness(&fresh, manifest_hash) == TextFreshness::Stale {
-                    tracing::warn!(
-                        path = %path,
-                        "Refetched body still diverges from manifest — serving it anyway"
-                    );
-                }
-                Ok(fresh)
-            },
-            Err(e) => {
-                tracing::warn!(
-                    path = %path,
-                    error = ?e,
-                    "Cached body diverges from manifest and refetch failed — keeping the stale body"
-                );
-                Ok(text)
-            },
-        },
-    }
-}
 
 /// Cache-first text fetch with manifest verification. A cache hit whose
 /// body hash diverges from the remote manifest is refetched over the
@@ -585,123 +252,7 @@ pub fn get_cached_blob_url(path: &str) -> Option<String> {
     cache.get(&key).cloned()
 }
 
-/// Derive the Blob MIME type from the CDN path extension. Hardcoding
-/// `audio/opus` couples decoding to a CDN filename convention; if a non-opus
-/// record ever lands on the CDN the decoder would break silently. Falling back
-/// to `audio/opus` matches the current CDN content while keeping other formats
-/// decodeable if they appear.
-fn mime_type_for_path(path: &str) -> &'static str {
-    let ext = path.rsplit('.').next().map(str::to_ascii_lowercase);
-    match ext.as_deref() {
-        Some("opus") => "audio/opus",
-        Some("mp3") => "audio/mpeg",
-        Some("wav") => "audio/wav",
-        Some("ogg") | Some("oga") => "audio/ogg",
-        Some("m4a") | Some("mp4") | Some("aac") => "audio/mp4",
-        Some("webm") => "audio/webm",
-        _ => "audio/opus",
-    }
-}
 
-pub async fn prefetch_blob_url(path: &str) -> Result<String, OrigaError> {
-    let key = ensure_leading_slash(path);
-
-    if let Some(blob_url) = get_cached_blob_url(&key) {
-        return Ok(blob_url);
-    }
-
-    let bytes = cdn().fetch_bytes(&key).await?;
-
-    let blob_options = web_sys::BlobPropertyBag::new();
-    blob_options.set_type(mime_type_for_path(&key));
-
-    let uint8_array = js_sys::Uint8Array::new_with_length(bytes.len() as u32);
-    uint8_array.copy_from(&bytes);
-    let parts = js_sys::Array::of1(&uint8_array);
-    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &blob_options)
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to create audio Blob: {:?}", e),
-        })?;
-
-    let blob_url = web_sys::Url::create_object_url_with_blob(&blob).map_err(|e| {
-        OrigaError::RepositoryError {
-            reason: format!("Failed to create blob URL: {:?}", e),
-        }
-    })?;
-
-    {
-        let mut cache = blob_url_cache()
-            .lock()
-            .map_err(|e| OrigaError::RepositoryError {
-                reason: format!("Failed to lock blob URL cache: {:?}", e),
-            })?;
-        cache.insert(key, blob_url.clone());
-    }
-
-    Ok(blob_url)
-}
-
-/// Resolve a playable audio URL for the given CDN path.
-///
-/// # Bug A root cause (see module-level `tests` doc)
-///
-/// The Railway Hikari reverse proxy gzip-encodes `.opus` responses on-the-fly,
-/// and Chromium's `<audio>` element does not apply transport decompression —
-/// feeding the raw gzip bytes to the Opus decoder yields
-/// `ERR_CONTENT_DECODING_FAILED`. The only correct way to feed `<audio>` is
-/// therefore a `blob:` URL produced from `fetch()`-decompressed bytes.
-///
-/// # Contract
-///
-/// Returns `Some(blob_url)` only when the blob URL has already been materialised
-/// in the in-memory cache; returns `None` otherwise. Callers MUST NOT
-/// substitute the CDN URL when this returns `None`: they must either await
-/// `prefetch_blob_url` directly (preferred for playback paths) or fall back to
-/// TTS. This function is a **pure synchronous lookup** with no side effects —
-/// callers own the async prefetch, which avoids a double-fetch race when a
-/// consumer needs the blob URL reactively.
-pub fn resolve_audio_url(path: &str) -> Option<String> {
-    let key = ensure_leading_slash(path);
-    get_cached_blob_url(&key)
-}
-
-pub async fn prefetch_to_cache(path: &str) -> Result<(), OrigaError> {
-    let cache = open_cache().await?;
-    let key = ensure_leading_slash(path);
-
-    let existing = JsFuture::from(cache.match_with_str(&cdn_cache_url(&key)))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Cache match failed: {:?}", e),
-        })?;
-    if !existing.is_null() && !existing.is_undefined() {
-        return Ok(());
-    }
-
-    let url = cdn_url(&key);
-    // Idle-deadline fetch (ADR-053): a dead network must not hang a
-    // prefetch. The rebuilt response keeps the content type, so cached
-    // audio still decodes via blob: URLs.
-    let fetched = crate::utils::net_timeout::fetch_idle(
-        &url,
-        crate::utils::net_timeout::DEFAULT_IDLE_TIMEOUT_MS,
-    )
-    .await?;
-
-    let request = web_sys::Request::new_with_str(&cdn_cache_url(&key)).map_err(|e| {
-        OrigaError::RepositoryError {
-            reason: format!("Failed to create request: {:?}", e),
-        }
-    })?;
-
-    JsFuture::from(cache.put_with_request(&request, &fetched.response))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to cache: {:?}", e),
-        })?;
-
-    Ok(())
-}
 
 pub async fn is_cached(path: &str) -> bool {
     let Ok(cache) = open_cache().await else {
@@ -714,52 +265,7 @@ pub async fn is_cached(path: &str) -> bool {
     !result.is_null() && !result.is_undefined()
 }
 
-/// Delete a single entry from the CDN Cache API (uwuwu #1451): precache
-/// cleanup removes legacy phrase JSON keys after their blob replacements
-/// are cached, so the double-stored bundle copies stop occupying the
-/// storage budget. Best-effort by contract — callers log failures.
-pub async fn delete_from_cache(path: &str) -> Result<(), OrigaError> {
-    let cache = open_cache().await?;
-    let url = cdn_cache_url(&ensure_leading_slash(path));
-    let request =
-        web_sys::Request::new_with_str(&url).map_err(|e| OrigaError::RepositoryError {
-            reason: format!(
-                "Failed to create cache delete request for {path:?}: {:?}",
-                e
-            ),
-        })?;
-    JsFuture::from(cache.delete_with_request(&request))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to delete {path:?} from cache: {:?}", e),
-        })?;
-    Ok(())
-}
 
-/// Store arbitrary text in the CDN Cache API under the given path.
-/// Used by bundle extraction: download a bundle, parse it, then store
-/// individual chunks in cache so that lazy readers (phrase_data_loader)
-/// get cache hits without individual CDN requests.
-pub async fn store_text_in_cache(path: &str, text: &str) -> Result<(), OrigaError> {
-    let cache = open_cache().await?;
-    let key = ensure_leading_slash(path);
-    let response = web_sys::Response::new_with_opt_str(Some(text)).map_err(|e| {
-        OrigaError::RepositoryError {
-            reason: format!("Failed to create response for cache store: {:?}", e),
-        }
-    })?;
-    let request = web_sys::Request::new_with_str(&cdn_cache_url(&key)).map_err(|e| {
-        OrigaError::RepositoryError {
-            reason: format!("Failed to create request: {:?}", e),
-        }
-    })?;
-    JsFuture::from(cache.put_with_request(&request, &response))
-        .await
-        .map_err(|e| OrigaError::RepositoryError {
-            reason: format!("Failed to store in cache: {:?}", e),
-        })?;
-    Ok(())
-}
 
 #[cfg(all(target_arch = "wasm32", test))]
 #[path = "cdn_offline_wasm_tests.rs"]
