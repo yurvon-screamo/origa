@@ -7,6 +7,7 @@ import { countersLesson } from "./counters-lesson.ts";
 import { dueCardForms } from "./due-card-forms.ts";
 import { dueCorpus } from "./due-corpus.ts";
 import { dueExamples } from "./due-examples.ts";
+import { studiedTodayExamples } from "./studied-today-examples.ts";
 import { dueGrammarQuiz } from "./due-grammar-quiz.ts";
 import { dueHardWords } from "./due-hard-words.ts";
 import { dueWords } from "./due-words.ts";
@@ -47,6 +48,7 @@ export const presets: Record<PresetId, Preset> = {
   "due-card-forms": dueCardForms,
   "due-corpus": dueCorpus,
   "due-examples": dueExamples,
+  "studied-today-examples": studiedTodayExamples,
   "due-grammar-quiz": dueGrammarQuiz,
   "due-hard-words": dueHardWords,
   "due-words": dueWords,

@@ -74,10 +74,8 @@ fn every_read_env_var_declares_a_rerun_watch() {
         .collect();
     parts.sort();
     for part in parts {
-        source.push_str(
-            &std::fs::read_to_string(&part)
-                .expect("build script part must be readable"),
-        );
+        source
+            .push_str(&std::fs::read_to_string(&part).expect("build script part must be readable"));
     }
     let read_vars = build_script_read_vars(&source);
 

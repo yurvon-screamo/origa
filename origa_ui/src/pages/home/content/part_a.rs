@@ -1,5 +1,6 @@
 //! Part of `content.rs`, extracted without behavior change (uwuwu#3493).
 
+use super::super::studied_today_examples::publish_studied_today;
 use super::*;
 
 #[component]
@@ -93,7 +94,12 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                             local_day::today_start(),
                         ));
                         new_cards.set(compute_new_cards_horizon(&user));
-                        recent_studied.set(compute_studied_today(ks, user.native_language()));
+                        publish_studied_today(
+                            recent_studied,
+                            compute_studied_today(ks, user.native_language()),
+                            *user.native_language(),
+                            disposed,
+                        );
                         forecast.set(compute_completion_forecast(
                             ks,
                             ks.lesson_history(),
@@ -199,7 +205,12 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         local_day::today_start(),
                     ));
                     new_cards.set(compute_new_cards_horizon(&user));
-                    recent_studied.set(compute_studied_today(ks, user.native_language()));
+                    publish_studied_today(
+                        recent_studied,
+                        compute_studied_today(ks, user.native_language()),
+                        *user.native_language(),
+                        disposed,
+                    );
                     forecast.set(compute_completion_forecast(
                         ks,
                         ks.lesson_history(),
