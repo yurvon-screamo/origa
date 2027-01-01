@@ -270,7 +270,11 @@ async function seedUser(): Promise<Credentials> {
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 720 });
   const level = (process.env.MEASURE_LEVEL ?? "N4") as
-    "N5" | "N4" | "N3" | "N2" | "N1";
+    | "N5"
+    | "N4"
+    | "N3"
+    | "N2"
+    | "N1";
   if (process.env.MEASURE_DEBUG === "1") {
     page.on("console", (message) => {
       const text = message.text();
