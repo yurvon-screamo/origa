@@ -67,9 +67,12 @@ runs:
               fi
               # Prune every other tag: the mirror must not be able to
               # resolve a different version than the lockfile pin.
+              # `|| true`: when upstream carries only the pinned tag,
+              # grep -vx matches nothing and exits 1 — under pipefail
+              # that killed the step silently (tester finding, origa#3497).
               git -C "$MIRROR" tag -l | grep -vx "$SWIFT_RS_VERSION" | while read -r t; do
                   git -C "$MIRROR" tag -d "$t"
-              done
+              done || true
               tags=$(git -C "$MIRROR" tag -l)
               if [ "$tags" != "$SWIFT_RS_VERSION" ]; then
                   echo "::error::mirror tag set drifted: got '${tags}', expected only '$SWIFT_RS_VERSION'"
