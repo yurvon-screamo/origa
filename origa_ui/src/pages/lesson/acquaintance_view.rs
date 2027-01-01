@@ -316,8 +316,8 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
             .collect()
     });
 
-    // Текстовое дублирование полосы: позиция показа или число
-    // карт, закрывших критерий.
+    // Текстовое дублирование полосы: только позиция показа на этапе
+    // презентации.
     let strip_label = Signal::derive(move || {
         let ctx = ctx_stored.get_value();
         let state = ctx.state.get();
@@ -333,18 +333,9 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
                 (state.slide_index + 1).min(total.max(1)),
                 total
             ),
-            AcquaintanceStage::Training => {
-                let subphase = hand.subphase();
-                let closed = hand
-                    .presentation_order()
-                    .iter()
-                    .filter(|card_id| {
-                        hand.entry(**card_id)
-                            .is_some_and(|entry| entry.criterion_met(subphase))
-                    })
-                    .count();
-                format!("{}: {}/{}", keys.strip_training().inner(), closed, total)
-            },
+            // The training hand shows no text label next to the strip:
+            // the segments themselves carry the progress (uwuwu#3495).
+            AcquaintanceStage::Training => String::new(),
             AcquaintanceStage::Completed | AcquaintanceStage::Inactive => String::new(),
         }
     });
