@@ -60,6 +60,8 @@ interface Sample {
   label: string;
   throttled: boolean;
   peakInFlight: number;
+  /** Peak in-flight over svg+opus only (the pre-cache storm surface). */
+  mediaPeakInFlight: number;
   protocols: string[];
   markerSeen: boolean;
   /** Milliseconds since the run start; null when the event did not happen. */
@@ -169,7 +171,7 @@ class CdpRecorder {
 async function markerPresent(page: Page): Promise<boolean> {
   return page.evaluate(async (marker) => {
     const cache = await caches.open("origa-cdn-v1");
-    return (await cache.match(marker)) !== null;
+    return (await cache.match(marker)) !== undefined;
   }, PRECACHE_MARKER);
 }
 
@@ -398,6 +400,7 @@ function buildSample(
     label,
     throttled,
     peakInFlight: peakInFlight(records),
+    mediaPeakInFlight: peakInFlight(records.filter((r) => r.cls !== "other")),
     protocols: [...new Set(records.map((r) => r.protocol).filter(Boolean))],
     markerSeen: events.markerSeen,
     homeAt: 0,
@@ -435,6 +438,7 @@ function render(sample: Sample): string {
       `svg ${sample.inWindow.svg}, opus ${sample.inWindow.opus}, other ${sample.inWindow.other}, ${kib(sample.inWindow.bytes)}`,
     ],
     ["peak in-flight", String(sample.peakInFlight)],
+    ["peak in-flight (svg+opus)", String(sample.mediaPeakInFlight)],
   ];
   return rows.map(([name, value]) => `| ${name} | ${value} |`).join("\n");
 }
