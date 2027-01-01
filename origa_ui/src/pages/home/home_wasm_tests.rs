@@ -18,7 +18,8 @@ use crate::pages::home::{
     WelcomeCard,
 };
 use crate::test_support::{
-    create_wrapper, mount_with_i18n, mount_with_router, provide_i18n, shared_cell,
+    arm_task_panic_detector, assert_no_task_panic, create_wrapper, mount_with_i18n,
+    mount_with_router, provide_i18n, shared_cell, wait_until,
 };
 
 wasm_bindgen_test_configure!(run_in_browser);
@@ -734,6 +735,67 @@ async fn studied_today_list_shows_meaning_that_arrives_after_mount() {
         wrapper.inner_html().contains("Это озеро очень глубокое."),
         "the row carries the sentence translation"
     );
+}
+
+/// Клей публикации списка (uwuwu#3488, Low ревью кода): `publish_studied_today`
+/// публикует список, дозагружает недостающий кусок примеров и патчит
+/// значение в тот же сигнал. Значение приходит только из спавненной
+/// задачи после fetch, пустой старт исключает ложный зелёный.
+#[wasm_bindgen_test]
+async fn publish_studied_today_backfills_example_meaning_from_cdn() {
+    assert!(
+        arm_task_panic_detector().await,
+        "task-panic detector must arm"
+    );
+    origa::dictionary::example::reset_example_data_for_test();
+
+    let (set_items, get_items) = shared_cell::<RwSignal<Vec<RecentlyStudiedItem>>>();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let items = RwSignal::new(Vec::new());
+        set_items.set(Some(items));
+        crate::pages::home::studied_today_examples::publish_studied_today(
+            items,
+            vec![RecentlyStudiedItem {
+                card_id: "ex-glue".into(),
+                card_type: "vocabulary".into(),
+                japanese: "家族".into(),
+                meaning: String::new(),
+                reading: None,
+                short_description: None,
+                example_sentence_id: Some(0),
+            }],
+            origa::domain::NativeLanguage::Russian,
+            StoredValue::new(()),
+        );
+        view! { <div data-testid="st-glue">"x"</div> }.into_any()
+    });
+    let items = get_items.get().expect("signal captured");
+    assert!(
+        items.get_untracked()[0].meaning.is_empty(),
+        "the chunk has not landed yet at publish time"
+    );
+
+    let filled = wait_until(
+        || {
+            items
+                .get_untracked()
+                .first()
+                .is_some_and(|item| !item.meaning.is_empty())
+        },
+        100,
+        200,
+    )
+    .await;
+    assert!(
+        filled,
+        "backfill patches the sentence translation into the published list"
+    );
+    assert_eq!(
+        items.get_untracked()[0].meaning,
+        "Он не может видеться со своей семьей из-за своей напряженной работы."
+    );
+    assert_no_task_panic("publish_studied_today backfill");
 }
 
 // ═══════════════════════════════════════════════════════════════════════
