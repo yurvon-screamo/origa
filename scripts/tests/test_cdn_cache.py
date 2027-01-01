@@ -80,6 +80,7 @@ def test_unknown_installer_path_falls_back_to_release_updated():
         "dictionary/chunk_01.json",
         "dictionary/chunk_11.json",
         "dictionary/kanji.json",
+        "dictionary/radicals.json",
         "dictionary/kanji_components.json",
         "phrases/phrase_index.json",
         "phrases/data/chunk_0.json",

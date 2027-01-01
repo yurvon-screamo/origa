@@ -24,6 +24,8 @@ dictionary/kanji.json
 dictionary/kanji.rkyv
 dictionary/kanji_components.json
 dictionary/kanji_components.rkyv
+dictionary/radicals.json
+dictionary/radicals.rkyv
 dictionary/vocabulary.rkyv
 examples/audio/000000.opus
 examples/data/s0000.json
