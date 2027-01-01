@@ -114,6 +114,7 @@ function okuriganaWordSeed(): Record<string, unknown> {
 async function seedDueKanji(
   page: Page,
   includeOkuriganaWord = false,
+  kanji: string = KANJI,
 ): Promise<void> {
   // The card is created the way a user creates it: through the add
   // drawer. Its memory is then set to a review that fell due yesterday,
@@ -122,7 +123,7 @@ async function seedDueKanji(
   await kanjiPage.goto();
   await kanjiPage.addBtn.click();
   await expect(kanjiPage.drawer).toBeVisible({ timeout: 10_000 });
-  await kanjiPage.selectKanji(KANJI);
+  await kanjiPage.selectKanji(kanji);
   await kanjiPage.drawerAddBtn.click();
   await expect(kanjiPage.drawer).not.toBeVisible({ timeout: 30_000 });
 
@@ -131,7 +132,7 @@ async function seedDueKanji(
     Object.entries(cards).find(([, card]) => card.card?.Kanji) ?? [];
   if (!id || !kanjiCard)
     throw new Error("the added kanji card is missing in storage");
-  expect(kanjiCard.card?.Kanji?.kanji?.text).toBe(KANJI);
+  expect(kanjiCard.card?.Kanji?.kanji?.text).toBe(kanji);
   user.knowledge_set!.study_cards = {
     [id]: {
       ...kanjiCard,
@@ -190,21 +191,7 @@ When("пользователь открывает закреплённую ру�
 });
 
 When("доходит до квиза значения кандзи «語»", async ({ page }) => {
-  const triad = new LessonTriadPage(page);
-  for (let step = 0; step < WALK_BUDGET; step += 1) {
-    const state = await settleOnCardState(page);
-    if (state === "complete") {
-      throw new Error("the lesson ended before the kanji review");
-    }
-    if (state === "kanji-quiz") {
-      await expect(triad.kanjiQuizGlyph).toHaveText(KANJI);
-      return;
-    }
-    await passUnrelatedCard(page, state);
-  }
-  throw new Error(
-    `the meaning quiz of ${KANJI} was not dealt within ${WALK_BUDGET} cards`,
-  );
+  await reachKanjiQuiz(page, KANJI);
 });
 
 /** What the current card offers; the lesson content settles before a read. */
@@ -215,6 +202,33 @@ type CardState =
   | "reveal"
   | "next"
   | "rate";
+
+/** Seeds one due kanji card of any sign (uwuwu #3481). */
+export async function seedDueKanjiFor(
+  page: Page,
+  kanji: string,
+): Promise<void> {
+  await seedDueKanji(page, false, kanji);
+}
+
+/** Walks the hand until the meaning quiz of `kanji` opens (uwuwu #3481). */
+export async function reachKanjiQuiz(page: Page, kanji: string): Promise<void> {
+  const triad = new LessonTriadPage(page);
+  for (let step = 0; step < WALK_BUDGET; step += 1) {
+    const state = await settleOnCardState(page);
+    if (state === "complete") {
+      throw new Error("the lesson ended before the kanji review");
+    }
+    if (state === "kanji-quiz") {
+      await expect(triad.kanjiQuizGlyph).toHaveText(kanji);
+      return;
+    }
+    await passUnrelatedCard(page, state);
+  }
+  throw new Error(
+    `the meaning quiz of ${kanji} was not dealt within ${WALK_BUDGET} cards`,
+  );
+}
 
 async function settleOnCardState(page: Page): Promise<CardState> {
   const lessonPage = new LessonPage(page);
