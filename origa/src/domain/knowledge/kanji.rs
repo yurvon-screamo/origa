@@ -1,5 +1,5 @@
 use crate::dictionary::kanji::get_kanji_info;
-use crate::dictionary::radical::{RadicalInfo, get_radical_info};
+use crate::dictionary::kanji_components::{StrokeTile, get_component_info, kanji_tiles};
 use crate::dictionary::vocabulary::get_translation;
 use crate::domain::{CardAnswer, JapaneseLevel, NativeLanguage, OrigaError, Question};
 use serde::{Deserialize, Serialize};
@@ -7,6 +7,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KanjiCard {
     kanji: Question,
+}
+
+/// One component of a kanji on a card: its tile (strokes and frame) and
+/// the localized name and description, empty when the data carries none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KanjiComponent {
+    pub tile: StrokeTile,
+    pub name: String,
+    pub description: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -71,19 +80,59 @@ impl KanjiCard {
             .unwrap_or(0)
     }
 
-    pub fn radicals_info(&self) -> Result<Vec<&'static RadicalInfo>, OrigaError> {
-        let kanji_info = get_kanji_info(self.kanji.text())?;
-        kanji_info
-            .radicals_chars()
+    /// Components of the kanji, one per tile in cutting order. The name and
+    /// description come from the element metadata; an element that is
+    /// itself a kanji of the corpus without metadata borrows its
+    /// description. Empty until the components dictionary is loaded.
+    pub fn components(&self, lang: &NativeLanguage) -> Vec<KanjiComponent> {
+        let info = get_kanji_info(self.kanji.text()).ok();
+        kanji_tiles(info.map_or(' ', |info| info.kanji()))
             .iter()
-            .map(|&r| get_radical_info(r))
+            .filter(|tile| !tile.strokes.is_empty())
+            .map(|tile| {
+                let from_metadata = tile
+                    .element
+                    .and_then(|element| get_component_info(element).ok())
+                    .map(|meta| (meta.name(lang), meta.description(lang)));
+                let (name, description) = match from_metadata {
+                    Some((name, description)) if !name.is_empty() || !description.is_empty() => {
+                        (name.to_string(), description.to_string())
+                    },
+                    _ => tile
+                        .element
+                        .and_then(|element| get_kanji_info(&element.to_string()).ok())
+                        .filter(|info| !info.description(lang).is_empty())
+                        .map(|info| (String::new(), info.description(lang)))
+                        .unwrap_or_default(),
+                };
+                KanjiComponent {
+                    tile: tile.clone(),
+                    name,
+                    description,
+                }
+            })
             .collect()
     }
 
-    pub fn radicals_chars(&self) -> Vec<char> {
+    /// Characters of the named components of the kanji, one per element,
+    /// in cutting order; unnamed tiles are left out. Empty until the
+    /// components dictionary is loaded.
+    pub fn component_chars(&self) -> Vec<char> {
+        let info = get_kanji_info(self.kanji.text()).ok();
+        let mut seen = std::collections::HashSet::new();
+        kanji_tiles(info.map_or(' ', |info| info.kanji()))
+            .iter()
+            .filter_map(|tile| tile.element)
+            .filter(|element| seen.insert(*element))
+            .collect()
+    }
+
+    /// Number of tiles the kanji is cut into; 0 before the components
+    /// dictionary is loaded.
+    pub fn tile_count(&self) -> usize {
         get_kanji_info(self.kanji.text())
-            .map(|info| info.radicals_chars().to_vec())
-            .unwrap_or_default()
+            .map(|info| kanji_tiles(info.kanji()).len())
+            .unwrap_or(0)
     }
 
     pub fn on_readings(&self) -> Vec<String> {
@@ -254,35 +303,11 @@ mod tests {
     }
 
     #[test]
-    fn radicals_chars_returns_chars_for_known_kanji() {
-        crate::corpus::real_dictionaries_or_skip!();
-        let kanji = KanjiCard::new_test("日".to_string());
-        let radicals = kanji.radicals_chars();
-        assert!(!radicals.is_empty());
-    }
-
-    #[test]
-    fn radicals_chars_returns_empty_for_unknown_kanji() {
+    fn components_are_empty_before_the_dictionary_is_loaded() {
         let kanji = KanjiCard::new_test("𛀀".to_string());
-        let radicals = kanji.radicals_chars();
-        assert!(radicals.is_empty());
-    }
 
-    #[test]
-    fn radicals_info_returns_infos_for_known_kanji() {
-        crate::corpus::real_dictionaries_or_skip!();
-        let kanji = KanjiCard::new_test("日".to_string());
-        let result = kanji.radicals_info();
-        assert!(result.is_ok());
-        let infos = result.unwrap();
-        assert!(!infos.is_empty());
-    }
-
-    #[test]
-    fn radicals_info_returns_error_for_unknown_kanji() {
-        let kanji = KanjiCard::new_test("𛀀".to_string());
-        let result = kanji.radicals_info();
-        assert!(result.is_err());
+        assert!(kanji.components(&NativeLanguage::Russian).is_empty());
+        assert_eq!(kanji.tile_count(), 0);
     }
 
     #[test]

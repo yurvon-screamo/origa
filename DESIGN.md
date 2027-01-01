@@ -255,9 +255,9 @@ Elevation & Depth). Типографика — это контраст межд�
 CSS-переменные задают fallback-цепочку по принципу «Latin-шрифт → CJK-шрифт»:
 
 ```css
---font-serif: "Cormorant Garamond", "Noto Sans JP", "Origa Han Tiles", "Noto Sans KR", sans-serif;
---font-body: "Noto Sans", "Noto Sans JP", "Origa Han Tiles", "Noto Sans KR", sans-serif;
---font-mono: "IBM Plex Mono", "Noto Sans JP", "Origa Han Tiles", "Noto Sans KR", monospace;
+--font-serif: "Cormorant Garamond", "Noto Sans JP", "Noto Sans KR", sans-serif;
+--font-body: "Noto Sans", "Noto Sans JP", "Noto Sans KR", sans-serif;
+--font-mono: "IBM Plex Mono", "Noto Sans JP", "Noto Sans KR", monospace;
 ```
 
 Браузер выбирает шрифт посимвольно: Latin/Cyrillic рендерится
@@ -285,7 +285,6 @@ Xiaomi MIUI/HyperOS и Android по умолчанию отдают **китай
 | Noto Sans | Body/Label | variable 100–900 + italic | Latin, Latin-Extended (Vietnamese), **Cyrillic**, пунктуация |
 | IBM Plex Mono | Mono (код, техданные) | 300, 400, 500 + italic 400 | Latin, Latin-Extended (Vietnamese), **Cyrillic**, пунктуация |
 | Noto Sans JP | CJK-fallback для всех стеков | 400 (Regular) | кандзи + кана + пунктуация (subset по корпусу приложения) |
-| Origa Han Tiles | Плитки конструктора кандзи (uwuwu#3447): компоненты вне Noto Sans JP — расширения B–I и CN-формы. Сабсет BabelStone Han (Arphic Public License, переименован при модификации), только IDS-компоненты | 400 (Regular) | компоненты IDS из `kanji_ids.json`, которых нет в Noto Sans JP |
 | Noto Sans KR | Hangul-fallback для всех стеков | 400 (Regular) | хангыль (subset по корпусу приложения) |
 
 > **Cyrillic support** (ADR-030): Cormorant Garamond, Noto Sans и IBM Plex Mono

@@ -481,7 +481,7 @@ def test_bundle_blobs_are_registered_as_versioned_files():
 
 
 # deflated blobs for the #1484 families: vocabulary/pitch (deflated-rkyv
-# generation) and grammar/kanji/radicals (deflated-JSON)
+# generation) and grammar/kanji/components (deflated-JSON)
 # ---------------------------------------------------------------------------
 
 

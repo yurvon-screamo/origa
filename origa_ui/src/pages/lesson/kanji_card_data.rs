@@ -1,17 +1,16 @@
 use crate::ui_components::ReadingItem;
 use origa::domain::{Card as DomainCard, NativeLanguage};
-use tracing::warn;
 
-use super::kanji_card_details::RadicalDisplay;
+use super::kanji_card_details::ComponentDisplay;
 
 /// Kanji-side data shared by every kanji-rendering lesson surface: the
-/// symbol, frequency-ordered readings, radicals and example words.
+/// symbol, frequency-ordered readings, components and example words.
 /// Previously each view repeated the same four extraction blocks.
 pub(crate) struct KanjiCardData {
     pub symbol: String,
     pub on_readings: Option<Vec<ReadingItem>>,
     pub kun_readings: Option<Vec<ReadingItem>>,
-    pub radicals: Option<Vec<RadicalDisplay>>,
+    pub components: Option<Vec<ComponentDisplay>>,
     pub example_words: Option<Vec<(String, String)>>,
 }
 
@@ -43,22 +42,20 @@ pub(crate) fn extract_kanji_card_data(
     let on_readings = collect_readings(kanji.on_readings_with_freq());
     let kun_readings = collect_readings(kanji.kun_readings_with_freq());
 
-    let radicals = match kanji.radicals_info() {
-        Ok(infos) => Some(
-            infos
-                .iter()
-                .map(|info| RadicalDisplay {
-                    symbol: info.radical(),
-                    name: info.name(&native_language).to_string(),
-                    description: info.description(&native_language).to_string(),
-                })
-                .collect::<Vec<_>>(),
-        ),
-        Err(e) => {
-            warn!(kanji = %symbol, error = ?e, "Failed to get radicals for kanji");
-            None
-        },
-    };
+    // Empty until the components dictionary is loaded (then `None`: the
+    // row is not rendered) — the card stays renderable without it.
+    let components: Vec<ComponentDisplay> = kanji
+        .components(&native_language)
+        .into_iter()
+        .map(|component| ComponentDisplay {
+            strokes: component.tile.strokes,
+            frame: component.tile.frame,
+            symbol: component.tile.element,
+            name: component.name,
+            description: component.description,
+        })
+        .collect();
+    let components = (!components.is_empty()).then_some(components);
 
     let example_words = {
         let examples: Vec<_> = kanji
@@ -73,7 +70,7 @@ pub(crate) fn extract_kanji_card_data(
         symbol,
         on_readings,
         kun_readings,
-        radicals,
+        components,
         example_words,
     })
 }

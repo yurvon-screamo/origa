@@ -1,5 +1,7 @@
 use crate::loaders::{
-    data_loader::{load_counters, load_grammar, load_kanji, load_radicals, load_vocabulary},
+    data_loader::{
+        load_counters, load_grammar, load_kanji, load_kanji_components, load_vocabulary,
+    },
     example_loader::load_examples,
     furigana_dict_loader::load_furigana_dict,
     jlpt_content_loader::load_jlpt_content,
@@ -84,7 +86,7 @@ pub enum CriticalResource {
     Phrases,
     Kanji,
     Grammar,
-    Radicals,
+    KanjiComponents,
 }
 
 pub const CRITICAL_RESOURCES: [CriticalResource; 5] = [
@@ -92,7 +94,7 @@ pub const CRITICAL_RESOURCES: [CriticalResource; 5] = [
     CriticalResource::Phrases,
     CriticalResource::Kanji,
     CriticalResource::Grammar,
-    CriticalResource::Radicals,
+    CriticalResource::KanjiComponents,
 ];
 
 /// Pure verdict: the load-error screen appears only when EVERY critical
@@ -289,7 +291,7 @@ pub(crate) async fn run_startup_pipeline(
     //
     // Sizes (CDN, compressed):
     //   Stage 1 — vocab+phrases+furigana+pitch: ~91 MB text
-    //   Stage 2 — kanji+grammar+radicals: ~4 MB text
+    //   Stage 2 — kanji+grammar+kanji components: ~6 MB text
     //
     // The tokenizer dictionary (SudachiDict, ~344 MB raw) is NOT part of
     // the overlay anymore (#521): renders answer from the precompute
@@ -333,7 +335,7 @@ pub(crate) async fn run_startup_pipeline(
     let _ = (furigana_r, pitch_r);
 
     // Stage 2: light resources in parallel.
-    let (kanji_r, grammar_r, radicals_r, counters_r) = futures::join!(
+    let (kanji_r, grammar_r, components_r, counters_r) = futures::join!(
         tracked(
             "kanji",
             auth_store.is_kanji_loaded,
@@ -347,10 +349,10 @@ pub(crate) async fn run_startup_pipeline(
             load_grammar,
         ),
         tracked(
-            "radicals",
-            auth_store.is_radicals_loaded,
+            "kanji components",
+            auth_store.is_kanji_components_loaded,
             FailureSeverity::Error,
-            || load_with_retry(load_radicals, 1),
+            || load_with_retry(load_kanji_components, 1),
         ),
         // Счётные суффиксы — Warn: сбой загрузки не роняет критический
         // вердикт, приложение работает без counter-карт (issue #415).
@@ -368,7 +370,7 @@ pub(crate) async fn run_startup_pipeline(
     // resource down and nothing cached to fall back on → the load
     // error screen. A partial failure keeps the app open with what
     // loaded. Only the current generation may conclude the run.
-    let critical_results = [vocab_r, phrases_r, kanji_r, grammar_r, radicals_r];
+    let critical_results = [vocab_r, phrases_r, kanji_r, grammar_r, components_r];
     if load_failure_verdict(&critical_results) {
         if auth_store.load_generation.get_untracked() == generation {
             // Offline start with nothing cached lands here too — the
@@ -497,7 +499,7 @@ fn critical_domain_loaded() -> [bool; 5] {
         origa::dictionary::phrase::is_phrases_loaded(),
         origa::dictionary::kanji::is_kanji_loaded(),
         origa::dictionary::grammar::is_grammar_loaded(),
-        origa::dictionary::radical::is_radicals_loaded(),
+        origa::dictionary::kanji_components::is_kanji_components_loaded(),
     ]
 }
 
@@ -512,7 +514,7 @@ fn reset_failed_readiness(auth_store: &AuthStore) {
         auth_store.is_phrases_loaded.get_untracked(),
         auth_store.is_kanji_loaded.get_untracked(),
         auth_store.is_grammar_loaded.get_untracked(),
-        auth_store.is_radicals_loaded.get_untracked(),
+        auth_store.is_kanji_components_loaded.get_untracked(),
     ];
 
     for index in retry_plan(&domain_loaded, &readiness) {
@@ -521,7 +523,7 @@ fn reset_failed_readiness(auth_store: &AuthStore) {
             CriticalResource::Phrases => auth_store.is_phrases_loaded.set(false),
             CriticalResource::Kanji => auth_store.is_kanji_loaded.set(false),
             CriticalResource::Grammar => auth_store.is_grammar_loaded.set(false),
-            CriticalResource::Radicals => auth_store.is_radicals_loaded.set(false),
+            CriticalResource::KanjiComponents => auth_store.is_kanji_components_loaded.set(false),
         }
     }
     auth_store.is_jlpt_content_loaded.set(false);
@@ -676,7 +678,7 @@ pub fn ProtectedRoute(children: ChildrenFn) -> impl IntoView {
                     vocabulary: store.is_vocabulary_loaded.get(),
                     kanji: store.is_kanji_loaded.get(),
                     grammar: store.is_grammar_loaded.get(),
-                    radicals: store.is_radicals_loaded.get(),
+                    kanji_components: store.is_kanji_components_loaded.get(),
                     phrases: store.is_phrases_loaded.get(),
                     pitch_audio: store.is_pitch_audio_loaded.get(),
                     furigana: store.is_furigana_loaded.get(),
@@ -703,7 +705,7 @@ pub fn ProtectedRoute(children: ChildrenFn) -> impl IntoView {
                     store.is_vocabulary_loaded.get(),
                     store.is_kanji_loaded.get(),
                     store.is_grammar_loaded.get(),
-                    store.is_radicals_loaded.get(),
+                    store.is_kanji_components_loaded.get(),
                     store.is_phrases_loaded.get(),
                     store.is_pitch_audio_loaded.get(),
                     store.is_furigana_loaded.get(),
@@ -1049,7 +1051,7 @@ mod tests {
     #[test]
     fn recovery_plan_schedules_recovery_for_partial_critical_failure() {
         // Arrange: vocabulary, kanji and grammar stalled (the uwuwu#3080
-        // incident), phrases and radicals loaded.
+        // incident), phrases and kanji components loaded.
         let partial = [true, false, true, true, false];
 
         // Act
@@ -1072,7 +1074,7 @@ mod tests {
     fn retry_plan_resets_only_failed_readiness_flags() {
         // Domain slots tell success from failure: vocabulary and kanji
         // never installed their dictionaries (failed), phrases/grammar/
-        // radicals did (loaded) — their readiness flags stay as-is.
+        // kanji components did (loaded) — their readiness flags stay as-is.
         let domain_loaded = [false, true, false, true, true];
         let readiness = [true, true, true, true, true];
 

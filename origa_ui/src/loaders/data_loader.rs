@@ -5,9 +5,8 @@ use origa::dictionary::cdn_blob::{
 };
 use origa::dictionary::grammar::{GrammarData, init_grammar, is_grammar_loaded};
 use origa::dictionary::kanji::{KanjiData, init_kanji, is_kanji_loaded};
-use origa::dictionary::kanji_structure::{init_kanji_structures, is_kanji_structure_loaded};
+use origa::dictionary::kanji_components::{init_kanji_components, is_kanji_components_loaded};
 use origa::dictionary::precompute_blob::inflate_and_split;
-use origa::dictionary::radical::{RadicalData, init_radicals, is_radicals_loaded};
 use origa::dictionary::vocabulary::{
     ArchivedVocabularyBlob, VocabularyChunkData, access_vocabulary_blob, init_vocabulary,
     init_vocabulary_from_rkyv, install_archived_vocabulary, is_vocabulary_loaded,
@@ -209,7 +208,7 @@ async fn load_vocabulary_from_cdn_blob<P: CdnProvider>(
     .await
 }
 
-/// Deflated-JSON blob fast path shared by grammar/kanji/radicals (uwuwu
+/// Deflated-JSON blob fast path shared by grammar/kanji/components (uwuwu
 /// #1484): fetch → inflate → header guard over the JSON source manifest
 /// hash → payload as UTF-8. These paths never carried another format, so
 /// there is no stale-generation heal — `Ok(None)` means "no usable blob,
@@ -369,22 +368,26 @@ pub async fn load_counters() -> Result<(), OrigaError> {
     Ok(())
 }
 
-pub async fn load_radicals() -> Result<(), OrigaError> {
-    if is_radicals_loaded() {
-        tracing::debug!("📖 Radicals already loaded");
+/// Kanji components (`dictionary/kanji_components.json`, uwuwu #3481):
+/// stroke tiles and element metadata. A failure propagates like the other
+/// critical dictionaries — without it every kanji review is a two-step one
+/// and the components row of a kanji card is empty.
+pub async fn load_kanji_components() -> Result<(), OrigaError> {
+    if is_kanji_components_loaded() {
+        tracing::debug!("📖 Kanji components already loaded");
         return Ok(());
     }
 
     let start = now_ms();
-    tracing::info!("📖 Loading radicals...");
+    tracing::info!("📖 Loading kanji components...");
 
     // Fast path: the deflated-JSON blob (uwuwu #1484); its guard recompute
     // off the manifest replaces the sha256 body pass of the verified fetch.
     let json = match load_deflated_json_via(
         cdn_provider(),
-        "dictionary/radicals.rkyv",
-        "dictionary/radicals.json",
-        "radicals",
+        "dictionary/kanji_components.rkyv",
+        "dictionary/kanji_components.json",
+        "kanji components",
     )
     .await?
     {
@@ -393,50 +396,15 @@ pub async fn load_radicals() -> Result<(), OrigaError> {
             // Verified fetch: a cache body predating the file's manifest
             // tracking never invalidates through the manifest diff — see
             // fetch_text_verified.
-            cdn_provider::fetch_text_verified("dictionary/radicals.json").await?
+            cdn_provider::fetch_text_verified("dictionary/kanji_components.json").await?
         },
     };
-    let data = RadicalData {
-        radicals_json: json,
-    };
 
     yield_to_browser().await;
-    init_radicals(data)?;
-
-    tracing::info!("📖 Radicals loaded ({:.2}s)", (now_ms() - start) / 1000.0);
-    if let Err(e) = load_kanji_structures().await {
-        tracing::warn!("📖 Kanji structures not loaded ({e})");
-    }
-    Ok(())
-}
-
-/// Kanji structures (`dictionary/kanji_ids.json`, uwuwu #3447) ride the
-/// radicals load: the same component family, the same deflated-JSON blob
-/// path. A failure here only logs — without structures every kanji review
-/// is a two-step one, the app keeps working.
-pub async fn load_kanji_structures() -> Result<(), OrigaError> {
-    if is_kanji_structure_loaded() {
-        return Ok(());
-    }
-
-    let start = now_ms();
-    let json = match load_deflated_json_via(
-        cdn_provider(),
-        "dictionary/kanji_ids.rkyv",
-        "dictionary/kanji_ids.json",
-        "kanji structures",
-    )
-    .await?
-    {
-        Some(json) => json,
-        None => cdn_provider::fetch_text_verified("dictionary/kanji_ids.json").await?,
-    };
-
-    yield_to_browser().await;
-    init_kanji_structures(&json)?;
+    init_kanji_components(&json)?;
 
     tracing::info!(
-        "📖 Kanji structures loaded ({:.2}s)",
+        "📖 Kanji components loaded ({:.2}s)",
         (now_ms() - start) / 1000.0
     );
     Ok(())
@@ -724,7 +692,7 @@ mod tests {
     }
 
     /// Regression pin for the verified-fetch migration (task
-    /// 20261107150931-k0c1rb7): `load_kanji`/`load_grammar`/`load_radicals`
+    /// 20261107150931-k0c1rb7): `load_kanji`/`load_grammar`/`load_kanji_components`
     /// must keep their JSON fallback on `fetch_text_verified`. The loaders
     /// have no injection seam (global provider + OnceLock init), so the
     /// behavioral coverage of the #1484 blob fast paths lives in the
@@ -738,7 +706,7 @@ mod tests {
         for path in [
             "dictionary/kanji.json",
             "grammar/grammar_v3.json",
-            "dictionary/radicals.json",
+            "dictionary/kanji_components.json",
         ] {
             let verified = format!("fetch_text_verified(\"{path}\")");
             assert!(

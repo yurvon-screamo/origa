@@ -1,9 +1,11 @@
 use super::*;
 use crate::corpus::real_dictionaries_or_skip;
-use crate::domain::StudyCard;
+use crate::dictionary::kanji::{get_all_kanji, get_kanji_info};
+use crate::dictionary::kanji_components::kanji_tiles;
 use crate::domain::knowledge::KanjiCard;
 use crate::domain::knowledge::lesson::types::LessonCardView;
 use crate::domain::memory::{Difficulty, MemoryState, Rating, Stability};
+use crate::domain::{ConstructorZone, StudyCard};
 use chrono::Utc;
 use rand::{SeedableRng, rngs::StdRng};
 
@@ -177,115 +179,166 @@ mod kanji_view_tests {
         }
     }
 
-    /// uwuwu #3447 (US-4): the writing step assembles the kanji from
-    /// tiles into structure zones; a wrong zone is reported per zone.
-    #[test]
-    fn kanji_writing_zones_match_the_structure_and_check_per_zone() {
-        real_dictionaries_or_skip!();
-        crate::test_support::init_kanji_structures_from_cdn();
-        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
-            return;
+    fn writing_view(kanji: char) -> Option<LessonCardView> {
+        crate::test_support::init_real_dictionaries();
+        if !crate::test_support::real_dictionaries_ready()
+            || !crate::dictionary::kanji::is_kanji_loaded()
+            || get_kanji_info(&kanji.to_string()).is_err()
+        {
+            return None;
         }
-        let card = Card::Kanji(KanjiCard::new_test("語".to_string()));
-        let mut rng = StdRng::seed_from_u64(42);
-
-        let view =
-            generation::generate_kanji_writing(card, &NativeLanguage::Russian, &mut rng).unwrap();
-
-        let LessonCardView::KanjiWriting(writing) = view else {
-            panic!("a kanji writing step is the constructor, got {view:?}");
-        };
-        // 語 = ⿰言吾 in the IDS data: two zones.
-        assert_eq!(writing.zones().len(), 2);
-        assert_eq!(writing.zones()[0].answer(), "言");
-        assert_eq!(writing.zones()[1].answer(), "吾");
-        for tile in ['言', '吾'] {
-            assert!(
-                writing.tiles().contains(&tile),
-                "tile {tile} is in the bank"
-            );
-        }
-        assert!(writing.tiles().len() <= 8, "the bank stays small");
-        assert!(writing.is_correct(&[vec!['言'], vec!['吾']],));
-        assert!(!writing.is_correct(&[vec!['吾'], vec!['言']]));
-        assert_eq!(
-            writing.zone_correct(&[vec!['言'], vec!['五']]),
-            [true, false]
-        );
-    }
-
-    /// uwuwu #3447 (decision 5, review round 1 High/Common 2): no
-    /// constructor from strokes (人, 十 — the owner's «шаг выпадает»).
-    /// A SIP component (言 = 亠 + 𠄠 + 口) is fine now: the tiles font
-    /// draws it.
-    #[rstest::rstest]
-    #[case::strokes('人')]
-    #[case::strokes_with_dictionary_leaf('十')]
-    fn kanji_writing_drops_stroke_only_decompositions(#[case] kanji: char) {
-        real_dictionaries_or_skip!();
-        crate::test_support::init_kanji_structures_from_cdn();
-        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
-            return;
+        crate::test_support::init_kanji_components_from_cdn();
+        if !crate::dictionary::kanji_components::is_kanji_components_loaded() {
+            return None;
         }
         let card = Card::Kanji(KanjiCard::new_test(kanji.to_string()));
-        let mut rng = StdRng::seed_from_u64(42);
+        Some(
+            generation::generate_kanji_writing(
+                card,
+                &NativeLanguage::Russian,
+                &mut StdRng::seed_from_u64(42),
+            )
+            .unwrap(),
+        )
+    }
 
-        let view =
-            generation::generate_kanji_writing(card.clone(), &NativeLanguage::Russian, &mut rng)
-                .unwrap();
+    /// uwuwu #3481 (US-1): the writing step assembles 語 from 言, 五 and
+    /// 口 into zones at the place and size of each part; a zone is right
+    /// when its strokes are placed, per zone.
+    #[test]
+    fn kanji_writing_zones_match_the_tiles_and_check_per_zone() {
+        let Some(LessonCardView::KanjiWriting(writing)) = writing_view('語') else {
+            panic!("語 gets the constructor (corpus absent?)");
+        };
 
+        let elements: Vec<char> = writing
+            .zones()
+            .iter()
+            .filter_map(ConstructorZone::element)
+            .collect();
+        assert_eq!(elements, ['言', '五', '口'], "the Stitch layout of 語");
+        let frames: Vec<[f32; 4]> = writing.zones().iter().map(ConstructorZone::frame).collect();
+        // 言 on the left, 五 top right, 口 bottom right: the left zone ends
+        // within a stroke width of the right ones (the strokes of neighbours
+        // may touch); 五 sits above 口.
+        assert!(
+            frames[0][0] + frames[0][2] <= frames[1][0] + 4.0,
+            "{frames:?}"
+        );
+        assert!(
+            frames[1][1] + frames[1][3] <= frames[2][1] + 4.0,
+            "{frames:?}"
+        );
+        assert!(
+            frames[1][0] >= frames[0][0] + frames[0][2] / 2.0,
+            "{frames:?}"
+        );
+        assert!(writing.tiles().len() <= 8, "the bank stays small");
+        for element in elements {
+            assert!(
+                writing
+                    .tiles()
+                    .iter()
+                    .any(|tile| tile.element == Some(element)),
+                "{element} is in the bank"
+            );
+        }
+
+        let placed = |pick: &[char]| -> Vec<Option<usize>> {
+            pick.iter()
+                .map(|element| {
+                    writing
+                        .tiles()
+                        .iter()
+                        .position(|tile| tile.element == Some(*element))
+                })
+                .collect()
+        };
+        assert!(writing.is_correct(&placed(&['言', '五', '口'])));
+        assert!(!writing.is_correct(&placed(&['言', '口', '五'])));
         assert_eq!(
-            view,
-            LessonCardView::Normal(card),
+            writing.zone_correct(&placed(&['言', '口', '五'])),
+            [true, false, false]
+        );
+        assert_eq!(
+            writing.placement_labels(&placed(&['言', '五', '口'])),
+            ["言", "五", "口"]
+        );
+        assert_eq!(writing.placement_labels(&[Some(0)]), ["言", "?", "?"]);
+    }
+
+    /// uwuwu #3481 (US-2): fewer than two tiles means no constructor. The
+    /// sign itself is the component (長), or it is cut into one tile.
+    #[rstest::rstest]
+    #[case::atomic('長')]
+    #[case::no_entry('人')]
+    #[case::no_entry_too('日')]
+    #[case::one_tile_or_none('一')]
+    fn kanji_writing_drops_kanji_without_two_tiles(#[case] kanji: char) {
+        let Some(view) = writing_view(kanji) else {
+            return;
+        };
+        assert!(
+            matches!(view, LessonCardView::Normal(_)),
             "{kanji} gets no constructor"
         );
     }
 
-    /// The constructor builds for ordinary dictionary kanji (drawability
-    /// of the tiles themselves is pinned against the font cmaps in
-    /// `scripts/tests/test_kanji_ids_tiles.py`).
+    /// The constructor builds for kanji with two or more tiles, and every
+    /// zone's strokes are also a bank tile.
     #[test]
-    fn kanji_writing_builds_for_dictionary_kanji() {
+    fn kanji_writing_builds_for_multi_tile_kanji() {
         real_dictionaries_or_skip!();
-        crate::test_support::init_kanji_structures_from_cdn();
-        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+        crate::test_support::init_kanji_components_from_cdn();
+        if !crate::dictionary::kanji_components::is_kanji_components_loaded() {
             return;
         }
-        let mut rng = StdRng::seed_from_u64(42);
-        let mut built = 0;
-        for kanji in ["長", "語", "持", "時", "駅", "題"] {
-            let card = Card::Kanji(KanjiCard::new_test(kanji.to_string()));
-            let view = generation::generate_kanji_writing(card, &NativeLanguage::Russian, &mut rng)
-                .unwrap();
-            let LessonCardView::KanjiWriting(writing) = view else {
-                continue;
+        for kanji in "語持時駅題国門州".chars() {
+            let Some(LessonCardView::KanjiWriting(writing)) = writing_view(kanji) else {
+                panic!("{kanji} gets the constructor");
             };
-            built += 1;
-            assert!(
-                !writing.tiles().is_empty(),
-                "{kanji}: the bank is not empty"
-            );
+            assert!(writing.zones().len() >= 2, "{kanji}: zones");
+            for zone in writing.zones() {
+                assert!(
+                    writing
+                        .tiles()
+                        .iter()
+                        .any(|tile| tile.strokes == zone.strokes()),
+                    "{kanji}: the strokes of every zone are in the bank"
+                );
+            }
         }
-        assert!(built >= 5, "fixture sanity: {built} of the six kanji build");
     }
 
-    /// uwuwu #3447 (decision 5): a kanji without a decomposition record
-    /// (一) has no constructor step.
+    /// Across the whole corpus the rule holds: a constructor exactly for
+    /// the kanji with two or more tiles, and the count is the designed
+    /// distribution (57/33/1775/225/39/5/1).
     #[test]
-    fn kanji_writing_falls_back_without_a_structure_record() {
+    fn kanji_writing_follows_the_tile_count_on_the_corpus() {
         real_dictionaries_or_skip!();
-        crate::test_support::init_kanji_structures_from_cdn();
-        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+        crate::test_support::init_kanji_components_from_cdn();
+        if !crate::dictionary::kanji_components::is_kanji_components_loaded() {
             return;
         }
-        let card = Card::Kanji(KanjiCard::new_test("一".to_string()));
-        let mut rng = StdRng::seed_from_u64(42);
-
-        let view =
-            generation::generate_kanji_writing(card.clone(), &NativeLanguage::Russian, &mut rng)
-                .unwrap();
-
-        assert_eq!(view, LessonCardView::Normal(card));
+        let mut built = 0;
+        let mut multi = 0;
+        let mut dist = [0usize; 7];
+        for kanji in get_all_kanji() {
+            let tiles = kanji_tiles(kanji).len();
+            dist[tiles] += 1;
+            let Some(view) = writing_view(kanji) else {
+                panic!("{kanji}: corpus absent mid-run");
+            };
+            assert_eq!(
+                matches!(view, LessonCardView::KanjiWriting(_)),
+                tiles >= 2,
+                "{kanji}: {tiles} tiles"
+            );
+            built += usize::from(tiles >= 2);
+            multi += usize::from(tiles >= 2);
+        }
+        assert_eq!(built, multi, "every multi-tile kanji builds");
+        assert_eq!(dist, [57, 33, 1775, 225, 39, 5, 1]);
     }
 
     /// uwuwu #3447 (US-2): the wrong options are orthographic neighbours,
@@ -294,8 +347,8 @@ mod kanji_view_tests {
     #[test]
     fn kanji_meaning_distractors_are_lookalike_neighbours_with_differing_components() {
         real_dictionaries_or_skip!();
-        crate::test_support::init_kanji_structures_from_cdn();
-        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+        crate::test_support::init_kanji_components_from_cdn();
+        if !crate::dictionary::kanji_components::is_kanji_components_loaded() {
             return;
         }
         let ks = make_ks();

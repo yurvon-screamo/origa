@@ -482,8 +482,8 @@ pub(crate) fn vocabulary_study_card(word: &str) -> StudyCard {
     StudyCard::new(Card::Vocabulary(vocab))
 }
 
-// NOTE: no kanji study-card fixture — `KanjiCard::new` requires the kradfile
-// radicals dictionary (CDN-loaded), so kanji fixtures are unavailable in
+// NOTE: no kanji study-card fixture — `KanjiCard::new` requires the kanji
+// dictionary (CDN-loaded), so kanji fixtures are unavailable in
 // component tests. Layout-level tests use [`vocabulary_study_card`]
 // instead (grouping and list rendering only consume `card_id` + level
 // index, not the card type).

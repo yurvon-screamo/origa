@@ -89,7 +89,7 @@ pub(super) fn TrainingAnswerSlide(
                     AcquaintanceSlideData::Kanji {
                         kanji,
                         name,
-                        radicals,
+                        components,
                         example_words,
                         on_readings,
                         kun_readings,
@@ -104,7 +104,7 @@ pub(super) fn TrainingAnswerSlide(
                             <KanjiCardDetails
                                 kanji=kanji
                                 name
-                                radicals
+                                components
                                 example_words
                                 on_readings
                                 kun_readings

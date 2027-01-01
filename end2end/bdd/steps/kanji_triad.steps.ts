@@ -6,11 +6,12 @@ import { LessonTriadPage } from "../../pages/lesson-triad.page";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 
 /**
- * The kanji triad (uwuwu #3447): a kanji review is three steps in a row —
+ * The kanji triad (uwuwu #3481): a kanji review is three steps in a row —
  * the meaning quiz with look-alike options, the word-reading step and the
  * component constructor — under one FSRS rating. The kanji 語 is the
- * fixture: two constructor zones (言, 吾), one popular word (言語) whose
- * second kanji 言 is not in the deck and so keeps its furigana.
+ * fixture: three constructor zones cut from KanjiVG strokes (言, 五, 口),
+ * one popular word (言語) whose second kanji 言 is not in the deck and so
+ * keeps its furigana.
  */
 
 const CARD_ACTION_TIMEOUT = 10_000;
@@ -19,8 +20,11 @@ const KANJI = "語";
 const WORD = "言語";
 const LESSON_SEED = 5;
 
-/** The distractor tile of the 語 constructor bank (a neighbour leaf). */
-const DISTRACTOR_TILE = "永";
+/** Elements of the 語 constructor zones, in cutting order. */
+const ZONE_ELEMENTS = ["言", "五", "口"];
+
+/** The distractor tile the mixed scenario placed into zone 3. */
+let distractorPlaced: string | null = null;
 
 /** Cards the walk may pass before the kanji review. */
 const WALK_BUDGET = 30;
@@ -291,13 +295,30 @@ Then(
   },
 );
 
-Then("показан конструктор кандзи с двумя зонами", async ({ page }) => {
+Then("показан конструктор кандзи с тремя зонами", async ({ page }) => {
   const triad = new LessonTriadPage(page);
   await expect(triad.constructorBank).toBeVisible();
-  await expect(triad.constructorBank).toContainText("言");
-  await expect(triad.constructorBank).toContainText("吾");
-  expect(await zoneLocators(triad)).toHaveLength(2);
-  expect(await triad.constructorZoneTexts()).toEqual(["", ""]);
+  expect(await triad.constructorZoneElements()).toEqual(ZONE_ELEMENTS);
+  expect(await triad.constructorTileElements()).toEqual(
+    expect.arrayContaining(ZONE_ELEMENTS),
+  );
+  expect(await triad.constructorZonesPlaced()).toEqual([false, false, false]);
+  expect(await triad.constructorStrokeCount()).toBe(0);
+  // The zones sit where the tiles sit inside 語: 言 on the left, 五
+  // above 口 on the right.
+  const frames = await triad.constructorZones.evaluateAll((zones) =>
+    zones.map((zone) => {
+      const element = zone as HTMLElement;
+      return {
+        left: parseFloat(element.style.left),
+        top: parseFloat(element.style.top),
+        width: parseFloat(element.style.width),
+        height: parseFloat(element.style.height),
+      };
+    }),
+  );
+  expect(frames[0].left + frames[0].width).toBeLessThanOrEqual(frames[1].left + 5);
+  expect(frames[1].top + frames[1].height).toBeLessThanOrEqual(frames[2].top + 5);
 });
 
 When("пользователь проверяет пустой конструктор", async ({ page }) => {
@@ -305,22 +326,19 @@ When("пользователь проверяет пустой конструк�
   await triad.constructorCheckBtn.click({
     timeout: CARD_ACTION_TIMEOUT,
   });
-  await expect(triad.constructorError).toBeVisible();
+  await expect(triad.constructorError).toHaveText("✗ ? + ? + ?");
 });
 
 Then(
-  "первая зона конструктора показывает верный компонент «言»",
+  "все зоны конструктора отмечены неверными и холст показывает верные плитки",
   async ({ page }) => {
-    const [first] = await zoneLocators(new LessonTriadPage(page));
-    await expect(first).toContainText("言");
-  },
-);
-
-Then(
-  "вторая зона конструктора показывает верный компонент «吾»",
-  async ({ page }) => {
-    const [, second] = await zoneLocators(new LessonTriadPage(page));
-    await expect(second).toContainText("吾");
+    const triad = new LessonTriadPage(page);
+    expect(await triad.constructorZoneStates()).toEqual([
+      "wrong",
+      "wrong",
+      "wrong",
+    ]);
+    expect(await triad.constructorStrokeCount()).toBeGreaterThan(0);
   },
 );
 
@@ -332,15 +350,18 @@ Then("показана кнопка «Далее» без кнопок оцен�
 });
 
 When(
-  "собирает кандзи в конструкторе: «言» в зону 1 и «吾» в зону 2",
+  "собирает кандзи в конструкторе: «言» в зону 1, «五» в зону 2 и «口» в зону 3",
   async ({ page }) => {
     const triad = new LessonTriadPage(page);
-    const [first, second] = await zoneLocators(triad);
-    await first.click({ timeout: CARD_ACTION_TIMEOUT });
-    await triad.constructorTile("言").click({ timeout: CARD_ACTION_TIMEOUT });
-    await second.click({ timeout: CARD_ACTION_TIMEOUT });
-    await triad.constructorTile("吾").click({ timeout: CARD_ACTION_TIMEOUT });
-    expect(await triad.constructorZoneTexts()).toEqual(["言", "吾"]);
+    for (const [index, element] of ZONE_ELEMENTS.entries()) {
+      const zone = (await zoneLocators(triad))[index];
+      await zone!.click({ timeout: CARD_ACTION_TIMEOUT });
+      await triad
+        .constructorTile(element)
+        .click({ timeout: CARD_ACTION_TIMEOUT });
+    }
+    expect(await triad.constructorZonesPlaced()).toEqual([true, true, true]);
+    expect(await triad.constructorStrokeCount()).toBeGreaterThan(0);
   },
 );
 
@@ -386,29 +407,36 @@ Then(
 );
 
 When(
-  "собирает кандзи в конструкторе: «言» в зону 1 и «永» в зону 2",
+  "собирает кандзи в конструкторе верно, кроме дистрактора в зоне 3",
   async ({ page }) => {
     const triad = new LessonTriadPage(page);
-    const [first, second] = await zoneLocators(triad);
-    await first.click({ timeout: CARD_ACTION_TIMEOUT });
+    const distractor = await triad.constructorDistractor();
+    expect(distractor, "the bank holds a named distractor").not.toBeNull();
+    const [first, second, third] = await zoneLocators(triad);
+    await first!.click({ timeout: CARD_ACTION_TIMEOUT });
     await triad.constructorTile("言").click({ timeout: CARD_ACTION_TIMEOUT });
-    await second.click({ timeout: CARD_ACTION_TIMEOUT });
+    await second!.click({ timeout: CARD_ACTION_TIMEOUT });
+    await triad.constructorTile("五").click({ timeout: CARD_ACTION_TIMEOUT });
+    await third!.click({ timeout: CARD_ACTION_TIMEOUT });
     await triad
-      .constructorTile(DISTRACTOR_TILE)
+      .constructorTile(distractor!)
       .click({ timeout: CARD_ACTION_TIMEOUT });
-    expect(await triad.constructorZoneTexts()).toEqual(["言", "永"]);
+    expect(await triad.constructorZonesPlaced()).toEqual([true, true, true]);
+    distractorPlaced = distractor;
   },
 );
 
 Then(
-  "первая зона конструктора сохраняет плитку ученика «言», вторая показывает верный «吾»",
+  "первые две зоны конструктора отмечены верными, третья неверной",
   async ({ page }) => {
     const triad = new LessonTriadPage(page);
-    const [first, second] = await zoneLocators(triad);
-    // A correct zone keeps what the learner placed; a wrong zone
-    // reveals the right component (US-4, mixed placement).
-    await expect(first).toHaveText("言");
-    await expect(second).toHaveText("吾");
+    expect(await triad.constructorZoneStates()).toEqual([
+      "correct",
+      "correct",
+      "wrong",
+    ]);
+    // The canvas shows the right tiles of every zone.
+    expect(await triad.constructorStrokeCount()).toBeGreaterThan(0);
   },
 );
 
@@ -416,7 +444,9 @@ Then(
   "строка ошибки конструктора называет раскладку ученика",
   async ({ page }) => {
     const triad = new LessonTriadPage(page);
-    await expect(triad.constructorError).toHaveText("✗ 言 + 永");
+    await expect(triad.constructorError).toHaveText(
+      `✗ 言 + 五 + ${distractorPlaced}`,
+    );
   },
 );
 

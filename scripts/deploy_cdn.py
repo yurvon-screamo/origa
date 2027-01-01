@@ -46,8 +46,7 @@ VERSIONED_FILES: list[str] = [
     "dictionary/chunk_10.json",
     "dictionary/chunk_11.json",
     "dictionary/kanji.json",
-    "dictionary/radicals.json",
-    "dictionary/kanji_ids.json",
+    "dictionary/kanji_components.json",
     "grammar/grammar_v3.json",
     # Counter-word registry (issue #415): a hand-edited data file, like
     # grammar/ — release-updated tier in _cdn_cache. Manifest tracking is
@@ -71,15 +70,14 @@ VERSIONED_FILES: list[str] = [
     "phrases/phrase_index.v3.rkyv",
     "pitch/index.rkyv",
     # Deflated blobs replacing their JSON precache sources (uwuwu #1484):
-    # grammar/kanji/radicals are deflated-JSON blobs (payload = the source
+    # grammar/kanji/components are deflated-JSON blobs (payload = the source
     # JSON verbatim), vocabulary/pitch are the deflated-rkyv generation.
     # Freshness runs through the inflate-aware checks below; the JSON
     # sources stay (fallback + released clients + builder source of truth).
     "grammar/grammar_v3.rkyv",
     "dictionary/kanji.rkyv",
-    "dictionary/radicals.rkyv",
+    "dictionary/kanji_components.rkyv",
     # Kanji structures (uwuwu #3447), same deflated-JSON family.
-    "dictionary/kanji_ids.rkyv",
     # SudachiDict (lindera 5.x, current clients)
     "dictionaries/sudachidict-20260723/char_def.bin",
     "dictionaries/sudachidict-20260723/matrix.mtx",
@@ -842,8 +840,7 @@ DEFLATED_RKYV_BLOB_SOURCES: dict[str, list[str]] = {
 DEFLATED_JSON_BLOB_SOURCES: dict[str, str] = {
     "grammar/grammar_v3.rkyv": "grammar/grammar_v3.json",
     "dictionary/kanji.rkyv": "dictionary/kanji.json",
-    "dictionary/radicals.rkyv": "dictionary/radicals.json",
-    "dictionary/kanji_ids.rkyv": "dictionary/kanji_ids.json",
+    "dictionary/kanji_components.rkyv": "dictionary/kanji_components.json",
 }
 
 # Deflated precompute blobs (#521): stored deflate-compressed on the CDN
@@ -947,7 +944,7 @@ def deflated_blob_freshness_problems(
     sources' hex hashes in path order — the same derivation the builder and
     the client's `cdn_blob::manifest_guard_from_hex_hashes` use. Covers the
     deflated-rkyv generation (vocabulary/pitch, uwuwu #1484), the
-    deflated-JSON blobs (grammar/kanji/radicals, #1484) and the phrase data
+    deflated-JSON blobs (grammar/kanji/components, #1484) and the phrase data
     bundles (#1451)."""
     blob = cdn_dir / blob_rel
     if not blob.is_file():

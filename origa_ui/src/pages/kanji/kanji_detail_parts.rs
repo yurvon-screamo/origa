@@ -12,11 +12,11 @@ pub(in crate::pages::kanji) fn KanjiDetailHeroCard(
     answer_text: Memo<String>,
     on_readings: Vec<ReadingItem>,
     kun_readings: Vec<ReadingItem>,
-    has_radicals: bool,
-    radicals_stored: StoredValue<String>,
+    has_components: bool,
+    components_stored: StoredValue<String>,
     #[prop(into)] tag_variant: Signal<crate::ui_components::TagVariant>,
     #[prop(into)] tag_label: Signal<String>,
-    #[prop(into)] radicals_title: Signal<String>,
+    #[prop(into)] components_title: Signal<String>,
     #[prop(into)] on_label: Signal<String>,
     #[prop(into)] kun_label: Signal<String>,
     #[prop(into)] rare_hint: Signal<String>,
@@ -50,20 +50,20 @@ pub(in crate::pages::kanji) fn KanjiDetailHeroCard(
                 </div>
             </div>
 
-            <Show when=move || has_radicals>
+            <Show when=move || has_components>
                 <div style="margin-top:12px">
                     <span
                         style="font-family:var(--font-body);font-size:var(--text-2xs,11px);\
                                text-transform:uppercase;letter-spacing:0.1em;\
                                color:var(--fg-muted);margin-right:8px"
                     >
-                        {radicals_title}
+                        {components_title}
                     </span>
                     <span
                         style="font-family:var(--font-serif);font-size:var(--text-sm,16px);\
                                color:var(--fg-black)"
                     >
-                        {radicals_stored.get_value()}
+                        {components_stored.get_value()}
                     </span>
                 </div>
             </Show>
@@ -98,9 +98,9 @@ pub(in crate::pages::kanji) fn GlossSenseList(
 
 #[component]
 pub(in crate::pages::kanji) fn MobileOverview(
-    has_radicals: bool,
-    radicals_stored: StoredValue<String>,
-    #[prop(into)] radicals_title: Signal<String>,
+    has_components: bool,
+    components_stored: StoredValue<String>,
+    #[prop(into)] components_title: Signal<String>,
     has_examples: Memo<bool>,
     #[prop(into)] vocabulary_title: Signal<String>,
     example_words: Memo<Vec<(String, String)>>,
@@ -109,11 +109,11 @@ pub(in crate::pages::kanji) fn MobileOverview(
     let known_kanji_stored = StoredValue::new(known_kanji);
 
     view! {
-        <Show when=move || has_radicals>
+        <Show when=move || has_components>
             <div class="kanji-detail-section">
-                <div class="kanji-detail-section-title">{radicals_title}</div>
+                <div class="kanji-detail-section-title">{components_title}</div>
                 <Text size=TextSize::Default variant=TypographyVariant::Primary>
-                    {radicals_stored.get_value()}
+                    {components_stored.get_value()}
                 </Text>
             </div>
         </Show>

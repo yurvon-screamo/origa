@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
 
+use crate::dictionary::kanji_components::StrokeTile;
 use crate::domain::Card;
 use crate::domain::knowledge::card::CardType;
 use crate::domain::srs::RateMode;
@@ -258,63 +259,51 @@ impl ContrastOption {
     }
 }
 
-/// One zone of the kanji constructor (uwuwu #3447, US-4): a direct child
-/// of the structure root. `children` are the zone's component texts in
-/// reading order (a nested group flattens to its leaves); `answer` is
-/// the concatenation of those texts — the sequence the learner must
-/// place into the zone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One zone of the kanji constructor (uwuwu #3481, US-1): the place and
+/// size of a tile inside the kanji, with the strokes the learner must
+/// cover it with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConstructorZone {
     id: usize,
-    layout: crate::dictionary::kanji_structure::Layout,
-    children: Vec<String>,
-    answer: String,
+    tile: StrokeTile,
 }
 
 impl ConstructorZone {
-    pub fn new(
-        id: usize,
-        layout: crate::dictionary::kanji_structure::Layout,
-        children: Vec<String>,
-        answer: String,
-    ) -> Self {
-        Self {
-            id,
-            layout,
-            children,
-            answer,
-        }
+    pub fn new(id: usize, tile: StrokeTile) -> Self {
+        Self { id, tile }
     }
 
     pub fn id(&self) -> usize {
         self.id
     }
 
-    pub fn layout(&self) -> crate::dictionary::kanji_structure::Layout {
-        self.layout
+    /// Frame `[x, y, w, h]` of the zone on the canvas, in canvas units.
+    pub fn frame(&self) -> [f32; 4] {
+        self.tile.frame
     }
 
-    pub fn children(&self) -> &[String] {
-        &self.children
+    /// Element of the zone's tile; `None` for an unnamed one.
+    pub fn element(&self) -> Option<char> {
+        self.tile.element
     }
 
-    pub fn answer(&self) -> &str {
-        &self.answer
+    /// Strokes that solve the zone.
+    pub fn strokes(&self) -> &[String] {
+        &self.tile.strokes
     }
 }
 
-/// Kanji constructor step (uwuwu #3447, US-4): given the meaning and the
-/// readings, assemble the kanji from component tiles into the zones of
-/// its structure. `tiles` mixes the kanji's own components with
-/// look-alike distractors.
+/// Kanji constructor step (uwuwu #3481, US-1): given the meaning and the
+/// readings, assemble the kanji from stroke tiles into the zones of its
+/// shape. `tiles` is the bank: the kanji's own tiles plus look-alike
+/// distractors; a placement names tiles by bank index.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KanjiWritingCard {
     card: Card,
     meaning: String,
     readings: String,
-    root_layout: crate::dictionary::kanji_structure::Layout,
     zones: Vec<ConstructorZone>,
-    tiles: Vec<char>,
+    tiles: Vec<StrokeTile>,
 }
 
 impl KanjiWritingCard {
@@ -322,15 +311,13 @@ impl KanjiWritingCard {
         card: Card,
         meaning: String,
         readings: String,
-        root_layout: crate::dictionary::kanji_structure::Layout,
         zones: Vec<ConstructorZone>,
-        tiles: Vec<char>,
+        tiles: Vec<StrokeTile>,
     ) -> Self {
         Self {
             card,
             meaning,
             readings,
-            root_layout,
             zones,
             tiles,
         }
@@ -348,34 +335,51 @@ impl KanjiWritingCard {
         &self.readings
     }
 
-    pub fn root_layout(&self) -> crate::dictionary::kanji_structure::Layout {
-        self.root_layout
-    }
-
     pub fn zones(&self) -> &[ConstructorZone] {
         &self.zones
     }
 
-    pub fn tiles(&self) -> &[char] {
+    /// The bank: tile `i` is placed by the index `i`.
+    pub fn tiles(&self) -> &[StrokeTile] {
         &self.tiles
     }
 
+    /// Labels of the learner's placement, zone by zone: the element of the
+    /// placed tile, `?` for an empty zone or an unnamed tile.
+    pub fn placement_labels(&self, placed: &[Option<usize>]) -> Vec<String> {
+        self.zones
+            .iter()
+            .enumerate()
+            .map(|(index, _)| {
+                placed
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .and_then(|tile| self.tiles.get(tile))
+                    .map_or_else(|| "?".to_string(), StrokeTile::label)
+            })
+            .collect()
+    }
+
     /// Per-zone correctness of a placement, zone by zone in zone order.
-    /// A missing zone counts as wrong.
-    pub fn zone_correct(&self, placed: &[Vec<char>]) -> Vec<bool> {
+    /// A zone is right when the placed tile repeats its strokes; an
+    /// empty zone counts as wrong.
+    pub fn zone_correct(&self, placed: &[Option<usize>]) -> Vec<bool> {
         self.zones
             .iter()
             .enumerate()
             .map(|(index, zone)| {
                 placed
                     .get(index)
-                    .map(|tiles| tiles.iter().collect::<String>() == zone.answer)
-                    .unwrap_or(false)
+                    .copied()
+                    .flatten()
+                    .and_then(|tile| self.tiles.get(tile))
+                    .is_some_and(|tile| tile.strokes == zone.tile.strokes)
             })
             .collect()
     }
 
-    pub fn is_correct(&self, placed: &[Vec<char>]) -> bool {
+    pub fn is_correct(&self, placed: &[Option<usize>]) -> bool {
         placed.len() == self.zones.len() && self.zone_correct(placed).iter().all(|v| *v)
     }
 }

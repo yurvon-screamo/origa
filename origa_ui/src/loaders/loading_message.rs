@@ -7,7 +7,7 @@ pub struct LoadingFlags {
     pub vocabulary: bool,
     pub kanji: bool,
     pub grammar: bool,
-    pub radicals: bool,
+    pub kanji_components: bool,
     pub phrases: bool,
     pub pitch_audio: bool,
     pub furigana: bool,
@@ -39,7 +39,7 @@ pub fn loading_message_state(flags: &LoadingFlags) -> LoadingMessageState {
         flags.vocabulary,
         flags.kanji,
         flags.grammar,
-        flags.radicals,
+        flags.kanji_components,
         flags.phrases,
         flags.pitch_audio,
         flags.furigana,
@@ -52,7 +52,7 @@ pub fn loading_message_state(flags: &LoadingFlags) -> LoadingMessageState {
     let all_base_done = flags.vocabulary
         && flags.kanji
         && flags.grammar
-        && flags.radicals
+        && flags.kanji_components
         && flags.phrases
         && flags.pitch_audio
         && flags.furigana;
@@ -108,7 +108,7 @@ mod tests {
             vocabulary: false,
             kanji: false,
             grammar: false,
-            radicals: false,
+            kanji_components: false,
             phrases: false,
             pitch_audio: false,
             furigana: false,
@@ -121,7 +121,7 @@ mod tests {
             vocabulary: true,
             kanji: true,
             grammar: true,
-            radicals: true,
+            kanji_components: true,
             phrases: true,
             pitch_audio: true,
             furigana: true,

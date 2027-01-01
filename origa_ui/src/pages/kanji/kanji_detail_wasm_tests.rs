@@ -27,9 +27,9 @@ async fn mobile_overview_has_no_first_char_box_or_description_block() {
     mount_with_i18n(&wrapper, || {
         view! {
             <MobileOverview
-                has_radicals=false
-                radicals_stored=StoredValue::new(String::new())
-                radicals_title=Signal::derive(|| "Радикалы".to_string())
+                has_components=false
+                components_stored=StoredValue::new(String::new())
+                components_title=Signal::derive(|| "Радикалы".to_string())
                 has_examples=Memo::new(|_| true)
                 vocabulary_title=Signal::derive(|| "Примеры".to_string())
                 example_words=Memo::new(|_| {

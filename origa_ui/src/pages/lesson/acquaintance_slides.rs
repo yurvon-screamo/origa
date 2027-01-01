@@ -2,6 +2,7 @@
 //! Переиспользуется начальной загрузкой урока и заменой карты при
 //! «Уже знаю» (слайд новой карты строится на лету).
 
+use origa::dictionary::kanji_components::{StrokeTile, kanji_tiles};
 use origa::domain::Card;
 use ulid::Ulid;
 
@@ -92,28 +93,22 @@ pub(crate) fn build_acquaintance_slides(
                         study_card.card(),
                         native_language,
                     )?;
-                    let zones = kanji
+                    // uwuwu #3481: the tiles the constructor step will
+                    // ask for — shown here so it never asks cold. A kanji
+                    // without a constructor (fewer than two tiles) shows none.
+                    let zones: Vec<StrokeTile> = kanji
                         .kanji()
                         .text()
                         .chars()
                         .next()
-                        .and_then(|ch| origa::dictionary::kanji_structure::kanji_structure(ch))
-                        .map(|root| match root {
-                            origa::dictionary::kanji_structure::IdsNode::Group {
-                                children, ..
-                            } => children
-                                .iter()
-                                .map(origa::domain::direct_components)
-                                .collect(),
-                            origa::dictionary::kanji_structure::IdsNode::Leaf(_) => Vec::new(),
-                        })
+                        .map(|ch| kanji_tiles(ch).to_vec())
                         .unwrap_or_default();
                     Some(AcquaintanceSlideData::Kanji {
                         card_id: *card_id,
                         kanji: kanji.kanji().text().to_string(),
                         name,
                         zones,
-                        radicals: data.radicals,
+                        components: data.components,
                         example_words: data.example_words,
                         on_readings: data.on_readings,
                         kun_readings: data.kun_readings,

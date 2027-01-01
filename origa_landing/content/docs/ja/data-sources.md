@@ -25,7 +25,7 @@ Origaはオープンデータとモデルの上に構築されています。こ
 
 ## 漢字アニメーション
 
-筆順データとアニメーションは[KanjiVG](https://kanjivg.tagaini.es/)からCC BY-SA 3.0の下で提供されています。
+筆順データ、アニメーション、漢字を構成部品（ストロークタイル）に分解したデータは[KanjiVG](https://kanjivg.tagaini.es/)からCC BY-SA 3.0の下で提供されています。
 
 ## 形態素解析
 

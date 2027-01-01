@@ -1,7 +1,7 @@
 use crate::i18n::*;
 use crate::ui_components::{
-    FuriganaText, KanjiViewMode, KanjiWritingSection, MarkdownText, MarkdownVariant, ReadingGroup,
-    ReadingItem, Text, TextSize, TypographyVariant,
+    FuriganaText, KanjiTileGlyph, KanjiViewMode, KanjiWritingSection, MarkdownText,
+    MarkdownVariant, ReadingGroup, ReadingItem, Text, TextSize, TypographyVariant,
 };
 use leptos::prelude::*;
 use origa::domain::NativeLanguage;
@@ -10,17 +10,45 @@ use std::collections::HashSet;
 use super::details_toggle::LessonDetailsToggle;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct RadicalDisplay {
-    pub symbol: char,
+pub struct ComponentDisplay {
+    /// Stroke paths of the component tile (KanjiVG); empty when the
+    /// components dictionary carries no tile, then `symbol` is shown.
+    pub strokes: Vec<String>,
+    /// Frame `[x, y, w, h]` of the tile on the 109×109 canvas.
+    pub frame: [f32; 4],
+    pub symbol: Option<char>,
     pub name: String,
     pub description: String,
+}
+
+/// The glyph of a component chip: its strokes when the data has them,
+/// else the element character.
+#[component]
+fn ComponentGlyph(component: ComponentDisplay) -> impl IntoView {
+    if component.strokes.is_empty() {
+        return view! {
+            <Text size=TextSize::Large class="text-primary">
+                {component.symbol.map(String::from).unwrap_or_else(|| "?".to_string())}
+            </Text>
+        }
+        .into_any();
+    }
+    view! {
+        <KanjiTileGlyph
+            strokes=component.strokes
+            frame=component.frame
+            class="w-9 h-9 shrink-0 text-primary"
+            test_id="kanji-component-glyph"
+        />
+    }
+    .into_any()
 }
 
 #[component]
 pub fn KanjiCardDetails(
     kanji: String,
     name: String,
-    radicals: Option<Vec<RadicalDisplay>>,
+    components: Option<Vec<ComponentDisplay>>,
     example_words: Option<Vec<(String, String)>>,
     on_readings: Option<Vec<ReadingItem>>,
     kun_readings: Option<Vec<ReadingItem>>,
@@ -30,7 +58,7 @@ pub fn KanjiCardDetails(
     let i18n = use_i18n();
     let kanji_stored = StoredValue::new(kanji);
     let name_stored = StoredValue::new(name);
-    let radicals_stored = StoredValue::new(radicals);
+    let components_stored = StoredValue::new(components);
     let examples_stored = StoredValue::new(example_words);
     let on_readings_stored = StoredValue::new(on_readings);
     let kun_readings_stored = StoredValue::new(kun_readings);
@@ -74,7 +102,7 @@ pub fn KanjiCardDetails(
 
         <Show when=move || details_expanded.get()>
             <div class="my-6 space-y-4 max-w-max mx-auto">
-                <Show when=move || radicals_stored.get_value().is_some()>
+                <Show when=move || components_stored.get_value().is_some()>
                     // uwuwu#2251: on mobile the label column ate ~35% of
                     // the card width — stack the label over the chips
                     // below sm, keep the row from sm up.
@@ -86,45 +114,47 @@ pub fn KanjiCardDetails(
                         </div>
                         <div class="flex flex-wrap gap-2">
                             {move || {
-                                radicals_stored
+                                components_stored
                                     .get_value()
                                     .unwrap_or_default()
                                     .into_iter()
-                                    .map(|radical| {
+                                    .map(|component| {
+                                        let glyph = view! { <ComponentGlyph component=component.clone() /> };
                                         // Empty name/description mean "no
                                         // translation for this language yet"
-                                        // (see RadicalInfo::name) — the row
+                                        // (see `ComponentInfo::name`) — the row
                                         // degrades to the bare symbol instead
                                         // of rendering blank lines. Option
                                         // renders as nothing when None.
-                                        let name_view = (!radical.name.is_empty()).then(|| {
+                                        let name_view = (!component.name.is_empty()).then(|| {
                                             view! {
                                                 <Text size=TextSize::Small class="text-muted-foreground">
-                                                    {radical.name.clone()}
+                                                    {component.name.clone()}
                                                 </Text>
                                             }
                                         });
                                         let description_view =
-                                            (!radical.description.is_empty()).then(|| {
+                                            (!component.description.is_empty()).then(|| {
                                                 view! {
                                                     <Text size=TextSize::Small class="text-muted-foreground text-xs">
-                                                        {radical.description.clone()}
+                                                        {component.description.clone()}
                                                     </Text>
                                                 }
                                             });
                                         view! {
-                                            <div class="flex items-start gap-2 px-2 py-1 bg-secondary/30 rounded">
-                                                <Text size=TextSize::Large class="text-primary">
-                                                    {radical.symbol}
-                                                </Text>
-                                                <div class="flex flex-col">
+                                            <div
+                                                data-testid="kanji-component-chip"
+                                                class="flex items-start gap-2 px-2 py-1 bg-secondary/30 rounded min-h-9"
+                                            >
+                                                {glyph}
+                                                <div class="flex flex-col justify-center">
                                                     {name_view}
                                                     {description_view}
                                                 </div>
                                             </div>
                                         }
                                     })
-                                    .collect::<Vec<_>>()
+                                                                            .collect::<Vec<_>>()
                             }}
                         </div>
                     </div>
