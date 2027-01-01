@@ -114,7 +114,11 @@ runs:
           run: |
               cargo fetch --locked --target "$FETCH_TARGET"
               ALLOWED="https://github.com/Brendonovich/swift-rs"
-              files=$(find "$HOME/.cargo/registry/src" -type f \( -path '*/mobile/*/Package.swift' -o -path '*/ios/Package.swift' \) 2>/dev/null | sort || true)
+              # Restricted to tauri / tauri-plugin crates: an unrelated
+              # registry crate with its own remote Package.swift must
+              # not red this step. Stale tauri versions still match —
+              # accepted (fail loud beats a silent miss; review round 1 Low).
+              files=$(find "$HOME/.cargo/registry/src" -type f \( -path '*/tauri-*/mobile/*/Package.swift' -o -path '*/tauri-*/ios/Package.swift' -o -path '*/tauri-plugin-*/ios/Package.swift' \) 2>/dev/null | sort || true)
               if [ -z "$files" ]; then
                   echo "::error::no Package.swift found under ~/.cargo/registry/src after cargo fetch — scan is broken, not clean"
                   exit 1
@@ -123,7 +127,7 @@ runs:
               # remote URL, and pipefail+errexit would kill the scan
               # silently on the first matchless file (seed run
               # 53193852248).
-              urls=$(printf '%s\n' "$files" | while read -r f; do grep -hoE 'url: *"https://[^"]+"' "$f" || true; done | sed -E 's/.*"(https:[^"]+)".*/\1/' | sort -u)
+              urls=$(printf '%s\n' "$files" | while read -r f; do grep -hoE "url: *[\"']https://[^\"']+[\"']" "$f" || true; done | sed -E "s/.*[\"'](https:[^\"']+)[\"'].*/\1/" | sort -u)
               echo "remote SwiftPM dependencies found: ${urls:-none}"
               unexpected=$(printf '%s\n' "$urls" | grep -vx "$ALLOWED" || true)
               if [ -n "$unexpected" ]; then
