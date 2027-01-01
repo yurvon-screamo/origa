@@ -1,14 +1,10 @@
 """Part of _store_screenshots_contract.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
-from typing import Final, Iterable
 from _store_screenshots_git import (
-    diff_paths_between,
     git,
     git_show_bytes,
-    git_show_json,
-    git_show_text,
-    object_present,
 )
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -16,18 +12,13 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_contract_g_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    UI_ROOT,
-    NON_VISUAL,
-    is_ui_change,
-    is_visual_input,
-    fragment_slot_id,
+from _store_screenshots_contract_g_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    UI_ROOT,  # noqa: F401
+    NON_VISUAL,  # noqa: F401
+    is_ui_change,  # noqa: F401
+    is_visual_input,  # noqa: F401
+    fragment_slot_id,  # noqa: F401
 )
-
-
-
-
-
 
 
 def _diff_paths(
@@ -39,6 +30,7 @@ def _diff_paths(
         command.append(diff_filter)
     command.append(revision_range)
     return [line for line in git(root, *command).splitlines() if line]
+
 
 def _schema1_touch_issues(
     root: Path, base: str, proof: dict, proof_path: str

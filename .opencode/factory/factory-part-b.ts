@@ -25,11 +25,24 @@ import {
   type IssueRef,
   type TrackedIssue,
 } from "./factory-lib";
-import { REPO, LABEL, ALLOWED_AUTHORS, ORIGA, asComments, readdirSafe } from "./factory-part-a";
+import {
+  REPO,
+  LABEL,
+  ALLOWED_AUTHORS,
+  ORIGA,
+  asComments,
+  readdirSafe,
+} from "./factory-part-a";
 
-export const WORKTREES_ROOT = join(homedir(), ".local/share/origa-factory/worktrees");
+export const WORKTREES_ROOT = join(
+  homedir(),
+  ".local/share/origa-factory/worktrees",
+);
 
-export const LOG_PATH = join(homedir(), ".local/share/opencode/log/origa-factory.log");
+export const LOG_PATH = join(
+  homedir(),
+  ".local/share/opencode/log/origa-factory.log",
+);
 
 export const SPAWN_TIMEOUT_MS = 60_000;
 

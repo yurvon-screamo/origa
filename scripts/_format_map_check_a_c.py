@@ -1,4 +1,5 @@
 """Part of _format_map_check_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
@@ -61,6 +62,7 @@ FORMAT_ACTION_SIGNATURES: Final[dict[str, str]] = {
     "RemovePostfix": "",
 }
 
+
 def _signature(name: str, payload: object) -> tuple[str | None, str | None]:
     """(fixed kana, error) for one action. The kana is None when the payload
     is malformed (error set) or the action is unknown to the table (error
@@ -73,6 +75,7 @@ def _signature(name: str, payload: object) -> tuple[str | None, str | None]:
     if name in FORMAT_ACTION_SIGNATURES:
         return FORMAT_ACTION_SIGNATURES[name], None
     return None, None
+
 
 def _chain_signatures(
     actions: list[object], loc: str, report: Report

@@ -4,7 +4,12 @@ import type { PngHeader } from "./png-decode";
 
 export const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-export const SAMPLES_PER_PIXEL: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 };
+export const SAMPLES_PER_PIXEL: Record<number, number> = {
+  0: 1,
+  2: 3,
+  4: 2,
+  6: 4,
+};
 
 export function readHeader(png: Buffer): PngHeader | null {
   if (png.length < 33 || !png.subarray(0, 8).equals(SIGNATURE)) return null;

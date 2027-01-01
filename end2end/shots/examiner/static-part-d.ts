@@ -18,7 +18,12 @@ import {
   type ExamModel,
   type ScreenExamPlan,
 } from "./model.ts";
-import type { StaticFrame, StaticExamOptions, StaticRunResult, CanaryFixture } from "./static";
+import type {
+  StaticFrame,
+  StaticExamOptions,
+  StaticRunResult,
+  CanaryFixture,
+} from "./static";
 
 export function assertPngPin(frame: StaticFrame, data: Buffer): void {
   const actual = sha256Hex(data);

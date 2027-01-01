@@ -1,18 +1,17 @@
 """Part of _build_examples_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 from pathlib import Path
 from _bline_tokens import (
     KANA_RE,
     KANJI_RE,
-    bline_forms,
-    bline_ruby,
-    bline_token_spans,
-    spans_align,
 )
+
 
 def is_kana(s: str) -> bool:
     return bool(KANA_RE.search(s)) and not KANJI_RE.search(s)
+
 
 class OldCorpusError(Exception):
     """The previous corpus is present but unreadable/inconsistent.
@@ -24,6 +23,7 @@ class OldCorpusError(Exception):
     Fail loud instead; a genuinely absent corpus (fresh machine) is the only
     legitimate compact-fallback path.
     """
+
 
 def read_old_corpus_index(out_dir: Path) -> tuple[set[int], int]:
     """Parse cdn/examples/index.json; return (referenced_sids, max_ref_sid).

@@ -1,10 +1,12 @@
 """Part of train_d1.py: _main_part_3, extracted without behavior change (uwuwu#3493)."""
+
 import json
 from pathlib import Path
 
 DATA = Path("/home/yurvon/origa-translator/data/judge/judge_train_v62.jsonl")
 
 TIER_OF = {"DEFECT": "0", "PARTIAL": "1", "OK": "2"}
+
 
 def _load_tier_holdout():
     holdout = set()
@@ -36,4 +38,4 @@ def _main_part_3(golden_states, line, p, r):
                 continue
             rows.append(("faithful", r["state"], r["positive"], r["lang"], "Yes"))
             rows.append(("faithful", r["state"], neg, r["lang"], "No"))
-    return (line, n, p, r, rows)
+    return (line, p, r, rows)

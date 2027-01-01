@@ -1,4 +1,5 @@
 """Part of android_build_retry.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
 
@@ -16,6 +17,7 @@ BUILD_COMMAND = "cargo tauri android build"
 
 SCRIPT_NAME = "android_build_retry.py"
 
+
 def _call_error(filename: str, line: str) -> str | None:
     script_at = line.find(SCRIPT_NAME)
     separator_at = line.find(f" -- {BUILD_COMMAND}")
@@ -25,6 +27,7 @@ def _call_error(filename: str, line: str) -> str | None:
             f"on the same line: {line.strip()}"
         )
     return None
+
 
 def _count_wrapped(filename: str, errors: list[str]) -> int:
     count = 0
@@ -36,6 +39,7 @@ def _count_wrapped(filename: str, errors: list[str]) -> int:
         if (error := _call_error(filename, line)) is not None:
             errors.append(error)
     return count
+
 
 def _check_wiring() -> list[str]:
     errors: list[str] = []

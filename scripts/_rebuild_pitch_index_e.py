@@ -1,4 +1,5 @@
 """Part of rebuild_pitch_index.py, extracted without behavior change (uwuwu#3493)."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -9,13 +10,13 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _rebuild_pitch_index_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    ROOT,
-    DB_PATH,
-    VALID_SOURCES,
-    PITCH_RE,
-    _extract_pitch,
-    load_db_lookups,
+from _rebuild_pitch_index_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    ROOT,  # noqa: F401
+    DB_PATH,  # noqa: F401
+    VALID_SOURCES,  # noqa: F401
+    PITCH_RE,  # noqa: F401
+    _extract_pitch,  # noqa: F401
+    load_db_lookups,  # noqa: F401
 )
 
 FURIGANA_PATH = corpus_dir() / "dictionaries" / "JmdictFurigana.txt"
@@ -28,6 +29,7 @@ MEDIA_DIRS: dict[str, Path] = {
     "nhk16": NHK_MEDIA,
     "daijisen": DAIJISEN_MEDIA,
 }
+
 
 def check_prerequisites() -> None:
     print("Checking prerequisites...")
@@ -49,6 +51,7 @@ def check_prerequisites() -> None:
 
     print("Prerequisites OK.")
 
+
 def parse_furigana() -> dict[str, list[str]]:
     """Load JmdictFurigana.txt -> {word: [reading1, reading2, ...]} (ordered)."""
     print("Parsing furigana dictionary...")
@@ -64,6 +67,7 @@ def parse_furigana() -> dict[str, list[str]]:
                 readings.append(reading)
     print(f"  {len(result)} words loaded")
     return result
+
 
 def resolve_mp3_path(source: str, db_file: str) -> Path | None:
     """Convert DB file reference to actual filesystem path."""

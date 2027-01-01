@@ -1,4 +1,5 @@
 """Part of _validate_grammar_v3_b.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 
 ALLOWED_NON_JIS = set(
@@ -8,6 +9,7 @@ ALLOWED_NON_JIS = set(
     " "
     "（）《》「」『』・，、。：；！？＜＞＝＋＊"
 ) | {chr(c) for c in range(0x21, 0x7F)}
+
 
 def is_jis_or_allowed(char: str) -> bool:
     if char in ALLOWED_NON_JIS:
@@ -19,6 +21,7 @@ def is_jis_or_allowed(char: str) -> bool:
         return True
     except UnicodeEncodeError:
         return False
+
 
 def is_cjk_ideograph(ch: str) -> bool:
     return (

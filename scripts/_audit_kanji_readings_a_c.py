@@ -13,12 +13,15 @@ KATAKANA_TO_HIRAGANA = str.maketrans(
     "ゔ",
 )
 
+
 def kata_to_hira(s: str) -> str:
     return s.translate(KATAKANA_TO_HIRAGANA)
+
 
 def is_kanji(ch: str) -> bool:
     cp = ord(ch)
     return 0x4E00 <= cp <= 0x9FFF or 0x3400 <= cp <= 0x4DBF or 0xF900 <= cp <= 0xFAFF
+
 
 def parse_furigana_spans(word: str, spans_str: str) -> list[tuple[int, str]]:
     """Return list of (kanji_position_in_word, reading_in_hiragana)."""

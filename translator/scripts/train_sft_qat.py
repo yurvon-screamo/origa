@@ -27,11 +27,11 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _train_sft_qat_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    MAXLEN,
-    load_jsonl,
-    encode_example,
-    Batcher,
+from _train_sft_qat_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    MAXLEN,  # noqa: F401
+    load_jsonl,  # noqa: F401
+    encode_example,  # noqa: F401
+    Batcher,  # noqa: F401
 )
 
 
@@ -56,12 +56,6 @@ random.seed(SEED)
 torch.manual_seed(SEED)
 
 PROJ = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
-
-
-
-
-
-
 
 
 def main():

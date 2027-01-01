@@ -1,4 +1,5 @@
 """Part of _revise_grammar_content_b.py, extracted without behavior change (uwuwu#3493)."""
+
 import argparse
 import json
 import re
@@ -11,14 +12,15 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _revise_grammar_content_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CONTENT_FIELDS,
-    LOCALES,
-    MIN_EXAMPLES,
-    validate_revision,
+from _revise_grammar_content_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CONTENT_FIELDS,  # noqa: F401
+    LOCALES,  # noqa: F401
+    MIN_EXAMPLES,  # noqa: F401
+    validate_revision,  # noqa: F401
 )
 
 CORPUS = _corpus_dir() / "grammar" / "grammar_v3.json"
+
 
 def load_references(hanabira_dir: Path | None) -> list[dict]:
     refs: list[dict] = []
@@ -38,6 +40,7 @@ def load_references(hanabira_dir: Path | None) -> list[dict]:
                 }
             )
     return refs
+
 
 def cmd_apply(args: argparse.Namespace) -> int:
     batch = json.loads(Path(args.batch).read_text(encoding="utf-8"))

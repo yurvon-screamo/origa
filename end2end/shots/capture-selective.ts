@@ -34,13 +34,26 @@ import {
   type StoreProof,
 } from "./proof.ts";
 import { renderGenModule } from "../scripts/gen-inventory.ts";
-import { FEATURES_RELPATH, LEGACY_IMAGES_RELPATH, baseFramePaths, baseFrame, INVENTORY_RELPATH, GEN_RELPATH, gitBlobText } from "./capture-selective-part-a.ts";
-import { assertSimulationStable, assertAnchorEquality, assertProjectionSync, resolveLegacyBaseDigests } from "./capture-selective-part-b.ts";
-import { assertProofInventoryStable, applySelectiveCapture } from "./capture-selective-part-c.ts";
+import {
+  FEATURES_RELPATH,
+  LEGACY_IMAGES_RELPATH,
+  baseFramePaths,
+  baseFrame,
+  INVENTORY_RELPATH,
+  GEN_RELPATH,
+  gitBlobText,
+} from "./capture-selective-part-a.ts";
+import {
+  assertSimulationStable,
+  assertAnchorEquality,
+  assertProjectionSync,
+  resolveLegacyBaseDigests,
+} from "./capture-selective-part-b.ts";
+import {
+  assertProofInventoryStable,
+  applySelectiveCapture,
+} from "./capture-selective-part-c.ts";
 export { applySelectiveCapture };
-
-
-
 
 /**
  * Applies a capture against a base ref.
@@ -79,23 +92,15 @@ export interface SelectiveCaptureResult {
   restamps: string[];
 }
 
-
 /** Legacy base location (pre-#1844): masters before the documentation
  * contour keep the tracked frames here; the selective capture reads them
  * as the comparison base so a pure-move PR proves pixels unchanged. */
 
-
 /** Lists the frame paths tracked at a base ref, keyed by frame key. */
-
 
 /** Reads a frame from the base ref; only a genuinely absent file is null. */
 
-
-
-
-
 /** Reads a text blob at a ref; null only when the path is absent there. */
-
 
 /**
  * Check 1 of the proof guard: simulating the published fact of every
@@ -103,13 +108,11 @@ export interface SelectiveCaptureResult {
  * write condition), so the round cannot rewrite the inventory mid-run.
  */
 
-
 /**
  * Check 2 of the proof guard: the working inventory must equal its blob at
  * the anchor, so an uncommitted prologue cannot slip past the simulation
  * and land after the anchor as a committed change.
  */
-
 
 /**
  * Check 3 of the proof guard: the projection must already match the render
@@ -121,7 +124,6 @@ export interface SelectiveCaptureResult {
  * tree only).
  */
 
-
 /**
  * Fail-fast guard of the proof mode (uwuwu#2555): the proof anchors at
  * `captureCommit`, so nothing may mutate the inventory after the anchor —
@@ -131,12 +133,8 @@ export interface SelectiveCaptureResult {
  * mirroring mergeFrame's tolerance.
  */
 
-
 /**
  * Fills `basePixelDigest` of verdicts normalized from a schema 1 proof:
  * the reader cannot see the base tree, this capture can. A frame absent
  * at its base digests as empty bytes, matching the Python gate.
  */
-
-
-

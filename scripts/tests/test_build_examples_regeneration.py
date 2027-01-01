@@ -26,9 +26,12 @@ def _patch_build_examples_cdn(monkeypatch, cdn):
     """Point every split build_examples module's CDN at the fixture root."""
     monkeypatch.setattr(gen, "CDN", cdn)
     for mod in list(sys.modules.values()):
-        if mod is not None and getattr(mod, "__name__", "").startswith("_build_examples"):
+        if mod is not None and getattr(mod, "__name__", "").startswith(
+            "_build_examples"
+        ):
             if hasattr(mod, "CDN"):
                 monkeypatch.setattr(mod, "CDN", cdn)
+
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "build_examples.py"

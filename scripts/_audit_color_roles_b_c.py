@@ -1,8 +1,10 @@
 """Part of _audit_color_roles_b.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import shutil
 
 LOW_CONFIDENCE_DELTA3_PCT = 70.0
+
 
 def compute_flags(m: dict) -> list[str]:
     flags: list[str] = []
@@ -20,6 +22,7 @@ def compute_flags(m: dict) -> list[str]:
         flags.append("LOW_CONFIDENCE")
     return flags
 
+
 def find_tool() -> str:
     for candidate in ("magick", "convert"):
         path = shutil.which(candidate)
@@ -29,6 +32,7 @@ def find_tool() -> str:
         "ImageMagick not found: install `magick` (IM7) or `convert` (IM6); "
         "the audit does not guess with silent zeroes"
     )
+
 
 def _row(frame: dict) -> str:
     label = f"{frame['scenario']}/{frame['screen']}"

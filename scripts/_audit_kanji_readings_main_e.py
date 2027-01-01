@@ -1,5 +1,6 @@
 """Part of audit_kanji_readings.py: _main_part_18, extracted without behavior change (uwuwu#3493)."""
 
+
 def _main_part_18(alive_kun_backup, alive_on_backup, change, new_kun, new_on):
     if not new_on and not new_kun and (alive_on_backup or alive_kun_backup):
         new_on = alive_on_backup

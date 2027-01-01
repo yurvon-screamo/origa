@@ -1,10 +1,12 @@
 """Part of _format_map_check.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import re
 
 _RUN_RE = re.compile(r"[\u3041-\u309F\u30A0-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]+")
 
 _OPTIONALITY_RE = re.compile(r"（[^）]*）|\[[^\]]*\]")
+
 
 def pattern_substrings(pattern: str) -> set[str]:
     """All ≥2-char substrings of the pattern's kana/kanji runs.

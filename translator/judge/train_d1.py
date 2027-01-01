@@ -24,54 +24,41 @@ from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModel, AutoTokenizer
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
-from _train_d1_main_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_8,
-
-    TIER_Q,
-
-    MODEL_ID,
-
-    FAITHFUL_Q,
+from _train_d1_main_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_8,  # noqa: F401
+    TIER_Q,  # noqa: F401
+    MODEL_ID,  # noqa: F401
+    FAITHFUL_Q,  # noqa: F401
 )
-from _train_d1_main_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_25,
-
-    EPOCHS,
-
-    BS,
-
-    ACCUM,
-
-    LR,
-
-    WARMUP,
-
-    SEED,
-
-    MAXLEN,
+from _train_d1_main_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_25,  # noqa: F401
+    EPOCHS,  # noqa: F401
+    BS,  # noqa: F401
+    ACCUM,  # noqa: F401
+    LR,  # noqa: F401
+    WARMUP,  # noqa: F401
+    SEED,  # noqa: F401
+    MAXLEN,  # noqa: F401
 )
-from _train_d1_main_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_9,
-
-    OUT,
+from _train_d1_main_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_9,  # noqa: F401
+    OUT,  # noqa: F401
 )
-from _train_d1_main_d import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_3,
-
-    DATA,
-
-    TIER_OF,
+from _train_d1_main_d import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_3,  # noqa: F401
+    DATA,  # noqa: F401
+    TIER_OF,  # noqa: F401
 )
-from _train_d1_main_e import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_6,
+from _train_d1_main_e import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_6,  # noqa: F401
 )
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _train_d1_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    LANG_NAME,
-    state_of,
+from _train_d1_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    LANG_NAME,  # noqa: F401
+    state_of,  # noqa: F401
 )
 
 
@@ -84,14 +71,10 @@ sys.path.insert(0, str(PKG.parent))
 from d1pkg.prompt import as_question, render  # noqa: E402
 
 
-
-
 CKPT_EVERY = 1000
 
 random.seed(SEED)
 torch.manual_seed(SEED)
-
-
 
 
 def main():
@@ -108,8 +91,12 @@ def main():
     (line, n, p, r, rows) = _main_part_3(golden_states, line, p, r)
     (encode_row, r, t0, tok, train_rows, val_rows) = _main_part_8(r, rows)
     (ck, ckpts, model, n, opt, p, start_step) = _main_part_9(n, p, t0)
-    (batch_idx, encoded, masked_ce, r) = _main_part_6(ckpts, encode_row, opt, r, train_rows, val_rows, model)
-    (lr_at, run_val, skip_batches, step, steps_total, t0) = _main_part_25(batch_idx, ckpts, start_step, masked_ce, model, tok, val_encoded)
+    (batch_idx, encoded, masked_ce, r, val_encoded) = _main_part_6(
+        ckpts, encode_row, opt, r, train_rows, val_rows, model
+    )
+    (lr_at, run_val, skip_batches, step, steps_total, t0) = _main_part_25(
+        batch_idx, ckpts, start_step, masked_ce, model, tok, val_encoded
+    )
     opt.zero_grad(set_to_none=True)
     micro = 0
     for bi, idxs in enumerate(batch_idx[skip_batches:], start=skip_batches):

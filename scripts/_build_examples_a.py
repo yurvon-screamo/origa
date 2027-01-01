@@ -1,29 +1,17 @@
 """Part of build_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-import json
-from pathlib import Path
-from _bline_tokens import (
-    KANA_RE,
-    KANJI_RE,
-    bline_forms,
-    bline_ruby,
-    bline_token_spans,
-    spans_align,
-)
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _build_examples_a_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    is_kana,
-    OldCorpusError,
-    read_old_corpus_index,
+from _build_examples_a_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    is_kana,  # noqa: F401
+    OldCorpusError,  # noqa: F401
+    read_old_corpus_index,  # noqa: F401
 )
-
-
-
 
 
 def parse_old_chunk_row(

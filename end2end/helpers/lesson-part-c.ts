@@ -2,7 +2,11 @@
 import { expect, type Page } from "@playwright/test";
 import { HomePage, LessonPage, WordsPage } from "../pages";
 import { skipOnboarding } from "./navigation";
-import { MAX_LESSON_ITERATIONS, ACTION_TIMEOUT, answerTrainingRating } from "./lesson-part-a.ts";
+import {
+  MAX_LESSON_ITERATIONS,
+  ACTION_TIMEOUT,
+  answerTrainingRating,
+} from "./lesson-part-a.ts";
 
 export async function awaitHandVisible(
   page: Page,

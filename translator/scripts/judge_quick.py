@@ -21,47 +21,39 @@ import torch.nn.functional as F
 from transformers import AutoModel, AutoTokenizer
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
-from _judge_quick_main_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_13,
-
-    DATA,
+from _judge_quick_main_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_13,  # noqa: F401
+    DATA,  # noqa: F401
 )
-from _judge_quick_main_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_3,
-
-    ENCODERS,
-
-    SEED,
+from _judge_quick_main_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_3,  # noqa: F401
+    ENCODERS,  # noqa: F401
+    SEED,  # noqa: F401
 )
-from _judge_quick_main_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_21,
-
-    EPOCHS,
-
-    LR,
+from _judge_quick_main_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_21,  # noqa: F401
+    EPOCHS,  # noqa: F401
+    LR,  # noqa: F401
 )
-from _judge_quick_main_d import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_0,
+from _judge_quick_main_d import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_0,  # noqa: F401
 )
-from _judge_quick_main_e import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_12,
+from _judge_quick_main_e import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_12,  # noqa: F401
 )
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _judge_quick_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    Heads,
+from _judge_quick_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    Heads,  # noqa: F401
 )
 
 
-
-
-
-
-
 def main():
-    (a, cand_texts, embed, golden, mode, model_id, r, states, t0, train) = _main_part_0()
+    (a, cand_texts, embed, golden, mode, model_id, r, states, t0, train) = (
+        _main_part_0()
+    )
     g_states = [r["state"] for r in golden]
     g_good = [r["good"] for r in golden]
     g_bad = [r["bad"] for r in golden]
@@ -82,7 +74,7 @@ def main():
             sc = hs(sv, av)[0]
             good = sc[0].item() > sc[1].item()
             ok_by_type.setdefault(r["type"], []).append(good)
-    (t, v) = _main_part_12(a, dim, hs, mode, model_id, ok_by_type, t, v)
+    _main_part_12(a, dim, hs, mode, model_id, ok_by_type)
 
 
 if __name__ == "__main__":

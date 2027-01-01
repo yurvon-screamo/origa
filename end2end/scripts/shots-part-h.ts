@@ -3,10 +3,38 @@ import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
 import { examStaticCommand } from "./shots-exam-static.ts";
 import { regenerateInventory } from "./gen-inventory.ts";
 import { run, parseOptions } from "./shots-part-a.ts";
-import { end2endRoot, examReportCommand, fileFindings } from "./shots-part-c.ts";
-import { repoRoot, headCommit, listCommand, proofCommits, readRunManifests } from "./shots-part-d.ts";
-import { dropPublishedCommand, writeCaptureEntries, runDriver, foreignRunDirectory } from "./shots-part-e.ts";
-import { CDN_HOST, CDN_BUCKET, CDN_ENDPOINT, CDN_PROFILE, DEFAULT_APP_BASE_URL, storeCommand, reportCaptureEntries, captureRefusal, readManifestEntries, uploadEntry, renderMarkdown, usage } from "./shots-part-f.ts";
+import {
+  end2endRoot,
+  examReportCommand,
+  fileFindings,
+} from "./shots-part-c.ts";
+import {
+  repoRoot,
+  headCommit,
+  listCommand,
+  proofCommits,
+  readRunManifests,
+} from "./shots-part-d.ts";
+import {
+  dropPublishedCommand,
+  writeCaptureEntries,
+  runDriver,
+  foreignRunDirectory,
+} from "./shots-part-e.ts";
+import {
+  CDN_HOST,
+  CDN_BUCKET,
+  CDN_ENDPOINT,
+  CDN_PROFILE,
+  DEFAULT_APP_BASE_URL,
+  storeCommand,
+  reportCaptureEntries,
+  captureRefusal,
+  readManifestEntries,
+  uploadEntry,
+  renderMarkdown,
+  usage,
+} from "./shots-part-f.ts";
 import { captureCommand } from "./shots-part-g.ts";
 import type { Options } from "./shots";
 

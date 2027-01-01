@@ -1,7 +1,9 @@
 """Part of judge_quick.py, extracted without behavior change (uwuwu#3493)."""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
 
 class Heads(nn.Module):
     def __init__(self, dim):

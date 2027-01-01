@@ -1,16 +1,20 @@
 """Part of _cdn_s3.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
+
 
 class ObjectMetadata(NamedTuple):
     cache_control: str | None
     content_length: int | None
     checksum_sha256: str | None = None
 
+
 class RemoteObject(NamedTuple):
     size: int
     last_modified_epoch: float
+
 
 SYNC_REASON_NEW_KEY = "new-key"
 
@@ -20,6 +24,7 @@ SYNC_REASON_SAME_SIZE_NEWER_MTIME = "same-size-newer-mtime"
 
 SYNC_REASON_FORCE = "force"
 
+
 class SyncPlanEntry(NamedTuple):
     """One file scheduled for upload by :func:`build_sync_plan`."""
 
@@ -28,6 +33,7 @@ class SyncPlanEntry(NamedTuple):
     reason: str
     local_mtime: float
     size: int
+
 
 class SyncPlan(NamedTuple):
     """Pure diff result for one sync directory: uploads + skip count."""
@@ -39,6 +45,7 @@ class SyncPlan(NamedTuple):
     @property
     def keys(self) -> list[str]:
         return [entry.key for entry in self.entries]
+
 
 def build_sync_plan(
     local_dir: Path,

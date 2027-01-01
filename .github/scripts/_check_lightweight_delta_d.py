@@ -1,38 +1,38 @@
 """Part of check_lightweight_delta.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import ast
 import re
 import subprocess
-from pathlib import Path, PurePosixPath
-from typing import Sequence
+from pathlib import Path
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_lightweight_delta_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    matches_pattern,
-    predicate_quantifier,
-    imported_names,
-    job_flag,
+from _check_lightweight_delta_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    matches_pattern,  # noqa: F401
+    predicate_quantifier,  # noqa: F401
+    imported_names,  # noqa: F401
+    job_flag,  # noqa: F401
 )
-from _check_lightweight_delta_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    DOCS_EXTRA_FLAGS,
-    KEEP_RUNNING,
-    PR_ONLY_FLAGS,
-    JOB_OVERRIDES,
-    ALL_COMPONENTS,
-    job_for,
-    COMPONENT,
-    CLASS_GUARD,
-    Case,
-    evaluate,
-    check_wiring,
+from _check_lightweight_delta_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    DOCS_EXTRA_FLAGS,  # noqa: F401
+    KEEP_RUNNING,  # noqa: F401
+    PR_ONLY_FLAGS,  # noqa: F401
+    JOB_OVERRIDES,  # noqa: F401
+    ALL_COMPONENTS,  # noqa: F401
+    job_for,  # noqa: F401
+    COMPONENT,  # noqa: F401
+    CLASS_GUARD,  # noqa: F401
+    Case,  # noqa: F401
+    evaluate,  # noqa: F401
+    check_wiring,  # noqa: F401
 )
-from _check_lightweight_delta_d_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    matches_any,
-    sibling_modules,
+from _check_lightweight_delta_d_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    matches_any,  # noqa: F401
+    sibling_modules,  # noqa: F401
 )
 
 
@@ -71,6 +71,7 @@ def python_closure(entry: str, tracked: set[str]) -> list[str]:
         for name in imported_names(ast.parse(source)):
             stack.extend(sibling_modules(folder, name, tracked))
     return seen
+
 
 def check_step_inputs(wf: dict, all_filters: dict[str, list[str]]) -> None:
     """Every module a CI step script imports must switch its own job on.

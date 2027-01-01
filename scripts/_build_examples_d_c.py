@@ -1,4 +1,5 @@
 """Part of _build_examples_d.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from collections import defaultdict
 import sys as _sys_3493
@@ -7,18 +8,19 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _build_examples_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    is_kana,
-    OldCorpusError,
-    read_old_corpus_index,
-    parse_old_chunk_row,
+from _build_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    is_kana,  # noqa: F401
+    OldCorpusError,  # noqa: F401
+    read_old_corpus_index,  # noqa: F401
+    parse_old_chunk_row,  # noqa: F401
 )
-from _build_examples_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CDN,
-    _aligned_offset,
-    load_popular_words,
-    read_old_corpus_chunk_maps,
+from _build_examples_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CDN,  # noqa: F401
+    _aligned_offset,  # noqa: F401
+    load_popular_words,  # noqa: F401
+    read_old_corpus_chunk_maps,  # noqa: F401
 )
+
 
 def load_furigana() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     """JmdictFurigana: (form->readings, reading->forms)."""
@@ -32,6 +34,7 @@ def load_furigana() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
                 fwd[p[0]].add(p[1])
                 rev[p[1]].add(p[0])
     return fwd, rev
+
 
 def _build_form_to_word(
     words: dict[str, str],

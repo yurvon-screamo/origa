@@ -1,4 +1,5 @@
 """Part of audit_color_roles.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -6,14 +7,14 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _audit_color_roles_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    LOW_CONFIDENCE_DELTA3_PCT,
-    pct,
-    compute_flags,
-    find_tool,
-    tool_version,
-    _row,
-    render_markdown,
+from _audit_color_roles_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    LOW_CONFIDENCE_DELTA3_PCT,  # noqa: F401
+    pct,  # noqa: F401
+    compute_flags,  # noqa: F401
+    find_tool,  # noqa: F401
+    tool_version,  # noqa: F401
+    _row,  # noqa: F401
+    render_markdown,  # noqa: F401
 )
 
 TOKENS: tuple[tuple[str, str, str], ...] = (
@@ -47,6 +48,7 @@ TOKEN_ROLE = {name: role for name, _, role in TOKENS}
 
 DELTA_TOLERANCE = 3.0
 
+
 def nearest_token(rgb: tuple[int, int, int]) -> tuple[str, float]:
     best_name = ""
     best_dist = float("inf")
@@ -55,6 +57,7 @@ def nearest_token(rgb: tuple[int, int, int]) -> tuple[str, float]:
         if dist < best_dist:
             best_name, best_dist = name, dist
     return best_name, best_dist
+
 
 def classify_histogram(
     entries: list[tuple[tuple[int, int, int], int]],

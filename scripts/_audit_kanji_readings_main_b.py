@@ -1,6 +1,16 @@
 """Part of audit_kanji_readings.py: _main_part_23, extracted without behavior change (uwuwu#3493)."""
 
-def _main_part_23(candidates, change, chunks, final_readings_count, kanji, new_popular, total_words_added, w):
+
+def _main_part_23(
+    candidates,
+    change,
+    chunks,
+    final_readings_count,
+    kanji,
+    new_popular,
+    total_words_added,
+    w,
+):
     words_needed = max(final_readings_count, 1)
     if len(new_popular) < words_needed:
         candidates.sort(key=lambda x: (x[1], x[0]))

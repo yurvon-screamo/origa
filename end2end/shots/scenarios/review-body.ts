@@ -13,9 +13,30 @@ import {
 } from "../pin.ts";
 import type { ShotSink } from "../types.ts";
 import { clickControl, visibleNow } from "./step-locator.ts";
-import { clickFirstVisible, isVisible, waitForKanjiDiagram } from "./review-body-part-a.ts";
-import { PHRASE_LISTEN_MARKER, QUESTION_MARKERS, REVEALS, ADVANCES, firstVisible, CARD_SETTLE_MS, UNKNOWN_PROBES, QUESTION_SHOTS, advanceStep, advancePastReveal } from "./review-body-part-b.ts";
-import { kindFromMarkers, detectKind, detectKindNow, frameQuestion, stepThroughCard } from "./review-body-part-c.ts";
+import {
+  clickFirstVisible,
+  isVisible,
+  waitForKanjiDiagram,
+} from "./review-body-part-a.ts";
+import {
+  PHRASE_LISTEN_MARKER,
+  QUESTION_MARKERS,
+  REVEALS,
+  ADVANCES,
+  firstVisible,
+  CARD_SETTLE_MS,
+  UNKNOWN_PROBES,
+  QUESTION_SHOTS,
+  advanceStep,
+  advancePastReveal,
+} from "./review-body-part-b.ts";
+import {
+  kindFromMarkers,
+  detectKind,
+  detectKindNow,
+  frameQuestion,
+  stepThroughCard,
+} from "./review-body-part-c.ts";
 import { settledKind, captureReviewBody } from "./review-body-part-d.ts";
 export { settledKind, captureReviewBody };
 
@@ -25,9 +46,7 @@ export { QUESTION_MARKERS, REVEALS, ADVANCES, CARD_SETTLE_MS, advanceStep };
 
 export { clickFirstVisible, isVisible, waitForKanjiDiagram };
 
-
 /** Clicks the first of the given test ids that is on screen. */
-
 
 /**
  * The marker of the PhraseListen card. Checked inside an already matched
@@ -35,18 +54,9 @@ export { clickFirstVisible, isVisible, waitForKanjiDiagram };
  * probe would cost every other card the full miss timeout.
  */
 
-
 /** The question kinds of the review body, in the order the walk checks them. */
 
-
-
-
-
-
 /** Waits for a locator to be visible; a miss is not an assertion failure. */
-
-
-
 
 /**
  * The kind of a card by its markers — one rule for every detector: the
@@ -55,12 +65,10 @@ export { clickFirstVisible, isVisible, waitForKanjiDiagram };
  * too (the card carries quiz option buttons).
  */
 
-
 /**
  * The kind of the current card, "unknown" when no marker matches. Waits
  * out a missing marker (2 s each) — for a card known to be mounted.
  */
-
 
 /**
  * The kind on screen right now, "unknown" when nothing matched — no
@@ -68,18 +76,15 @@ export { clickFirstVisible, isVisible, waitForKanjiDiagram };
  * a miss timeout per marker.
  */
 
-
 /** The settle time before a fresh card is probed: it mounts a moment after the advance click. */
 
 /** Probes for a card that has not named itself yet: an unmounted card reads "unknown". */
-
 
 /**
  * The kind of the mounted card; "unknown" only after the card had time to
  * mount. The shared detector of every pinned walk — a card that mounts a
  * moment after the advance click reads "unknown" for the first probe.
  */
-
 
 /**
  * The kinds framed on the question side, before the reveal click, with
@@ -89,7 +94,6 @@ export { clickFirstVisible, isVisible, waitForKanjiDiagram };
  * audio-recall is proven by its own scenario, and an unknown card has
  * no row to prove.
  */
-
 
 /**
  * uwuwu#2250: when the card carries a stroke-order container, its
@@ -102,9 +106,7 @@ export { clickFirstVisible, isVisible, waitForKanjiDiagram };
  * container carries no data-testid. Exported for the unit pin.
  */
 
-
 /** Frames the question side of a card when its kind has a row proof; returns whether a frame landed. */
-
 
 /** The control lists one step probes: the reveal side and the advance side. */
 export interface StepControls {
@@ -132,9 +134,7 @@ export interface StepControls {
  * it fails loudly instead of silently shrinking the coverage.
  */
 
-
 /** The sampling walk's step: every known control, the long probe budget. */
-
 
 interface CardStep {
   kind: LessonKind;
@@ -151,7 +151,6 @@ interface CardStep {
  * get past it. A screen without a kind and without a control ends the walk,
  * and a first card in that shape fails loudly inside `advancePastReveal`.
  */
-
 
 /** What a pinned walk must meet: the ordered kind and the scenario's frames. */
 export interface WalkTarget {
@@ -188,4 +187,3 @@ export interface WalkTarget {
  * a drift — a fixed hand has no rerolls. The pin is a required argument: a
  * scenario without one does not compile.
  */
-

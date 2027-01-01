@@ -1,7 +1,9 @@
 """Part of validate_grammar_v3.py: _validate_rule_part_3, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 
 LEVELS = {"N5", "N4", "N3", "N2", "N1"}
+
 
 def _validate_rule_part_3(report, rule, rule_id, where):
     where = f"{rule_id or where}"

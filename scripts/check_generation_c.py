@@ -1,4 +1,5 @@
 """Part of check_generation.py, extracted without behavior change (uwuwu#3493)."""
+
 import json
 import sys
 from pathlib import Path
@@ -8,19 +9,20 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_generation_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    LOCALES,
-    ngrams_jp,
-    ngrams_words,
-    check_copy,
+from _check_generation_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    LOCALES,  # noqa: F401
+    ngrams_jp,  # noqa: F401
+    ngrams_words,  # noqa: F401
+    check_copy,  # noqa: F401
 )
-from _check_generation_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    MIN_FIELD_LEN,
-    MIN_FIELD_LEN_KO_VI,
-    check_schema,
+from _check_generation_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    MIN_FIELD_LEN,  # noqa: F401
+    MIN_FIELD_LEN_KO_VI,  # noqa: F401
+    check_schema,  # noqa: F401
 )
 
 STAGING = Path("/tmp/opencode/staging")
+
 
 def check_examples(g: dict, keywords: list[list[str]]) -> tuple[list[str], str]:
     if not keywords:
@@ -31,6 +33,7 @@ def check_examples(g: dict, keywords: list[list[str]]) -> tuple[list[str], str]:
             if not any(k in ex for k in grp):
                 errs.append(f"example without form: {ex[:40]}… (missing group {grp})")
     return errs, "OK"
+
 
 def run(rid: str) -> dict:
     gen_path = STAGING / "gen" / f"{rid}.json"
@@ -50,6 +53,7 @@ def run(rid: str) -> dict:
         "examples_audit": {"status": ex_status, "errors": ex_errs},
         "copy": copy_errs,
     }
+
 
 def main() -> int:
     args = sys.argv[1:]

@@ -31,39 +31,31 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _generate_missing_examples_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    atomic_write,
-    word_offsets,
-    RE_HANGUL,
-    RE_CYR,
-    RE_KANA,
-    RE_CJK,
-    RE_LATIN,
-    RE_VI_MARK,
-    detect_language,
+from _generate_missing_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    atomic_write,  # noqa: F401
+    word_offsets,  # noqa: F401
+    RE_HANGUL,  # noqa: F401
+    RE_CYR,  # noqa: F401
+    RE_KANA,  # noqa: F401
+    RE_CJK,  # noqa: F401
+    RE_LATIN,  # noqa: F401
+    RE_VI_MARK,  # noqa: F401
+    detect_language,  # noqa: F401
 )
-from _generate_missing_examples_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    write_corpus,
+from _generate_missing_examples_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    write_corpus,  # noqa: F401
 )
-from _generate_missing_examples_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    TR_URL,
-    call_chat,
-    translate_one,
+from _generate_missing_examples_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    TR_URL,  # noqa: F401
+    call_chat,  # noqa: F401
+    translate_one,  # noqa: F401
 )
-
-
 
 
 REPO = Path(__file__).resolve().parent.parent
 DATA = corpus_dir() / "examples" / "data"
 INDEX = corpus_dir() / "examples" / "index.json"
 LOCALES = ("ru", "vi", "ko")
-
-
-
-
-
-
 
 
 GEN_SYS = (
@@ -79,12 +71,6 @@ GEN_INSTR = (
 )
 
 SENT_END = ("。", "？", "！")
-
-
-
-
-
-
 
 
 def main() -> int:

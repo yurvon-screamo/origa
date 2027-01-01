@@ -1,7 +1,9 @@
 """Part of enrich_kanji_reading_frequencies.py, extracted without behavior change (uwuwu#3493)."""
+
 import re
 
 _FREQ_BLOCK_RE = re.compile(r'"reading_frequencies":\s*\{[^}]*\}', re.DOTALL)
+
 
 def _collapse_frequency_blocks(json_str: str) -> str:
     """Inline each `reading_frequencies: { ... }` block to a single line."""

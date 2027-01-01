@@ -55,53 +55,47 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _build_examples_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    is_kana,
-    OldCorpusError,
-    read_old_corpus_index,
-    parse_old_chunk_row,
+from _build_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    is_kana,  # noqa: F401
+    OldCorpusError,  # noqa: F401
+    read_old_corpus_index,  # noqa: F401
+    parse_old_chunk_row,  # noqa: F401
 )
-from _build_examples_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CDN,
-    _aligned_offset,
-    load_popular_words,
-    read_old_corpus_chunk_maps,
+from _build_examples_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CDN,  # noqa: F401
+    _aligned_offset,  # noqa: F401
+    load_popular_words,  # noqa: F401
+    read_old_corpus_chunk_maps,  # noqa: F401
 )
-from _build_examples_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    MAX_SENT_CHARS,
-    MIN_SENT_CHARS,
-    SENT_END,
-    RE_GENDER_TAG,
-    RE_ID_TAG,
-    RE_TRAIL_WS,
-    clean_en,
-    _iter_examples,
-    read_old_corpus,
+from _build_examples_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    MAX_SENT_CHARS,  # noqa: F401
+    MIN_SENT_CHARS,  # noqa: F401
+    SENT_END,  # noqa: F401
+    RE_GENDER_TAG,  # noqa: F401
+    RE_ID_TAG,  # noqa: F401
+    RE_TRAIL_WS,  # noqa: F401
+    clean_en,  # noqa: F401
+    _iter_examples,  # noqa: F401
+    read_old_corpus,  # noqa: F401
 )
-from _build_examples_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    load_furigana,
-    _build_form_to_word,
-    parse_and_match,
+from _build_examples_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    load_furigana,  # noqa: F401
+    _build_form_to_word,  # noqa: F401
+    parse_and_match,  # noqa: F401
 )
-from _build_examples_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    index_self_hash,
-    build_sid_map,
-    build_out_rows,
+from _build_examples_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    index_self_hash,  # noqa: F401
+    build_sid_map,  # noqa: F401
+    build_out_rows,  # noqa: F401
 )
-from _build_examples_f import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    EXAMPLES_URL,
-    ensure_examples_file,
+from _build_examples_f import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    EXAMPLES_URL,  # noqa: F401
+    ensure_examples_file,  # noqa: F401
 )
-from build_examples_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    MAX_PER_WORD,
-    select_for_words,
+from build_examples_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    MAX_PER_WORD,  # noqa: F401
+    select_for_words,  # noqa: F401
 )
-
-
-
-
-
-
 
 
 REPO = Path(__file__).resolve().parent.parent
@@ -110,43 +104,7 @@ DEFAULT_WORK = Path("/tmp/opencode")
 CHUNK_SIZE = 1000  # sentences per data chunk
 
 
-
-
 # [M]/[F] gender tags and #ID= suffixes in Tanaka English translations
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def main() -> int:

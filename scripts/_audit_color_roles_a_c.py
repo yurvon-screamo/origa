@@ -1,8 +1,9 @@
 """Part of _audit_color_roles_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-import re
 import statistics
 from pathlib import Path
+
 
 def aggregate(frames: list[dict]) -> dict:
     """Aggregates over viewport frames with confident classification only."""
@@ -33,6 +34,7 @@ def aggregate(frames: list[dict]) -> dict:
             },
         }
     return out
+
 
 def _viewport_heights(doc_dir: Path) -> dict[str, int]:
     """Viewport heights parsed from shots/viewports.ts — the single source.

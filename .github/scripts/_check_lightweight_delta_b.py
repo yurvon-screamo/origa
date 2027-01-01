@@ -1,19 +1,17 @@
 """Part of check_lightweight_delta.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-import ast
-import re
-from check_filtered_needs import IF_EXCEPTIONS, check_filtered_needs, flag_from_if  # noqa: E402
+from check_filtered_needs import IF_EXCEPTIONS, flag_from_if  # noqa: E402
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_lightweight_delta_b_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    matches_pattern,
-    imported_names,
+from _check_lightweight_delta_b_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    matches_pattern,  # noqa: F401
+    imported_names,  # noqa: F401
 )
-
 
 
 def predicate_quantifier(wf: dict) -> str:

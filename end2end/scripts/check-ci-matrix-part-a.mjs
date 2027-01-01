@@ -4,15 +4,27 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const END2END_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+export const END2END_ROOT = path.dirname(
+  path.dirname(fileURLToPath(import.meta.url)),
+);
 
 export const REPO_ROOT = path.dirname(END2END_ROOT);
 
-export const CI_YML_PATH = path.join(REPO_ROOT, ".github", "workflows", "ci.yml");
+export const CI_YML_PATH = path.join(
+  REPO_ROOT,
+  ".github",
+  "workflows",
+  "ci.yml",
+);
 
 export const FEATURES_DIR = path.join(END2END_ROOT, "bdd", "features");
 
-export const PW_CLI = path.join("node_modules", "@playwright", "test", "cli.js");
+export const PW_CLI = path.join(
+  "node_modules",
+  "@playwright",
+  "test",
+  "cli.js",
+);
 
 export const violations = [];
 

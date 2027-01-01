@@ -11,13 +11,15 @@ export type { PngHeader }; // used by split siblings (uwuwu#3493)
  * before.
  */
 import { inflateSync } from "node:zlib";
-import { SIGNATURE, SAMPLES_PER_PIXEL, readHeader, readImageData } from "./png-decode-part-a.ts";
+import {
+  SIGNATURE,
+  SAMPLES_PER_PIXEL,
+  readHeader,
+  readImageData,
+} from "./png-decode-part-a.ts";
 import { paeth, unfilterRow, toRgba } from "./png-decode-part-b.ts";
 import { decodePngRgba } from "./png-decode-part-c.ts";
 export { decodePngRgba };
-
-
-
 
 export interface RgbaImage {
   width: number;
@@ -26,29 +28,18 @@ export interface RgbaImage {
   data: Buffer;
 }
 
-
-
-
-
 interface PngHeader {
   width: number;
   height: number;
   channels: number;
 }
 
-
-
 /** IHDR of a PNG this decoder reads; `null` for any other shape. */
-
 
 /** The concatenated IDAT payload; `null` when the file carries none. */
 
-
 /** Reverses one scanline filter; `false` for an unknown filter type. */
-
 
 /** RGBA view of a decoded scanline buffer: grey gets opaque alpha. */
 
-
 /** Decodes an 8-bit non-interlaced PNG; `null` for any other shape. */
-

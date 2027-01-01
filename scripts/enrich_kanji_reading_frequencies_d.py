@@ -1,4 +1,5 @@
 """Part of enrich_kanji_reading_frequencies.py, extracted without behavior change (uwuwu#3493)."""
+
 import argparse
 import json
 import sys
@@ -8,20 +9,20 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _enrich_kanji_reading_frequencies_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    compute_frequencies,
-    build_words_by_kanji,
-    validate_coverage,
-    sanity_overcount,
+from _enrich_kanji_reading_frequencies_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    compute_frequencies,  # noqa: F401
+    build_words_by_kanji,  # noqa: F401
+    validate_coverage,  # noqa: F401
+    sanity_overcount,  # noqa: F401
 )
-from _enrich_kanji_reading_frequencies_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    RARE_THRESHOLD,
-    SPOTLIGHT,
-    validate_spotlight,
+from _enrich_kanji_reading_frequencies_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    RARE_THRESHOLD,  # noqa: F401
+    SPOTLIGHT,  # noqa: F401
+    validate_spotlight,  # noqa: F401
 )
-from enrich_kanji_reading_frequencies_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _FREQ_BLOCK_RE,
-    _collapse_frequency_blocks,
+from enrich_kanji_reading_frequencies_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _FREQ_BLOCK_RE,  # noqa: F401
+    _collapse_frequency_blocks,  # noqa: F401
 )
 import audit_kanji_readings as audit  # noqa: E402
 from _cdn_corpus import corpus_dir  # noqa: E402 — after sys.path bootstrap
@@ -29,6 +30,7 @@ from _cdn_corpus import corpus_dir  # noqa: E402 — after sys.path bootstrap
 FURIGANA_PATH = audit.FURIGANA_PATH
 
 KANJI_PATH = corpus_dir() / "dictionary" / "kanji.json"
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)

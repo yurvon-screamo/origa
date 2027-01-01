@@ -1,4 +1,5 @@
 """Part of rebuild_pitch_index.py, extracted without behavior change (uwuwu#3493)."""
+
 import re
 import sqlite3
 from pathlib import Path
@@ -8,9 +9,9 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _rebuild_pitch_index_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _has_kanji,
-    build_v3_entries,
+from _rebuild_pitch_index_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _has_kanji,  # noqa: F401
+    build_v3_entries,  # noqa: F401
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,11 +22,13 @@ VALID_SOURCES = {"nhk16", "daijisen"}
 
 PITCH_RE = re.compile(r"\[(\d+)\]")
 
+
 def _extract_pitch(display: str | None) -> int | None:
     if not display:
         return None
     m = PITCH_RE.search(display)
     return int(m.group(1)) if m else None
+
 
 def load_db_lookups() -> tuple[
     dict[tuple[str, str], tuple[str, str, int | None]],

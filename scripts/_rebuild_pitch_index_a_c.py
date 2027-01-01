@@ -1,5 +1,6 @@
 """Part of _rebuild_pitch_index_a.py, extracted without behavior change (uwuwu#3493)."""
 
+
 def _has_kanji(text: str) -> bool:
     for ch in text:
         cp = ord(ch)

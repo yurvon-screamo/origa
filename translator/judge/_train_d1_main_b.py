@@ -1,4 +1,5 @@
 """Part of train_d1.py: _main_part_25, extracted without behavior change (uwuwu#3493)."""
+
 import json
 import math
 import random
@@ -8,6 +9,7 @@ import torch
 
 EPOCHS, BS, ACCUM, LR, WARMUP, SEED, MAXLEN = 1, 4, 4, 1e-4, 0.03, 42, 448
 
+
 def _main_part_25(batch_idx, ckpts, start_step, masked_ce, model, tok, val_encoded):
     random.Random(12345).shuffle(batch_idx)
     skip_batches = 0
@@ -16,11 +18,13 @@ def _main_part_25(batch_idx, ckpts, start_step, masked_ce, model, tok, val_encod
         print(f"RESUME skip {skip_batches} batches", flush=True)
     steps_total = math.ceil(len(batch_idx) / ACCUM) * EPOCHS
     warm = int(steps_total * WARMUP)
+
     def lr_at(s):
         if s < warm:
             return LR * s / max(1, warm)
         p = (s - warm) / max(1, steps_total - warm)
         return LR * 0.5 * (1 + math.cos(math.pi * min(p, 1.0)))
+
     def run_val():
         model.eval()
         tot, n = 0.0, 0
@@ -41,5 +45,6 @@ def _main_part_25(batch_idx, ckpts, start_step, masked_ce, model, tok, val_encod
         model.train()
         torch.xpu.empty_cache()
         return tot / n
+
     step, t0 = start_step, time.perf_counter()
     return (lr_at, run_val, skip_batches, step, steps_total, t0)

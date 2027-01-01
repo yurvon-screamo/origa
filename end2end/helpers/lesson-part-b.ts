@@ -1,7 +1,11 @@
 // Part of `lesson.ts`, extracted without behavior change (uwuwu#3493).
 import { expect, type Page } from "@playwright/test";
 import { HomePage, LessonPage, WordsPage } from "../pages";
-import { MAX_LESSON_ITERATIONS, ACTION_TIMEOUT, answerTrainingRating } from "./lesson-part-a.ts";
+import {
+  MAX_LESSON_ITERATIONS,
+  ACTION_TIMEOUT,
+  answerTrainingRating,
+} from "./lesson-part-a.ts";
 
 export async function rateCardUntilDone(
   lessonPage: LessonPage,

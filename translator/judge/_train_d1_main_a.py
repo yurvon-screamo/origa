@@ -6,7 +6,7 @@ import json
 import random
 import time
 from pathlib import Path
-from transformers import AutoModel, AutoTokenizer
+from transformers import AutoTokenizer
 from d1pkg.prompt import as_question, render  # noqa: E402
 
 TIER_Q = json.loads(
@@ -30,6 +30,7 @@ FAITHFUL_Q = {
     },
 }
 
+
 def _main_part_8(r, rows):
     random.Random(7).shuffle(rows)
     val_rows = rows[:600]
@@ -46,6 +47,7 @@ def _main_part_8(r, rows):
     assert len(tok("Yes", add_special_tokens=False)["input_ids"]) == 1
     for d in "012":
         assert len(tok(d, add_special_tokens=False)["input_ids"]) == 1
+
     def encode_row(kind, state, translation, lang, completion):
         if kind == "tier":
             q = q_tier
@@ -62,5 +64,6 @@ def _main_part_8(r, rows):
         ]
         comp = tok(completion, add_special_tokens=False)["input_ids"]
         return ids + comp, [-100] * len(ids) + comp
+
     t0 = time.perf_counter()
     return (encode_row, r, t0, tok, train_rows, val_rows)

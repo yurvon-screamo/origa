@@ -21,9 +21,7 @@ def _check_rule_titles(rid, lang, c, seen_titles, seen_shorts, report):
     short = c.get("short_description")
     if isinstance(short, str) and short.strip():
         pattern_key = _grammar_title.normalize_pattern(
-            _grammar_title.split_title(title if isinstance(title, str) else "")[
-                0
-            ]
+            _grammar_title.split_title(title if isinstance(title, str) else "")[0]
         )
         short_key = (lang, pattern_key, " ".join(short.split()).casefold())
         seen_shorts.setdefault(short_key, []).append(rid)

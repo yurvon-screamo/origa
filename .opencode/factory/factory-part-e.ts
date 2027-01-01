@@ -24,15 +24,45 @@ import {
   type IssueRef,
   type TrackedIssue,
 } from "./factory-lib";
-import { REPO, LABEL, ALLOWED_AUTHORS, ORIGA, asComments, readdirSafe } from "./factory-part-a";
-import { WORKTREES_ROOT, LOG_PATH, SPAWN_TIMEOUT_MS, log, sh, shOk, reconcileOrphans } from "./factory-part-b";
-import { STATE_DIR, LOCK_DIR, rotateLog, acquireLock, asIssues } from "./factory-part-c";
-import { STATE_FILE, SERVICE_REG, loadState, issueState, notifyIssue } from "./factory-part-d";
+import {
+  REPO,
+  LABEL,
+  ALLOWED_AUTHORS,
+  ORIGA,
+  asComments,
+  readdirSafe,
+} from "./factory-part-a";
+import {
+  WORKTREES_ROOT,
+  LOG_PATH,
+  SPAWN_TIMEOUT_MS,
+  log,
+  sh,
+  shOk,
+  reconcileOrphans,
+} from "./factory-part-b";
+import {
+  STATE_DIR,
+  LOCK_DIR,
+  rotateLog,
+  acquireLock,
+  asIssues,
+} from "./factory-part-c";
+import {
+  STATE_FILE,
+  SERVICE_REG,
+  loadState,
+  issueState,
+  notifyIssue,
+} from "./factory-part-d";
 import type { IssueView } from "./factory";
 
 export const POLL_SEC = 60;
 
-export const MODEL = { providerID: "zai-coding-plan", id: "glm-5.3-flash" } as const;
+export const MODEL = {
+  providerID: "zai-coding-plan",
+  id: "glm-5.3-flash",
+} as const;
 
 export const REST_TIMEOUT_MS = 15_000;
 

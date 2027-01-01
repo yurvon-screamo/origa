@@ -1,6 +1,7 @@
 """Part of _store_screenshots_contract_g.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-from typing import Final, Iterable
+from typing import Final
 
 UI_ROOT: Final[str] = "origa_ui/"
 
@@ -16,6 +17,7 @@ NON_VISUAL: Final[tuple[str, ...]] = (
     "origa_ui/build_config.rs",
 )
 
+
 def is_ui_change(path: str) -> bool:
     """Whether a changed path can alter a rendered screen."""
     name = path.replace("\\", "/")
@@ -26,6 +28,7 @@ def is_ui_change(path: str) -> bool:
     if name.endswith(("_test.rs", "_tests.rs", ".md", ".sh", ".c")):
         return False
     return True
+
 
 def is_visual_input(path: str) -> bool:
     """Whether a changed path can alter capture pixels (task #2306).
@@ -50,6 +53,7 @@ def is_visual_input(path: str) -> bool:
     if name.endswith(("_test.rs", "_tests.rs", ".md", ".sh", ".c")):
         return False
     return True
+
 
 def fragment_slot_id(relpath: str) -> str:
     """Slot id named by a fragment path (inverse of `fragment_relpath`)."""

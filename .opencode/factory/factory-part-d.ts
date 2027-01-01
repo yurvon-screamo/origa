@@ -25,13 +25,37 @@ import {
   type IssueRef,
   type TrackedIssue,
 } from "./factory-lib";
-import { REPO, LABEL, ALLOWED_AUTHORS, ORIGA, asComments, readdirSafe } from "./factory-part-a";
-import { WORKTREES_ROOT, LOG_PATH, SPAWN_TIMEOUT_MS, log, sh, shOk, reconcileOrphans } from "./factory-part-b";
-import { STATE_DIR, LOCK_DIR, rotateLog, acquireLock, asIssues } from "./factory-part-c";
+import {
+  REPO,
+  LABEL,
+  ALLOWED_AUTHORS,
+  ORIGA,
+  asComments,
+  readdirSafe,
+} from "./factory-part-a";
+import {
+  WORKTREES_ROOT,
+  LOG_PATH,
+  SPAWN_TIMEOUT_MS,
+  log,
+  sh,
+  shOk,
+  reconcileOrphans,
+} from "./factory-part-b";
+import {
+  STATE_DIR,
+  LOCK_DIR,
+  rotateLog,
+  acquireLock,
+  asIssues,
+} from "./factory-part-c";
 
 export const STATE_FILE = join(STATE_DIR, "state.json");
 
-export const SERVICE_REG = join(homedir(), ".local/state/opencode/service.json");
+export const SERVICE_REG = join(
+  homedir(),
+  ".local/state/opencode/service.json",
+);
 
 export function loadState(): FactoryState {
   try {

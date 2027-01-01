@@ -1,6 +1,12 @@
 // Part of `kinsoku.ts`, extracted without behavior change (uwuwu#3493).
 import type { Locator } from "@playwright/test";
-import { SMALL_KANA, collectLines, measureWordLines, measureCellLines, allowedPitchEm } from "./kinsoku-part-a.ts";
+import {
+  SMALL_KANA,
+  collectLines,
+  measureWordLines,
+  measureCellLines,
+  allowedPitchEm,
+} from "./kinsoku-part-a.ts";
 import type { LineGlyph, CellGlyph, CellGeometry } from "./kinsoku";
 
 export function brokenKinsokuLines(lines: LineGlyph[]): string[] {
@@ -9,7 +15,9 @@ export function brokenKinsokuLines(lines: LineGlyph[]): string[] {
     .map((line) => line.first);
 }
 
-export async function collectCellGeometry(root: Locator): Promise<CellGeometry[]> {
+export async function collectCellGeometry(
+  root: Locator,
+): Promise<CellGeometry[]> {
   return root.evaluate((node) => {
     const range = document.createRange();
     const cells: CellGeometry[] = [];

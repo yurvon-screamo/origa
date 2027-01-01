@@ -1,20 +1,17 @@
 """Part of audit_kanji_readings.py, extracted without behavior change (uwuwu#3493)."""
+
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _audit_kanji_readings_a_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    KATAKANA_TO_HIRAGANA,
-    kata_to_hira,
-    is_kanji,
-    parse_furigana_spans,
+from _audit_kanji_readings_a_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    KATAKANA_TO_HIRAGANA,  # noqa: F401
+    kata_to_hira,  # noqa: F401
+    is_kanji,  # noqa: F401
+    parse_furigana_spans,  # noqa: F401
 )
-
-
-
-
 
 
 def word_covers_reading(

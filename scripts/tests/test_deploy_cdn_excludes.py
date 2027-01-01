@@ -33,6 +33,7 @@ def _patch_cdn_s3(monkeypatch, name, value):
             if hasattr(mod, name):
                 monkeypatch.setattr(mod, name, value)
 
+
 from _cdn_s3 import sync_directory  # noqa: E402
 from deploy_cdn import _child_sync_dir_prefixes  # noqa: E402
 

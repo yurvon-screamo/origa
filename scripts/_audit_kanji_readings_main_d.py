@@ -1,5 +1,6 @@
 """Part of audit_kanji_readings.py: _main_part_9, extracted without behavior change (uwuwu#3493)."""
 
+
 def _main_part_9(change, chunks, entry, jlpt_word_set, new_kun, total_words_removed):
     alive_kun_backup = list(new_kun)
     new_popular = []

@@ -1,4 +1,5 @@
 """Part of train_sft_qat.py, extracted without behavior change (uwuwu#3493)."""
+
 import json
 import math
 import random
@@ -8,8 +9,10 @@ import torch
 
 MAXLEN = 256
 
+
 def load_jsonl(p: Path) -> list[dict]:
     return [json.loads(line) for line in open(p, encoding="utf-8")]
+
 
 def encode_example(tok, messages):
     full = tok.apply_chat_template(messages, tokenize=False)
@@ -26,6 +29,7 @@ def encode_example(tok, messages):
     )
     labels = [-100] * min(plen, len(ids)) + ids[min(plen, len(ids)) :]
     return ids, labels
+
 
 class Batcher:
     """Deterministic order (own RNG seed) for auto-resume; optional pre-encoding."""

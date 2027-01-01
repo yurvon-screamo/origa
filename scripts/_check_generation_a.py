@@ -1,4 +1,5 @@
 """Part of check_generation.py, extracted without behavior change (uwuwu#3493)."""
+
 import re
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -6,14 +7,13 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_generation_a_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    ngrams_jp,
-    ngrams_words,
+from _check_generation_a_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    ngrams_jp,  # noqa: F401
+    ngrams_words,  # noqa: F401
 )
 
 
 LOCALES = ("English", "Russian", "Korean", "Vietnamese")
-
 
 
 def check_copy(g: dict, ctx: dict) -> list[str]:

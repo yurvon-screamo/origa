@@ -1,86 +1,77 @@
 """Part of _store_screenshots_contract.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
 from typing import Final, Iterable
 from _store_screenshots_deletion import (
     CATALOG_RELPATH,
-    FEATURES_RELPATH,
     INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
-    MANIFEST_RELPATH,
-    PROOFS_DIR,
-    STORE_DIR,
-    STORE_README_RELPATH,
-    deletion_issues,
 )
 from _store_screenshots_deletion import (
     is_proof_path as _is_proof_path,
 )
 from _store_screenshots_git import (
-    diff_paths_between,
     git,
-    git_show_bytes,
-    git_show_json,
-    git_show_text,
-    object_present,
 )
-from _store_screenshots_proof import read_proof_file, verdict_anchor_key
+from _store_screenshots_proof import read_proof_file
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_contract_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    frame_relpath,
-    _scope_issues,
-    slot_anchor,
+from _store_screenshots_contract_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    frame_relpath,  # noqa: F401
+    _scope_issues,  # noqa: F401
+    slot_anchor,  # noqa: F401
 )
-from _store_screenshots_contract_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    read_json,
-    _pixels_digest_at,
-    _verdict_base_digest,
-    _base_pixels_moved,
-    _changed_slot_issues,
+from _store_screenshots_contract_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    read_json,  # noqa: F401
+    _pixels_digest_at,  # noqa: F401
+    _verdict_base_digest,  # noqa: F401
+    _base_pixels_moved,  # noqa: F401
+    _changed_slot_issues,  # noqa: F401
 )
-from _store_screenshots_contract_g import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    UI_ROOT,
-    NON_VISUAL,
-    is_ui_change,
-    is_visual_input,
-    fragment_slot_id,
-    _diff_paths,
-    _schema1_touch_issues,
+from _store_screenshots_contract_g import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    UI_ROOT,  # noqa: F401
+    NON_VISUAL,  # noqa: F401
+    is_ui_change,  # noqa: F401
+    is_visual_input,  # noqa: F401
+    fragment_slot_id,  # noqa: F401
+    _diff_paths,  # noqa: F401
+    _schema1_touch_issues,  # noqa: F401
 )
-from _store_screenshots_contract_h import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    legacy_shas,
-    _frame_paths,
-    _base_moved_paths,
-    _deletion_issues,
-    _frame_carriers,
-    _slotless_unchanged_issues,
-    _slotless_frame_issues,
-    _cached_text,
+from _store_screenshots_contract_h import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    legacy_shas,  # noqa: F401
+    _frame_paths,  # noqa: F401
+    _base_moved_paths,  # noqa: F401
+    _deletion_issues,  # noqa: F401
+    _frame_carriers,  # noqa: F401
+    _slotless_unchanged_issues,  # noqa: F401
+    _slotless_frame_issues,  # noqa: F401
+    _cached_text,  # noqa: F401
 )
-from _store_screenshots_contract_i import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _slot_issues,
-    _unverified_slot_issues,
-    _reference_moved_paths,
-    _expand_spec,
+from _store_screenshots_contract_i import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _slot_issues,  # noqa: F401
+    _unverified_slot_issues,  # noqa: F401
+    _reference_moved_paths,  # noqa: F401
+    _expand_spec,  # noqa: F401
 )
-from _store_screenshots_contract_k import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    MANIFEST_DIR,
-    fragment_relpath,
-    base_manifest_entries,
-    _is_carrier_path,
+from _store_screenshots_contract_k import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    MANIFEST_DIR,  # noqa: F401
+    fragment_relpath,  # noqa: F401
+    base_manifest_entries,  # noqa: F401
+    _is_carrier_path,  # noqa: F401
 )
-from _store_screenshots_contract_l import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    FRAGMENT_FIELDS,
-    manifest_fragment_paths,
-    read_manifest_entries,
-    manifest_issues,
+from _store_screenshots_contract_l import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    FRAGMENT_FIELDS,  # noqa: F401
+    manifest_fragment_paths,  # noqa: F401
+    read_manifest_entries,  # noqa: F401
+    manifest_issues,  # noqa: F401
 )
 
 SCHEMA: Final[int] = 1
+
 
 def load_catalog(root: Path) -> dict:
     """Read the slot catalog and refuse a foreign schema."""
@@ -90,6 +81,7 @@ def load_catalog(root: Path) -> dict:
             f"catalog schema is {catalog.get('schema')!r}, this script speaks {SCHEMA!r}"
         )
     return catalog
+
 
 def proof_issues(
     root: Path,

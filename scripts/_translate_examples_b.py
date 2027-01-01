@@ -1,4 +1,5 @@
 """Part of translate_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import requests
 import sys as _sys_3493
@@ -7,15 +8,15 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _translate_examples_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    RE_HANGUL,
-    RE_CYR,
-    RE_KANA,
-    RE_CJK,
-    RE_LATIN,
-    RE_VI_MARK,
-    detect_language,
-    Heads,
+from _translate_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    RE_HANGUL,  # noqa: F401
+    RE_CYR,  # noqa: F401
+    RE_KANA,  # noqa: F401
+    RE_CJK,  # noqa: F401
+    RE_LATIN,  # noqa: F401
+    RE_VI_MARK,  # noqa: F401
+    detect_language,  # noqa: F401
+    Heads,  # noqa: F401
 )
 
 TR_URL = "http://127.0.0.1:8091/v1/chat/completions"
@@ -33,6 +34,7 @@ INSTR_JA = {
 }
 
 LNAME = {"vi": "Vietnamese", "ru": "Russian", "ko": "Korean"}
+
 
 def gen_one(x: str, lang: str) -> tuple[str, bool, int]:
     """Generate + language check + JA-retry. Returns (text, lang_ok, retries)."""

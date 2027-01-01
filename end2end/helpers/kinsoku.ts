@@ -1,10 +1,20 @@
 import type { Locator } from "@playwright/test";
-import { SMALL_KANA, collectLines, measureWordLines, measureCellLines, allowedPitchEm } from "./kinsoku-part-a.ts";
+import {
+  SMALL_KANA,
+  collectLines,
+  measureWordLines,
+  measureCellLines,
+  allowedPitchEm,
+} from "./kinsoku-part-a.ts";
 import { brokenKinsokuLines, collectCellGeometry } from "./kinsoku-part-b.ts";
 import { collectRootGeometry, groupInkLines } from "./kinsoku-part-c.ts";
 import { measureWordPitch, measureRubySegments } from "./kinsoku-part-d.ts";
 import { minRubyInkGap, measureRubyGap } from "./kinsoku-part-e.ts";
-import { chainLines, rubyOverlapPx, measureRubyOverlap } from "./kinsoku-part-f.ts";
+import {
+  chainLines,
+  rubyOverlapPx,
+  measureRubyOverlap,
+} from "./kinsoku-part-f.ts";
 import { measureChains, countSplitWords } from "./kinsoku-part-g.ts";
 export { measureChains, countSplitWords };
 
@@ -20,7 +30,6 @@ export { brokenKinsokuLines };
 
 export { SMALL_KANA, measureWordLines, measureCellLines, allowedPitchEm };
 
-
 /**
  * Visual line measurement for kinsoku assertions.
  *
@@ -30,8 +39,6 @@ export { SMALL_KANA, measureWordLines, measureCellLines, allowedPitchEm };
  * text counts). Shared by the large-word and table-cell checks so the two
  * cannot drift apart when one of the call sites changes.
  */
-
-
 
 export interface LineGlyph {
   /** First visible glyph of the line. */
@@ -50,13 +57,9 @@ export interface LineGeometry {
   lines: LineGlyph[];
 }
 
-
-
 /** One entry per visual line of a whole element, in draw order. */
 
-
 /** One entry per visual line of every table cell, cell by cell. */
-
 
 /**
  * Small kana that starts a line inside a chain, not a token after a space.
@@ -66,7 +69,6 @@ export interface LineGeometry {
  * start with small kana; this is recorded so the caller knows the oracle
  * measures line breaks, not word boundaries.
  */
-
 
 export interface ChainLineReport {
   chain: string;
@@ -93,13 +95,11 @@ export interface CellGeometry {
  * with collectLines across calls). All grouping logic below is pure.
  */
 
-
 /**
  * Lines spanned by each Japanese chain (a run without explicit separators)
  * per cell surface text. A chain split by ruby markup is still one surface
  * string because RT/RP text never reaches the collector. Pure.
  */
-
 
 /**
  * Worst overlap (px, ceil) of a ruby annotation with the glyph line above
@@ -107,16 +107,13 @@ export interface CellGeometry {
  * above. Pure.
  */
 
-
 export interface RubyOverlapOptions {
   byCell?: boolean;
 }
 
 /** One "cell" geometry collected from an arbitrary root (evaluate callback). */
 
-
 /** Lines spanned by each chain in the table cells of `root` (see chainLines). */
-
 
 /**
  * Worst ruby overlap (px) in `root` (see rubyOverlapPx).
@@ -128,7 +125,6 @@ export interface RubyOverlapOptions {
  * option and keeps its cell behavior. Grouping math is the shared pure
  * `rubyOverlapPx`; only DOM collection differs per mode.
  */
-
 
 /** Ink rectangle of one `rt` annotation, in page coordinates. */
 export interface RubyInkBox {
@@ -148,13 +144,11 @@ export interface RubyInkBox {
  * kinsoku.test.ts).
  */
 
-
 /**
  * Smallest ink gap (px) between neighbouring annotations on one visual
  * line — adjacent pairs inside each ink line group, never across lines.
  * Null when no line holds two annotations.
  */
-
 
 /**
  * Smallest ink gap (px) between neighbouring `rt` annotations on one visual
@@ -165,14 +159,12 @@ export interface RubyInkBox {
  * collection runs in the page.
  */
 
-
 /**
  * Allowed average pitch (em) of a word's base glyphs under the uwuwu#2258
  * norm: the 1.25em ceiling, relaxed only by the 9px readability floor of
  * the annotation size when the base font is small. The +0.05em is the
  * measurement tolerance both the fix slices and the acceptance share.
  */
-
 
 export interface WordPitchReport {
   word: string;
@@ -198,7 +190,6 @@ export interface WordPitchReport {
  * a null pitch — the norm does not apply to them, they are diagnostics.
  */
 
-
 export interface RubySegmentReport {
   surface: string;
   reading: string;
@@ -214,6 +205,4 @@ export interface RubySegmentReport {
  * BDD steps, where the wanted words are whatever the seeded screen shows.
  */
 
-
 /** Counts Russian words split across more than one visual line in cells. */
-

@@ -1,27 +1,23 @@
 """Part of _store_screenshots_contract.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
-from typing import Final, Iterable
+from typing import Final
 from _store_screenshots_deletion import (
     CATALOG_RELPATH,
-    FEATURES_RELPATH,
     INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
     MANIFEST_RELPATH,
     PROOFS_DIR,
     STORE_DIR,
     STORE_README_RELPATH,
-    deletion_issues,
 )
 from _store_screenshots_git import (
-    diff_paths_between,
     git,
-    git_show_bytes,
     git_show_json,
-    git_show_text,
-    object_present,
 )
 
 MANIFEST_DIR: Final[str] = f"{STORE_DIR}/manifest"
+
 
 def fragment_relpath(slot_id: str) -> str:
     """Manifest fragment of a slot: ``manifest/<store>/<name>.json``.
@@ -31,6 +27,7 @@ def fragment_relpath(slot_id: str) -> str:
     """
     store, _, name = slot_id.partition("/")
     return f"{MANIFEST_DIR}/{store}/{name}.json"
+
 
 def base_manifest_entries(root: Path, ref: str) -> dict[str, dict]:
     """Manifest entries at a git ref: fragments there, else legacy file."""
@@ -47,6 +44,7 @@ def base_manifest_entries(root: Path, ref: str) -> dict[str, dict]:
     if legacy is None:
         return {}
     return {str(entry["id"]): entry for entry in legacy.get("entries", [])}
+
 
 def _is_carrier_path(path: str) -> bool:
     """A path that holds frame bytes or a manifest fragment, not docs."""

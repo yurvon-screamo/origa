@@ -1,6 +1,6 @@
 """Part of audit_color_roles.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-import shutil
 import subprocess
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -8,18 +8,16 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _audit_color_roles_b_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    LOW_CONFIDENCE_DELTA3_PCT,
-    compute_flags,
-    find_tool,
-    _row,
+from _audit_color_roles_b_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    LOW_CONFIDENCE_DELTA3_PCT,  # noqa: F401
+    compute_flags,  # noqa: F401
+    find_tool,  # noqa: F401
+    _row,  # noqa: F401
 )
-
 
 
 def pct(part: float, whole: float) -> float:
     return round(100.0 * part / whole, 4) if whole else 0.0
-
 
 
 def tool_version(tool: str) -> str:

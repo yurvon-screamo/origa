@@ -1,4 +1,5 @@
 """Part of _validate_grammar_v3_c.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import re
 import sys as _sys_3493
@@ -7,13 +8,14 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _validate_grammar_v3_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    NUANCE_TAGS,
-    Report,
-    validate_nuances,
+from _validate_grammar_v3_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    NUANCE_TAGS,  # noqa: F401
+    Report,  # noqa: F401
+    validate_nuances,  # noqa: F401
 )
 
 RELATIONS = {"pair", "contrast", "derived"}
+
 
 def validate_related_patterns(related: object, loc: str, report: Report) -> None:
     # Referential integrity is checked corpus-wide after all ids are collected.
@@ -34,6 +36,7 @@ def validate_related_patterns(related: object, loc: str, report: Report) -> None
         note = entry.get("note")
         if note is not None and not isinstance(note, str):
             report.error(loc, f"related_patterns.note must be string: {entry!r}")
+
 
 def entry_self_reference(rid: str, related: object) -> bool:
     if not isinstance(related, list):

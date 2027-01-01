@@ -1,10 +1,17 @@
 import { readFile } from "node:fs/promises";
 
 import { findQuestion, type ExamQuestion } from "./questions.ts";
-import { ExamModelError, screenKey, findScreenExam, questionsForScreen } from "./model-part-a.ts";
-import { assertNoOverlappingWildcards, parseScreenExam } from "./model-part-b.ts";
+import {
+  ExamModelError,
+  screenKey,
+  findScreenExam,
+  questionsForScreen,
+} from "./model-part-a.ts";
+import {
+  assertNoOverlappingWildcards,
+  parseScreenExam,
+} from "./model-part-b.ts";
 export { ExamModelError, screenKey, findScreenExam, questionsForScreen };
-
 
 /**
  * The test model: which screens get examined and with which questions.
@@ -30,13 +37,9 @@ export interface ExamModel {
   readonly screens: Readonly<Record<string, ScreenExam>>;
 }
 
-
-
 /** Normalizes the expect value to arrays of allowed options. */
 
-
 /** The trace key of a screen: the scenario id and the `sink.shot()` name. */
-
 
 /**
  * Resolves the model entry for a screen.
@@ -46,7 +49,6 @@ export interface ExamModel {
  * captures dynamically (`review-body-<kind>-<card>`). Exact keys win
  * over wildcard keys.
  */
-
 
 /** Parses and validates a raw model (a JSON value or an inline object in tests). */
 export function parseExamModel(raw: unknown): ExamModel {
@@ -106,4 +108,3 @@ export interface ScreenExamPlan {
  * `null` means the screen is not examined — the model opts screens in
  * explicitly, so an unlisted capture is a skip, not an error.
  */
-

@@ -75,33 +75,42 @@ import {
 } from "../shots/driver-watch.ts";
 import { run, parseOptions } from "./shots-part-a.ts";
 import { validateCaptureOptions } from "./shots-part-b.ts";
-import { end2endRoot, examReportCommand, fileFindings } from "./shots-part-c.ts";
-import { repoRoot, headCommit, listCommand, proofCommits, readRunManifests } from "./shots-part-d.ts";
-import { dropPublishedCommand, writeCaptureEntries, runDriver, foreignRunDirectory } from "./shots-part-e.ts";
-import { CDN_HOST, CDN_BUCKET, CDN_ENDPOINT, CDN_PROFILE, DEFAULT_APP_BASE_URL, storeCommand, reportCaptureEntries, captureRefusal, readManifestEntries, uploadEntry, renderMarkdown, usage } from "./shots-part-f.ts";
+import {
+  end2endRoot,
+  examReportCommand,
+  fileFindings,
+} from "./shots-part-c.ts";
+import {
+  repoRoot,
+  headCommit,
+  listCommand,
+  proofCommits,
+  readRunManifests,
+} from "./shots-part-d.ts";
+import {
+  dropPublishedCommand,
+  writeCaptureEntries,
+  runDriver,
+  foreignRunDirectory,
+} from "./shots-part-e.ts";
+import {
+  CDN_HOST,
+  CDN_BUCKET,
+  CDN_ENDPOINT,
+  CDN_PROFILE,
+  DEFAULT_APP_BASE_URL,
+  storeCommand,
+  reportCaptureEntries,
+  captureRefusal,
+  readManifestEntries,
+  uploadEntry,
+  renderMarkdown,
+  usage,
+} from "./shots-part-f.ts";
 import { captureCommand } from "./shots-part-g.ts";
 import { coverageCommand, main } from "./shots-part-h.ts";
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 loadDotenv({ path: join(end2endRoot, ".env"), override: true, quiet: true });
-
-
-
-
-
-
 
 interface Options {
   scenario: string[];
@@ -155,24 +164,12 @@ interface Options {
 
 /** Parses `--key value`, `--key=value` and boolean flags. */
 
-
-
-
-
-
-
-
-
-
 /**
  * The proof prologue (uwuwu#2555): drops the stale published links of the
  * named frames BEFORE the proof anchor, so the proof round itself leaves
  * the inventory untouched. Commit inventory.toml with the regenerated
  * projection, then run the proof capture.
  */
-
-
-
 
 interface ProofCommits {
   baseCommit: string;
@@ -181,16 +178,9 @@ interface ProofCommits {
 
 /** Resolves both commits; a leftover proof refuses only on scope (per-frame verdicts replace per base). */
 
-
 /** Writes either a proof-selected or a full documentation update, never both. */
 
-
-
-
-
-
 /** Renders the exam report, prints the summary and files issues when asked. */
-
 
 interface FiledCount {
   created: number;
@@ -198,7 +188,6 @@ interface FiledCount {
 }
 
 /** Files one issue per finding unless its fingerprint is already open. */
-
 
 /**
  * Runs the Playwright driver that owns the browser session.
@@ -210,7 +199,6 @@ interface FiledCount {
  * to kill; Windows kills the pid tree via taskkill.
  */
 
-
 /**
  * Early refusal of a capture: invalid flag combination, or the run
  * directory already holds a foreign manifest (uwuwu#2728). The recipe
@@ -218,19 +206,15 @@ interface FiledCount {
  * here — before preflight and the driver. `null` lets the capture run.
  */
 
-
 /**
  * Refusal text when the run directory already holds a foreign manifest,
  * or `null` when the directory is empty or a legitimate re-run
  * (uwuwu#2728). Checked before preflight and the driver.
  */
 
-
 /** Reads every per-scenario manifest of a run directory (empty when absent). */
 
-
 /** Merges the per-scenario manifests the driver wrote. */
-
 
 /**
  * Publishes a capture under a content-addressed key.
@@ -240,12 +224,6 @@ interface FiledCount {
  * a picture of an earlier build.
  */
 
-
 /** The markdown block for a pull request body. */
-
-
-
-
-
 
 process.exitCode = await main();

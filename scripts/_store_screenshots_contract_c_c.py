@@ -1,30 +1,19 @@
 """Part of _store_screenshots_contract_c.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
-from typing import Final, Iterable
+from typing import Iterable
 from _store_screenshots_deletion import (
-    CATALOG_RELPATH,
-    FEATURES_RELPATH,
     INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
-    MANIFEST_RELPATH,
-    PROOFS_DIR,
     STORE_DIR,
-    STORE_README_RELPATH,
-    deletion_issues,
 )
 from _store_screenshots_git import (
-    diff_paths_between,
-    git,
     git_show_bytes,
-    git_show_json,
-    git_show_text,
-    object_present,
 )
 from _store_screenshots_png import (
     EMPTY_DIGEST,
     pixel_digest,
     pixel_digest_bytes,
-    png_size,
     read_proof,
 )
 import sys as _sys_3493
@@ -33,17 +22,18 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_contract_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    frame_image_path,
-    read_shot,
-    sha256_of,
-    entry_issues,
+from _store_screenshots_contract_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    frame_image_path,  # noqa: F401
+    read_shot,  # noqa: F401
+    sha256_of,  # noqa: F401
+    entry_issues,  # noqa: F401
 )
-from _store_screenshots_contract_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    frame_relpath,
-    _scope_issues,
-    slot_anchor,
+from _store_screenshots_contract_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    frame_relpath,  # noqa: F401
+    _scope_issues,  # noqa: F401
+    slot_anchor,  # noqa: F401
 )
+
 
 def _pixels_digest_at(root: Path, ref: str, relpaths: Iterable[str]) -> str | None:
     """Pixel digest of the first present carrier at `ref`; None if absent."""
@@ -52,6 +42,7 @@ def _pixels_digest_at(root: Path, ref: str, relpaths: Iterable[str]) -> str | No
         if data is not None:
             return pixel_digest_bytes(data)
     return None
+
 
 def _verdict_base_digest(root: Path, verdict: dict, key: str) -> str:
     """Pixels of the frame at the verdict's base commit.
@@ -67,6 +58,7 @@ def _verdict_base_digest(root: Path, verdict: dict, key: str) -> str:
     legacy = f"docs/ui-screenshots/images/{Path(relpath).name}"
     found = _pixels_digest_at(root, str(verdict["baseCommit"]), (relpath, legacy))
     return found if found is not None else EMPTY_DIGEST
+
 
 def _base_pixels_moved(
     root: Path,
@@ -87,6 +79,7 @@ def _base_pixels_moved(
     if now is None:
         return False
     return now != _verdict_base_digest(root, verdict, key)
+
 
 def _changed_slot_issues(
     root: Path,

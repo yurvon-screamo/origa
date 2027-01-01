@@ -23,6 +23,7 @@ import pytest
 
 import _cdn_s3
 
+
 def _patch_cdn_s3(monkeypatch, name, value):
     """Patch a _cdn_s3 name wherever the split modules look it up."""
     monkeypatch.setattr(_cdn_s3, name, value)
@@ -30,6 +31,7 @@ def _patch_cdn_s3(monkeypatch, name, value):
         if mod is not None and getattr(mod, "__name__", "").startswith("_cdn_s3"):
             if hasattr(mod, name):
                 monkeypatch.setattr(mod, name, value)
+
 
 from _cdn_s3 import (
     MULTIPART_THRESHOLD_BYTES,
@@ -286,7 +288,9 @@ def test_sync_directory_uploads_new_changed_and_newer_skips_unchanged(
     # c.bin: size differs -> upload.
     # 一.svg: same size but remote older -> upload (mtime signal).
     future = 9_999_999_999.0
-    _patch_cdn_s3(monkeypatch, "list_remote_objects",
+    _patch_cdn_s3(
+        monkeypatch,
+        "list_remote_objects",
         lambda prefix: {
             "assets/a.woff2": RemoteObject(4, future),
             "assets/sub/c.bin": RemoteObject(999, future),
@@ -315,7 +319,9 @@ def test_sync_directory_same_size_newer_local_is_reuploaded(tmp_path, monkeypatc
     target.write_bytes(b"exact-8")  # 7 bytes
     calls, fake_upload = _record_uploads()
     _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
-    _patch_cdn_s3(monkeypatch, "list_remote_objects",
+    _patch_cdn_s3(
+        monkeypatch,
+        "list_remote_objects",
         lambda prefix: {"d/x.json": RemoteObject(7, 0.0)},  # same size, ancient remote
     )
 
@@ -333,7 +339,9 @@ def test_sync_directory_ignore_mtime_skips_same_size_newer_local(tmp_path, monke
     target.write_bytes(b"exact-8")
     calls, fake_upload = _record_uploads()
     _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
-    _patch_cdn_s3(monkeypatch, "list_remote_objects",
+    _patch_cdn_s3(
+        monkeypatch,
+        "list_remote_objects",
         lambda prefix: {"d/a.opus": RemoteObject(7, 0.0)},  # same size, ancient remote
     )
 
@@ -351,7 +359,9 @@ def test_sync_directory_force_uploads_even_matching_remote(tmp_path, monkeypatch
     target.write_bytes(b"exact-8")
     calls, fake_upload = _record_uploads()
     _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
-    _patch_cdn_s3(monkeypatch, "list_remote_objects",
+    _patch_cdn_s3(
+        monkeypatch,
+        "list_remote_objects",
         lambda prefix: {
             "d/a.opus": RemoteObject(7, 9_999_999_999.0)
         },  # identical-looking

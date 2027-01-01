@@ -1,4 +1,5 @@
 """Part of build_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import re
 from collections.abc import Iterator
@@ -9,17 +10,17 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _build_examples_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    is_kana,
-    OldCorpusError,
-    read_old_corpus_index,
-    parse_old_chunk_row,
+from _build_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    is_kana,  # noqa: F401
+    OldCorpusError,  # noqa: F401
+    read_old_corpus_index,  # noqa: F401
+    parse_old_chunk_row,  # noqa: F401
 )
-from _build_examples_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CDN,
-    _aligned_offset,
-    load_popular_words,
-    read_old_corpus_chunk_maps,
+from _build_examples_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CDN,  # noqa: F401
+    _aligned_offset,  # noqa: F401
+    load_popular_words,  # noqa: F401
+    read_old_corpus_chunk_maps,  # noqa: F401
 )
 
 MAX_SENT_CHARS = 60  # textbook register: short, self-contained
@@ -34,10 +35,12 @@ RE_ID_TAG = re.compile(r"#ID=\S+$")
 
 RE_TRAIL_WS = re.compile(r"\s+")
 
+
 def clean_en(en: str) -> str:
     en = RE_ID_TAG.sub("", en)
     en = RE_GENDER_TAG.sub("", en)
     return RE_TRAIL_WS.sub(" ", en).strip()
+
 
 def _iter_examples(path: Path) -> Iterator[tuple[int, dict, str | None]]:
     """Yield (sid, sentence, B-line) for every valid Tanaka A-line.
@@ -73,6 +76,7 @@ def _iter_examples(path: Path) -> Iterator[tuple[int, dict, str | None]]:
                 pending = None
     if pending is not None:
         yield pending[0], pending[1], None
+
 
 def read_old_corpus(
     out_dir: Path,

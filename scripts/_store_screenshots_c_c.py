@@ -1,27 +1,19 @@
 """Part of _store_screenshots_c.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import subprocess
 from pathlib import Path
 from _store_screenshots_contract import (
-    MANIFEST_RELPATH,
-    PROOFS_DIR,
     STORE_DIR,
     base_manifest_entries,
-    fragment_relpath,
-    frame_image_path,
-    manifest_fragment_paths,
-    read_shot,
     load_catalog,
-    png_size,
     proof_issues,
-    read_json,
     read_manifest_entries,
     reproducibility_issues,
-    sha256_of,
     validate,
-    write_json,
 )
-from _store_screenshots_git import git_show_bytes, head_commit
+from _store_screenshots_git import git_show_bytes
+
 
 def gate_issues(root: Path, base: str) -> list[str]:
     """Per-slot carrier consistency against the base (task #2834).
@@ -54,6 +46,7 @@ def gate_issues(root: Path, base: str) -> list[str]:
             )
     return issues
 
+
 def changed_since(root: Path, base: str) -> list[str]:
     """Files of the merge-base range, so a shared ancestor is handled."""
     result = subprocess.run(
@@ -63,6 +56,7 @@ def changed_since(root: Path, base: str) -> list[str]:
         check=True,
     )
     return [line for line in result.stdout.splitlines() if line]
+
 
 def deleted_since(root: Path, base: str) -> list[str]:
     """Paths removed in the PR range, so a silent frame loss is loud."""
@@ -81,6 +75,7 @@ def deleted_since(root: Path, base: str) -> list[str]:
         check=True,
     )
     return [line for line in result.stdout.splitlines() if line]
+
 
 def check(root: Path, base: str) -> list[str]:
     """Validate the carrier and apply the PR gate to the change set."""

@@ -1,4 +1,5 @@
 """Part of train_d1.py, extracted without behavior change (uwuwu#3493)."""
+
 import json
 
 LANG_NAME = {
@@ -9,6 +10,7 @@ LANG_NAME = {
     "zh-Hans": "Chinese (Simplified)",
     "zh-Hant-TW": "Traditional Chinese (Taiwan)",
 }
+
 
 def state_of(state, translation, lang):
     return json.dumps(

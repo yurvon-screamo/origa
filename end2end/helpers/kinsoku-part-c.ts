@@ -2,7 +2,9 @@
 import type { Locator } from "@playwright/test";
 import type { CellGlyph, CellGeometry, RubyInkBox } from "./kinsoku";
 
-export async function collectRootGeometry(root: Locator): Promise<CellGeometry[]> {
+export async function collectRootGeometry(
+  root: Locator,
+): Promise<CellGeometry[]> {
   return root.evaluate((node) => {
     const range = document.createRange();
     const glyphs: CellGlyph[] = [];

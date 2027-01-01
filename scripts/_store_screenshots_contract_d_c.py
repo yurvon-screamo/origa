@@ -1,23 +1,14 @@
 """Part of _store_screenshots_contract_d.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
 from _store_screenshots_deletion import (
-    CATALOG_RELPATH,
     FEATURES_RELPATH,
     INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
-    MANIFEST_RELPATH,
-    PROOFS_DIR,
     STORE_DIR,
-    STORE_README_RELPATH,
-    deletion_issues,
 )
 from _store_screenshots_git import (
-    diff_paths_between,
-    git,
     git_show_bytes,
-    git_show_json,
-    git_show_text,
-    object_present,
 )
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -25,17 +16,18 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_contract_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    frame_image_path,
-    read_shot,
-    sha256_of,
-    entry_issues,
+from _store_screenshots_contract_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    frame_image_path,  # noqa: F401
+    read_shot,  # noqa: F401
+    sha256_of,  # noqa: F401
+    entry_issues,  # noqa: F401
 )
-from _store_screenshots_contract_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    frame_relpath,
-    _scope_issues,
-    slot_anchor,
+from _store_screenshots_contract_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    frame_relpath,  # noqa: F401
+    _scope_issues,  # noqa: F401
+    slot_anchor,  # noqa: F401
 )
+
 
 def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> bool:
     """Whether master bytes moved between the verdict base and `base`.
@@ -66,6 +58,7 @@ def _master_restamped(root: Path, base: str, verdict: dict, relpath: str) -> boo
             return before != now
     return False
 
+
 def _same_as_base(root: Path, base: str, relpath: str, current: Path) -> bool:
     before = git_show_bytes(root, base, relpath)
     if before is None and relpath.startswith(f"{FEATURES_RELPATH}/"):
@@ -75,6 +68,7 @@ def _same_as_base(root: Path, base: str, relpath: str, current: Path) -> bool:
             root, base, f"docs/ui-screenshots/images/{Path(relpath).name}"
         )
     return before is not None and current.is_file() and current.read_bytes() == before
+
 
 def _carrier_files(root: Path, slot: dict) -> dict[str, Path]:
     """Every tracked carrier file of one catalog slot, keyed by relpath."""

@@ -1,8 +1,9 @@
 """Part of android_build_retry.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import re
 from pathlib import Path
-from typing import Iterable, TextIO
+from typing import Iterable
 from android_build_retry_summary import ALLOWED_HOSTS, SummaryTransient, _summary_step
 
 PAIRING_WINDOW = 5
@@ -13,10 +14,12 @@ REQUEST_RE = re.compile(r"Could not (?:GET|HEAD) 'https://(?P<host>[^/']+)/")
 
 STATUS_RE = re.compile(r"Received status code (?P<code>\d{3}) from server")
 
+
 def _verdict(code: int, host: str) -> tuple[int, str] | None:
     if code in TRANSIENT_CODES and host in ALLOWED_HOSTS:
         return (code, host)
     return None
+
 
 def _same_line_pair(
     line: str, request: re.Match[str]
@@ -26,6 +29,7 @@ def _same_line_pair(
     if status is None:
         return (False, None)
     return (True, _verdict(int(status.group("code")), request.group("host")))
+
 
 def _window_step(
     line: str, pending_host: str, remaining: int
@@ -38,6 +42,7 @@ def _window_step(
     if remaining <= 0:
         return (None, None, 0)
     return (None, pending_host, remaining)
+
 
 def classify_lines(
     lines: Iterable[str],
@@ -84,6 +89,7 @@ def classify_lines(
             return verdict
     return None
 
+
 def _pair_step(
     line: str, pending_host: str | None, remaining: int
 ) -> tuple[tuple[int, str] | None, str | None, int]:
@@ -104,6 +110,7 @@ def _pair_step(
     if pending_host is None:
         return (None, None, remaining)
     return _window_step(line, pending_host, remaining)
+
 
 def classify_file(log_path: Path) -> tuple[int, str] | SummaryTransient | None:
     with log_path.open(encoding="utf-8", errors="replace") as log:

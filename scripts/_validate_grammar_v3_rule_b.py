@@ -1,11 +1,12 @@
 """Part of validate_grammar_v3.py: _validate_rule_part_0, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import re
-from _validate_grammar_v3_rule_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _validate_rule_part_3,
-
-    LEVELS,
+from _validate_grammar_v3_rule_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _validate_rule_part_3,  # noqa: F401
+    LEVELS,  # noqa: F401
 )
+
 
 def _validate_rule_part_0(idx, report, rule, rule_ids):
     where = f"rule[{idx}]"

@@ -21,8 +21,19 @@ import {
 } from "../shots/frames.ts";
 import { run, parseOptions } from "./shots-part-a.ts";
 import { validateCaptureOptions } from "./shots-part-b.ts";
-import { repoRoot, headCommit, listCommand, proofCommits, readRunManifests } from "./shots-part-d.ts";
-import { dropPublishedCommand, writeCaptureEntries, runDriver, foreignRunDirectory } from "./shots-part-e.ts";
+import {
+  repoRoot,
+  headCommit,
+  listCommand,
+  proofCommits,
+  readRunManifests,
+} from "./shots-part-d.ts";
+import {
+  dropPublishedCommand,
+  writeCaptureEntries,
+  runDriver,
+  foreignRunDirectory,
+} from "./shots-part-e.ts";
 import type { Options } from "./shots";
 
 export const CDN_HOST = "https://s3.origa.jp";
@@ -66,7 +77,9 @@ export async function captureRefusal(options: Options): Promise<string | null> {
   return foreignRunDirectory(options);
 }
 
-export async function readManifestEntries(outDir: string): Promise<ShotEntry[]> {
+export async function readManifestEntries(
+  outDir: string,
+): Promise<ShotEntry[]> {
   const entries: ShotEntry[] = [];
   for (const manifest of await readRunManifests(outDir)) {
     entries.push(...manifest.entries);

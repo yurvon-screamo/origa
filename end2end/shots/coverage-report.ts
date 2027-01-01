@@ -8,7 +8,10 @@ import {
   type ShotEntry,
   type ShotProof,
 } from "./manifest.ts";
-import { resolveProofFile, formatCoverageReport } from "./coverage-report-part-a.ts";
+import {
+  resolveProofFile,
+  formatCoverageReport,
+} from "./coverage-report-part-a.ts";
 import { frameMatches, compareManifest } from "./coverage-report-part-b.ts";
 import { provedRows } from "./coverage-report-part-c.ts";
 export { provedRows };
@@ -16,7 +19,6 @@ export { provedRows };
 export { compareManifest };
 
 export { resolveProofFile, formatCoverageReport };
-
 
 /** Everything the gate needs from the outside — no git, no browser inside. */
 export interface ProofContext {
@@ -28,13 +30,6 @@ export interface ProofContext {
 
 /** Resolves a manifest file inside the proof root, or rejects it. */
 
-
-
-
 /** Compares a real capture with the inventory; every external fact is injected. */
 
-
 /** A proof with mixed commits is invalid as a whole, not per row. */
-
-
-

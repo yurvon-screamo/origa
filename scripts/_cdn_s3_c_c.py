@@ -1,24 +1,30 @@
 """Part of _cdn_s3_c.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import mimetypes
 import sys
 from pathlib import Path
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from boto3.s3.transfer import TransferConfig
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _cdn_s3_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    S3_BUCKET,
-    S3_PROFILE,
-    S3_ENDPOINT,
-    s3_uri,
-    run_aws_raw,
-    download_remote_manifest,
-    _aws_cli_available,
-    _s3_client,
-    _s3_upload_client,
+from _cdn_s3_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    S3_BUCKET,  # noqa: F401
+    S3_PROFILE,  # noqa: F401
+    S3_ENDPOINT,  # noqa: F401
+    s3_uri,  # noqa: F401
+    run_aws_raw,  # noqa: F401
+    download_remote_manifest,  # noqa: F401
+    _aws_cli_available,  # noqa: F401
+    _s3_client,  # noqa: F401
+    _s3_upload_client,  # noqa: F401
 )
 
 MULTIPART_THRESHOLD_BYTES = (
@@ -33,6 +39,7 @@ _CONTENT_TYPE_OVERRIDES: dict[str, str] = {
 }
 
 _transfer_configs: dict[int, "TransferConfig"] = {}
+
 
 def _transfer_config(chunk_size: int = MULTIPART_THRESHOLD_BYTES) -> TransferConfig:
     """Multipart TransferConfig for ``chunk_size``, cached per size.
@@ -59,12 +66,14 @@ def _transfer_config(chunk_size: int = MULTIPART_THRESHOLD_BYTES) -> TransferCon
         _transfer_configs[chunk_size] = config
     return config
 
+
 def content_type_for(path: Path) -> str:
     override = _CONTENT_TYPE_OVERRIDES.get(path.suffix.lower())
     if override:
         return override
     guessed, _ = mimetypes.guess_type(str(path))
     return guessed or "application/octet-stream"
+
 
 def _upload_via_boto3(
     local_path: Path, key: str, extra_args: dict[str, str], chunk_size: int
@@ -76,6 +85,7 @@ def _upload_via_boto3(
         ExtraArgs=extra_args,
         Config=_transfer_config(chunk_size),
     )
+
 
 def upload_file(
     local_path: Path,

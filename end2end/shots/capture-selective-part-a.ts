@@ -5,7 +5,10 @@ export const FEATURES_RELPATH = "end2end/documentation/features";
 
 export const LEGACY_IMAGES_RELPATH = "docs/ui-screenshots/images";
 
-export function baseFramePaths(repoRoot: string, ref: string): Map<string, string> {
+export function baseFramePaths(
+  repoRoot: string,
+  ref: string,
+): Map<string, string> {
   const paths = new Map<string, string>();
   for (const dir of [FEATURES_RELPATH, LEGACY_IMAGES_RELPATH]) {
     const result = spawnSync(

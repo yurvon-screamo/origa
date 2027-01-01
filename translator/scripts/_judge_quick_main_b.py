@@ -1,4 +1,5 @@
 """Part of judge_quick.py: _main_part_3, extracted without behavior change (uwuwu#3493)."""
+
 import random
 import torch
 from transformers import AutoModel, AutoTokenizer
@@ -15,6 +16,7 @@ ENCODERS = {
 }
 
 SEED = 5
+
 
 def _main_part_3(ap):
     ap.add_argument("--train-file", default="judge_train_v3.jsonl")

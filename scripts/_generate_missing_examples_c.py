@@ -1,8 +1,10 @@
 """Part of generate_missing_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import requests
 
 TR_URL = "http://127.0.0.1:8091/v1/chat/completions"
+
 
 def call_chat(system: str, user: str, temperature: float = 0.0) -> str:
     r = requests.post(
@@ -20,6 +22,7 @@ def call_chat(system: str, user: str, temperature: float = 0.0) -> str:
     )
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"].strip()
+
 
 def translate_one(ja: str, lang: str) -> str:
     sys_en = (

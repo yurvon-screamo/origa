@@ -1,4 +1,5 @@
 """Part of revise_grammar_content.py, extracted without behavior change (uwuwu#3493)."""
+
 import argparse
 import json
 from pathlib import Path
@@ -8,30 +9,31 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _revise_grammar_content_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CONTENT_FIELDS,
-    LOCALES,
-    MIN_EXAMPLES,
-    validate_revision,
+from _revise_grammar_content_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CONTENT_FIELDS,  # noqa: F401
+    LOCALES,  # noqa: F401
+    MIN_EXAMPLES,  # noqa: F401
+    validate_revision,  # noqa: F401
 )
-from _revise_grammar_content_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CORPUS,
-    _bigrams,
-    load_references,
-    _example_jp_count,
-    cmd_apply,
+from _revise_grammar_content_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CORPUS,  # noqa: F401
+    _bigrams,  # noqa: F401
+    load_references,  # noqa: F401
+    _example_jp_count,  # noqa: F401
+    cmd_apply,  # noqa: F401
 )
-from _revise_grammar_content_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _ROMAJI_PAREN,
-    _ANY_PAREN,
-    _NON_JP,
-    _jp_core,
-    match_score,
-    _quality_flag,
+from _revise_grammar_content_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _ROMAJI_PAREN,  # noqa: F401
+    _ANY_PAREN,  # noqa: F401
+    _NON_JP,  # noqa: F401
+    _jp_core,  # noqa: F401
+    match_score,  # noqa: F401
+    _quality_flag,  # noqa: F401
 )
-from revise_grammar_content_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    best_reference,
+from revise_grammar_content_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    best_reference,  # noqa: F401
 )
+
 
 def cmd_prepare(args: argparse.Namespace) -> int:
     data = json.loads(CORPUS.read_text(encoding="utf-8"))

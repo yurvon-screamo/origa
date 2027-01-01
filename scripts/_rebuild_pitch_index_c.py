@@ -1,16 +1,18 @@
 """Part of rebuild_pitch_index.py, extracted without behavior change (uwuwu#3493)."""
+
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _rebuild_pitch_index_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _has_kanji,
-    build_v3_entries,
+from _rebuild_pitch_index_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _has_kanji,  # noqa: F401
+    build_v3_entries,  # noqa: F401
 )
 
 SOURCE_PRIORITY: dict[str, int] = {"nhk16": 0, "daijisen": 1}
+
 
 def build_old_index_mapping(
     furigana: dict[str, list[str]],

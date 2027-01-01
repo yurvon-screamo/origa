@@ -23,11 +23,51 @@ import {
   type IssueRef,
   type TrackedIssue,
 } from "./factory-lib";
-import { REPO, LABEL, ALLOWED_AUTHORS, ORIGA, asComments, readdirSafe } from "./factory-part-a";
-import { WORKTREES_ROOT, LOG_PATH, SPAWN_TIMEOUT_MS, log, sh, shOk, reconcileOrphans } from "./factory-part-b";
-import { STATE_FILE, SERVICE_REG, loadState, issueState, notifyIssue } from "./factory-part-d";
-import { POLL_SEC, MODEL, REST_TIMEOUT_MS, MAX_ATTEMPTS, ISSUE_LIMIT, saveState, ghJson, listOpenIssues, viewIssue, registerFailure, viewedToRef, tickCount } from "./factory-part-e";
-import { restCall, createSession, promptSession, deleteSession, startIssue } from "./factory-part-f";
+import {
+  REPO,
+  LABEL,
+  ALLOWED_AUTHORS,
+  ORIGA,
+  asComments,
+  readdirSafe,
+} from "./factory-part-a";
+import {
+  WORKTREES_ROOT,
+  LOG_PATH,
+  SPAWN_TIMEOUT_MS,
+  log,
+  sh,
+  shOk,
+  reconcileOrphans,
+} from "./factory-part-b";
+import {
+  STATE_FILE,
+  SERVICE_REG,
+  loadState,
+  issueState,
+  notifyIssue,
+} from "./factory-part-d";
+import {
+  POLL_SEC,
+  MODEL,
+  REST_TIMEOUT_MS,
+  MAX_ATTEMPTS,
+  ISSUE_LIMIT,
+  saveState,
+  ghJson,
+  listOpenIssues,
+  viewIssue,
+  registerFailure,
+  viewedToRef,
+  tickCount,
+} from "./factory-part-e";
+import {
+  restCall,
+  createSession,
+  promptSession,
+  deleteSession,
+  startIssue,
+} from "./factory-part-f";
 import type { Liveness } from "./factory";
 
 export async function sessionLiveness(sessionID: string): Promise<Liveness> {

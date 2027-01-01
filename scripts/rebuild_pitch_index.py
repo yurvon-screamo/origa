@@ -26,88 +26,49 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _rebuild_pitch_index_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _has_kanji,
-    build_v3_entries,
+from _rebuild_pitch_index_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _has_kanji,  # noqa: F401
+    build_v3_entries,  # noqa: F401
 )
-from _rebuild_pitch_index_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    TEST_WORDS,
-    build_mp3_opus_cache,
-    verify_index,
+from _rebuild_pitch_index_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    TEST_WORDS,  # noqa: F401
+    build_mp3_opus_cache,  # noqa: F401
+    verify_index,  # noqa: F401
 )
-from _rebuild_pitch_index_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    SOURCE_PRIORITY,
-    build_old_index_mapping,
+from _rebuild_pitch_index_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    SOURCE_PRIORITY,  # noqa: F401
+    build_old_index_mapping,  # noqa: F401
 )
-from _rebuild_pitch_index_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    ROOT,
-    DB_PATH,
-    VALID_SOURCES,
-    PITCH_RE,
-    _extract_pitch,
-    load_db_lookups,
+from _rebuild_pitch_index_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    ROOT,  # noqa: F401
+    DB_PATH,  # noqa: F401
+    VALID_SOURCES,  # noqa: F401
+    PITCH_RE,  # noqa: F401
+    _extract_pitch,  # noqa: F401
+    load_db_lookups,  # noqa: F401
 )
-from _rebuild_pitch_index_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    FURIGANA_PATH,
-    NHK_MEDIA,
-    DAIJISEN_MEDIA,
-    MEDIA_DIRS,
-    check_prerequisites,
-    parse_furigana,
-    resolve_mp3_path,
+from _rebuild_pitch_index_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    FURIGANA_PATH,  # noqa: F401
+    NHK_MEDIA,  # noqa: F401
+    DAIJISEN_MEDIA,  # noqa: F401
+    MEDIA_DIRS,  # noqa: F401
+    check_prerequisites,  # noqa: F401
+    parse_furigana,  # noqa: F401
+    resolve_mp3_path,  # noqa: F401
 )
-from _rebuild_pitch_index_f import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    AUDIO_DIR,
-    HASH_CACHE_PATH,
-    HASH_LEN,
-    CACHE_SAVE_INTERVAL,
-    load_hash_cache,
-    save_hash_cache,
-    convert_mp3_to_opus,
-    process_all_audio,
+from _rebuild_pitch_index_f import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    AUDIO_DIR,  # noqa: F401
+    HASH_CACHE_PATH,  # noqa: F401
+    HASH_LEN,  # noqa: F401
+    CACHE_SAVE_INTERVAL,  # noqa: F401
+    load_hash_cache,  # noqa: F401
+    save_hash_cache,  # noqa: F401
+    convert_mp3_to_opus,  # noqa: F401
+    process_all_audio,  # noqa: F401
 )
-
-
-
-
-
-
 
 
 INDEX_PATH = corpus_dir() / "pitch" / "index.json"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def deploy(entries: dict[str, dict[str, str | int]]) -> None:

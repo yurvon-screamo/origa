@@ -1,14 +1,11 @@
 """Part of check_lightweight_delta.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from ci_expr import eval_bool  # noqa: E402
 from classify_push_delta import (  # noqa: E402
     PushFacts,
-    collect,
-    decide,
-    inputs_from_env,
-    run,
 )
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -16,11 +13,11 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_lightweight_delta_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    PUSH_CLASS_GUARD,
-    HEAVY_FLAGS,
-    PUSH_IF,
-    check_contract,
+from _check_lightweight_delta_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    PUSH_CLASS_GUARD,  # noqa: F401
+    HEAVY_FLAGS,  # noqa: F401
+    PUSH_IF,  # noqa: F401
+    check_contract,  # noqa: F401
 )
 
 DOCS_EXTRA_FLAGS = (
@@ -44,14 +41,17 @@ JOB_OVERRIDES = {
 
 ALL_COMPONENTS = set("core wasm e2e tauri landing utils tts python ci".split())
 
+
 def job_for(flag: str) -> str:
     return JOB_OVERRIDES.get(flag, flag.removeprefix("run_").replace("_", "-"))
+
 
 COMPONENT = re.compile(r"steps\.components\.outputs\.([a-z0-9_]+) == 'true'")
 
 CLASS_GUARD = re.compile(
     r"steps\.(?:delta_class|push_class)\.outputs\.([a-z_]+) != 'true'"
 )
+
 
 @dataclass(frozen=True)
 class Case:
@@ -69,6 +69,7 @@ class Case:
     is_pr: bool = True
     expect_components: set[str] | None = None
     expect_flags: dict[str, bool] = field(default_factory=dict)
+
 
 def evaluate(
     expr: str, components: set[str], classes: dict[str, bool], case: Case
@@ -92,6 +93,7 @@ def evaluate(
     unknown = re.sub(r"[\s()&|]|True|False", "", text)
     assert not unknown, f"unparsed expression tokens: {unknown}"
     return eval_bool(text.replace("&&", " and ").replace("||", " or "))
+
 
 def check_wiring(wf: dict) -> None:
     gate = "\n".join(str(s.get("run") or "") for s in wf["jobs"]["check"]["steps"])

@@ -1,4 +1,5 @@
 """Part of check_release_dex.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import struct
 import sys as _sys_3493
@@ -7,11 +8,11 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_release_dex_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _uleb128,
-    _u32,
-    _string_at,
-    DexView,
+from _check_release_dex_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _uleb128,  # noqa: F401
+    _u32,  # noqa: F401
+    _string_at,  # noqa: F401
+    DexView,  # noqa: F401
 )
 
 ANY_INIT = "<init> (any)"
@@ -27,6 +28,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     ),
     "Lcom/google/mlkit/vision/text/TextRecognition;": ("getClient",),
 }
+
 
 def _collect_classes(
     dex_blobs: list[tuple[str, bytes]],
@@ -45,6 +47,7 @@ def _collect_classes(
             for method, has_code in methods.items():
                 merged[method] = merged.get(method, False) or has_code
     return present, errors
+
 
 def _validate_contract(present: dict[str, dict[str, bool]]) -> list[str]:
     errors: list[str] = []

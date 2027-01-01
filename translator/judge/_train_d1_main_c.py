@@ -1,40 +1,32 @@
 """Part of train_d1.py: _main_part_9, extracted without behavior change (uwuwu#3493)."""
+
 import json
 import time
 from pathlib import Path
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
-from transformers import AutoModel, AutoTokenizer
-from _train_d1_main_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_8,
-
-    TIER_Q,
-
-    MODEL_ID,
-
-    FAITHFUL_Q,
+from transformers import AutoModel
+from _train_d1_main_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_8,  # noqa: F401
+    TIER_Q,  # noqa: F401
+    MODEL_ID,  # noqa: F401
+    FAITHFUL_Q,  # noqa: F401
 )
-from _train_d1_main_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_25,
-
-    EPOCHS,
-
-    BS,
-
-    ACCUM,
-
-    LR,
-
-    WARMUP,
-
-    SEED,
-
-    MAXLEN,
+from _train_d1_main_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_25,  # noqa: F401
+    EPOCHS,  # noqa: F401
+    BS,  # noqa: F401
+    ACCUM,  # noqa: F401
+    LR,  # noqa: F401
+    WARMUP,  # noqa: F401
+    SEED,  # noqa: F401
+    MAXLEN,  # noqa: F401
 )
 
 OUT = Path("/home/yurvon/xpu-model-bench/runs/lfm3-ab/d1_2b_judge_v62")
 
-def _main_part_9(n, p, t0):
+
+def _main_part_9(p, t0):
     base = AutoModel.from_pretrained(
         MODEL_ID,
         trust_remote_code=True,
@@ -78,4 +70,4 @@ def _main_part_9(n, p, t0):
     opt = torch.optim.AdamW(
         [p for p in model.parameters() if p.requires_grad], lr=LR, weight_decay=0.01
     )
-    return (ck, ckpts, model, n, opt, p, start_step)
+    return (ck, ckpts, model, opt, p, start_step)

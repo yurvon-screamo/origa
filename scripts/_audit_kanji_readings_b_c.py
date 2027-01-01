@@ -1,4 +1,5 @@
 """Part of _audit_kanji_readings_b.py, extracted without behavior change (uwuwu#3493)."""
+
 from collections import defaultdict
 from pathlib import Path
 import sys as _sys_3493
@@ -7,13 +8,14 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _audit_kanji_readings_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    KATAKANA_TO_HIRAGANA,
-    kata_to_hira,
-    is_kanji,
-    parse_furigana_spans,
-    word_covers_reading,
+from _audit_kanji_readings_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    KATAKANA_TO_HIRAGANA,  # noqa: F401
+    kata_to_hira,  # noqa: F401
+    is_kanji,  # noqa: F401
+    parse_furigana_spans,  # noqa: F401
+    word_covers_reading,  # noqa: F401
 )
+
 
 def build_alive_readings(path: Path) -> dict[str, set[str]]:
     """Phase 1: Parse JmdictFurigana.txt → { kanji_char: set of hiragana readings }."""
@@ -33,6 +35,7 @@ def build_alive_readings(path: Path) -> dict[str, set[str]]:
             for _pos, reading in parse_furigana_spans(word, spans_str):
                 alive[word[_pos]].add(reading)
     return alive
+
 
 def reading_matches_on(on_hira: str, alive_set: set[str]) -> bool:
     """Check if an ON reading (converted to hiragana) matches any alive reading."""

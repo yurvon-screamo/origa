@@ -26,9 +26,11 @@ def _patch_contract(monkeypatch, name, value):
     """Patch a contract name wherever the split modules look it up."""
     monkeypatch.setattr(contract, name, value)
     for mod in list(sys.modules.values()):
-        if mod is not None and getattr(mod, "__name__", "").startswith(
-            "_store_screenshots_contract"
-        ) and hasattr(mod, name):
+        if (
+            mod is not None
+            and getattr(mod, "__name__", "").startswith("_store_screenshots_contract")
+            and hasattr(mod, name)
+        ):
             monkeypatch.setattr(mod, name, value)
 
 

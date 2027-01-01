@@ -1,50 +1,38 @@
 """Part of _store_screenshots_contract.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-import json
 import re
 from pathlib import Path
-from typing import Final, Iterable
 from _store_screenshots_deletion import (
-    CATALOG_RELPATH,
-    FEATURES_RELPATH,
     INVENTORY_RELPATH,  # noqa: F401 - re-exported for consumers and tests
-    MANIFEST_RELPATH,
     PROOFS_DIR,
-    STORE_DIR,
-    STORE_README_RELPATH,
-    deletion_issues,
 )
-from _store_screenshots_proof import read_proof_file, verdict_anchor_key
+from _store_screenshots_proof import read_proof_file
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_contract_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    read_json,
-    _pixels_digest_at,
-    _verdict_base_digest,
-    _base_pixels_moved,
-    _changed_slot_issues,
+from _store_screenshots_contract_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    read_json,  # noqa: F401
+    _pixels_digest_at,  # noqa: F401
+    _verdict_base_digest,  # noqa: F401
+    _base_pixels_moved,  # noqa: F401
+    _changed_slot_issues,  # noqa: F401
 )
-from _store_screenshots_contract_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _slotless_changed_issues,
-    _descriptor_block,
-    _resolve_candidates,
+from _store_screenshots_contract_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _slotless_changed_issues,  # noqa: F401
+    _descriptor_block,  # noqa: F401
+    _resolve_candidates,  # noqa: F401
 )
-from _store_screenshots_contract_f_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    STORE_ASSETS_RELPATH,
-    EXPECTED_STORES,
-    write_json,
-    known_channels,
-    catalog_slots,
+from _store_screenshots_contract_f_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    STORE_ASSETS_RELPATH,  # noqa: F401
+    EXPECTED_STORES,  # noqa: F401
+    write_json,  # noqa: F401
+    known_channels,  # noqa: F401
+    catalog_slots,  # noqa: F401
 )
-
-
-
-
-
 
 
 def preset_id(text: str | None, scenario: str) -> str | None:
@@ -60,6 +48,7 @@ def preset_id(text: str | None, scenario: str) -> str | None:
         return None
     match = re.search(r"""["']?preset["']?\s*:\s*["']([^"']+)["']""", block)
     return match.group(1) if match else None
+
 
 def _proof_records(root: Path) -> list[tuple[str, dict]]:
     """Committed proofs as (relpath, payload); a damaged proof is loud."""

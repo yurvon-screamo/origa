@@ -11,8 +11,23 @@ import {
   type LessonPin,
 } from "../pin.ts";
 import type { ShotSink } from "../types.ts";
-import { clickFirstVisible, isVisible, waitForKanjiDiagram } from "./review-body-part-a.ts";
-import { PHRASE_LISTEN_MARKER, QUESTION_MARKERS, REVEALS, ADVANCES, firstVisible, CARD_SETTLE_MS, UNKNOWN_PROBES, QUESTION_SHOTS, advanceStep, advancePastReveal } from "./review-body-part-b.ts";
+import {
+  clickFirstVisible,
+  isVisible,
+  waitForKanjiDiagram,
+} from "./review-body-part-a.ts";
+import {
+  PHRASE_LISTEN_MARKER,
+  QUESTION_MARKERS,
+  REVEALS,
+  ADVANCES,
+  firstVisible,
+  CARD_SETTLE_MS,
+  UNKNOWN_PROBES,
+  QUESTION_SHOTS,
+  advanceStep,
+  advancePastReveal,
+} from "./review-body-part-b.ts";
 import type { CardStep } from "./review-body";
 
 export async function kindFromMarkers(

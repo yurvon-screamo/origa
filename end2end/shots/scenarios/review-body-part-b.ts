@@ -11,7 +11,11 @@ import {
   type LessonPin,
 } from "../pin.ts";
 import { clickControl, visibleNow } from "./step-locator.ts";
-import { clickFirstVisible, isVisible, waitForKanjiDiagram } from "./review-body-part-a.ts";
+import {
+  clickFirstVisible,
+  isVisible,
+  waitForKanjiDiagram,
+} from "./review-body-part-a.ts";
 import type { StepControls } from "./review-body";
 
 export const PHRASE_LISTEN_MARKER = '[data-testid="phrase-audio-player"]';

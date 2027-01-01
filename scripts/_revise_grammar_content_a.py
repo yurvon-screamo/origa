@@ -1,4 +1,5 @@
 """Part of revise_grammar_content.py, extracted without behavior change (uwuwu#3493)."""
+
 import re
 
 CONTENT_FIELDS = (
@@ -13,6 +14,7 @@ CONTENT_FIELDS = (
 LOCALES = ("English", "Russian")
 
 MIN_EXAMPLES = 3
+
 
 def validate_revision(rev: dict) -> list[str]:
     errors = []

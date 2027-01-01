@@ -29,8 +29,18 @@ import {
   resolveCaptureTimeout,
   watchDriver,
 } from "../shots/driver-watch.ts";
-import { end2endRoot, examReportCommand, fileFindings } from "./shots-part-c.ts";
-import { repoRoot, headCommit, listCommand, proofCommits, readRunManifests } from "./shots-part-d.ts";
+import {
+  end2endRoot,
+  examReportCommand,
+  fileFindings,
+} from "./shots-part-c.ts";
+import {
+  repoRoot,
+  headCommit,
+  listCommand,
+  proofCommits,
+  readRunManifests,
+} from "./shots-part-d.ts";
 import type { Options, ProofCommits } from "./shots";
 
 export async function dropPublishedCommand(options: Options): Promise<number> {
@@ -149,7 +159,9 @@ export async function runDriver(
   return result.code;
 }
 
-export async function foreignRunDirectory(options: Options): Promise<string | null> {
+export async function foreignRunDirectory(
+  options: Options,
+): Promise<string | null> {
   let manifests: ShotManifest[];
   try {
     manifests = await readRunManifests(options.out);

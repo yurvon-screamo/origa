@@ -1,4 +1,5 @@
 """Part of judge_quick.py: _main_part_13, extracted without behavior change (uwuwu#3493)."""
+
 import json
 from pathlib import Path
 import torch
@@ -6,11 +7,13 @@ import torch.nn.functional as F
 
 DATA = Path("/home/yurvon/origa-translator/data/judge")
 
+
 def _main_part_13(a, tok, model, mode, E5Q):
     QWQ = (
         "Instruct: Given a Japanese sentence, select its correct translation "
         "among candidates\nQuery:{t}"
     )
+
     def embed(texts, is_state):
         out = []
         for s in range(0, len(texts), 32):
@@ -44,5 +47,6 @@ def _main_part_13(a, tok, model, mode, E5Q):
             )  # L2: raw norms (30-90+) explode heads
             out += [v.cpu().numpy() for v in vecs]
         return out
+
     train = [json.loads(line) for line in open(DATA / a.train_file, encoding="utf-8")]
-    return (embed, line, train)
+    return (embed, train)

@@ -1,5 +1,6 @@
 """Part of _rebuild_pitch_index_b_c.py, extracted without behavior change (uwuwu#3493)."""
 
+
 def _check_word_readings(word, entries, furigana, er_lookup):
     """Composite/kana checks for one word; False when a composite is missing or mismatched."""
     ok = True
@@ -29,13 +30,12 @@ def _check_word_readings(word, entries, furigana, er_lookup):
                 ok = False
 
         if kana_entry:
-            print(
-                f"    kana '{reading}': f={kana_entry['f']}, p={kana_entry['p']}"
-            )
+            print(f"    kana '{reading}': f={kana_entry['f']}, p={kana_entry['p']}")
         else:
             print(f"    kana '{reading}': MISSING (may be expected)")
 
     return ok
+
 
 def _report_primary_reading(word, furigana, er_lookup, entries, kanji_entry):
     """Prints when the kanji entry's primary reading matches a composite."""

@@ -1,4 +1,5 @@
 """Part of _judge_calibration_b.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from dataclasses import dataclass
 import sys as _sys_3493
@@ -7,14 +8,15 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _judge_calibration_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    FORMAT_VERSION,
-    CalibrationError,
-    CalibrationLoadError,
-    UnknownLocaleError,
-    confusion_at,
-    Calibration,
+from _judge_calibration_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    FORMAT_VERSION,  # noqa: F401
+    CalibrationError,  # noqa: F401
+    CalibrationLoadError,  # noqa: F401
+    UnknownLocaleError,  # noqa: F401
+    confusion_at,  # noqa: F401
+    Calibration,  # noqa: F401
 )
+
 
 class PolicyInfeasible(Exception):
     """No threshold satisfies the policy on the given scores."""
@@ -25,10 +27,12 @@ class PolicyInfeasible(Exception):
             f"policy {policy} infeasible: best achievable {best_value:.3f}"
         )
 
+
 @dataclass(frozen=True)
 class Policy:
     name: str  # max_f1 | min_precision | min_recall
     minimum: float | None = None
+
 
 @dataclass(frozen=True)
 class ThresholdFit:
@@ -42,11 +46,13 @@ class ThresholdFit:
     fn: int
     degenerate: bool  # accept-all or accept-none
 
+
 def _prf(tp: int, fp: int, tn: int, fn: int) -> tuple[float, float, float]:
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     return precision, recall, f1
+
 
 def _policy_value(policy: Policy, precision: float, recall: float) -> float:
     if policy.name == "min_precision":
@@ -54,6 +60,7 @@ def _policy_value(policy: Policy, precision: float, recall: float) -> float:
     if policy.name == "min_recall":
         return recall
     return 1.0  # max_f1: every candidate is feasible
+
 
 def fit_threshold(scored: list[tuple[float, str]], policy: Policy) -> ThresholdFit:
     """Pick the operating point per policy; deterministic on ties.

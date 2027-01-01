@@ -35,66 +35,61 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_lightweight_delta_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    PUSH_CLASS_GUARD,
-    HEAVY_FLAGS,
-    PUSH_IF,
-    check_contract,
+from _check_lightweight_delta_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    PUSH_CLASS_GUARD,  # noqa: F401
+    HEAVY_FLAGS,  # noqa: F401
+    PUSH_IF,  # noqa: F401
+    check_contract,  # noqa: F401
 )
-from _check_lightweight_delta_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    matches_pattern,
-    predicate_quantifier,
-    imported_names,
-    job_flag,
+from _check_lightweight_delta_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    matches_pattern,  # noqa: F401
+    predicate_quantifier,  # noqa: F401
+    imported_names,  # noqa: F401
+    job_flag,  # noqa: F401
 )
-from _check_lightweight_delta_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    DOCS_EXTRA_FLAGS,
-    KEEP_RUNNING,
-    PR_ONLY_FLAGS,
-    JOB_OVERRIDES,
-    ALL_COMPONENTS,
-    job_for,
-    COMPONENT,
-    CLASS_GUARD,
-    Case,
-    evaluate,
-    check_wiring,
+from _check_lightweight_delta_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    DOCS_EXTRA_FLAGS,  # noqa: F401
+    KEEP_RUNNING,  # noqa: F401
+    PR_ONLY_FLAGS,  # noqa: F401
+    JOB_OVERRIDES,  # noqa: F401
+    ALL_COMPONENTS,  # noqa: F401
+    job_for,  # noqa: F401
+    COMPONENT,  # noqa: F401
+    CLASS_GUARD,  # noqa: F401
+    Case,  # noqa: F401
+    evaluate,  # noqa: F401
+    check_wiring,  # noqa: F401
 )
-from _check_lightweight_delta_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    REPO_ROOT,
-    CLASS_FILTERS,
-    STEP_SCRIPT,
-    matches_any,
-    tracked_files,
-    sibling_modules,
-    python_closure,
-    check_step_inputs,
+from _check_lightweight_delta_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    REPO_ROOT,  # noqa: F401
+    CLASS_FILTERS,  # noqa: F401
+    STEP_SCRIPT,  # noqa: F401
+    matches_any,  # noqa: F401
+    tracked_files,  # noqa: F401
+    sibling_modules,  # noqa: F401
+    python_closure,  # noqa: F401
+    check_step_inputs,  # noqa: F401
 )
-from _check_lightweight_delta_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    REPO,
-    BEFORE,
-    AFTER,
-    components_for,
-    classes_for,
-    fake_fetch,
-    check_scenario,
+from _check_lightweight_delta_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    REPO,  # noqa: F401
+    BEFORE,  # noqa: F401
+    AFTER,  # noqa: F401
+    components_for,  # noqa: F401
+    classes_for,  # noqa: F401
+    fake_fetch,  # noqa: F401
+    check_scenario,  # noqa: F401
 )
-from _check_lightweight_delta_f import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    COMPONENT_ROOTS,
-    commits_path,
-    check_quantifier,
-    quantifier_step,
-    is_test_like,
-    is_doc_like,
-    check_census,
-    check_model,
-    gate_stub,
+from _check_lightweight_delta_f import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    COMPONENT_ROOTS,  # noqa: F401
+    commits_path,  # noqa: F401
+    check_quantifier,  # noqa: F401
+    quantifier_step,  # noqa: F401
+    is_test_like,  # noqa: F401
+    is_doc_like,  # noqa: F401
+    check_census,  # noqa: F401
+    check_model,  # noqa: F401
+    gate_stub,  # noqa: F401
 )
-
-
-
-
-
 
 
 CI_FILE = REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -115,8 +110,6 @@ CREATED_AT = "2026-12-08T01:32:11Z"
 RERUN_AT = "2026-12-08T01:58:57Z"
 
 
-
-
 PATHS = {
     "gate": f"/repos/{REPO}/commits/{BEFORE}/check-runs?per_page=100",
     "run": f"/repos/{REPO}/actions/runs/100",
@@ -128,10 +121,6 @@ PATHS = {
 }
 
 
-
-
-
-
 def workflow() -> dict:
     return yaml.safe_load(CI_FILE.read_text(encoding="utf-8"))
 
@@ -141,16 +130,6 @@ def filters() -> dict[str, list[str]]:
     detectors = [s for s in steps if s.get("id") == "components"]
     assert len(detectors) == 1, "expected one component detector in changes"
     return yaml.safe_load(detectors[0]["with"]["filters"])
-
-
-
-
-
-
-
-
-
-
 
 
 def check_quantifier_model() -> None:
@@ -179,40 +158,6 @@ def check_quantifier_model() -> None:
         raise AssertionError(f"quantifier step must be refused: {wf}")
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def api_fixture(options: dict | None = None) -> dict[str, object]:
     opts = options or {}
     created_at = opts.get("created_at", CREATED_AT)
@@ -232,10 +177,6 @@ def api_fixture(options: dict | None = None) -> dict[str, object]:
     for path in opts.get("fail", ()):
         api.pop(path)
     return api
-
-
-
-
 
 
 def check_runner() -> None:

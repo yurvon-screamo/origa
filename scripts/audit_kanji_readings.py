@@ -9,95 +9,65 @@ from pathlib import Path
 from _cdn_corpus import corpus_dir
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
+
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _audit_kanji_readings_main_f import (  # noqa: E402 — extracted helpers (uwuwu#3493)
-    _add_best_covering_words,
-    _covered_reading_indices,
-    _drop_still_uncovered,
-    _filter_dead_on_kun,
+from _audit_kanji_readings_main_f import (  # noqa: E402, F401 — extracted helpers (uwuwu#3493)
+    _add_best_covering_words,  # noqa: F401
+    _covered_reading_indices,  # noqa: F401
+    _drop_still_uncovered,  # noqa: F401
+    _filter_dead_on_kun,  # noqa: F401
 )
-from _audit_kanji_readings_main_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_26,
+from _audit_kanji_readings_main_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_26,  # noqa: F401
 )
-from _audit_kanji_readings_main_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_23,
+from _audit_kanji_readings_main_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_23,  # noqa: F401
 )
-from _audit_kanji_readings_main_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_15,
+from _audit_kanji_readings_main_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_15,  # noqa: F401
 )
-from _audit_kanji_readings_main_d import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_9,
+from _audit_kanji_readings_main_d import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_9,  # noqa: F401
 )
-from _audit_kanji_readings_main_e import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_18,
-)
-
-
-from _audit_kanji_readings_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    KATAKANA_TO_HIRAGANA,
-    kata_to_hira,
-    is_kanji,
-    parse_furigana_spans,
-    word_covers_reading,
-)
-from _audit_kanji_readings_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    build_alive_readings,
-    reading_matches_on,
-    reading_matches_kun,
-    build_furigana_lookup,
-)
-from _audit_kanji_readings_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    JLPT_GLOB,
-    load_jlpt_lists,
-    load_jlpt_word_set,
-)
-from _audit_kanji_readings_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CHUNK_GLOB,
-    load_chunks,
-)
-from _audit_kanji_readings_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    JLPT_ORDER,
-    jlpt_priority,
+from _audit_kanji_readings_main_e import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_18,  # noqa: F401
 )
 
 
-
-
+from _audit_kanji_readings_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    KATAKANA_TO_HIRAGANA,  # noqa: F401
+    kata_to_hira,  # noqa: F401
+    is_kanji,  # noqa: F401
+    parse_furigana_spans,  # noqa: F401
+    word_covers_reading,  # noqa: F401
+)
+from _audit_kanji_readings_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    build_alive_readings,  # noqa: F401
+    reading_matches_on,  # noqa: F401
+    reading_matches_kun,  # noqa: F401
+    build_furigana_lookup,  # noqa: F401
+)
+from _audit_kanji_readings_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    JLPT_GLOB,  # noqa: F401
+    load_jlpt_lists,  # noqa: F401
+    load_jlpt_word_set,  # noqa: F401
+)
+from _audit_kanji_readings_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CHUNK_GLOB,  # noqa: F401
+    load_chunks,  # noqa: F401
+)
+from _audit_kanji_readings_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    JLPT_ORDER,  # noqa: F401
+    jlpt_priority,  # noqa: F401
+)
 
 
 ROOT = Path(__file__).resolve().parent.parent
 KANJI_PATH = corpus_dir() / "dictionary" / "kanji.json"
 FURIGANA_PATH = corpus_dir() / "dictionaries" / "JmdictFurigana.txt"
 REPORT_PATH = ROOT / "scripts" / "kanji_audit_changes.json"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def main():
@@ -163,11 +133,21 @@ def main():
 
         alive_set = alive_readings.get(kanji, set())
 
-        (new_on, new_kun, total_on_removed, total_kun_removed) = _filter_dead_on_kun(entry, kanji, alive_set, change, removed_readings_detail, total_on_removed, total_kun_removed)
+        (new_on, new_kun, total_on_removed, total_kun_removed) = _filter_dead_on_kun(
+            entry,
+            kanji,
+            alive_set,
+            change,
+            removed_readings_detail,
+            total_on_removed,
+            total_kun_removed,
+        )
 
         # Backup alive readings for safety net (Phase 4b)
         alive_on_backup = list(new_on)
-        (alive_kun_backup, new_popular, total_words_removed, w) = _main_part_9(change, chunks, entry, jlpt_word_set, new_kun, total_words_removed)
+        (alive_kun_backup, new_popular, total_words_removed, w) = _main_part_9(
+            change, chunks, entry, jlpt_word_set, new_kun, total_words_removed
+        )
 
         # Phase 4: Smart word selection — JLPT-only, ensure every reading is covered
         all_remaining_readings = [(r, "on") for r in new_on] + [
@@ -175,10 +155,14 @@ def main():
         ]
 
         # Step 1: Check which readings are already covered by existing popular_words
-        covered_readings = _covered_reading_indices(all_remaining_readings, new_popular, kanji, furigana_lookup)
+        covered_readings = _covered_reading_indices(
+            all_remaining_readings, new_popular, kanji, furigana_lookup
+        )
 
         # Step 2: Build JLPT-only candidate pool
-        (candidates, w) = _main_part_15(chunks, jlpt, jlpt_lists, kanji, lvl, new_popular, w)
+        (candidates, w) = _main_part_15(
+            chunks, jlpt, jlpt_lists, kanji, lvl, new_popular, w
+        )
 
         # Step 3: For each uncovered reading, find the best JLPT covering word
         uncovered = [
@@ -186,7 +170,16 @@ def main():
             for i, (r, rt) in enumerate(all_remaining_readings)
             if i not in covered_readings
         ]
-        total_words_added = _add_best_covering_words(uncovered, candidates, new_popular, change, kanji, furigana_lookup, covered_readings, total_words_added)
+        total_words_added = _add_best_covering_words(
+            uncovered,
+            candidates,
+            new_popular,
+            change,
+            kanji,
+            furigana_lookup,
+            covered_readings,
+            total_words_added,
+        )
 
         # Step 4: Remove readings that STILL have no covering JLPT word
         still_uncovered = [
@@ -194,13 +187,43 @@ def main():
             for i, (r, rt) in enumerate(all_remaining_readings)
             if i not in covered_readings
         ]
-        (total_on_removed, total_kun_removed) = _drop_still_uncovered(still_uncovered, new_on, new_kun, change, removed_readings_detail, kanji, total_on_removed, total_kun_removed)
+        (total_on_removed, total_kun_removed) = _drop_still_uncovered(
+            still_uncovered,
+            new_on,
+            new_kun,
+            change,
+            removed_readings_detail,
+            kanji,
+            total_on_removed,
+            total_kun_removed,
+        )
 
         # Phase 4b: Safety net — never leave a kanji with 0 readings
-        (final_readings_count, new_kun, new_on) = _main_part_18(alive_kun_backup, alive_on_backup, change, new_kun, new_on)
-        (total_words_added, w) = _main_part_23(candidates, change, chunks, final_readings_count, kanji, new_popular, total_words_added, w)
+        (final_readings_count, new_kun, new_on) = _main_part_18(
+            alive_kun_backup, alive_on_backup, change, new_kun, new_on
+        )
+        (total_words_added, w) = _main_part_23(
+            candidates,
+            change,
+            chunks,
+            final_readings_count,
+            kanji,
+            new_popular,
+            total_words_added,
+            w,
+        )
 
-        kanji_modified = _main_part_26(change, changes_by_kanji, entry, kanji, kanji_modified, new_kanji_list, new_kun, new_on, new_popular)
+        kanji_modified = _main_part_26(
+            change,
+            changes_by_kanji,
+            entry,
+            kanji,
+            kanji_modified,
+            new_kanji_list,
+            new_kun,
+            new_on,
+            new_popular,
+        )
 
     # Final validation
     kanji_with_empty_pw = sum(1 for k in new_kanji_list if not k.get("popular_words"))

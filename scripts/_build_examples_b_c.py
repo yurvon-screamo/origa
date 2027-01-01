@@ -1,18 +1,15 @@
 """Part of _build_examples_b.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 import sys
 from _bline_tokens import (
-    KANA_RE,
-    KANJI_RE,
-    bline_forms,
-    bline_ruby,
-    bline_token_spans,
     spans_align,
 )
 from _cdn_corpus import corpus_dir
 
 CDN = corpus_dir()
+
 
 def _aligned_offset(ja: str, w: str, spans: list[tuple[int, int]]) -> list[int] | None:
     """First occurrence of w whose endpoints both land on token boundaries."""
@@ -22,6 +19,7 @@ def _aligned_offset(ja: str, w: str, spans: list[tuple[int, int]]) -> list[int] 
             return [idx, idx + len(w)]
         start = idx + 1
     return None
+
 
 def load_popular_words() -> dict[str, str]:
     """word -> JLPT level ('' when unknown). Union of all well_known_set files."""

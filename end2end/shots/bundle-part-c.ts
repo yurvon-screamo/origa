@@ -1,7 +1,12 @@
 // Part of `bundle.ts`, extracted without behavior change (uwuwu#3493).
 import { join } from "node:path";
 import { derivedPortTrioNote, type E2ePorts } from "./config.ts";
-import { readDistBundleChunks, readServedBundleChunks, findEndpoint, describeChunks } from "./bundle-part-b.ts";
+import {
+  readDistBundleChunks,
+  readServedBundleChunks,
+  findEndpoint,
+  describeChunks,
+} from "./bundle-part-b.ts";
 import type { ExpectedEndpoints, BakedEndpoints } from "./bundle";
 
 export function verifyBakedUrls(

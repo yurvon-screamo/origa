@@ -1,5 +1,10 @@
 // Part of `png-decode.ts`, extracted without behavior change (uwuwu#3493).
-import { SIGNATURE, SAMPLES_PER_PIXEL, readHeader, readImageData } from "./png-decode-part-a.ts";
+import {
+  SIGNATURE,
+  SAMPLES_PER_PIXEL,
+  readHeader,
+  readImageData,
+} from "./png-decode-part-a.ts";
 import { paeth, unfilterRow, toRgba } from "./png-decode-part-b.ts";
 import type { RgbaImage } from "./png-decode";
 

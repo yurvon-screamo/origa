@@ -51,115 +51,102 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_contract_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    frame_image_path,
-    read_shot,
-    sha256_of,
-    entry_issues,
+from _store_screenshots_contract_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    frame_image_path,  # noqa: F401
+    read_shot,  # noqa: F401
+    sha256_of,  # noqa: F401
+    entry_issues,  # noqa: F401
 )
-from _store_screenshots_contract_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    frame_relpath,
-    _scope_issues,
-    slot_anchor,
+from _store_screenshots_contract_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    frame_relpath,  # noqa: F401
+    _scope_issues,  # noqa: F401
+    slot_anchor,  # noqa: F401
 )
-from _store_screenshots_contract_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    read_json,
-    _pixels_digest_at,
-    _verdict_base_digest,
-    _base_pixels_moved,
-    _changed_slot_issues,
+from _store_screenshots_contract_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    read_json,  # noqa: F401
+    _pixels_digest_at,  # noqa: F401
+    _verdict_base_digest,  # noqa: F401
+    _base_pixels_moved,  # noqa: F401
+    _changed_slot_issues,  # noqa: F401
 )
-from _store_screenshots_contract_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _master_restamped,
-    _same_as_base,
-    _carrier_files,
-    _unchanged_slot_issues,
+from _store_screenshots_contract_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _master_restamped,  # noqa: F401
+    _same_as_base,  # noqa: F401
+    _carrier_files,  # noqa: F401
+    _unchanged_slot_issues,  # noqa: F401
 )
-from _store_screenshots_contract_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _slotless_changed_issues,
-    _descriptor_block,
-    _resolve_candidates,
+from _store_screenshots_contract_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _slotless_changed_issues,  # noqa: F401
+    _descriptor_block,  # noqa: F401
+    _resolve_candidates,  # noqa: F401
 )
-from _store_screenshots_contract_f import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    STORE_ASSETS_RELPATH,
-    EXPECTED_STORES,
-    write_json,
-    known_channels,
-    catalog_slots,
-    preset_id,
-    _proof_records,
+from _store_screenshots_contract_f import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    STORE_ASSETS_RELPATH,  # noqa: F401
+    EXPECTED_STORES,  # noqa: F401
+    write_json,  # noqa: F401
+    known_channels,  # noqa: F401
+    catalog_slots,  # noqa: F401
+    preset_id,  # noqa: F401
+    _proof_records,  # noqa: F401
 )
-from _store_screenshots_contract_g import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    UI_ROOT,
-    NON_VISUAL,
-    is_ui_change,
-    is_visual_input,
-    fragment_slot_id,
-    _diff_paths,
-    _schema1_touch_issues,
+from _store_screenshots_contract_g import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    UI_ROOT,  # noqa: F401
+    NON_VISUAL,  # noqa: F401
+    is_ui_change,  # noqa: F401
+    is_visual_input,  # noqa: F401
+    fragment_slot_id,  # noqa: F401
+    _diff_paths,  # noqa: F401
+    _schema1_touch_issues,  # noqa: F401
 )
-from _store_screenshots_contract_h import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    legacy_shas,
-    _frame_paths,
-    _base_moved_paths,
-    _deletion_issues,
-    _frame_carriers,
-    _slotless_unchanged_issues,
-    _slotless_frame_issues,
-    _cached_text,
+from _store_screenshots_contract_h import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    legacy_shas,  # noqa: F401
+    _frame_paths,  # noqa: F401
+    _base_moved_paths,  # noqa: F401
+    _deletion_issues,  # noqa: F401
+    _frame_carriers,  # noqa: F401
+    _slotless_unchanged_issues,  # noqa: F401
+    _slotless_frame_issues,  # noqa: F401
+    _cached_text,  # noqa: F401
 )
-from _store_screenshots_contract_i import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _slot_issues,
-    _unverified_slot_issues,
-    _reference_moved_paths,
-    _expand_spec,
+from _store_screenshots_contract_i import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _slot_issues,  # noqa: F401
+    _unverified_slot_issues,  # noqa: F401
+    _reference_moved_paths,  # noqa: F401
+    _expand_spec,  # noqa: F401
 )
-from _store_screenshots_contract_j import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    END2END_CATALOG,
-    SCENARIOS_DIR,
-    PRESETS_DIR,
-    BARREL_LEAVES,
-    IMPORT_RE,
-    preset_relpath,
-    _import_closure,
+from _store_screenshots_contract_j import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    END2END_CATALOG,  # noqa: F401
+    SCENARIOS_DIR,  # noqa: F401
+    PRESETS_DIR,  # noqa: F401
+    BARREL_LEAVES,  # noqa: F401
+    IMPORT_RE,  # noqa: F401
+    preset_relpath,  # noqa: F401
+    _import_closure,  # noqa: F401
 )
-from _store_screenshots_contract_k import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    MANIFEST_DIR,
-    fragment_relpath,
-    base_manifest_entries,
-    _is_carrier_path,
+from _store_screenshots_contract_k import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    MANIFEST_DIR,  # noqa: F401
+    fragment_relpath,  # noqa: F401
+    base_manifest_entries,  # noqa: F401
+    _is_carrier_path,  # noqa: F401
 )
-from _store_screenshots_contract_l import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    FRAGMENT_FIELDS,
-    manifest_fragment_paths,
-    read_manifest_entries,
-    manifest_issues,
+from _store_screenshots_contract_l import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    FRAGMENT_FIELDS,  # noqa: F401
+    manifest_fragment_paths,  # noqa: F401
+    read_manifest_entries,  # noqa: F401
+    manifest_issues,  # noqa: F401
 )
-from _store_screenshots_contract_m import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    SCHEMA,
-    load_catalog,
-    proof_issues,
+from _store_screenshots_contract_m import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    SCHEMA,  # noqa: F401
+    load_catalog,  # noqa: F401
+    proof_issues,  # noqa: F401
 )
-from _store_screenshots_contract_n import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    SHOTS_CLI,
-    SHARED_INPUTS,
-    _slot_starts,
-    _slot_touched_inputs,
-    reproducibility_issues,
+from _store_screenshots_contract_n import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    SHOTS_CLI,  # noqa: F401
+    SHARED_INPUTS,  # noqa: F401
+    _slot_starts,  # noqa: F401
+    _slot_touched_inputs,  # noqa: F401
+    reproducibility_issues,  # noqa: F401
 )
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 # STORE_DIR, CATALOG_RELPATH, MANIFEST_RELPATH, FEATURES_RELPATH,
@@ -171,46 +158,8 @@ from _store_screenshots_contract_n import (  # noqa: E402 — re-exported after 
 # The field set is strict — a drifted fragment is a loud validation error.
 
 
-
-
-
-
-
-
 # Non-visual inputs under the UI root. Everything else — public/ logos,
 # fonts, build.rs, Cargo.toml, Trunk.toml — can change the pixels.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def validate(root: Path) -> list[str]:
@@ -239,52 +188,6 @@ def validate(root: Path) -> list[str]:
     return issues + manifest_issues(root, read_manifest_entries(root), slots)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # --- Reproducibility from HEAD (task #2306) ---------------------------------
 # A slot is reproducible when neither its capture inputs nor a visual core/UI
 # input changed between its anchor tree and HEAD. The anchor is the latest
@@ -302,27 +205,3 @@ def validate(root: Path) -> list[str]:
 # scenario and preset into every slot, voiding the per-scenario cost bound.
 # `end2end/pages/index.ts` is NOT a leaf: directory imports (`../pages`)
 # reach page objects only through its re-exports, so they expand.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -1,7 +1,9 @@
 """Part of _validate_grammar_v3_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 
 NUANCE_TAGS = {"register", "variation", "collocation", "formality", "other"}
+
 
 class Report:
     def __init__(self) -> None:
@@ -13,6 +15,7 @@ class Report:
 
     def warn(self, where: str, message: str) -> None:
         self.warnings.append(f"WARN  {where}: {message}")
+
 
 def validate_nuances(nuances: object, loc: str, report: Report) -> None:
     if not isinstance(nuances, dict):

@@ -1,6 +1,19 @@
 // Part of `check-ci-matrix.mjs`, extracted without behavior change (uwuwu#3493).
 import { readdir, readFile } from "node:fs/promises";
-import { END2END_ROOT, REPO_ROOT, CI_YML_PATH, FEATURES_DIR, PW_CLI, violations, fail, KNOWN_FIXME, bddPkg, bddGenEntry, gen, listScenarioKeys } from "./check-ci-matrix-part-a.mjs";
+import {
+  END2END_ROOT,
+  REPO_ROOT,
+  CI_YML_PATH,
+  FEATURES_DIR,
+  PW_CLI,
+  violations,
+  fail,
+  KNOWN_FIXME,
+  bddPkg,
+  bddGenEntry,
+  gen,
+  listScenarioKeys,
+} from "./check-ci-matrix-part-a.mjs";
 
 export const featureFiles = (await readdir(FEATURES_DIR))
   .filter((name) => name.endsWith(".feature"))

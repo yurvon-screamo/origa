@@ -23,20 +23,39 @@ import type { FrameEntry } from "../frames.ts";
 import { collectUnanswered } from "./report.ts";
 import { classifyTiers, type TierOptions } from "./tiers.ts";
 import { selectFrames, pushListSection } from "./static-part-a.ts";
-import { loadCanaryFixtures, canaryFailure, checkCanaryExpectations } from "./static-part-b.ts";
+import {
+  loadCanaryFixtures,
+  canaryFailure,
+  checkCanaryExpectations,
+} from "./static-part-b.ts";
 import { frameSummaryRow, renderStaticReport } from "./static-part-c.ts";
-import { assertPngPin, verifyFramePins, staticState, examStaticFrame, runStaticExam, canaryFrames, canaryFileNames } from "./static-part-d.ts";
+import {
+  assertPngPin,
+  verifyFramePins,
+  staticState,
+  examStaticFrame,
+  runStaticExam,
+  canaryFrames,
+  canaryFileNames,
+} from "./static-part-d.ts";
 import { registryImagePath, registryFrame } from "./static-part-e.ts";
 export { registryImagePath, registryFrame };
 
-export { assertPngPin, verifyFramePins, staticState, examStaticFrame, runStaticExam, canaryFrames, canaryFileNames };
+export {
+  assertPngPin,
+  verifyFramePins,
+  staticState,
+  examStaticFrame,
+  runStaticExam,
+  canaryFrames,
+  canaryFileNames,
+};
 
 export { renderStaticReport };
 
 export { loadCanaryFixtures, checkCanaryExpectations };
 
 export { selectFrames };
-
 
 /**
  * The static examiner: examines the committed documentation frames
@@ -72,9 +91,7 @@ export interface StaticFrame {
 
 /** PNG path of a frame entry inside the documentation contour. */
 
-
 /** Converts a registry entry to a static frame. */
-
 
 export interface ShardSpec {
   readonly index: number;
@@ -92,15 +109,11 @@ export interface ShardSpec {
  * close even when scenario counts vary widely. Stable across runs.
  */
 
-
 /** Throws when the PNG bytes do not match the pinned sha256. */
-
 
 /** Verifies the pin of every frame up front — a mismatch aborts before any model call. */
 
-
 /** The model state of a static frame: registry facts, no DOM. */
-
 
 export interface StaticExamOptions {
   readonly examModel: ExamModel;
@@ -121,7 +134,6 @@ export interface StaticExamOptions {
  * model failure — the error lands in `record.error`, like the live path.
  */
 
-
 export interface StaticRunResult {
   readonly records: readonly ExamRecord[];
   /** Frames absent from the test model — skipped, counted, never silent. */
@@ -133,7 +145,6 @@ export interface StaticRunResult {
  * calibration; the manual CLI runs stay sequential by default).
  * Records come back in input order regardless of completion order.
  */
-
 
 /** One canary fixture of `canary-fixtures/manifest.json`. */
 export interface CanaryFixture {
@@ -156,15 +167,11 @@ export interface CanaryFixture {
 
 /** Loads the canary fixtures manifest and resolves its PNG paths. */
 
-
 /** Converts canary fixtures to static frames (the pin is the fixture's own sha). */
-
 
 /** One summary-table row of a record (every examined frame gets one). */
 
-
 /** Basenames of the fixture PNGs — the records the tier exit must ignore. */
-
 
 export interface CanaryExpectationFailure {
   readonly fixtureId: string;
@@ -174,7 +181,6 @@ export interface CanaryExpectationFailure {
 }
 
 /** The expectation failure of one fixture, or `null` when it held. */
-
 
 /**
  * Asserts the canary manifest expectations against the records.
@@ -186,7 +192,6 @@ export interface CanaryExpectationFailure {
  * control must carry no flagged verdict at all. A fixture whose
  * record is missing or errored is a failure, never a pass.
  */
-
 
 /**
  * The static markdown report: counters plus a summary row for EVERY
@@ -207,7 +212,4 @@ export interface StaticReportOptions {
   readonly tierClassRecords?: readonly ExamRecord[];
 }
 
-
-
 /** Appends one `## title` bullet section (skipped when empty). */
-

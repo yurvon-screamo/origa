@@ -1,9 +1,11 @@
 """Part of translate_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import numpy as np
 import requests
 
 EMB_URL = "http://127.0.0.1:8090/v1/embeddings"
+
 
 def embed(texts: list[str], prefix: str) -> dict[str, np.ndarray]:
     """e5b embeddings with the judge-v3 `query:`/`passage:` prefixes."""

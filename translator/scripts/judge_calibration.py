@@ -64,49 +64,44 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _judge_calibration_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    FORMAT_VERSION,
-    CalibrationError,
-    CalibrationLoadError,
-    UnknownLocaleError,
-    confusion_at,
-    Calibration,
+from _judge_calibration_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    FORMAT_VERSION,  # noqa: F401
+    CalibrationError,  # noqa: F401
+    CalibrationLoadError,  # noqa: F401
+    UnknownLocaleError,  # noqa: F401
+    confusion_at,  # noqa: F401
+    Calibration,  # noqa: F401
 )
-from _judge_calibration_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    PolicyInfeasible,
-    Policy,
-    ThresholdFit,
-    _prf,
-    _policy_value,
-    fit_threshold,
-    build_calibration_doc,
+from _judge_calibration_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    PolicyInfeasible,  # noqa: F401
+    Policy,  # noqa: F401
+    ThresholdFit,  # noqa: F401
+    _prf,  # noqa: F401
+    _policy_value,  # noqa: F401
+    fit_threshold,  # noqa: F401
+    build_calibration_doc,  # noqa: F401
 )
-from _judge_calibration_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    CV_FOLDS,
-    CV_SEED,
-    CV_MIN_PER_CLASS,
-    HeadMismatchError,
-    cross_validate,
+from _judge_calibration_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    CV_FOLDS,  # noqa: F401
+    CV_SEED,  # noqa: F401
+    CV_MIN_PER_CLASS,  # noqa: F401
+    HeadMismatchError,  # noqa: F401
+    cross_validate,  # noqa: F401
 )
-from _judge_calibration_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    LABELS,
-    KNOWN_LOCALES,
-    LOCALE_RE,
-    heads_path_from_env,
-    ValidationError,
-    LabeledPair,
-    parse_labeled_pair,
-    validate_labeled_file,
+from _judge_calibration_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    LABELS,  # noqa: F401
+    KNOWN_LOCALES,  # noqa: F401
+    LOCALE_RE,  # noqa: F401
+    heads_path_from_env,  # noqa: F401
+    ValidationError,  # noqa: F401
+    LabeledPair,  # noqa: F401
+    parse_labeled_pair,  # noqa: F401
+    validate_labeled_file,  # noqa: F401
 )
-
-
-
 
 
 MIN_PAIRS: Final = 40
 MIN_PER_CLASS: Final = 8
-
-
 
 
 def calibration_path_from_env(environ: dict | None = None) -> Path:
@@ -120,26 +115,8 @@ def calibration_path_from_env(environ: dict | None = None) -> Path:
     return Path(environ.get("ORIGA_JUDGE_CALIBRATION", str(default)))
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 class InsufficientData(Exception):
     """A locale has too few labeled pairs to fit (see MIN_PAIRS / MIN_PER_CLASS)."""
-
-
-
-
-
-
 
 
 def parse_policy(spec: str) -> Policy:
@@ -150,18 +127,6 @@ def parse_policy(spec: str) -> Policy:
     if name not in ("min_precision", "min_recall") or not sep:
         raise ValueError(f"unknown policy {spec!r}")
     return Policy(name, float(raw))
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def good_scores_stats(scores: list[float]) -> dict[str, float]:
@@ -182,8 +147,6 @@ def good_scores_stats(scores: list[float]) -> dict[str, float]:
         "p50": quantile(ordered, 0.50),
         "p95": quantile(ordered, 0.95),
     }
-
-
 
 
 def fit_locale(
@@ -229,7 +192,3 @@ def verify_head_hash(expected_sha256: str, heads_path: Path) -> None:
             f"fitted {expected_sha256[:12]}…, loaded {digest[:12]}… ({heads_path}). "
             f"Re-fit with calibrate_judge.py against this exact .pt file."
         )
-
-
-
-

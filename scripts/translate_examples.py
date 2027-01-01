@@ -28,52 +28,46 @@ import torch.nn.functional as F
 from _cdn_corpus import corpus_dir
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
-from _translate_examples_main_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_0,
-
-    WORK,
-
-    DATA,
+from _translate_examples_main_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_0,  # noqa: F401
+    WORK,  # noqa: F401
+    DATA,  # noqa: F401
 )
-from _translate_examples_main_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_10,
-
-    LOCALES,
+from _translate_examples_main_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_10,  # noqa: F401
+    LOCALES,  # noqa: F401
 )
-from _translate_examples_main_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _main_part_1,
-
-    HEADS,
+from _translate_examples_main_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _main_part_1,  # noqa: F401
+    HEADS,  # noqa: F401
 )
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _translate_examples_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    RE_HANGUL,
-    RE_CYR,
-    RE_KANA,
-    RE_CJK,
-    RE_LATIN,
-    RE_VI_MARK,
-    detect_language,
-    Heads,
+from _translate_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    RE_HANGUL,  # noqa: F401
+    RE_CYR,  # noqa: F401
+    RE_KANA,  # noqa: F401
+    RE_CJK,  # noqa: F401
+    RE_LATIN,  # noqa: F401
+    RE_VI_MARK,  # noqa: F401
+    detect_language,  # noqa: F401
+    Heads,  # noqa: F401
 )
-from _translate_examples_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    TR_URL,
-    SYS_EN,
-    SYS_JA,
-    INSTR_EN,
-    INSTR_JA,
-    LNAME,
-    gen_one,
+from _translate_examples_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    TR_URL,  # noqa: F401
+    SYS_EN,  # noqa: F401
+    SYS_JA,  # noqa: F401
+    INSTR_EN,  # noqa: F401
+    INSTR_JA,  # noqa: F401
+    LNAME,  # noqa: F401
+    gen_one,  # noqa: F401
 )
-from _translate_examples_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    EMB_URL,
-    embed,
+from _translate_examples_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    EMB_URL,  # noqa: F401
+    embed,  # noqa: F401
 )
-
-
 
 
 REPO = Path(__file__).resolve().parent.parent
@@ -81,19 +75,11 @@ BLOCK = 48
 CONC = 15
 
 
-
-
-
-
-
-
-
-
-
-
 def main() -> int:
     (done, done_f, f, files, judge_ok, judge_retry_at, rows) = _main_part_0()
-    (JUDGE_RETRY_BLOCKS, L, ck, heads, judge_ok, pending, r, t0) = _main_part_1(done, rows)
+    (JUDGE_RETRY_BLOCKS, L, ck, heads, judge_ok, pending, r, t0) = _main_part_1(
+        done, rows
+    )
     n_done = n_retry = n_langfail = n_flag = 0
 
     out_f = open(done_f, "a", encoding="utf-8")

@@ -1,9 +1,11 @@
 """Part of audit_kanji_readings.py, extracted without behavior change (uwuwu#3493)."""
+
 import json
 import glob
 from _cdn_corpus import corpus_dir
 
 CHUNK_GLOB = str(corpus_dir() / "dictionary" / "chunk_*.json")
+
 
 def load_chunks() -> dict[str, dict]:
     """Load all chunk files → { word: { english_translation, russian_translation } }."""

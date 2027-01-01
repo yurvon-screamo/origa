@@ -4,7 +4,15 @@ from _audit_kanji_readings_a import kata_to_hira, word_covers_reading
 from _audit_kanji_readings_b import reading_matches_kun, reading_matches_on
 
 
-def _filter_dead_on_kun(entry, kanji, alive_set, change, removed_readings_detail, total_on_removed, total_kun_removed):
+def _filter_dead_on_kun(
+    entry,
+    kanji,
+    alive_set,
+    change,
+    removed_readings_detail,
+    total_on_removed,
+    total_kun_removed,
+):
     new_on = []
     for r in entry["on_readings"]:
         r_hira = kata_to_hira(r)
@@ -40,7 +48,9 @@ def _filter_dead_on_kun(entry, kanji, alive_set, change, removed_readings_detail
     return new_on, new_kun, total_on_removed, total_kun_removed
 
 
-def _covered_reading_indices(all_remaining_readings, new_popular, kanji, furigana_lookup):
+def _covered_reading_indices(
+    all_remaining_readings, new_popular, kanji, furigana_lookup
+):
     covered_readings: set[int] = set()
     for i, (reading, rtype) in enumerate(all_remaining_readings):
         r_hira = kata_to_hira(reading) if rtype == "on" else reading
@@ -52,7 +62,16 @@ def _covered_reading_indices(all_remaining_readings, new_popular, kanji, furigan
     return covered_readings
 
 
-def _add_best_covering_words(uncovered, candidates, new_popular, change, kanji, furigana_lookup, covered_readings, total_words_added):
+def _add_best_covering_words(
+    uncovered,
+    candidates,
+    new_popular,
+    change,
+    kanji,
+    furigana_lookup,
+    covered_readings,
+    total_words_added,
+):
     for idx, reading, rtype in uncovered:
         r_hira = kata_to_hira(reading) if rtype == "on" else reading
         best_word = None
@@ -72,7 +91,16 @@ def _add_best_covering_words(uncovered, candidates, new_popular, change, kanji, 
     return total_words_added
 
 
-def _drop_still_uncovered(still_uncovered, new_on, new_kun, change, removed_readings_detail, kanji, total_on_removed, total_kun_removed):
+def _drop_still_uncovered(
+    still_uncovered,
+    new_on,
+    new_kun,
+    change,
+    removed_readings_detail,
+    kanji,
+    total_on_removed,
+    total_kun_removed,
+):
     for idx, reading, rtype in still_uncovered:
         if rtype == "on":
             new_on.remove(reading)

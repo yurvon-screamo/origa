@@ -1,12 +1,9 @@
 """Part of check_lightweight_delta.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-from typing import Sequence
 from classify_push_delta import (  # noqa: E402
-    PushFacts,
     collect,
     decide,
-    inputs_from_env,
-    run,
 )
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -14,39 +11,39 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_lightweight_delta_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    PUSH_CLASS_GUARD,
-    HEAVY_FLAGS,
-    PUSH_IF,
-    check_contract,
+from _check_lightweight_delta_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    PUSH_CLASS_GUARD,  # noqa: F401
+    HEAVY_FLAGS,  # noqa: F401
+    PUSH_IF,  # noqa: F401
+    check_contract,  # noqa: F401
 )
-from _check_lightweight_delta_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    DOCS_EXTRA_FLAGS,
-    KEEP_RUNNING,
-    PR_ONLY_FLAGS,
-    JOB_OVERRIDES,
-    ALL_COMPONENTS,
-    job_for,
-    COMPONENT,
-    CLASS_GUARD,
-    Case,
-    evaluate,
-    check_wiring,
+from _check_lightweight_delta_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    DOCS_EXTRA_FLAGS,  # noqa: F401
+    KEEP_RUNNING,  # noqa: F401
+    PR_ONLY_FLAGS,  # noqa: F401
+    JOB_OVERRIDES,  # noqa: F401
+    ALL_COMPONENTS,  # noqa: F401
+    job_for,  # noqa: F401
+    COMPONENT,  # noqa: F401
+    CLASS_GUARD,  # noqa: F401
+    Case,  # noqa: F401
+    evaluate,  # noqa: F401
+    check_wiring,  # noqa: F401
 )
-from _check_lightweight_delta_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    REPO_ROOT,
-    CLASS_FILTERS,
-    STEP_SCRIPT,
-    matches_any,
-    tracked_files,
-    sibling_modules,
-    python_closure,
-    check_step_inputs,
+from _check_lightweight_delta_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    REPO_ROOT,  # noqa: F401
+    CLASS_FILTERS,  # noqa: F401
+    STEP_SCRIPT,  # noqa: F401
+    matches_any,  # noqa: F401
+    tracked_files,  # noqa: F401
+    sibling_modules,  # noqa: F401
+    python_closure,  # noqa: F401
+    check_step_inputs,  # noqa: F401
 )
-from _check_lightweight_delta_e_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    components_for,
-    classes_for,
-    fake_fetch,
+from _check_lightweight_delta_e_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    components_for,  # noqa: F401
+    classes_for,  # noqa: F401
+    fake_fetch,  # noqa: F401
 )
 
 
@@ -55,8 +52,6 @@ REPO = "yurvon-screamo/origa"
 BEFORE = "1" * 40
 
 AFTER = "2" * 40
-
-
 
 
 def check_scenario(wf: dict, all_filters: dict[str, list[str]], case: Case) -> None:

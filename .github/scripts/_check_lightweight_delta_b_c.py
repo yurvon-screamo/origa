@@ -1,7 +1,9 @@
 """Part of _check_lightweight_delta_b.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import ast
 import re
+
 
 def matches_pattern(path: str, pattern: str) -> bool:
     """Picomatch semantics for the patterns used here: * stays in a segment, ** crosses segments."""
@@ -18,6 +20,7 @@ def matches_pattern(path: str, pattern: str) -> bool:
     for segment in segments[:-1]:
         regex += part(segment) if segment == "**" else part(segment) + "/"
     return re.fullmatch(regex + part(segments[-1], terminal=True), path) is not None
+
 
 def imported_names(tree: ast.AST) -> list[str]:
     """Absolute module names an import statement names; relative ones skip."""

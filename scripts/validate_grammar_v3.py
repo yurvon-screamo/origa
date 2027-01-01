@@ -45,53 +45,48 @@ import _grammar_title
 from _cdn_corpus import corpus_dir as _corpus_dir
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
-from _validate_grammar_v3_rule_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _validate_rule_part_3,
-
-    LEVELS,
+from _validate_grammar_v3_rule_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _validate_rule_part_3,  # noqa: F401
+    LEVELS,  # noqa: F401
 )
-from _validate_grammar_v3_rule_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _validate_rule_part_0,
+from _validate_grammar_v3_rule_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _validate_rule_part_0,  # noqa: F401
 )
-from _validate_grammar_v3_rule_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _validate_rule_part_2,
-
-    LANGS,
+from _validate_grammar_v3_rule_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _validate_rule_part_2,  # noqa: F401
+    LANGS,  # noqa: F401
 )
 from _validate_grammar_v3_corpus_b import _check_rule_titles  # noqa: E402 — extracted helper (uwuwu#3493)
-from _validate_grammar_v3_corpus_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _validate_corpus_part_2,
+from _validate_grammar_v3_corpus_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _validate_corpus_part_2,  # noqa: F401
 )
-from _validate_grammar_v3_rule_main import validate_rule  # noqa: E402 — extracted (uwuwu#3493)
+from _validate_grammar_v3_rule_main import validate_rule  # noqa: E402, F401 — extracted (uwuwu#3493)
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _validate_grammar_v3_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    NUANCE_TAGS,
-    Report,
-    validate_nuances,
+from _validate_grammar_v3_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    NUANCE_TAGS,  # noqa: F401
+    Report,  # noqa: F401
+    validate_nuances,  # noqa: F401
 )
-from _validate_grammar_v3_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    EMOJI_RE,
-    ALLOWED_NON_JIS,
-    is_jis_or_allowed,
-    lint_text_fields,
-    is_cjk_ideograph,
+from _validate_grammar_v3_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    EMOJI_RE,  # noqa: F401
+    ALLOWED_NON_JIS,  # noqa: F401
+    is_jis_or_allowed,  # noqa: F401
+    lint_text_fields,  # noqa: F401
+    is_cjk_ideograph,  # noqa: F401
 )
-from _validate_grammar_v3_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    RELATIONS,
-    validate_warnings,
-    validate_related_patterns,
-    entry_self_reference,
+from _validate_grammar_v3_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    RELATIONS,  # noqa: F401
+    validate_warnings,  # noqa: F401
+    validate_related_patterns,  # noqa: F401
+    entry_self_reference,  # noqa: F401
 )
-from _validate_grammar_v3_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    BOLD_LEAD_GLUED_RE,
-    validate_bold_leads,
+from _validate_grammar_v3_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    BOLD_LEAD_GLUED_RE,  # noqa: F401
+    validate_bold_leads,  # noqa: F401
 )
-
-
-
 
 
 # v3 mandates all four locales: the client's locale fallback was removed
@@ -111,24 +106,6 @@ REQUIRED_LANGS = {"English", "Russian", "Korean", "Vietnamese"}
 # Characters outside JIS X 0213 that legitimately appear in grammar content.
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def validate_corpus(
     data: dict, report: Report, required_langs: set[str], check_anchors: bool = True
 ) -> None:
@@ -137,7 +114,9 @@ def validate_corpus(
         report.error("corpus", "grammar must be a non-empty array")
         return
 
-    (rule_ids, seen_shorts, seen_titles) = _validate_corpus_part_2(check_anchors, report, required_langs, rules)
+    (rule_ids, seen_shorts, seen_titles) = _validate_corpus_part_2(
+        check_anchors, report, required_langs, rules
+    )
     for rule in rules:
         if not isinstance(rule, dict):
             continue
@@ -165,8 +144,6 @@ def validate_corpus(
                     f"short_description identical across rules sharing pattern "
                     f"{pattern_key!r}: {', '.join(r for r in unique_rids if r != rid)}",
                 )
-
-
 
 
 def main() -> int:

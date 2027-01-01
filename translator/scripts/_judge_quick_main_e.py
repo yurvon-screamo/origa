@@ -1,7 +1,9 @@
 """Part of judge_quick.py: _main_part_12, extracted without behavior change (uwuwu#3493)."""
+
 import torch
 
-def _main_part_12(a, dim, hs, mode, model_id, ok_by_type, t, v):
+
+def _main_part_12(a, dim, hs, mode, model_id, ok_by_type):
     total = [v for vs in ok_by_type.values() for v in vs]
     print(f"\n=== [{a.encoder}] GOLDEN: {sum(total)}/{len(total)} ===", flush=True)
     for t, vs in sorted(ok_by_type.items()):
@@ -24,4 +26,4 @@ def _main_part_12(a, dim, hs, mode, model_id, ok_by_type, t, v):
             f"judge_heads_{a.encoder}_full.pt",
         )
         print(f"saved judge_heads_{a.encoder}_full.pt", flush=True)
-    return (t, v)
+    return None

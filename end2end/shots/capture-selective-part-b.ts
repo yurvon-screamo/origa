@@ -26,7 +26,15 @@ import {
   type StoreProof,
 } from "./proof.ts";
 import { renderGenModule } from "../scripts/gen-inventory.ts";
-import { FEATURES_RELPATH, LEGACY_IMAGES_RELPATH, baseFramePaths, baseFrame, INVENTORY_RELPATH, GEN_RELPATH, gitBlobText } from "./capture-selective-part-a.ts";
+import {
+  FEATURES_RELPATH,
+  LEGACY_IMAGES_RELPATH,
+  baseFramePaths,
+  baseFrame,
+  INVENTORY_RELPATH,
+  GEN_RELPATH,
+  gitBlobText,
+} from "./capture-selective-part-a.ts";
 import type { SelectiveCaptureOptions } from "./capture-selective";
 
 export function assertSimulationStable(

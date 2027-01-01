@@ -1,4 +1,5 @@
 """Part of _cdn_s3.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 import os
@@ -15,8 +16,10 @@ S3_PROFILE = "origa-t3"
 
 S3_ENDPOINT = "https://t3.storage.dev"
 
+
 def s3_uri(key: str) -> str:
     return f"s3://{S3_BUCKET}/{key}"
+
 
 def run_aws_raw(args: list[str]) -> subprocess.CompletedProcess[str]:
     # On the operator's Windows box the aws CLI is reached through
@@ -38,6 +41,7 @@ def run_aws_raw(args: list[str]) -> subprocess.CompletedProcess[str]:
     except FileNotFoundError:
         print("ERROR: 'aws' CLI not found.", file=sys.stderr)
         sys.exit(1)
+
 
 def download_remote_manifest(dry_run: bool) -> dict[str, object] | None:
     # delete=False because the aws CLI runs as a separate process and re-opens
@@ -96,14 +100,17 @@ def download_remote_manifest(dry_run: bool) -> dict[str, object] | None:
     finally:
         tmp_path.unlink(missing_ok=True)
 
+
 def _aws_cli_available() -> bool:
     """True when the pwsh+aws CLI pair this script shells out to exists."""
     return shutil.which("pwsh") is not None and shutil.which("aws") is not None
+
 
 if TYPE_CHECKING:
     from botocore.client import BaseClient
 
 _s3_client: BaseClient | None = None
+
 
 def _s3_upload_client() -> BaseClient:
     """Return the shared boto3 S3 client used by every upload path.

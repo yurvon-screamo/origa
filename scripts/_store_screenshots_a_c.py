@@ -1,32 +1,23 @@
 """Part of _store_screenshots_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
 from copy import deepcopy
 from _store_screenshots_contract import (
-    MANIFEST_RELPATH,
-    PROOFS_DIR,
     STORE_DIR,
-    base_manifest_entries,
-    fragment_relpath,
     frame_image_path,
-    manifest_fragment_paths,
     read_shot,
-    load_catalog,
     png_size,
-    proof_issues,
-    read_json,
-    read_manifest_entries,
-    reproducibility_issues,
     sha256_of,
-    validate,
-    write_json,
 )
-from _store_screenshots_git import git_show_bytes, head_commit
+from _store_screenshots_git import git_show_bytes
 from _store_screenshots_png import pixel_digest, read_proof
+
 
 def repo_root() -> Path:
     """Repository root, independent of the caller's working directory."""
     return Path(__file__).resolve().parents[1]
+
 
 def manifest_record(root: Path, slot: dict, facts: dict) -> dict:
     """Manifest row of a frame written from a source path."""
@@ -50,12 +41,14 @@ def manifest_record(root: Path, slot: dict, facts: dict) -> dict:
         "commit": facts["commit"],
     }
 
+
 def write_frame(root: Path, slot: dict, data: bytes) -> Path:
     """Write one catalog slot, creating its store folder when needed."""
     target = root / STORE_DIR / slot["file"]
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
     return target
+
 
 def proof_slot_record(root: Path, slot: dict, proof: dict, ctx: dict) -> dict:
     """One manifest row: changed frames from the run, the rest from the base."""

@@ -1,9 +1,11 @@
 """Part of build_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import urllib.request
 from pathlib import Path
 
 EXAMPLES_URL = "https://www.edrdg.org/pub/Nihongo/examples.utf.gz"
+
 
 def ensure_examples_file(path: Path) -> None:
     """Fetch the corpus into `path.parent` unless a fresh copy exists."""
@@ -11,7 +13,9 @@ def ensure_examples_file(path: Path) -> None:
         return
     import gzip
 
-    gz = path.parent / "examples.utf.gz"  # was WORK/... (main-set global in build_examples)
+    gz = (
+        path.parent / "examples.utf.gz"
+    )  # was WORK/... (main-set global in build_examples)
     if not gz.exists():
         print(f"downloading {EXAMPLES_URL} ...", flush=True)
         req = urllib.request.Request(

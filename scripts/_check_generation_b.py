@@ -1,15 +1,16 @@
 """Part of check_generation.py, extracted without behavior change (uwuwu#3493)."""
+
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_generation_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    LOCALES,
-    ngrams_jp,
-    ngrams_words,
-    check_copy,
+from _check_generation_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    LOCALES,  # noqa: F401
+    ngrams_jp,  # noqa: F401
+    ngrams_words,  # noqa: F401
+    check_copy,  # noqa: F401
 )
 
 MIN_FIELD_LEN = {
@@ -28,6 +29,7 @@ MIN_FIELD_LEN_KO_VI = {
     "examples": 90,
     "pro_tip": 10,
 }
+
 
 def check_schema(g: dict) -> list[str]:
     errs = []

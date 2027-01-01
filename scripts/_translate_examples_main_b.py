@@ -1,9 +1,11 @@
 """Part of translate_examples.py: _main_part_10, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 from pathlib import Path
 
 LOCALES = ("ru", "vi", "ko")
+
 
 def _main_part_10(L, done, f, files, r, rec, rows):
     by_file: dict[Path, list[dict]] = {

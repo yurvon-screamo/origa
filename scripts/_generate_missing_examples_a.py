@@ -1,8 +1,10 @@
 """Part of generate_missing_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import os
 import re
 from pathlib import Path
+
 
 def atomic_write(path: Path, payload: str) -> None:
     """Write via tmp + os.replace so an interrupted run never leaves a
@@ -11,6 +13,7 @@ def atomic_write(path: Path, payload: str) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(payload, encoding="utf-8")
     os.replace(tmp, path)
+
 
 def word_offsets(ja: str, word: str) -> tuple[int, int]:
     """Char offsets of the word (or its dictionary-stem form for
@@ -29,6 +32,7 @@ def word_offsets(ja: str, word: str) -> tuple[int, int]:
         return start, start + len(stem)
     return -1, -1
 
+
 RE_HANGUL = re.compile(r"[가-힣]")
 
 RE_CYR = re.compile(r"[А-ЯЁа-яё]")
@@ -42,6 +46,7 @@ RE_LATIN = re.compile(r"[A-Za-z]")
 RE_VI_MARK = re.compile(
     r"[ăâêôơưđĂÂÊÔƠƯĐ]|[áàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]"
 )
+
 
 def detect_language(text: str) -> str:
     t = (text or "").strip()

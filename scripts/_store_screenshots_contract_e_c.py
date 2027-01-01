@@ -1,7 +1,9 @@
 """Part of _store_screenshots_contract_e.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import posixpath
 import re
+
 
 def _descriptor_block(text: str, scenario: str) -> str | None:
     """The `descriptors` block of one scenario, brace-matched."""
@@ -28,6 +30,7 @@ def _descriptor_block(text: str, scenario: str) -> str | None:
             if depth == 0:
                 return text[match.end() - 1 : index + 1]
     return None
+
 
 def _resolve_candidates(importer: str, spec: str) -> list[str]:
     """Relative spec to candidate paths in resolution order.

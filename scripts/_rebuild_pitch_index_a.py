@@ -1,14 +1,14 @@
 """Part of rebuild_pitch_index.py, extracted without behavior change (uwuwu#3493)."""
+
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _rebuild_pitch_index_a_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _has_kanji,
+from _rebuild_pitch_index_a_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _has_kanji,  # noqa: F401
 )
-
 
 
 def build_v3_entries(

@@ -1,6 +1,8 @@
 """Part of _check_release_dex_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import struct
+
 
 def _uleb128(data: bytes, off: int) -> tuple[int, int]:
     result = 0
@@ -13,13 +15,16 @@ def _uleb128(data: bytes, off: int) -> tuple[int, int]:
             return result, off
         shift += 7
 
+
 def _u32(data: bytes, off: int) -> int:
     return struct.unpack_from("<I", data, off)[0]
+
 
 def _string_at(data: bytes, off: int) -> str:
     _, pos = _uleb128(data, off)  # utf16_size, not needed for the ASCII contract names
     end = data.index(b"\x00", pos)
     return data[pos:end].decode("utf-8", "replace")
+
 
 class DexView:
     """One parsed .dex: class descriptor -> {method name: has_code}."""

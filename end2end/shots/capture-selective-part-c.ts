@@ -28,9 +28,25 @@ import {
   type ProofScope,
   type StoreProof,
 } from "./proof.ts";
-import { FEATURES_RELPATH, LEGACY_IMAGES_RELPATH, baseFramePaths, baseFrame, INVENTORY_RELPATH, GEN_RELPATH, gitBlobText } from "./capture-selective-part-a.ts";
-import { assertSimulationStable, assertAnchorEquality, assertProjectionSync, resolveLegacyBaseDigests } from "./capture-selective-part-b.ts";
-import type { SelectiveCaptureOptions, SelectiveCaptureResult } from "./capture-selective";
+import {
+  FEATURES_RELPATH,
+  LEGACY_IMAGES_RELPATH,
+  baseFramePaths,
+  baseFrame,
+  INVENTORY_RELPATH,
+  GEN_RELPATH,
+  gitBlobText,
+} from "./capture-selective-part-a.ts";
+import {
+  assertSimulationStable,
+  assertAnchorEquality,
+  assertProjectionSync,
+  resolveLegacyBaseDigests,
+} from "./capture-selective-part-b.ts";
+import type {
+  SelectiveCaptureOptions,
+  SelectiveCaptureResult,
+} from "./capture-selective";
 
 export async function assertProofInventoryStable(
   options: SelectiveCaptureOptions,

@@ -1,4 +1,5 @@
 """Part of translate_examples.py: _main_part_0, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 from pathlib import Path
@@ -7,6 +8,7 @@ from _cdn_corpus import corpus_dir
 WORK = Path("/tmp/opencode/examples_tr")
 
 DATA = corpus_dir() / "examples" / "data"
+
 
 def _main_part_0():
     WORK.mkdir(parents=True, exist_ok=True)

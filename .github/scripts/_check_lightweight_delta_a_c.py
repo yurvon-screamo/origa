@@ -1,4 +1,5 @@
 """Part of _check_lightweight_delta_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import yaml
 
@@ -24,6 +25,7 @@ PUSH_IF = " ".join(
         "github.run_attempt == 1",
     )
 )
+
 
 def check_contract(wf: dict) -> None:
     outputs = wf["jobs"]["changes"]["outputs"]

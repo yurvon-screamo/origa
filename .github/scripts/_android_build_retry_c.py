@@ -1,53 +1,45 @@
 """Part of android_build_retry.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
-from typing import Iterable, TextIO
 from android_build_retry_fixtures import _classifier_cases
-from android_build_retry_summary import ALLOWED_HOSTS, SummaryTransient, _summary_step
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _android_build_retry_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    REPO_ROOT,
-    WORKFLOWS,
-    WRAPPED_CALLSITES,
-    BUILD_COMMAND,
-    SCRIPT_NAME,
-    _call_error,
-    _count_wrapped,
-    _check_wiring,
+from _android_build_retry_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    REPO_ROOT,  # noqa: F401
+    WORKFLOWS,  # noqa: F401
+    WRAPPED_CALLSITES,  # noqa: F401
+    BUILD_COMMAND,  # noqa: F401
+    SCRIPT_NAME,  # noqa: F401
+    _call_error,  # noqa: F401
+    _count_wrapped,  # noqa: F401
+    _check_wiring,  # noqa: F401
 )
-from _android_build_retry_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    PAIRING_WINDOW,
-    TRANSIENT_CODES,
-    REQUEST_RE,
-    STATUS_RE,
-    _verdict,
-    _same_line_pair,
-    _window_step,
-    classify_lines,
-    _pair_step,
-    classify_file,
+from _android_build_retry_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    PAIRING_WINDOW,  # noqa: F401
+    TRANSIENT_CODES,  # noqa: F401
+    REQUEST_RE,  # noqa: F401
+    STATUS_RE,  # noqa: F401
+    _verdict,  # noqa: F401
+    _same_line_pair,  # noqa: F401
+    _window_step,  # noqa: F401
+    classify_lines,  # noqa: F401
+    _pair_step,  # noqa: F401
+    classify_file,  # noqa: F401
 )
-from _android_build_retry_c_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    MAX_ATTEMPTS,
-    DEFAULT_DELAYS,
-    run_once,
-    _hit_reason,
-    run_with_retries,
+from _android_build_retry_c_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    MAX_ATTEMPTS,  # noqa: F401
+    DEFAULT_DELAYS,  # noqa: F401
+    run_once,  # noqa: F401
+    _hit_reason,  # noqa: F401
+    run_with_retries,  # noqa: F401
 )
-
-
-
-
-
 
 
 FAKE_BUILD = """\
@@ -86,6 +78,7 @@ if mode == "hard-failure":
 print("fake build ok", flush=True)
 """
 
+
 def _run_fake(mode: str) -> tuple[int, int, str]:
     import io
 
@@ -101,6 +94,7 @@ def _run_fake(mode: str) -> tuple[int, int, str]:
         )
         runs = int(counter.read_text(encoding="utf-8")) if counter.exists() else 0
         return code, runs, out.getvalue()
+
 
 def run_self_test() -> int:
     failures: list[str] = []

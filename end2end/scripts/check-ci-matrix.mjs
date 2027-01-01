@@ -30,35 +30,53 @@ import { spawnSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { END2END_ROOT, REPO_ROOT, CI_YML_PATH, FEATURES_DIR, PW_CLI, violations, fail, KNOWN_FIXME, bddPkg, bddGenEntry, gen, listScenarioKeys } from "./check-ci-matrix-part-a.mjs";
-import { featureFiles, expected, actualFixme, ciYml, matrixBlock, matrixGroups, caseBlock, caseLabels, armBlocks, groupPatterns, matchedBy, groupSizes, width } from "./check-ci-matrix-part-b.mjs";
+import {
+  END2END_ROOT,
+  REPO_ROOT,
+  CI_YML_PATH,
+  FEATURES_DIR,
+  PW_CLI,
+  violations,
+  fail,
+  KNOWN_FIXME,
+  bddPkg,
+  bddGenEntry,
+  gen,
+  listScenarioKeys,
+} from "./check-ci-matrix-part-a.mjs";
+import {
+  featureFiles,
+  expected,
+  actualFixme,
+  ciYml,
+  matrixBlock,
+  matrixGroups,
+  caseBlock,
+  caseLabels,
+  armBlocks,
+  groupPatterns,
+  matchedBy,
+  groupSizes,
+  width,
+} from "./check-ci-matrix-part-b.mjs";
 import { labelSet } from "./check-ci-matrix-part-c.mjs";
-import { collectScenarioInventory, validateMatrixStructure } from "./check-ci-matrix-part-d.mjs";
-import { checkMatrixInvariants, listGroupMatches } from "./check-ci-matrix-part-e.mjs";
-
-
-
-
-
-
-
-
-
-
-
-
+import {
+  collectScenarioInventory,
+  validateMatrixStructure,
+} from "./check-ci-matrix-part-d.mjs";
+import {
+  checkMatrixInvariants,
+  listGroupMatches,
+} from "./check-ci-matrix-part-e.mjs";
 
 // Known @fixme scenarios (review follow-up: a fixme without a reminder
 // mechanism silently rots). Adding a new @fixme requires an explicit entry
 // here; removing a fixme requires removing its entry — the guard fails
 // loudly either way. Keep entries coupled to their tracking issues.
 
-
 // ---------------------------------------------------------------------------
 // 1. Fresh bddgen output (guards against stale .features-gen)
 // ---------------------------------------------------------------------------
-
-
 
 if (gen.status !== 0) {
   console.error(gen.stdout);
@@ -71,11 +89,14 @@ if (gen.status !== 0) {
 // 2. Scenario inventory from .feature files
 // ---------------------------------------------------------------------------
 
-
-
-
 await collectScenarioInventory(featureFiles, expected, actualFixme);
-validateMatrixStructure(matrixGroups, caseLabels, armBlocks, groupPatterns, labelSet);
+validateMatrixStructure(
+  matrixGroups,
+  caseLabels,
+  armBlocks,
+  groupPatterns,
+  labelSet,
+);
 listGroupMatches(groupPatterns, matchedBy, groupSizes);
 checkMatrixInvariants(expected, matchedBy, actualFixme);
 

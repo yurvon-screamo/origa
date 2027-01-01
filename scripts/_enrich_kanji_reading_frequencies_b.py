@@ -12,6 +12,7 @@ SPOTLIGHT: list[tuple[str, str, str, int, bool]] = [
     ("厳", "いかめしい", "kun", 0, True),
 ]
 
+
 def validate_spotlight(freq_map: dict[str, dict[str, int]]) -> list[str]:
     """Spotlight anchors: known kanji/reading frequency bounds."""
     errors: list[str] = []

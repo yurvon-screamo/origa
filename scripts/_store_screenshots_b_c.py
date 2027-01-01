@@ -1,27 +1,19 @@
 """Part of _store_screenshots_b.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
 from _store_screenshots_contract import (
     MANIFEST_RELPATH,
     PROOFS_DIR,
-    STORE_DIR,
-    base_manifest_entries,
     fragment_relpath,
     frame_image_path,
     manifest_fragment_paths,
     read_shot,
-    load_catalog,
-    png_size,
-    proof_issues,
-    read_json,
-    read_manifest_entries,
-    reproducibility_issues,
-    sha256_of,
-    validate,
     write_json,
 )
-from _store_screenshots_proof import read_proof_file, redundant_proofs
+from _store_screenshots_proof import redundant_proofs
+
 
 def write_manifest_fragments(root: Path, records: Sequence[dict]) -> None:
     """Write one fragment per slot and drop the legacy single manifest.
@@ -41,6 +33,7 @@ def write_manifest_fragments(root: Path, records: Sequence[dict]) -> None:
     if legacy.is_file():
         legacy.unlink()
 
+
 def _baseline_frame(
     root: Path, slot: dict, key: str, previous_entries: dict
 ) -> tuple[Path, str, str]:
@@ -53,6 +46,7 @@ def _baseline_frame(
     captured_at = str(previous_entry.get("capturedAt", ""))
     commit = str(shot.get("commit") or previous_entry.get("commit", ""))
     return source, captured_at, commit
+
 
 def compact_proofs(root: Path) -> int:
     """Delete superseded proof files; returns how many were removed."""

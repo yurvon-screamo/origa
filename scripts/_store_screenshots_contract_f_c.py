@@ -1,20 +1,21 @@
 """Part of _store_screenshots_contract_f.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 from pathlib import Path
-from typing import Final, Iterable
+from typing import Final
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_contract_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    read_json,
-    _pixels_digest_at,
-    _verdict_base_digest,
-    _base_pixels_moved,
-    _changed_slot_issues,
+from _store_screenshots_contract_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    read_json,  # noqa: F401
+    _pixels_digest_at,  # noqa: F401
+    _verdict_base_digest,  # noqa: F401
+    _base_pixels_moved,  # noqa: F401
+    _changed_slot_issues,  # noqa: F401
 )
 
 STORE_ASSETS_RELPATH: Final[str] = "docs/media/store-assets.json"
@@ -26,6 +27,7 @@ EXPECTED_STORES: Final[tuple[str, ...]] = (
     "microsoft-store",
 )
 
+
 def write_json(path: Path, payload: dict) -> None:
     """Write a JSON object with a stable key order and a trailing newline."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -33,10 +35,12 @@ def write_json(path: Path, payload: dict) -> None:
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
+
 def known_channels(root: Path) -> set[str]:
     """Channels the ADR-068 registry knows about."""
     registry = read_json(root / STORE_ASSETS_RELPATH)
     return {str(asset["channel"]) for asset in registry["assets"]}
+
 
 def catalog_slots(root: Path, catalog: dict) -> tuple[list[str], dict[str, dict]]:
     """Check the catalog shape and index its slots."""

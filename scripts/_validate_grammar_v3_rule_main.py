@@ -1,36 +1,34 @@
 """validate_rule, extracted without behavior change (uwuwu#3493)."""
 
-from __future__ import annotations
 import _grammar_title
-from _validate_grammar_v3_rule_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _validate_rule_part_0,
+from _validate_grammar_v3_rule_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _validate_rule_part_0,  # noqa: F401
 )
-from _validate_grammar_v3_rule_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
-    _validate_rule_part_2,
-
-    LANGS,
+from _validate_grammar_v3_rule_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
+    _validate_rule_part_2,  # noqa: F401
+    LANGS,  # noqa: F401
 )
-from _validate_grammar_v3_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    NUANCE_TAGS,
-    Report,
-    validate_nuances,
+from _validate_grammar_v3_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    NUANCE_TAGS,  # noqa: F401
+    Report,  # noqa: F401
+    validate_nuances,  # noqa: F401
 )
-from _validate_grammar_v3_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    EMOJI_RE,
-    ALLOWED_NON_JIS,
-    is_jis_or_allowed,
-    lint_text_fields,
-    is_cjk_ideograph,
+from _validate_grammar_v3_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    EMOJI_RE,  # noqa: F401
+    ALLOWED_NON_JIS,  # noqa: F401
+    is_jis_or_allowed,  # noqa: F401
+    lint_text_fields,  # noqa: F401
+    is_cjk_ideograph,  # noqa: F401
 )
-from _validate_grammar_v3_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    RELATIONS,
-    validate_warnings,
-    validate_related_patterns,
-    entry_self_reference,
+from _validate_grammar_v3_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    RELATIONS,  # noqa: F401
+    validate_warnings,  # noqa: F401
+    validate_related_patterns,  # noqa: F401
+    entry_self_reference,  # noqa: F401
 )
-from _validate_grammar_v3_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    BOLD_LEAD_GLUED_RE,
-    validate_bold_leads,
+from _validate_grammar_v3_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    BOLD_LEAD_GLUED_RE,  # noqa: F401
+    validate_bold_leads,  # noqa: F401
 )
 
 REQUIRED_TEXT_FIELDS = (

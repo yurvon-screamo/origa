@@ -24,17 +24,16 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _format_map_check_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    FORMAT_ACTION_SIGNATURES,
-    _signature,
-    _chain_signatures,
+from _format_map_check_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    FORMAT_ACTION_SIGNATURES,  # noqa: F401
+    _signature,  # noqa: F401
+    _chain_signatures,  # noqa: F401
 )
-from _format_map_check_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _RUN_RE,
-    _OPTIONALITY_RE,
-    pattern_substrings,
+from _format_map_check_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _RUN_RE,  # noqa: F401
+    _OPTIONALITY_RE,  # noqa: F401
+    pattern_substrings,  # noqa: F401
 )
-
 
 
 if TYPE_CHECKING:
@@ -73,12 +72,6 @@ KNOWN_GOOD: Final[frozenset[tuple[str, str, str]]] = frozenset(
 # Hiragana + katakana (incl. ー) + CJK ideographs: the runs that carry the
 # pattern's visible kana. Katakana is future-proofing (0 occurrences in the
 # current corpus; dropping it would only ever skip, never false-ERROR).
-
-
-
-
-
-
 
 
 def check_rule_format_map(rule: dict, report: Report) -> None:

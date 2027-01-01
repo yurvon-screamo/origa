@@ -79,7 +79,9 @@ export async function proofCommits(options: Options): Promise<ProofCommits> {
   return { baseCommit, captureCommit };
 }
 
-export async function readRunManifests(outDir: string): Promise<ShotManifest[]> {
+export async function readRunManifests(
+  outDir: string,
+): Promise<ShotManifest[]> {
   let files: string[];
   try {
     files = await readdir(outDir);

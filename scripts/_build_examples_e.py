@@ -1,7 +1,9 @@
 """Part of build_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import hashlib
 import json
+
 
 def index_self_hash(index: dict) -> str:
     """Self-hash of the examples index: sha256 of the canonical rendering
@@ -21,6 +23,7 @@ def index_self_hash(index: dict) -> str:
         separators=(",", ":"),
     )
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
 
 def build_sid_map(
     sentences: list[dict],
@@ -54,6 +57,7 @@ def build_sid_map(
             next_new_id += 1
             stats["new"] += 1
     return sid_map, stats
+
 
 def build_out_rows(
     sentences: list[dict],

@@ -1,7 +1,9 @@
 """Part of validate_grammar_v3.py: _validate_rule_part_2, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 
 LANGS = {"English", "Russian", "Korean", "Vietnamese"}
+
 
 def _validate_rule_part_2(content, report, required_langs, where):
     missing = required_langs - set(content.keys())

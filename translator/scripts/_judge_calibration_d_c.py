@@ -1,4 +1,5 @@
 """Part of _judge_calibration_d.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 import re
@@ -11,8 +12,10 @@ KNOWN_LOCALES: Final = frozenset({"en", "ru", "ko", "vi"})
 
 LOCALE_RE: Final = re.compile(r"^[a-z]{2}$")
 
+
 class ValidationError(Exception):
     """Labeled-file structure errors, with row numbers."""
+
 
 @dataclass(frozen=True)
 class LabeledPair:
@@ -24,6 +27,7 @@ class LabeledPair:
     source: str | None = None
     annotator: str | None = None
     note: str | None = None
+
 
 def parse_labeled_pair(obj: object, line_no: int) -> LabeledPair:
     if not isinstance(obj, dict):
@@ -46,6 +50,7 @@ def parse_labeled_pair(obj: object, line_no: int) -> LabeledPair:
         annotator=obj.get("annotator"),
         note=obj.get("note"),
     )
+
 
 def validate_labeled_file(lines: list[str]) -> tuple[list[LabeledPair], list[str]]:
     """Parse all lines; return (pairs, warnings). Errors carry row numbers.

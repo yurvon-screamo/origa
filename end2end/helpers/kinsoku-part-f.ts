@@ -2,7 +2,11 @@
 import type { Locator } from "@playwright/test";
 import { brokenKinsokuLines, collectCellGeometry } from "./kinsoku-part-b.ts";
 import { collectRootGeometry, groupInkLines } from "./kinsoku-part-c.ts";
-import type { ChainLineReport, CellGeometry, RubyOverlapOptions } from "./kinsoku";
+import type {
+  ChainLineReport,
+  CellGeometry,
+  RubyOverlapOptions,
+} from "./kinsoku";
 
 export function chainLines(
   cells: CellGeometry[],

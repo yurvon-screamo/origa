@@ -1,4 +1,5 @@
 """Part of translate_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import re
 import torch
@@ -18,6 +19,7 @@ RE_VI_MARK = re.compile(
     r"[ăâêôơưđĂÂÊÔƠƯĐ]|[áàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]"
 )
 
+
 def detect_language(text: str) -> str:
     t = (text or "").strip()
     if not t:
@@ -36,6 +38,7 @@ def detect_language(text: str) -> str:
     if c["vi"] >= 2:
         return "vi"
     return "en" if c["en"] / n >= 0.5 else "other"
+
 
 class Heads(torch.nn.Module):
     """Judge v3 heads: query (ja state) x passage (translation) cosine."""

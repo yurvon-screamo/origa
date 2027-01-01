@@ -1,8 +1,10 @@
 """Part of audit_kanji_readings.py: _main_part_15, extracted without behavior change (uwuwu#3493)."""
-from _audit_kanji_readings_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    JLPT_ORDER,
-    jlpt_priority,
+
+from _audit_kanji_readings_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    JLPT_ORDER,  # noqa: F401
+    jlpt_priority,  # noqa: F401
 )
+
 
 def _main_part_15(chunks, jlpt, jlpt_lists, kanji, lvl, new_popular, w):
     candidates: list[tuple[str, int]] = []

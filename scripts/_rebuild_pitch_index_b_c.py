@@ -4,6 +4,7 @@ from _rebuild_pitch_index_b_c_a import _check_word_readings, _report_primary_rea
 
 TEST_WORDS = ["役", "空く", "本", "東", "前", "貴方", "風", "一寸", "開く", "下", "間"]
 
+
 def verify_index(
     entries: dict[str, dict[str, str | int]],
     furigana: dict[str, list[str]],

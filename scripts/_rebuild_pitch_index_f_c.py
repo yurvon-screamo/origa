@@ -1,4 +1,5 @@
 """Part of _rebuild_pitch_index_f.py, extracted without behavior change (uwuwu#3493)."""
+
 import hashlib
 import subprocess
 import tempfile
@@ -8,6 +9,7 @@ from _cdn_corpus import corpus_dir
 AUDIO_DIR = corpus_dir() / "pitch" / "audio"
 
 HASH_LEN = 16
+
 
 def convert_mp3_to_opus(mp3_path: Path) -> tuple[str | None, str]:
     """Convert a single mp3 file to opus. Returns (opus_hash, error_message)."""

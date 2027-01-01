@@ -1,7 +1,14 @@
 // Part of `bundle.ts`, extracted without behavior change (uwuwu#3493).
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ASSET_PATTERN, CHUNK_BYTES, CHUNK_OVERLAP, chunksOf, scanBundle, endpointVariants } from "./bundle-part-a.ts";
+import {
+  ASSET_PATTERN,
+  CHUNK_BYTES,
+  CHUNK_OVERLAP,
+  chunksOf,
+  scanBundle,
+  endpointVariants,
+} from "./bundle-part-a.ts";
 
 export async function readDistBundleChunks(distDir: string): Promise<string[]> {
   const indexHtml = await readFile(join(distDir, "index.html"), "utf8");

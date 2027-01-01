@@ -2,20 +2,32 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { derivedPortTrioNote, type E2ePorts } from "./config.ts";
-import { ASSET_PATTERN, CHUNK_BYTES, CHUNK_OVERLAP, chunksOf, scanBundle, endpointVariants } from "./bundle-part-a.ts";
-import { readDistBundleChunks, readServedBundleChunks, findEndpoint, describeChunks } from "./bundle-part-b.ts";
-import { verifyBakedUrls, bakedEndpoints, detectBakedEndpoints } from "./bundle-part-c.ts";
+import {
+  ASSET_PATTERN,
+  CHUNK_BYTES,
+  CHUNK_OVERLAP,
+  chunksOf,
+  scanBundle,
+  endpointVariants,
+} from "./bundle-part-a.ts";
+import {
+  readDistBundleChunks,
+  readServedBundleChunks,
+  findEndpoint,
+  describeChunks,
+} from "./bundle-part-b.ts";
+import {
+  verifyBakedUrls,
+  bakedEndpoints,
+  detectBakedEndpoints,
+} from "./bundle-part-c.ts";
 export { verifyBakedUrls, bakedEndpoints, detectBakedEndpoints };
 
 export { readDistBundleChunks, readServedBundleChunks };
 
 export { chunksOf, scanBundle };
 
-
 /** Bundle assets of the Leptos build, as referenced from index.html. */
-
-
-
 
 /** Endpoints the harness declares through its port trio. */
 export interface ExpectedEndpoints {
@@ -35,7 +47,6 @@ export interface BakedEndpoints {
  * keeps a URL that crosses a chunk boundary intact.
  */
 
-
 /**
  * Scans the bundle through the loader: `index.html` names the assets, the
  * loader reads them either from disk or from the running server.
@@ -46,24 +57,18 @@ export interface BakedEndpoints {
  * asset when small assets already carry both endpoints.
  */
 
-
 /** Endpoints baked into a prebuilt `origa_ui/dist`, read without a server. */
 
-
 /** Endpoints baked into the bundle a server currently hands out. */
-
 
 /**
  * `trunk serve` gets `localhost` from the harness and `127.0.0.1` from the
  * runbook: both are the same endpoint, and the port carries the decision.
  */
 
-
 /** The exact bytes of an endpoint found in the bundle, or null. */
 
-
 /** Origins actually baked into the bundle, for a readable mismatch message. */
-
 
 /**
  * Errors for endpoints whose expected URL is not baked into the bundle.
@@ -76,16 +81,13 @@ export interface BakedEndpoints {
  * under explicit `E2E_*_PORT`) printed in the same message.
  */
 
-
 /**
  * Resolves the baked values; a mismatch is a hard error, never a guess.
  * The returned values are the byte strings actually read from the bundle.
  */
-
 
 /**
  * Reads the served bundle again for every scenario: another trunk can
  * rewrite `origa_ui/dist` between scenarios of one run, so the first
  * verdict never proves what the later frames were photographed from.
  */
-

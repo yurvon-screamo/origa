@@ -1,19 +1,22 @@
 """Part of judge_quick.py: _main_part_21, extracted without behavior change (uwuwu#3493)."""
+
 import time
 import torch
 import numpy as np
 import torch.nn.functional as F
-from _judge_quick_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    Heads,
+from _judge_quick_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    Heads,  # noqa: F401
 )
 
 EPOCHS = 5
 
 LR = 3e-4
 
+
 def _main_part_21(CV, t0, train, SV):
     print(f"embedded in {time.perf_counter() - t0:.0f}s", flush=True)
     dim = len(next(iter(CV.values())))
+
     def pack(rows):
         svs, avs, msk = [], [], []
         T = lambda x: torch.from_numpy(np.asarray(x))  # noqa: E731
@@ -26,6 +29,7 @@ def _main_part_21(CV, t0, train, SV):
         avs = torch.stack([F.pad(x, (0, 0, 0, K - x.shape[0])) for x in avs])
         msk = torch.stack([F.pad(m, (0, K - m.shape[0]), value=False) for m in msk])
         return torch.stack(svs).float(), avs.float(), msk
+
     TR = pack(train)
     hs = Heads(dim)
     opt = torch.optim.AdamW(hs.parameters(), lr=LR, weight_decay=0.01)

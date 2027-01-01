@@ -27,19 +27,18 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_release_dex_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    _uleb128,
-    _u32,
-    _string_at,
-    DexView,
+from _check_release_dex_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    _uleb128,  # noqa: F401
+    _u32,  # noqa: F401
+    _string_at,  # noqa: F401
+    DexView,  # noqa: F401
 )
-from _check_release_dex_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    ANY_INIT,
-    REQUIRED,
-    _collect_classes,
-    _validate_contract,
+from _check_release_dex_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    ANY_INIT,  # noqa: F401
+    REQUIRED,  # noqa: F401
+    _collect_classes,  # noqa: F401
+    _validate_contract,  # noqa: F401
 )
-
 
 
 # Required method bodies per class descriptor. A class listed with an
@@ -50,14 +49,6 @@ from _check_release_dex_b import (  # noqa: E402 — re-exported after split (uw
 
 
 DEX_NAME = re.compile(r"^classes\d*\.dex$")
-
-
-
-
-
-
-
-
 
 
 def _read_dex_blobs(path: Path) -> tuple[list[tuple[str, bytes]], list[str]]:
@@ -72,10 +63,6 @@ def _read_dex_blobs(path: Path) -> tuple[list[tuple[str, bytes]], list[str]]:
     if not dex_blobs:
         return [], [f"{path}: no classes*.dex entries — nothing to check"]
     return dex_blobs, []
-
-
-
-
 
 
 def check_archive(path: Path) -> list[str]:

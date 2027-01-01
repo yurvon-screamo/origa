@@ -1,6 +1,8 @@
 """Part of enrich_kanji_reading_frequencies.py, extracted without behavior change (uwuwu#3493)."""
+
 from collections import defaultdict
 import audit_kanji_readings as audit  # noqa: E402
+
 
 def compute_frequencies(
     kanji_list: list[dict],
@@ -35,6 +37,7 @@ def compute_frequencies(
         result[kanji] = freqs
     return result
 
+
 def build_words_by_kanji(
     furigana_lookup: dict[str, list[tuple[str, str]]],
 ) -> dict[str, list[str]]:
@@ -45,6 +48,7 @@ def build_words_by_kanji(
             if 0x4E00 <= ord(ch) <= 0x9FFF:
                 out[ch].append(word)
     return out
+
 
 def validate_coverage(
     kanji_list: list[dict], freq_map: dict[str, dict[str, int]]
@@ -64,6 +68,7 @@ def validate_coverage(
                 f"  {kanji}: frequency map has stale keys not in readings: {sorted(extra)}"
             )
     return errors
+
 
 def sanity_overcount(
     kanji_list: list[dict],

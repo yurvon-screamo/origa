@@ -5,7 +5,6 @@ import { captureEvidence } from "../../helpers/evidence";
 import "./kbd_hints.steps-part-a.ts";
 import { measureHints } from "./kbd_hints.steps-part-b.ts";
 
-
 export interface HintMeasure {
   buttonTestId: string | null;
   hintText: string;
@@ -96,8 +95,6 @@ Then(
     ).toEqual([]);
   },
 );
-
-
 
 Then("видимых подсказок хоткеев на экране нет", async ({ page }) => {
   const rows = await measureHints(page);

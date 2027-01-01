@@ -25,7 +25,15 @@ import {
   type IssueRef,
   type TrackedIssue,
 } from "./factory-lib";
-import { WORKTREES_ROOT, LOG_PATH, SPAWN_TIMEOUT_MS, log, sh, shOk, reconcileOrphans } from "./factory-part-b";
+import {
+  WORKTREES_ROOT,
+  LOG_PATH,
+  SPAWN_TIMEOUT_MS,
+  log,
+  sh,
+  shOk,
+  reconcileOrphans,
+} from "./factory-part-b";
 
 export const STATE_DIR = join(homedir(), ".local/state/origa-factory");
 

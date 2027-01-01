@@ -1,20 +1,22 @@
 """Part of _check_lightweight_delta_f.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _check_lightweight_delta_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    matches_pattern,
-    predicate_quantifier,
-    imported_names,
-    job_flag,
+from _check_lightweight_delta_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    matches_pattern,  # noqa: F401
+    predicate_quantifier,  # noqa: F401
+    imported_names,  # noqa: F401
+    job_flag,  # noqa: F401
 )
 
 COMPONENT_ROOTS = {"origa", "origa_ui", "end2end"}
+
 
 def check_quantifier(wf: dict, all_filters: dict[str, list[str]]) -> None:
     """Refuse quantifier pairings matches_any cannot model.
@@ -44,10 +46,12 @@ def check_quantifier(wf: dict, all_filters: dict[str, list[str]]) -> None:
             f"step (got {quantifier!r})"
         )
 
+
 def quantifier_step(value: str | None) -> dict:
     """Synthetic components step; None means the input is absent."""
     with_block = {} if value is None else {"predicate-quantifier": value}
     return {"jobs": {"changes": {"steps": [{"id": "components", "with": with_block}]}}}
+
 
 def is_test_like(path: str) -> bool:
     parts = PurePosixPath(path).parts
@@ -60,6 +64,7 @@ def is_test_like(path: str) -> bool:
         or name.endswith(".test.ts")
         or "tests" in parts
     )
+
 
 def is_doc_like(path: str) -> bool:
     parts = PurePosixPath(path).parts

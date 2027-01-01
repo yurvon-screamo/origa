@@ -1,52 +1,41 @@
 """Part of rebuild_pitch_index.py, extracted without behavior change (uwuwu#3493)."""
-import hashlib
-import json
-import subprocess
-import tempfile
-from pathlib import Path
-from _cdn_corpus import corpus_dir
+
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _rebuild_pitch_index_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    ROOT,
-    DB_PATH,
-    VALID_SOURCES,
-    PITCH_RE,
-    _extract_pitch,
-    load_db_lookups,
+from _rebuild_pitch_index_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    ROOT,  # noqa: F401
+    DB_PATH,  # noqa: F401
+    VALID_SOURCES,  # noqa: F401
+    PITCH_RE,  # noqa: F401
+    _extract_pitch,  # noqa: F401
+    load_db_lookups,  # noqa: F401
 )
-from _rebuild_pitch_index_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    FURIGANA_PATH,
-    NHK_MEDIA,
-    DAIJISEN_MEDIA,
-    MEDIA_DIRS,
-    check_prerequisites,
-    parse_furigana,
-    resolve_mp3_path,
+from _rebuild_pitch_index_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    FURIGANA_PATH,  # noqa: F401
+    NHK_MEDIA,  # noqa: F401
+    DAIJISEN_MEDIA,  # noqa: F401
+    MEDIA_DIRS,  # noqa: F401
+    check_prerequisites,  # noqa: F401
+    parse_furigana,  # noqa: F401
+    resolve_mp3_path,  # noqa: F401
 )
-from _rebuild_pitch_index_f_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    AUDIO_DIR,
-    HASH_LEN,
-    convert_mp3_to_opus,
+from _rebuild_pitch_index_f_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    AUDIO_DIR,  # noqa: F401
+    HASH_LEN,  # noqa: F401
+    convert_mp3_to_opus,  # noqa: F401
 )
-from _rebuild_pitch_index_f_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    HASH_CACHE_PATH,
-    load_hash_cache,
-    save_hash_cache,
+from _rebuild_pitch_index_f_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    HASH_CACHE_PATH,  # noqa: F401
+    load_hash_cache,  # noqa: F401
+    save_hash_cache,  # noqa: F401
 )
-
-
-
-
 
 
 CACHE_SAVE_INTERVAL = 5000
-
-
 
 
 def process_all_audio(

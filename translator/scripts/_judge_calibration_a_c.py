@@ -1,4 +1,5 @@
 """Part of _judge_calibration_a.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 import json
 from pathlib import Path
@@ -6,14 +7,18 @@ from typing import Final
 
 FORMAT_VERSION: Final = 1
 
+
 class CalibrationError(Exception):
     """Base class for calibration failures (runtime side)."""
+
 
 class CalibrationLoadError(CalibrationError):
     """Calibration file missing or unreadable."""
 
+
 class UnknownLocaleError(CalibrationError):
     """No fitted calibration for the requested locale."""
+
 
 class Calibration:
     """Loaded calibration file: per-locale thresholds + lookup."""

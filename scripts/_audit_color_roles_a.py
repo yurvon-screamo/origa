@@ -1,7 +1,6 @@
 """Part of audit_color_roles.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
-import re
-import statistics
 from pathlib import Path
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
@@ -9,12 +8,10 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _audit_color_roles_a_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    aggregate,
-    _viewport_heights,
+from _audit_color_roles_a_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    aggregate,  # noqa: F401
+    _viewport_heights,  # noqa: F401
 )
-
-
 
 
 def _scenario_routes(doc_dir: Path) -> dict[str, str]:

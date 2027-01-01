@@ -26,10 +26,38 @@ import {
   resolveCaptureTimeout,
   watchDriver,
 } from "../shots/driver-watch.ts";
-import { end2endRoot, examReportCommand, fileFindings } from "./shots-part-c.ts";
-import { repoRoot, headCommit, listCommand, proofCommits, readRunManifests } from "./shots-part-d.ts";
-import { dropPublishedCommand, writeCaptureEntries, runDriver, foreignRunDirectory } from "./shots-part-e.ts";
-import { CDN_HOST, CDN_BUCKET, CDN_ENDPOINT, CDN_PROFILE, DEFAULT_APP_BASE_URL, storeCommand, reportCaptureEntries, captureRefusal, readManifestEntries, uploadEntry, renderMarkdown, usage } from "./shots-part-f.ts";
+import {
+  end2endRoot,
+  examReportCommand,
+  fileFindings,
+} from "./shots-part-c.ts";
+import {
+  repoRoot,
+  headCommit,
+  listCommand,
+  proofCommits,
+  readRunManifests,
+} from "./shots-part-d.ts";
+import {
+  dropPublishedCommand,
+  writeCaptureEntries,
+  runDriver,
+  foreignRunDirectory,
+} from "./shots-part-e.ts";
+import {
+  CDN_HOST,
+  CDN_BUCKET,
+  CDN_ENDPOINT,
+  CDN_PROFILE,
+  DEFAULT_APP_BASE_URL,
+  storeCommand,
+  reportCaptureEntries,
+  captureRefusal,
+  readManifestEntries,
+  uploadEntry,
+  renderMarkdown,
+  usage,
+} from "./shots-part-f.ts";
 import type { Options, ProofCommits } from "./shots";
 
 export async function captureCommand(options: Options): Promise<number> {

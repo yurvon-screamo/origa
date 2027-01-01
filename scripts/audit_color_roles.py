@@ -48,32 +48,30 @@ from pathlib import Path as _Path_3493
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _audit_color_roles_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    aggregate,
-    _viewport_heights,
-    _scenario_routes,
+from _audit_color_roles_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    aggregate,  # noqa: F401
+    _viewport_heights,  # noqa: F401
+    _scenario_routes,  # noqa: F401
 )
-from _audit_color_roles_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    LOW_CONFIDENCE_DELTA3_PCT,
-    pct,
-    compute_flags,
-    find_tool,
-    tool_version,
-    _row,
-    render_markdown,
+from _audit_color_roles_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    LOW_CONFIDENCE_DELTA3_PCT,  # noqa: F401
+    pct,  # noqa: F401
+    compute_flags,  # noqa: F401
+    find_tool,  # noqa: F401
+    tool_version,  # noqa: F401
+    _row,  # noqa: F401
+    render_markdown,  # noqa: F401
 )
-from _audit_color_roles_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    TOKENS,
-    ROLES,
-    ACCENT_TOKENS,
-    TOKEN_RGB,
-    TOKEN_ROLE,
-    DELTA_TOLERANCE,
-    nearest_token,
-    classify_histogram,
+from _audit_color_roles_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    TOKENS,  # noqa: F401
+    ROLES,  # noqa: F401
+    ACCENT_TOKENS,  # noqa: F401
+    TOKEN_RGB,  # noqa: F401
+    TOKEN_ROLE,  # noqa: F401
+    DELTA_TOLERANCE,  # noqa: F401
+    nearest_token,  # noqa: F401
+    classify_histogram,  # noqa: F401
 )
-
-
 
 
 # Closed classifier set: 16 distinct hex values from the role table.
@@ -82,16 +80,6 @@ from _audit_color_roles_c import (  # noqa: E402 — re-exported after split (uw
 _HIST_RE = re.compile(
     r"^\s*([\d,]+):\s*\((\d+),(\d+),(\d+)(?:,[^)]*)?\)\s*#([0-9A-Fa-f]{6,8})"
 )
-
-
-
-
-
-
-
-
-
-
 
 
 def parse_histogram_output(text: str) -> list[tuple[tuple[int, int, int], int]]:
@@ -106,10 +94,6 @@ def parse_histogram_output(text: str) -> list[tuple[tuple[int, int, int], int]]:
     return entries
 
 
-
-
-
-
 def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], int]]:
     proc = subprocess.run(
         [tool, str(png), "-format", "%c", "histogram:info:"],
@@ -119,10 +103,6 @@ def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], 
     if proc.returncode != 0:
         raise SystemExit(f"{tool} failed on {png}: {proc.stderr.strip()[:300]}")
     return parse_histogram_output(proc.stdout)
-
-
-
-
 
 
 def build_report(doc_dir: Path, tool: str) -> dict:
@@ -186,10 +166,6 @@ def build_report(doc_dir: Path, tool: str) -> dict:
         "frames": records,
         "aggregates": aggregate(records),
     }
-
-
-
-
 
 
 def main(argv: list[str] | None = None) -> int:

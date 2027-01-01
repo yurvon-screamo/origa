@@ -1,48 +1,31 @@
 """Part of store_screenshots.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
 from _store_screenshots_contract import (
-    MANIFEST_RELPATH,
-    PROOFS_DIR,
-    STORE_DIR,
-    base_manifest_entries,
-    fragment_relpath,
-    frame_image_path,
-    manifest_fragment_paths,
-    read_shot,
     load_catalog,
-    png_size,
-    proof_issues,
-    read_json,
     read_manifest_entries,
-    reproducibility_issues,
-    sha256_of,
-    validate,
-    write_json,
 )
-from _store_screenshots_git import git_show_bytes, head_commit
-from _store_screenshots_proof import read_proof_file, redundant_proofs
+from _store_screenshots_git import head_commit
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
 
-from _store_screenshots_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    repo_root,
-    run_entries,
-    manifest_record,
-    write_frame,
-    proof_slot_record,
+from _store_screenshots_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    repo_root,  # noqa: F401
+    run_entries,  # noqa: F401
+    manifest_record,  # noqa: F401
+    write_frame,  # noqa: F401
+    proof_slot_record,  # noqa: F401
 )
-from _store_screenshots_b_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
-    write_manifest_fragments,
-    _baseline_frame,
-    compact_proofs,
+from _store_screenshots_b_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
+    write_manifest_fragments,  # noqa: F401
+    _baseline_frame,  # noqa: F401
+    compact_proofs,  # noqa: F401
 )
-
-
 
 
 def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
@@ -85,4 +68,3 @@ def prepare(root: Path, run_dirs: Sequence[Path] | None) -> int:
     print(f"Prepared {len(records)} store frames from {source} ({label})")
     compact_proofs(root)
     return 0
-

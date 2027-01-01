@@ -1,15 +1,12 @@
 """Part of build_examples.py, extracted without behavior change (uwuwu#3493)."""
+
 from __future__ import annotations
 from _bline_tokens import (
-    KANA_RE,
     KANJI_RE,
-    bline_forms,
-    bline_ruby,
-    bline_token_spans,
-    spans_align,
 )
 
 MAX_PER_WORD = 3
+
 
 def select_for_words(
     sentences: list[dict],

@@ -11,12 +11,57 @@ import {
   rmSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { REPO, LABEL, ALLOWED_AUTHORS, ORIGA, asComments, readdirSafe } from "./factory-part-a";
-import { WORKTREES_ROOT, LOG_PATH, SPAWN_TIMEOUT_MS, log, sh, shOk, reconcileOrphans } from "./factory-part-b";
-import { STATE_DIR, LOCK_DIR, rotateLog, acquireLock, asIssues } from "./factory-part-c";
-import { STATE_FILE, SERVICE_REG, loadState, issueState, notifyIssue } from "./factory-part-d";
-import { POLL_SEC, MODEL, REST_TIMEOUT_MS, MAX_ATTEMPTS, ISSUE_LIMIT, saveState, ghJson, listOpenIssues, viewIssue, registerFailure, viewedToRef, bumpTickCount } from "./factory-part-e";
-import { sessionLiveness, finishIssue, tick, restartIssue } from "./factory-part-g";
+import {
+  REPO,
+  LABEL,
+  ALLOWED_AUTHORS,
+  ORIGA,
+  asComments,
+  readdirSafe,
+} from "./factory-part-a";
+import {
+  WORKTREES_ROOT,
+  LOG_PATH,
+  SPAWN_TIMEOUT_MS,
+  log,
+  sh,
+  shOk,
+  reconcileOrphans,
+} from "./factory-part-b";
+import {
+  STATE_DIR,
+  LOCK_DIR,
+  rotateLog,
+  acquireLock,
+  asIssues,
+} from "./factory-part-c";
+import {
+  STATE_FILE,
+  SERVICE_REG,
+  loadState,
+  issueState,
+  notifyIssue,
+} from "./factory-part-d";
+import {
+  POLL_SEC,
+  MODEL,
+  REST_TIMEOUT_MS,
+  MAX_ATTEMPTS,
+  ISSUE_LIMIT,
+  saveState,
+  ghJson,
+  listOpenIssues,
+  viewIssue,
+  registerFailure,
+  viewedToRef,
+  bumpTickCount,
+} from "./factory-part-e";
+import {
+  sessionLiveness,
+  finishIssue,
+  tick,
+  restartIssue,
+} from "./factory-part-g";
 
 export async function main(): Promise<void> {
   if (!acquireLock()) {
