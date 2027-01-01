@@ -541,23 +541,24 @@ fn target_reading_candidates(
     let mut memo: HashMap<char, Vec<FuriganaEntry>> = HashMap::new();
     let push_from = |kanji: char, out: &mut Vec<String>, memo: &mut HashMap<_, _>| {
         if let Ok(other) = get_kanji_info(&kanji.to_string()) {
-            for reading in other.on_readings() {
-                if other.is_rare_reading(reading) {
-                    continue;
-                }
-                let converted = convert_script(reading, slot_reading);
-                if !out.contains(&converted) {
-                    out.push(converted);
-                }
-            }
             let entries = memo
                 .entry(kanji)
                 .or_insert_with(|| dict.lookup_prefixed(&kanji.to_string()));
-            for reading in other.kun_readings() {
+            let readings = other
+                .on_readings()
+                .iter()
+                .map(|reading| (reading, false))
+                .chain(other.kun_readings().iter().map(|reading| (reading, true)));
+            for (reading, is_kun) in readings {
                 if other.is_rare_reading(reading) {
                     continue;
                 }
-                let Some(segment) = kun_segment(kanji, reading, entries) else {
+                let segment = if is_kun {
+                    kun_segment(kanji, reading, entries)
+                } else {
+                    Some(reading.clone())
+                };
+                let Some(segment) = segment else {
                     continue;
                 };
                 let converted = convert_script(&segment, slot_reading);

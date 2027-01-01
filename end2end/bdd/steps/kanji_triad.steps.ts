@@ -66,6 +66,27 @@ const OKURIGANA_WORD_CARD_ID = "01K0000000000000000000000W";
 const OKURIGANA_WORD = "語る";
 const OKURIGANA_WORD_READING = "かたる";
 
+/** One-review memory history for a seeded card, due at `nextReviewDate`. */
+function reviewMemory(nextReviewDate: string): Record<string, unknown> {
+  return {
+    current_state: {
+      stability: { value: 3.0 },
+      difficulty: { value: 5.0 },
+      next_review_date: nextReviewDate,
+      card_state: "Review",
+    },
+    reps: 1,
+    lapses: 0,
+    easy_count: 0,
+    good_count: 1,
+    last_review_date: iso(Date.now() - 2 * day),
+    last_rating: "Good",
+    consecutive_again: 0,
+    ghost: null,
+    marked_known_at: null,
+  };
+}
+
 /** The deck word 語る as a stored vocabulary card (uwuwu #3484). Its
  * review date sits in the future: the card is in the deck for the
  * reading-step generator but is not dealt as a lesson card. */
@@ -78,23 +99,7 @@ function okuriganaWordSeed(): Record<string, unknown> {
         reverse_side: null,
       },
     },
-    memory_history: {
-      current_state: {
-        stability: { value: 3.0 },
-        difficulty: { value: 5.0 },
-        next_review_date: iso(Date.now() + 60 * day),
-        card_state: "Review",
-      },
-      reps: 1,
-      lapses: 0,
-      easy_count: 0,
-      good_count: 1,
-      last_review_date: iso(Date.now() - 2 * day),
-      last_rating: "Good",
-      consecutive_again: 0,
-      ghost: null,
-      marked_known_at: null,
-    },
+    memory_history: reviewMemory(iso(Date.now() + 60 * day)),
     is_favorite: false,
     perfect_streak_since_known: 0,
     favorite_changed_at: null,
@@ -129,23 +134,7 @@ async function seedDueKanji(
   user.knowledge_set!.study_cards = {
     [id]: {
       ...kanjiCard,
-      memory_history: {
-        current_state: {
-          stability: { value: 3.0 },
-          difficulty: { value: 5.0 },
-          next_review_date: iso(Date.now() - day),
-          card_state: "Review",
-        },
-        reps: 1,
-        lapses: 0,
-        easy_count: 0,
-        good_count: 1,
-        last_review_date: iso(Date.now() - 2 * day),
-        last_rating: "Good",
-        consecutive_again: 0,
-        ghost: null,
-        marked_known_at: null,
-      },
+      memory_history: reviewMemory(iso(Date.now() - day)),
     },
     ...(includeOkuriganaWord
       ? { [OKURIGANA_WORD_CARD_ID]: okuriganaWordSeed() }
