@@ -43,6 +43,9 @@ impl FromStr for CardCacheState {
 pub struct OfflineBundleStore {
     pub card_cache_state: RwSignal<CardCacheState>,
     pub card_cache_progress: RwSignal<PreCacheProgress>,
+    /// A lesson is mounted (uwuwu#3486): the background pre-cache queue
+    /// drops to one request so the card on screen keeps the connection pool.
+    pub lesson_active: RwSignal<bool>,
 }
 
 impl OfflineBundleStore {
@@ -74,6 +77,7 @@ impl OfflineBundleStore {
         Self {
             card_cache_state: RwSignal::new(initial_state),
             card_cache_progress: RwSignal::new(PreCacheProgress::default()),
+            lesson_active: RwSignal::new(false),
         }
     }
 

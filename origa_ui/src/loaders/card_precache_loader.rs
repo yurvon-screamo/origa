@@ -3,10 +3,11 @@ use origa::domain::{Card, JapaneseChar, StudyCard};
 
 use leptos::prelude::{GetUntracked, Set};
 
+use crate::loaders::card_precache_queue::{self, Tier};
 use crate::loaders::example_loader::example_audio_path;
 use crate::loaders::kanji_art_manifest::{ensure_kanji_art_manifest, kanji_art_exists};
 use crate::loaders::kanji_bundle_store::{KanjiBundleType, is_level_loaded, load_bundle};
-use crate::loaders::precache_loader::{DownloadResult, PreCacheProgress, batch_download};
+use crate::loaders::precache_loader::{DownloadResult, PreCacheProgress};
 use crate::ui_components::get_reading_from_text;
 
 fn kata_to_hira(text: &str) -> String {
@@ -85,7 +86,11 @@ fn phrase_resources(phrase_id: &ulid::Ulid) -> Vec<String> {
 }
 
 fn get_card_cdn_resources(card: &StudyCard) -> Vec<String> {
-    match card.card() {
+    card_resources(card.card())
+}
+
+fn card_resources(card: &Card) -> Vec<String> {
+    match card {
         Card::Vocabulary(v) => vocabulary_resources(v.word().text()),
         Card::Phrase(p) => phrase_resources(p.phrase_id()),
         Card::Kanji(k) => kanji_svg_resources(k.kanji().text(), Some(&k.jlpt().to_string())),
@@ -144,8 +149,45 @@ pub fn start_card_precache(
     });
 }
 
+/// The pre-cache plan (uwuwu#3486): every resource of the user's cards in
+/// two tiers. Audio runs first — it is what a card on screen waits for;
+/// per-file kanji SVG of vocabulary words run last — it is the bulk of
+/// the request count and nothing on screen blocks on it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PrecacheResourcePlan {
+    pub audio_tier: Vec<String>,
+    pub svg_tier: Vec<String>,
+}
+
+fn push_unique(target: &mut Vec<String>, path: String) {
+    if !target.contains(&path) {
+        target.push(path);
+    }
+}
+
+pub fn precache_resource_plan(cards: &[StudyCard]) -> PrecacheResourcePlan {
+    let mut plan = PrecacheResourcePlan::default();
+    for card in cards {
+        for path in get_card_cdn_resources(card) {
+            if path.starts_with("kanji_") {
+                push_unique(&mut plan.svg_tier, path);
+            } else {
+                push_unique(&mut plan.audio_tier, path);
+            }
+        }
+    }
+    plan
+}
+
+/// Puts the resources of the lesson's cards (in lesson order) at the head
+/// of the background queue.
+pub fn prioritize_lesson_cards(cards: &[Card]) {
+    let paths: Vec<String> = cards.iter().flat_map(card_resources).collect();
+    card_precache_queue::prioritize_global(paths);
+}
+
 /// Settles a finished pre-cache run: the cache-state transition plus the
-/// severity-routed report. `batch_download` never fails — it tallies, so
+/// severity-routed report. The queue never fails — it tallies, so
 /// outright failure is `succeeded == 0`: for an online user an incident
 /// (the requested content is not there), offline it is expected
 /// degradation (uwuwu#1454 network invariant). The session state returns
@@ -156,7 +198,7 @@ pub fn start_card_precache(
 /// state is Complete, so an Idle session still retries on startup
 /// (uwuwu#1038 counter-audio E2E installs a 404 route and waits for the
 /// marker). Partial runs keep the per-file `warn!`s from
-/// `batch_download` (best-effort; on-demand fetch covers the gaps) and
+/// the queue (best-effort; on-demand fetch covers the gaps) and
 /// settle as Complete.
 async fn settle_precache_outcome(
     result: DownloadResult,
@@ -238,19 +280,43 @@ pub async fn precache_all_cards(
         }
     }
 
-    let all_paths: Vec<String> = cards.iter().flat_map(get_card_cdn_resources).collect();
-
-    let mut unique_paths = all_paths;
-    unique_paths.sort();
-    unique_paths.dedup();
-
+    let plan = precache_resource_plan(cards);
+    let total = plan.audio_tier.len() + plan.svg_tier.len();
     tracing::info!(
         card_count = cards.len(),
-        resource_count = unique_paths.len(),
+        resource_count = total,
         "Pre-caching card resources"
     );
 
-    batch_download(unique_paths, on_progress).await
+    // The queue runs at most 1–2 background requests at a time, audio tier
+    // first; the lesson's cards are moved to the head by `prioritize`.
+    let completed = std::rc::Rc::new(std::cell::Cell::new(0usize));
+    let on_done = {
+        let completed = completed.clone();
+        move |path: &str| {
+            let done = completed.get() + 1;
+            completed.set(done);
+            on_progress(PreCacheProgress {
+                completed: done,
+                total,
+                current_file: path.to_string(),
+            });
+        }
+    };
+    let audio = card_precache_queue::enqueue_global_with_progress(
+        plan.audio_tier,
+        Tier::Audio,
+        on_done.clone(),
+    );
+    let svg = card_precache_queue::enqueue_global_with_progress(plan.svg_tier, Tier::Svg, on_done);
+    audio.finished().await;
+    svg.finished().await;
+    let (a_total, a_ok) = audio.result();
+    let (s_total, s_ok) = svg.result();
+    DownloadResult {
+        total: a_total + s_total,
+        succeeded: a_ok + s_ok,
+    }
 }
 
 #[cfg(test)]
@@ -383,6 +449,56 @@ fn example_card_precaches_its_tts_clip() {
         get_card_cdn_resources(&card),
         vec![example_audio_path(12345)]
     );
+}
+
+/// uwuwu#3486: the pre-cache plan is tiered, not alphabetical. A phrase
+/// and a vocabulary card together must put the phrase audio before every
+/// vocabulary kanji SVG — the alphabetical order of the old
+/// `sort(); dedup()` put `phrases/audio` behind the whole `kanji_*` tail.
+#[test]
+fn precache_plan_puts_audio_before_every_svg() {
+    use origa::domain::{ExampleCard, PhraseCard, Question, VocabularyCard};
+    let _guard = crate::loaders::kanji_art_manifest::STATE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    // No manifest installed: the raw per-kanji paths.
+    crate::loaders::kanji_art_manifest::reset_kanji_art_state();
+    use ulid::Ulid;
+
+    let word = |text: &str| Question::new(text.to_string()).expect("a valid question");
+    let vocabulary = VocabularyCard::new_with_pos(word("日本語"), None, None);
+    let cards = vec![
+        StudyCard::new(Card::Vocabulary(vocabulary)),
+        StudyCard::new(Card::Phrase(PhraseCard::new(Ulid::new()))),
+        StudyCard::new(Card::Example(ExampleCard::new("猫", 12345))),
+    ];
+    let plan = precache_resource_plan(&cards);
+    assert!(
+        !plan.svg_tier.is_empty(),
+        "vocabulary kanji yield SVG paths"
+    );
+    assert!(
+        !plan.audio_tier.is_empty(),
+        "phrase and example yield audio paths"
+    );
+    assert!(
+        plan.audio_tier.iter().all(|p| !p.starts_with("kanji_")),
+        "no SVG in the audio tier: {:?}",
+        plan.audio_tier
+    );
+    assert!(
+        plan.audio_tier
+            .iter()
+            .any(|p| p.starts_with("phrases/audio/")),
+        "phrase audio is in the first tier: {:?}",
+        plan.audio_tier
+    );
+    assert!(
+        plan.svg_tier.iter().all(|p| p.starts_with("kanji_")),
+        "the second tier is SVG only: {:?}",
+        plan.svg_tier
+    );
+    crate::loaders::kanji_art_manifest::reset_kanji_art_state();
 }
 
 /// The cache-state transitions pinned live (uwuwu#1454 review round 2):
