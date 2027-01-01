@@ -6,13 +6,19 @@ DATA = Path("/home/yurvon/origa-translator/data/judge/judge_train_v62.jsonl")
 
 TIER_OF = {"DEFECT": "0", "PARTIAL": "1", "OK": "2"}
 
+def _load_tier_holdout():
+    holdout = set()
+    path = Path("/home/yurvon/origa-translator/data/judge/golden_tier_v1.jsonl")
+    if path.exists():
+        for line in open(path, encoding="utf-8"):
+            row = json.loads(line)
+            holdout.add((row["state"], row["translation"]))
+    return holdout
+
+
 def _main_part_3(golden_states, line, p, r):
-    tier_holdout = set()
+    tier_holdout = _load_tier_holdout()
     p = Path("/home/yurvon/origa-translator/data/judge/golden_tier_v1.jsonl")
-    if p.exists():
-        for line in open(p, encoding="utf-8"):
-            r = json.loads(line)
-            tier_holdout.add((r["state"], r["translation"]))
     rows = []
     for line in open(DATA, encoding="utf-8"):
         r = json.loads(line)
