@@ -170,6 +170,7 @@ def test_patch_payload_carries_automatic_and_id():
 # editable slot of a stable release
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize(
     ("new", "inflight", "state", "expected"),
     [
