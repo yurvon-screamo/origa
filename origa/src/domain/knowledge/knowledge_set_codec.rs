@@ -1,5 +1,9 @@
 //! Wire-format codec for `KnowledgeSet` on the TrailBase remote path.
 //!
+//! Lives in the domain crate because two writers share the wire format: the
+//! client (`origa_ui`) and the backend service (`origa_backend`, task
+//! origa#3165).
+//!
 //! The remote `user` table stores `knowledge_set` in a single `TEXT`
 //! column. Previously this was a plain JSON string; an active user's set
 //! grows to multiple megabytes and every checkpoint PUT shipped the full
@@ -37,12 +41,13 @@
 use std::io::Read;
 use std::io::Write;
 
+use super::KnowledgeSet;
+use crate::domain::OrigaError;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use flate2::Compression;
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
-use origa::domain::{KnowledgeSet, OrigaError};
 
 #[cfg(test)]
 #[path = "knowledge_set_codec_tests.rs"]

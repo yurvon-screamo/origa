@@ -1,15 +1,13 @@
 use super::session::{TrailBaseSession, get_session, set_session_async};
 use super::trailbase_client::{AuthError, TrailBaseClient};
-use super::trailbase_id::uuid_to_ulid;
-use chrono::{DateTime, Utc};
-use origa::domain::{DailyLoad, KnowledgeSet, NativeLanguage, OrigaError, User};
+use origa::domain::{OrigaError, User};
 use origa::traits::UserRepository;
-use std::collections::HashSet;
 use std::future::Future;
 use ulid::Ulid;
 
-use super::knowledge_set_codec;
 use super::wire_fingerprint::wire_row_fingerprint;
+use origa::domain::UserRow;
+pub(crate) use origa::domain::user_to_json;
 
 #[cfg(test)]
 #[path = "trailbase_repository_tests.rs"]
@@ -59,7 +57,7 @@ impl RemoteRow {
     /// `user_to_json`), so the probe's equality comparison is consistent
     /// across the fleet.
     pub(crate) fn updated_at_rfc3339(&self) -> String {
-        self.row.updated_at.to_rfc3339()
+        self.row.updated_at().to_rfc3339()
     }
 }
 
@@ -318,113 +316,6 @@ impl Default for TrailBaseUserRepository {
     fn default() -> Self {
         Self::new()
     }
-}
-
-#[derive(serde::Deserialize, serde::Serialize, Debug)]
-struct UserRow {
-    #[serde(default)]
-    id: Option<i64>,
-    trailbase_id: String,
-    username: String,
-    email: String,
-    native_language: i32,
-    jlpt_progress: Option<String>,
-    current_japanese_level: Option<i32>,
-    telegram_user_id: Option<i64>,
-    knowledge_set: Option<String>,
-    updated_at: DateTime<Utc>,
-    imported_sets: Option<String>,
-    #[serde(default)]
-    daily_load: Option<i32>,
-    #[serde(default)]
-    known_vocab_hash: Option<i32>,
-}
-
-impl UserRow {
-    fn to_user(&self) -> User {
-        let ulid = uuid_to_ulid(&self.trailbase_id);
-
-        let jlpt_progress = self
-            .jlpt_progress
-            .as_ref()
-            .and_then(|s| serde_json::from_str(s).ok())
-            .unwrap_or_default();
-
-        // knowledge_set is the only field that switches wire format
-        // (plain JSON -> deflated). Its decode is recovering: a corrupt or
-        // legacy value resolves to an empty KnowledgeSet so the existing
-        // self-heal (merge no-op -> local overwrites remote) is preserved.
-        let knowledge_set: KnowledgeSet = self
-            .knowledge_set
-            .as_deref()
-            .map(knowledge_set_codec::decode)
-            .unwrap_or_default();
-
-        let imported_sets: HashSet<String> = self
-            .imported_sets
-            .as_ref()
-            .and_then(|s| serde_json::from_str(s).ok())
-            .unwrap_or_default();
-
-        User::from_row(
-            ulid,
-            self.email.clone(),
-            self.username.clone(),
-            jlpt_progress,
-            NativeLanguage::from(self.native_language),
-            self.telegram_user_id.map(|id| id as u64),
-            knowledge_set,
-            self.updated_at,
-            imported_sets,
-            match self.daily_load {
-                Some(val) => DailyLoad::from(val),
-                None => {
-                    tracing::warn!(
-                        "User daily_load is None, using default (Medium). DB migration may be needed."
-                    );
-                    DailyLoad::default()
-                },
-            },
-            self.known_vocab_hash.unwrap_or(0) as u32,
-        )
-    }
-}
-
-pub(crate) fn user_to_json(
-    user: &User,
-    trailbase_id: &str,
-) -> Result<serde_json::Value, OrigaError> {
-    let jlpt_progress_json =
-        serde_json::to_string(user.jlpt_progress()).map_err(|e| OrigaError::RepositoryError {
-            reason: format!("jlpt_progress encode failed: {e}"),
-        })?;
-    let knowledge_set_wire = knowledge_set_codec::encode(user.knowledge_set())?;
-    let imported_sets_json =
-        serde_json::to_string(user.imported_sets()).map_err(|e| OrigaError::RepositoryError {
-            reason: format!("imported_sets encode failed: {e}"),
-        })?;
-
-    Ok(serde_json::json!({
-        "trailbase_id": trailbase_id,
-        "username": user.username(),
-        "email": user.email(),
-        "native_language": i32::from(*user.native_language()),
-        "current_japanese_level": i32::from(user.current_japanese_level()),
-        "jlpt_progress": jlpt_progress_json,
-        "telegram_user_id": user.telegram_user_id().copied().map(|id| id as i64),
-        "knowledge_set": knowledge_set_wire,
-        // Wire-bump: every push carries a fresh stamp — the delta probe's
-        // invariant is "content changed ⟹ updated_at changed", and the
-        // domain mutators (rate_card et al.) do NOT touch updated_at.
-        // Pushing by definition means content changed, so the stamp is set
-        // here, at the wire boundary, once for every mutator. The wire
-        // fingerprint deliberately excludes this column (see
-        // `wire_fingerprint`), so skip matching is unaffected.
-        "updated_at": chrono::Utc::now().to_rfc3339(),
-        "imported_sets": imported_sets_json,
-        "daily_load": i32::from(*user.daily_load()),
-        "known_vocab_hash": user.known_vocab_hash() as i32,
-    }))
 }
 
 impl UserRepository for TrailBaseUserRepository {

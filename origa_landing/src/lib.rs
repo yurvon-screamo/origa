@@ -1,4 +1,5 @@
 pub mod app;
+pub mod assistant;
 pub mod blog;
 pub mod components;
 pub mod content;

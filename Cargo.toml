@@ -1,5 +1,5 @@
 [workspace]
-members = ["origa", "utils", "origa_ui", "origa_ui/stage_fonts", "tauri", "origa_landing", "tauri-plugin-aswebauth"]
+members = ["origa", "origa_backend", "utils", "origa_ui", "origa_ui/stage_fonts", "tauri", "origa_landing", "tauri-plugin-aswebauth"]
 resolver = "2"
 
 [workspace.lints.clippy]

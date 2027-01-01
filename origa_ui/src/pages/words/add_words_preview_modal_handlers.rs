@@ -57,8 +57,13 @@ pub fn create_preview_modal_handlers(
             is_creating.set(true);
             error.set(None);
 
+            // The future is created here, while the owner is alive: its
+            // inputs are read at creation, and the first poll of a spawned
+            // task may land after the page was disposed (P1: dispose after
+            // the list refresh, uwuwu#3461).
+            let creation = state_for_async.create_cards();
             spawn_local(async move {
-                match state_for_async.create_cards().await {
+                match creation.await {
                     // Честный результат (срез 1, uwuwu#3461): каждое слово
                     // учтено в тосте; окно закрывается только когда ни одно
                     // не провалилось. Провалившиеся остаются отмеченными.

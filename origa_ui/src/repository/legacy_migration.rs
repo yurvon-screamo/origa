@@ -21,7 +21,7 @@ use origa::domain::{OrigaError, User};
 use ulid::Ulid;
 
 use super::session::get_session;
-use super::trailbase_id::canonical_id_from_trailbase_id;
+use origa::domain::canonical_id_from_trailbase_id;
 
 #[path = "legacy_migration_idb.rs"]
 mod legacy_migration_idb;

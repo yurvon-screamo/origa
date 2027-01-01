@@ -87,6 +87,7 @@ COPY origa/Cargo.toml ./origa/
 COPY origa_ui/Cargo.toml ./origa_ui/
 COPY origa_ui/stage_fonts/Cargo.toml ./origa_ui/stage_fonts/
 COPY origa_landing/Cargo.toml ./origa_landing/
+COPY origa_backend/Cargo.toml ./origa_backend/
 COPY .cargo .cargo
 
 # Dummy source for ALL workspace members
@@ -100,7 +101,9 @@ RUN mkdir -p origa/src && echo "pub fn dummy() {}" > origa/src/lib.rs && \
     echo "fn main() {}" > tauri-plugin-aswebauth/build.rs && \
     mkdir -p origa_landing/src && echo "pub fn dummy() {}" > origa_landing/src/lib.rs && \
     echo "fn main() {}" > origa_landing/src/main.rs && \
-    echo "fn main() {}" > origa_landing/build.rs
+    echo "fn main() {}" > origa_landing/build.rs && \
+    mkdir -p origa_backend/src && echo "pub fn dummy() {}" > origa_backend/src/lib.rs && \
+    echo "fn main() {}" > origa_backend/src/main.rs
 
 # Dummy build - only origa_ui (wasm)
 RUN --mount=type=cache,target=/sccache,sharing=locked \
