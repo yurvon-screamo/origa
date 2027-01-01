@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { descriptors } from "../inventory.generated.ts";
+import { quizOptionLabel } from "../quiz-option-label.ts";
 import { LOCAL_CDN_PORT } from "../config.ts";
 import {
   expectPinnedGoals,
@@ -187,7 +188,13 @@ async function loadKanjiDict(page: Page): Promise<KanjiDictEntry[]> {
   throw new Error("the kanji dictionary is not reachable from the page");
 }
 
-/** Index of a wrong meaning option for the kanji on screen (0 on drift). */
+/**
+ * Index of a wrong meaning option for the kanji on screen: the first tile
+ * whose label differs from the dictionary meaning of the glyph. A tile
+ * carries its keyboard digit after the label, so the label is read without
+ * it — otherwise the right answer dealt first passes for a wrong one.
+ * (0 on drift: no glyph, no options or no dictionary entry.)
+ */
 async function wrongMeaningOption(page: Page): Promise<number> {
   const glyph = await page
     .getByTestId("lesson-quiz-kanji")
@@ -201,6 +208,9 @@ async function wrongMeaningOption(page: Page): Promise<number> {
   const dict = await loadKanjiDict(page);
   const entry = dict.find((e) => e.kanji === glyph.trim());
   const correct = entry?.description_ru?.join(", ");
-  const wrongIndex = options.findIndex((text) => text.trim() !== correct);
-  return wrongIndex >= 0 ? wrongIndex : 0;
+  if (correct === undefined) return 0;
+  const wrongIndex = options.findIndex(
+    (text) => quizOptionLabel(text) !== correct,
+  );
+  return wrongIndex >= 0 ? wrongIndex : options.length - 1;
 }
