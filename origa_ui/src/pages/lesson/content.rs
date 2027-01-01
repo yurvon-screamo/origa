@@ -87,6 +87,19 @@ pub fn LessonContent() -> impl IntoView {
     let is_disposed = StoredValue::new(());
     provide_context(is_disposed);
 
+    // uwuwu#3486: while a lesson is open the card pre-cache queue runs one
+    // background request at a time instead of two. Direct calls, not an
+    // Effect on a signal: an effect scheduled from `on_cleanup` is dropped
+    // with its owner before it can restore the default (review round 1).
+    crate::loaders::card_precache_queue::set_global_permits(
+        crate::loaders::card_precache_queue::PERMITS_IN_LESSON,
+    );
+    on_cleanup(|| {
+        crate::loaders::card_precache_queue::set_global_permits(
+            crate::loaders::card_precache_queue::PERMITS_DEFAULT,
+        )
+    });
+
     Effect::new(move |_| {
         native_language.set(crate::i18n::locale_to_native_language(&i18n.get_locale()));
     });
@@ -348,6 +361,15 @@ pub fn LessonContent() -> impl IntoView {
             match built_lesson {
                 Ok(built) => {
                     let lesson_data = built.lesson;
+                    // The lesson's resources go to the head of the background
+                    // pre-cache queue (uwuwu#3486).
+                    crate::loaders::card_precache_loader::prioritize_lesson_cards(
+                        &lesson_data
+                            .cards
+                            .iter()
+                            .map(|(_, lesson_card)| lesson_card.card().clone())
+                            .collect::<Vec<_>>(),
+                    );
                     // Warm the sentence cache for every example slot —
                     // card renders never wait on the network mid-lesson.
                     super::example_selection::prefetch_example_sentences(&lesson_data.cards);
