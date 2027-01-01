@@ -137,19 +137,19 @@ type CardState =
 async function settleOnCardState(page: Page): Promise<CardState> {
   const lessonPage = new LessonPage(page);
   const triad = new LessonTriadPage(page);
+  // The controls of a card, in the order a reader meets them.
+  const controls: ReadonlyArray<readonly [CardState, Locator]> = [
+    ["kanji-quiz", triad.kanjiQuizGlyph],
+    ["complete", lessonPage.completeScreen],
+    ["phrase-answer", triad.phraseUnderstoodBtn],
+    ["rate", lessonPage.ratingAgain],
+    ["next", lessonPage.lessonCardNextBtn],
+    ["reveal", lessonPage.showAnswerBtn],
+  ];
   const read = async (): Promise<CardState | "unsettled"> => {
-    if (await triad.kanjiQuizGlyph.isVisible().catch(() => false))
-      return "kanji-quiz";
-    if (await lessonPage.completeScreen.isVisible().catch(() => false))
-      return "complete";
-    if (await triad.phraseUnderstoodBtn.isVisible().catch(() => false))
-      return "phrase-answer";
-    if (await lessonPage.ratingAgain.isVisible().catch(() => false))
-      return "rate";
-    if (await lessonPage.lessonCardNextBtn.isVisible().catch(() => false))
-      return "next";
-    if (await lessonPage.showAnswerBtn.isVisible().catch(() => false))
-      return "reveal";
+    for (const [state, locator] of controls) {
+      if (await locator.isVisible().catch(() => false)) return state;
+    }
     return "unsettled";
   };
   let state = await read();
@@ -231,15 +231,20 @@ Then(
     await expect(triad.kanjiContrastTarget).toContainText(KANJI);
     await expect(triad.kanjiContrastChosen).not.toContainText(KANJI);
     // The components sit in unmarked rows under each kanji of the
-    // pair; the whole pair is one marked block, so both sides must
-    // carry a component row around the separator.
+    // pair; the whole pair is one marked block, read as lines:
+    // target kanji, its component row, the separator, the chosen
+    // kanji, its component row. Each side must carry its component
+    // row — a side without it is exactly the lost US-2 contract.
     const lines = (await triad.kanjiContrast.innerText())
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line !== "");
     const separator = lines.indexOf("·");
-    expect(separator, "the pair separates the two kanji").toBeGreaterThan(0);
-    expect(lines.length - 1).toBeGreaterThan(separator + 1);
+    expect(separator, "the pair separates the two kanji").toBeGreaterThan(1);
+    expect(
+      lines.length - 1,
+      "the chosen side carries a component row",
+    ).toBeGreaterThan(separator + 1);
   },
 );
 
