@@ -230,7 +230,9 @@ def build_dictionary(
         # no tiles and no constructor, and every stroke in ``rest``.
         root = roots.get("%05x" % ord(char))
         kanji[char] = {
-            "tiles": [] if root is None else [tile_of(t) for t in cut(root, corpus_set)],
+            "tiles": []
+            if root is None
+            else [tile_of(t) for t in cut(root, corpus_set)],
             "rest": [] if root is None else rest_of(root),
         }
     return {"source": SOURCE, "kanji": kanji, "elements": elements}

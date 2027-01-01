@@ -175,7 +175,9 @@ def test_rest_keeps_the_strokes_the_root_holds_itself() -> None:
     assert [tile.get(builder.KANJIVG_NS + "element") for tile in tiles] == ["二"]
     assert builder.rest_of(root) == ["M10,10 C10,20 12,30 14,40"]
     every = [path.get("d", "") for path in root.iter() if path.tag == "path"]
-    kept = [d for tile in tiles for d in builder.tile_of(tile)["s"]] + builder.rest_of(root)
+    kept = [d for tile in tiles for d in builder.tile_of(tile)["s"]] + builder.rest_of(
+        root
+    )
     assert sorted(kept) == sorted(every)
 
     dictionary = builder.build_dictionary(roots, ["五"], {})
