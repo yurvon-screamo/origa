@@ -22,6 +22,7 @@ pub struct RecentlyStudiedItem {
     pub meaning: String,
     pub reading: Option<String>,
     pub short_description: Option<String>,
+    pub example_sentence_id: Option<u32>,
 }
 
 /// Один день графика активности (30-дневный MultiLineChart на home).
@@ -93,7 +94,23 @@ pub fn compute_studied_today(
                     Card::Example(e) => e.word().to_string(),
                 });
 
-            let meaning = format_answer_text(card, lang);
+            // Карточка примера (uwuwu#3488): доменный ответ урока для
+            // примера — поверхность слова, она не значение. Значение —
+            // перевод предложения из кэша деталей примеров (тот же
+            // источник, что страница «Примеры»); без деталей — пусто, и
+            // строка значения скрыта. Дозагрузка — `studied_today_examples`.
+            let example_sentence_id = match card {
+                Card::Example(e) => Some(e.sentence_id()),
+                _ => None,
+            };
+            let meaning = match example_sentence_id {
+                Some(sentence_id) => {
+                    origa::dictionary::example::get_cached_example_detail(sentence_id)
+                        .and_then(|detail| detail.translation(lang).map(str::to_string))
+                        .unwrap_or_default()
+                },
+                None => format_answer_text(card, lang),
+            };
 
             let card_type = match CardType::from(card) {
                 CardType::Kanji => "kanji",
@@ -135,6 +152,7 @@ pub fn compute_studied_today(
                 meaning,
                 reading,
                 short_description,
+                example_sentence_id,
             }
         })
         .collect()
@@ -196,8 +214,8 @@ pub fn compute_new_cards_horizon(user: &origa::domain::User) -> NewCardsHorizon 
 mod tests {
     use super::*;
     use origa::domain::{
-        Card, CounterCard, KnowledgeSet, NativeLanguage, Question, RateMode, Rating, RatingContext,
-        User, VocabularyCard,
+        Card, CounterCard, ExampleCard, KnowledgeSet, NativeLanguage, Question, RateMode, Rating,
+        RatingContext, User, VocabularyCard,
     };
 
     fn set_with_new_cards(n: usize) -> KnowledgeSet {
@@ -307,6 +325,60 @@ mod tests {
                 .count(),
             1,
             "counter appears in studied-today exactly once, by its bindings"
+        );
+    }
+
+    /// Карточка примера в «Изучали сегодня» (uwuwu#3488): значение —
+    /// перевод предложения из кэша деталей примеров, а не поверхность
+    /// слова (`Card::Example::answer` для урока остаётся словом). Без
+    /// деталей в кэше значение пустое, и строка значения скрыта.
+    #[test]
+    fn studied_today_example_card_shows_sentence_translation_not_word() {
+        // Arrange
+        let _guard = crate::loaders::example_loader::example_store_lock();
+        origa::dictionary::example::reset_example_data_for_test();
+        origa::dictionary::example::cache_example_details(
+            r#"[{"i":0,"x":"海が深い。","ru":"Море глубокое.","en":"The sea is deep."}]"#,
+        )
+        .expect("chunk caches");
+        let mut user = user_with_card(Card::Example(ExampleCard::new("深い", 0)));
+        user.create_card(Card::Example(ExampleCard::new("首相", 2500)))
+            .expect("second card created");
+        let ids: Vec<_> = user.knowledge_set().study_cards().keys().copied().collect();
+        for card_id in ids {
+            user.rate_card(
+                card_id,
+                Rating::Good,
+                RateMode::StandardLesson,
+                RatingContext::Explicit,
+            )
+            .expect("example card rated");
+        }
+
+        // Act
+        let studied = compute_studied_today(user.knowledge_set(), &NativeLanguage::Russian);
+
+        // Assert
+        let meaning_of = |word: &str| {
+            studied
+                .iter()
+                .find(|item| item.japanese == word)
+                .map(|item| item.meaning.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(meaning_of("深い"), "Море глубокое.");
+        assert_eq!(
+            meaning_of("首相"),
+            "",
+            "no cached details → empty meaning, never the word"
+        );
+        assert_eq!(
+            studied
+                .iter()
+                .filter(|item| item.example_sentence_id.is_some())
+                .count(),
+            2,
+            "both example cards carry their sentence id for the backfill"
         );
     }
 
