@@ -82,20 +82,27 @@ jobs:
                   echo "127.0.0.1 github.com" | sudo tee -a /etc/hosts
                   getent hosts github.com || grep github.com /etc/hosts
 
-            - name: Control - cache only must fail offline
+            - name: Control - cold SwiftPM must fail offline
               shell: bash
               run: |
-                  cargo clean -p tauri-plugin-aswebauth -p tauri-plugin-dialog -p origa-app
+                  # Probe v1 lesson: `cargo clean -p` left the swift build
+                  # OUT_DIR (and SwiftPM repository cache) alive, and
+                  # SwiftPM rode the cache past a failed fetch — the
+                  # control passed for the wrong reason. Cold control:
+                  # wipe the iOS target dir and every SwiftPM cache, so
+                  # swift build MUST clone swift-rs from github.com.
+                  cargo clean --target aarch64-apple-ios
+                  rm -rf "$HOME/Library/Caches/org.swift.swiftpm" "$HOME/.swiftpm/cache" "$HOME/.cache/org.swift.swiftpm"
                   set +e
                   cargo check --locked -p origa-app -p tauri-plugin-aswebauth --target aarch64-apple-ios > /tmp/control.log 2>&1
                   code=$?
                   set -e
                   tail -n 30 /tmp/control.log
                   if [ "$code" -eq 0 ]; then
-                    echo "::error::CONTROL UNEXPECTEDLY PASSED offline without mirror — probe inconclusive"
+                    echo "::error::CONTROL UNEXPECTEDLY PASSED offline and cold — probe inconclusive"
                     exit 1
                   fi
-                  grep -E "Couldn't fetch updates|unable to access.*Brendonovich|Failed to connect to github.com" /tmp/control.log | head -5
+                  grep -E "Couldn't fetch updates|unable to access.*Brendonovich|Failed to connect to github.com|Failed to compile swift package" /tmp/control.log | head -5
                   echo "control failed as expected (exit $code)"
 
             - name: Try mirrors.json, then git insteadOf
@@ -107,8 +114,8 @@ jobs:
                   MIRROR="$HOME/swiftpm-mirrors/swift-rs.git"
                   attempt() {
                     label="$1"
-                    rm -rf "$HOME/Library/Caches/org.swift.swiftpm"
-                    cargo clean -p tauri-plugin-aswebauth -p tauri-plugin-dialog -p origa-app
+                    cargo clean --target aarch64-apple-ios
+                    rm -rf "$HOME/Library/Caches/org.swift.swiftpm" "$HOME/.swiftpm/cache" "$HOME/.cache/org.swift.swiftpm"
                     set +e
                     cargo check --locked -p origa-app -p tauri-plugin-aswebauth --target aarch64-apple-ios > "/tmp/attempt-${label}.log" 2>&1
                     code=$?
@@ -126,11 +133,18 @@ jobs:
                   {"object":{"mirrors":[{"original":"https://github.com/Brendonovich/swift-rs","mirror":"file://$MIRROR"}]},"version":1}
                   EOF
                   cat "$HOME/.swiftpm/configuration/mirrors.json"
-                  if attempt mirrors-json; then
-                    echo "mechanism=mirrors-json" >> "$GITHUB_OUTPUT"
-                    echo "MECHANISM OK: mirrors-json"
+                  if attempt mirrors-json-fileurl; then
+                    echo "mechanism=mirrors-json-fileurl" >> "$GITHUB_OUTPUT"
+                    echo "MECHANISM OK: mirrors-json-fileurl"
+                  elif
+                    cat > "$HOME/.swiftpm/configuration/mirrors.json" <<EOF
+                  {"object":{"mirrors":[{"original":"https://github.com/Brendonovich/swift-rs","mirror":"$MIRROR"}]},"version":1}
+                  EOF
+                    attempt mirrors-json-path; then
+                    echo "mechanism=mirrors-json-path" >> "$GITHUB_OUTPUT"
+                    echo "MECHANISM OK: mirrors-json-path"
                   else
-                    echo "mirrors-json failed, trying git insteadOf"
+                    echo "mirrors.json variants failed, trying git insteadOf"
                     rm -f "$HOME/.swiftpm/configuration/mirrors.json"
                     git config --global url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs"
                     git config --global --add url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs.git"
