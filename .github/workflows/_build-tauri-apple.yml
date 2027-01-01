@@ -516,6 +516,19 @@ jobs:
               # (gated on its outcome) and BEFORE "Cleanup API key" (needs
               # the decoded key in private_keys/).
               #
+              # OCCUPIED SLOT (uwuwu#3483): when an OLDER version of the
+              # platform occupies the editable slot, the script takes the
+              # record over: a version in review has its submission
+              # cancelled through the API first, an editable one (draft,
+              # rejected) is renamed right away; then the record gets the
+              # release number, the uploaded build, joined What's New and
+              # is resubmitted — no manual step, no red run. Both platform
+              # jobs may share one submission: the second waits for the
+              # first's cancel instead of failing. A newer inflight version
+              # is never touched and an approved one waiting for release is
+              # reported (the step fails loud). iOS and macOS run this step in independent
+              # jobs: one platform's failure never cancels the other.
+              #
               # STABLE-ONLY: RC uploads go to TestFlight and must not create
               # appStoreVersion drafts (the draft-accumulation complaint of
               # issue #730). The skip_appstore_upload member is redundant
