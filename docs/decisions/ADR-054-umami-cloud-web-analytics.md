@@ -499,3 +499,54 @@ pins both literals and asserts they differ.
   no longer sees the app (the cron card is the owner's, uwuwu#3138).
 - **§Decision-1, §7 and §Consequences** statements named above are history,
   kept as written and marked as superseded.
+
+## §9. Amendment (2026-12-31): Analytics domain `umami.origa.jp` and the website «Origa JP» (uwuwu#3451, PR origa#1290)
+
+### Why
+
+The move to `origa.jp` (origa#3235) left the analytics on the old domain:
+landing and CDN answered on `origa.jp`, the tracker still loaded from
+`umami.origa.uwuwu.net`. §7 read as the current instruction while the code
+followed another host, and the comment in `origa_ui/src/core/analytics.rs`
+pointed at an amendment that did not exist.
+
+### Decision
+
+| Branch | Answer for `umami.origa.jp` | Notes |
+| --- | --- | --- |
+| World | CNAME `ayqpxoee.up.railway.app` (TTL 300) | Railway edge of the Umami custom domain |
+| RF | A `193.233.217.243` while the RF VM is online; the world CNAME when it is not | Same monitoring gate as the `s3` names; nginx SNI-demux on the VM, own Let's Encrypt certificate |
+
+- **Edge script**: `infra/bunny-dns/handleQuery.js` (Bunny script 91629)
+  answers the fourth attached name. The `umami.origa.uwuwu.net` name of the
+  `uwuwu.net` zone stays a plain CNAME outside the script, for the reason
+  §7 gives (Railway-issued certificate paths).
+- **Tracker host**: `https://umami.origa.jp` in the landing tag
+  (`origa_landing/src/app.rs`), in the app injection
+  (`origa_ui/src/core/analytics.rs`) and in both pinned places of the Tauri
+  CSP (`tauri/build_config.rs`, `tauri/tauri.conf.json`). The cross-crate
+  guard `origa_ui/tests/umami_hosts.rs` pins the new host on all four
+  surfaces.
+- **Websites**: the landing reports to «Origa JP»
+  (`8d01049f-f967-4b45-a757-8412e3f12dfc`, created by the owner on
+  2026-12-31, comment 12935 of uwuwu#3451). The app keeps «Origa App»
+  (§8) without a change of website. `data-domains` of the landing tag is
+  `origa.jp,origa.uwuwu.net`.
+- **Old host**: `umami.origa.uwuwu.net` is not switched off; it serves the
+  clients that still load the tracker from it. Its removal is a separate
+  owner's decision.
+
+### Consequences
+
+- **§7 statements about the host are history** (`umami.origa.uwuwu.net` as
+  the tracker and `data-host-url` host, the CSP pin on it): kept as written
+  and marked as superseded by this section.
+- **§8 table**: the landing row moves to «Origa JP»; «Origa» keeps the
+  history of the old domain and stays readable. Landing reports must be read
+  on «Origa JP» — the delivery check of the runbook and of the night cron
+  follow in uwuwu#3477.
+- **RF clients reach the instance through the VM**, so a VM outage moves
+  them to the Railway edge within the TTL of the failover answer (300 s).
+- **Deployed clients keep the old host** until they update: the share of
+  `umami.origa.uwuwu.net` traffic fades over release cycles, it does not
+  stop on the merge date.

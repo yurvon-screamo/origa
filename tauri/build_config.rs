@@ -58,7 +58,7 @@ pub(crate) const DEFAULT_SENTRY_INGEST_HOST: &str = "o4511840951992320.ingest.us
 /// of a wildcard on the multi-tenant `sentry.io` SaaS — see ADR-036 §7.
 ///
 /// Umami analytics is allow-listed under ONE pinned self-hosted host
-/// (`https://umami.origa.jp`, ADR-054 amendment): it serves the
+/// (`https://umami.origa.jp`, ADR-054 §9): it serves the
 /// tracker script (`script-src`) AND receives the beacons (`connect-src`) —
 /// the collection endpoint is pinned explicitly via the tracker tag's
 /// `data-host-url` (`origa_ui/src/core/analytics.rs::UMAMI_HOST_URL`), so
