@@ -5,7 +5,6 @@
     "origa/src/domain/knowledge/lesson_builder/tests.rs": 145,
     "origa_ui/src/loaders/precache_loader.rs": 54,
     "origa_ui/src/pages/lesson/acquaintance_view.rs": 74,
-    "origa_ui/src/pages/lesson/content.rs": 74,
     "origa_ui/src/routes.rs": 82,
     "scripts/build_kanji_ids.py": 52,
     "scripts/deploy_cdn.py": 259,
