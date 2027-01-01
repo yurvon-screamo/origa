@@ -2,33 +2,22 @@
 
 use super::*;
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_c::*;
 #[allow(unused_imports)]
 mod part_c;
 
 /// Wraps every [word char + trailing punctuation run] cluster in a
-
 /// `<span class="markdown-no-break">` so the browser treats it as an
-
 /// unbreakable unit. The class resets the inherited eager breakers
-
 /// (`word-break`/`overflow-wrap`) inside the span — without that reset the
-
 /// parent `.markdown-text` styles re-enable breaking inside the span and
-
 /// the glue is ineffective.
-
 ///
-
 /// Operates on plain text only: tag interiors and HTML entities are copied
-
 /// verbatim. Clusters split by a tag boundary (e.g. `<em>bold</em>,`) are
-
 /// not glued — quiz option strings are plain text, verified against
-
 /// cdn/dictionary data.
-
 pub(crate) fn glue_trailing_punctuation(html: &str) -> String {
     let is_anchor = |c: char| c.is_alphanumeric();
     let mut out = String::with_capacity(html.len());

@@ -1,8 +1,8 @@
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_c::*;
 use leptos::prelude::*;
 use leptos::task::spawn_local_scoped_with_cancellation;

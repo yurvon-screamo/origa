@@ -18,7 +18,7 @@
 //! On the WASM side there is no `flush(None)` concern: the JS SDK flushes
 //! asynchronously, so the panic hook never blocks.
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_a::*;
 use js_sys::Reflect;
 use wasm_bindgen::{JsCast, JsValue};

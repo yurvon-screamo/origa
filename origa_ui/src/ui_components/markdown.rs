@@ -5,11 +5,11 @@ use ego_tree::NodeRef;
 use leptos::prelude::*;
 use origa::domain::{furiganize_text, furiganize_text_precomputed};
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_c::*;
 use crate::store::auth_store::AuthStore;
 use pulldown_cmark::{Options, Parser, html};

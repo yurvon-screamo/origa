@@ -1,6 +1,6 @@
 //! Part of `import_anki_pack.rs`, extracted without behavior change (uwuwu#3493).
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_b::*;
 use super::*;
 #[allow(unused_imports)]

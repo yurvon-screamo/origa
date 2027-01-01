@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_c::*;
 use crate::dictionary::furigana_dict::{
     FuriganaEntry, FuriganaStore, ReadingSpan, get_furigana_dict, is_furigana_dict_loaded,

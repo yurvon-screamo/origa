@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_c::*;
 #[allow(unused_imports)]
 mod part_c;

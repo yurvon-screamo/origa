@@ -3,7 +3,6 @@
 use super::*;
 
 /// Adds material the user does not have yet. Returns (created, skipped).
-
 pub(crate) fn add_items(
     user: &mut User,
 

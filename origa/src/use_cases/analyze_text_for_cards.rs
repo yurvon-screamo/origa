@@ -8,11 +8,11 @@ use crate::{
 };
 use std::collections::HashSet;
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_c::*;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info};

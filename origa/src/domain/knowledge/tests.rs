@@ -1,6 +1,6 @@
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_b::*;
 use super::lesson_builder::MAX_LESSON_SIZE;
 use super::*;

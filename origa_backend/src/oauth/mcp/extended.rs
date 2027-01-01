@@ -3,11 +3,11 @@
 //! functions (`score_content`, dictionary constructors, JLPT content);
 //! this module only adapts them to tool arguments.
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_c::*;
 use super::tools::{ToolError, ToolResult, card_json, card_kind, map_learning, ok};
 use crate::dictionary;
@@ -38,10 +38,10 @@ fn not_found(message: impl Into<String>) -> ToolError {
 }
 
 /// One material item: what the bot asked to add.
-struct MaterialItem {
-    kind: String,
-    surface: String,
-    grammar_rule_id: String,
+pub(crate) struct MaterialItem {
+    pub(crate) kind: String,
+    pub(crate) surface: String,
+    pub(crate) grammar_rule_id: String,
 }
 
 fn text_argument(arguments: &Value) -> Result<String, ToolError> {

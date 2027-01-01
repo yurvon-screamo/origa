@@ -5,11 +5,11 @@ use std::hash::{Hash, Hasher};
 use tracing::info;
 use ulid::Ulid;
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_b::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_c::*;
 use crate::dictionary::grammar::{get_all_rule_ids, is_grammar_loaded};
 use crate::dictionary::phrase::{

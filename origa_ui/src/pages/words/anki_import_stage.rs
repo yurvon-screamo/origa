@@ -1,4 +1,4 @@
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 pub use self::part_a::*;
 use crate::core::file_picker::PickerKind;
 use crate::i18n::{format_card_count_acc, t, use_i18n};

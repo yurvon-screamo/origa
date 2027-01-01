@@ -2,15 +2,15 @@
 // contract of `build.rs`); none of it ships in the binary.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_b::*;
 #[allow(unused_imports)]
 #[path = "build/part_b.rs"]
 mod part_b;
 
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_a::*;
-#[allow(unused_imports, wildcard_imports)]
+#[allow(unused_imports)]
 use self::part_c::*;
 #[allow(unused_imports)]
 #[path = "build/part_c.rs"]
