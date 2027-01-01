@@ -545,7 +545,7 @@ async fn volatile_records_across_restarts() {
         ))
         .await
         .expect("put code");
-    first
+    let _ = first
         .put_pushed_authorization_request(oauth_as::par::PushedAuthorizationRequest::new(
             "urn:par:1",
             client.clone(),
@@ -605,8 +605,8 @@ async fn volatile_records_across_restarts() {
         now,
         now + hour,
     );
-    first.put_refresh_token(r1.clone()).await.expect("put r1");
-    first.put_token(t1.clone()).await.expect("put t1");
+    let _ = first.put_refresh_token(r1.clone()).await.expect("put r1");
+    let _ = first.put_token(t1.clone()).await.expect("put t1");
     // `RefreshTokenRecord` is non_exhaustive: the spent twin is made through serde.
     let mut spent_json = serde_json::to_value(&r1).expect("r1 to json");
     spent_json["state"] = serde_json::json!("Spent");
@@ -677,7 +677,7 @@ async fn volatile_records_across_restarts() {
 
     // A deleted client takes its records with it.
     let first = open().await;
-    first
+    let _ = first
         .put_token(IssuedToken::new(
             "access-3".to_string(),
             client.clone(),
