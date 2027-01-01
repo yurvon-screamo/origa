@@ -1,8 +1,88 @@
 {
   "schema": 2,
   "scope": "full",
-  "capturedAt": "2027-01-01T12:28:50.674Z",
+  "capturedAt": "2027-01-01T12:48:57.988Z",
   "frames": {
+    "feedback-form--feedback-modal-filled--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "f95fb74b83d7089809e203573fd2fcd191a28a299ba0e27de49b7180d57c072e",
+      "basePixelDigest": "caccdceb07dab9fe9affb451f7f162a06235924173daf03670b06e1a72982696",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--feedback-modal-filled--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "cfc95b93bca0adde0f458cdfed2ad9095b01a7593cb62906ff4e5de1a547a3dc",
+      "basePixelDigest": "cfc95b93bca0adde0f458cdfed2ad9095b01a7593cb62906ff4e5de1a547a3dc",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--feedback-modal-focus--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "39ed5964115939a2dea28e952bc89860dc6ab8d831525ad513deffb58ee2ef9d",
+      "basePixelDigest": "205bad152ecddcbe808568aec9679b9108aa218688e5868e8f05dcb7a555d23d",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--feedback-modal-focus--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "5cd4d5bdcaa2c299571cf4a7de9540d471f7c51a8c3f84dc88aaa6b8830a0e64",
+      "basePixelDigest": "5cd4d5bdcaa2c299571cf4a7de9540d471f7c51a8c3f84dc88aaa6b8830a0e64",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--feedback-modal-reasons--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "c6050c378ec3249814d84d10b8d1065f925b69cf21ae3f2b2ca72ba181d4737d",
+      "basePixelDigest": "ff5c1a3fc67f9dd6957c493eaa0527c88ce283af5d9f3e7ebd763767c2361321",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--feedback-modal-reasons--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "a4c38826e3b590d6c2d8a87336c1c3364ba2f1983b864d5d9c8a71f931be7456",
+      "basePixelDigest": "a4c38826e3b590d6c2d8a87336c1c3364ba2f1983b864d5d9c8a71f931be7456",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--feedback-modal-subject--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "7ca75cd0686220e7eb371b626093cd1b4d556e7743fc596ec84cf57fbc6bc897",
+      "basePixelDigest": "9ee6d3ed73c9b9fee6875e5f382e36014e1f5f03927c333a89300c2ff44b632d",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--feedback-modal-subject--mobile--ru-RU": {
+      "changed": false,
+      "pixelDigest": "9be865829f230441acc41be29554379ee3195929a6bf8c51b06aa8a775cd473b",
+      "basePixelDigest": "9be865829f230441acc41be29554379ee3195929a6bf8c51b06aa8a775cd473b",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--lesson-header-report-disabled--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "2a6e29aac602e9d2a3cf442f615c400d868b0d8ef235ec6edbd23d388b5300ba",
+      "basePixelDigest": "1f2e0d7b085753b4ae58ad964732fe9e44334e37c37c73a9ed0807415554c77c",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
+    "feedback-form--lesson-header-report-disabled--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "cffe969361ed11cfb91eb2bb657baffea720895ee446fc8ecf9b933e8b78dbdf",
+      "basePixelDigest": "6cca95fc0055ef57a04b856f3dd0a411d84957bcf37e2f3bd24f717818383be3",
+      "captureCommit": "4d7664c0a13058fd7b985b4fd940dda3347cd7f4",
+      "baseCommit": "f04be3c6c6d63af18113dc29f6be3bf4aaca9940",
+      "capturedAt": "2027-01-01T12:48:57.988Z"
+    },
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "95ec6ad03dc8803b1eaa5de7cbd47e74f68d3047b74f7c28093f26b0041fc588",
