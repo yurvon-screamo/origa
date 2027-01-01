@@ -71,30 +71,30 @@ async fn onboarding_vocabulary_phase_skips_the_iform_of_a_card_in_the_deck() {
     assert_eq!(user.knowledge_set().study_cards().len(), 1);
 }
 
-/// Добавление кандзи на колоду с одиночной основой не создаёт い-форму
-/// компаньоном; другие семьи кандзи при этом создаются.
+/// uwuwu #3447 (US-6): a kanji added on onboarding creates its kanji card
+/// only — no companion vocabulary cards from `popular_words`.
 #[tokio::test]
-async fn kanji_companions_do_not_create_the_iform_next_to_an_existing_base() {
+async fn onboarding_kanji_adds_no_companion_vocabulary_cards() {
     real_dictionaries_or_skip!();
     let mut user = user_with_card("青");
+    let mut result = empty_result();
 
-    let created = user.create_companion_vocab_cards("青");
+    let created =
+        crate::use_cases::import_onboarding_steps::create_kanji_card(&mut user, "青", &mut result);
 
-    assert!(
-        !created
-            .iter()
-            .any(|card| matches!(card.card(), Card::Vocabulary(vocab) if word_key(vocab.word().text()).as_str() == "青い")),
-        "the canonical い-form must not be created next to 青"
+    assert!(created.is_ok());
+    assert_eq!(
+        result.created_vocabulary, 0,
+        "no companion words are counted"
     );
-    let family_cards = user
+    let vocab_cards = user
         .knowledge_set()
         .study_cards()
         .values()
-        .filter(|card| {
-            matches!(card.card(), Card::Vocabulary(vocab) if word_key(vocab.word().text()).as_str() == "青い")
-        })
+        .filter(|card| matches!(card.card(), Card::Vocabulary(_)))
         .count();
-    assert_eq!(family_cards, 1, "one card per family");
+    assert_eq!(vocab_cards, 1, "only the card that was on the deck before");
+    assert_eq!(user.knowledge_set().study_cards().len(), 2);
 }
 
 /// Импорт сета при одиночной основе в колоде: второй карты семьи нет

@@ -82,20 +82,23 @@
     Допустим пользователь открыл экран /lesson
     Тогда пользователь видит: audio-recall-question, audio-recall-answer (размеры: desktop, mobile).
 
-  @variation-lesson-quiz-single
-  Сценарий: Урок: квиз чтений кандзи
-    Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: quiz-question, quiz-answer (размеры: desktop, mobile).
 
-  @variation-lesson-quiz-multi
-  Сценарий: Урок: квиз с несколькими ответами
-    Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: multi-quiz-question, multi-quiz-result (размеры: desktop, mobile).
 
-  @variation-lesson-writing-card
-  Сценарий: Урок: квиз чтений кандзи
+
+  @variation-lesson-kanji-meaning
+  Сценарий: Урок: триада кандзи, шаг значения
     Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: writing-card (размеры: desktop, mobile).
+    Тогда пользователь видит: kanji-meaning-question, kanji-meaning-answer (размеры: desktop, mobile).
+
+  @variation-lesson-kanji-reading
+  Сценарий: Урок: триада кандзи, шаг чтения
+    Допустим пользователь открыл экран /lesson
+    Тогда пользователь видит: kanji-reading-question, kanji-reading-answer (размеры: desktop, mobile).
+
+  @variation-lesson-kanji-constructor
+  Сценарий: Урок: триада кандзи, конструктор
+    Допустим пользователь открыл экран /lesson
+    Тогда пользователь видит: kanji-constructor-question, kanji-constructor-answer (размеры: desktop, mobile).
 
   @variation-lesson-yesno-result
   Сценарий: Урок: результат да/нет-квиза и разворот карточки
@@ -147,10 +150,6 @@
     Допустим пользователь открыл экран /lesson
     Тогда пользователь видит: pack-front (размеры: desktop, mobile).
 
-  @variation-lesson-review-body-writing
-  Сценарий: Урок: квиз чтений кандзи
-    Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: writing-card (размеры: desktop, mobile).
 
   @variation-lesson-card-reversed
   Сценарий: Урок: обратная сторона карточки (Reversed)

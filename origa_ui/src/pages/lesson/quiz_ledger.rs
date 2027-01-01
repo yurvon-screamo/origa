@@ -1,22 +1,18 @@
-use origa::domain::{MultiQuizResult, QuizOption};
-use std::collections::HashSet;
+use origa::domain::QuizOption;
 
 use super::quiz_result::QuizResult;
 
 /// The outcome of one quiz option once the answer is submitted
 /// (uwuwu#2994 — the verdict strip below the card is gone). Pure data:
 /// the views draw `Wrong` as a struck line and `Correct` as an answer
-/// line (the latter where the card has no full-card expand); `Missed`
-/// and `Dimmed` are not drawn, `Missed` feeds the `data-quiz-missed`
-/// count.
+/// line (the latter where the card has no full-card expand); `Dimmed`
+/// is not drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OptionMark {
     /// The right answer, picked or revealed.
     Correct,
     /// Picked and wrong — struck through.
     Wrong,
-    /// Right, but not picked (multi quizzes) — not drawn, counted.
-    Missed,
     /// Not part of the outcome — not drawn.
     Dimmed,
 }
@@ -69,39 +65,6 @@ fn mark_single_tile(is_correct: bool, is_selected: bool) -> OptionMark {
     }
 }
 
-/// Marks of a multi-choice quiz: picked-correct, missed-correct, extra
-/// picks (struck), the rest. «Не знаю»
-/// reveals every correct option. `None` until the quiz is submitted.
-/// The marks do not depend on the lenient grading flag (#822): that
-/// flag decides the pass/fail of the rating, the body shows the picks.
-pub(crate) fn multi_marks(
-    dont_know: bool,
-    multi_result: Option<&MultiQuizResult>,
-    options: &[QuizOption],
-    selected: &HashSet<usize>,
-) -> Option<Vec<OptionMark>> {
-    if !dont_know && multi_result.is_none() {
-        return None;
-    }
-    Some(
-        options
-            .iter()
-            .enumerate()
-            .map(|(index, option)| {
-                if option.is_correct() && (dont_know || selected.contains(&index)) {
-                    OptionMark::Correct
-                } else if option.is_correct() {
-                    OptionMark::Missed
-                } else if !dont_know && selected.contains(&index) {
-                    OptionMark::Wrong
-                } else {
-                    OptionMark::Dimmed
-                }
-            })
-            .collect(),
-    )
-}
-
 /// A submitted single-choice quiz (correct / wrong / «не знаю»); `None`
 /// while unanswered.
 fn single_verdict(result: QuizResult) -> Option<()> {
@@ -123,14 +86,6 @@ pub(crate) fn yesno_reveals_answer(result: QuizResult) -> bool {
 mod tests {
     use super::*;
 
-    fn opts() -> Vec<QuizOption> {
-        vec![
-            QuizOption::new_simple("シツ".to_string(), true),
-            QuizOption::new_simple("むろ".to_string(), true),
-            QuizOption::new_simple("ギュウ".to_string(), false),
-        ]
-    }
-
     /// A single-choice quiz: option 0 is the right answer.
     fn single_opts() -> Vec<QuizOption> {
         vec![
@@ -140,23 +95,8 @@ mod tests {
         ]
     }
 
-    fn multi(missed: Vec<usize>, wrong: Vec<usize>) -> MultiQuizResult {
-        let is_perfect = missed.is_empty() && wrong.is_empty();
-        MultiQuizResult {
-            correct_selections: vec![0],
-            missed,
-            wrong_selections: wrong,
-            is_perfect,
-        }
-    }
-
-    fn selection(indexes: &[usize]) -> HashSet<usize> {
-        indexes.iter().copied().collect()
-    }
-
     const C: OptionMark = OptionMark::Correct;
     const W: OptionMark = OptionMark::Wrong;
-    const M: OptionMark = OptionMark::Missed;
     const D: OptionMark = OptionMark::Dimmed;
 
     #[test]
@@ -184,52 +124,6 @@ mod tests {
         let marks = single_marks(QuizResult::DontKnow, &single_opts(), None).unwrap();
         assert_eq!(marks, vec![C, D, D]);
         assert!(!marks.contains(&W), "nothing is struck on «не знаю»");
-    }
-
-    #[test]
-    fn multi_unanswered_has_no_marks() {
-        assert_eq!(multi_marks(false, None, &opts(), &selection(&[0])), None);
-    }
-
-    #[test]
-    fn multi_marks_selected_missed_then_extra_tiles() {
-        let marks = multi_marks(
-            false,
-            Some(&multi(vec![1], vec![2])),
-            &opts(),
-            &selection(&[0, 2]),
-        )
-        .unwrap();
-        assert_eq!(marks, vec![C, M, W]);
-    }
-
-    #[test]
-    fn multi_lenient_pass_and_partial_mark_the_same_picks() {
-        let result = multi(vec![1], vec![]);
-        let selected = selection(&[0]);
-        let lenient = multi_marks(false, Some(&result), &opts(), &selected);
-        assert_eq!(lenient, Some(vec![C, M, D]));
-        assert_eq!(multi_marks(false, None, &opts(), &selected), None);
-    }
-
-    #[test]
-    fn multi_perfect_marks_every_pick() {
-        // One correct option, picked: nothing missed, nothing extra.
-        let options = [QuizOption::new_simple("a".to_string(), true)];
-        let marks = multi_marks(
-            false,
-            Some(&multi(vec![], vec![])),
-            &options,
-            &selection(&[0]),
-        )
-        .unwrap();
-        assert_eq!(marks, vec![C]);
-    }
-
-    #[test]
-    fn multi_dont_know_reveals_every_correct_option() {
-        let marks = multi_marks(true, None, &opts(), &selection(&[2])).unwrap();
-        assert_eq!(marks, vec![C, C, D]);
     }
 
     #[test]

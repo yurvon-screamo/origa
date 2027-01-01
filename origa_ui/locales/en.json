@@ -311,7 +311,6 @@
     "go_home": "Go home",
     "on_yomi": "On'yomi",
     "kun_yomi": "Kun'yomi",
-    "writing_card_kanji_only": "WritingCard supports only kanji",
     "yes": "Yes",
     "no": "No",
     "is_this_correct": "Is this statement correct?",
@@ -319,7 +318,6 @@
     "next": "Next →",
     "did_not_understand": "Didn't understand",
     "understood": "Understood",
-    "choose_all_readings": "Select all readings of this kanji:",
     "check": "Check",
     "enter_key": "[Enter]",
     "pos_verb": "verb",
@@ -609,7 +607,6 @@
     "drawing_instruction": "Trace the kanji along the dashed line",
     "drawing_clear": "Clear",
     "drawing_skip": "Skip",
-    "writing_practice": "Writing Practice",
     "stroke_order": "Stroke Order",
     "vocabulary": "Vocabulary",
     "radicals": "Radicals",
@@ -617,7 +614,6 @@
     "kun_reading": "KUN",
     "reading_rare_hint": "rare",
     "tab_overview": "Overview",
-    "tab_writing": "Writing",
     "tab_stats": "Stats"
   },
   "sets": {

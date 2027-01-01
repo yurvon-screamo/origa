@@ -77,10 +77,10 @@ export const feedbackFormScenario: ShotScenario = {
       timeout: 15_000,
     });
     // The modal subject plate names the dealt card itself (seed 8
-    // deals the kanji 験 on card 1 — the inventory pin note): a
+    // deals the kanji 題 on card 1 — the inventory pin note): a
     // same-kind hand swap fails here instead of silently reframing
     // the modal frames.
-    await expect(page.getByTestId("feedback-subject")).toContainText("験");
+    await expect(page.getByTestId("feedback-subject")).toContainText("題");
     const subjectShot = await sink.shot("feedback-modal-subject", {
       marker: "feedback-modal",
     });

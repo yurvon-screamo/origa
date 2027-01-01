@@ -158,8 +158,10 @@ fn generate_yesno_balances_correct_and_incorrect_statements() {
     );
 }
 
+/// uwuwu #3447 (US-5): yes/no is a vocabulary format; a kanji keeps its
+/// plain showing even with distractors around.
 #[test]
-fn generate_yesno_kanji_with_distractors() {
+fn generate_yesno_kanji_keeps_the_plain_showing() {
     real_dictionaries_or_skip!();
     let cards: Vec<Card> = ["日", "月", "水", "火"]
         .iter()
@@ -174,12 +176,7 @@ fn generate_yesno_kanji_with_distractors() {
         &mut rng,
     );
 
-    match result.expect("should succeed") {
-        LessonCardView::YesNo(yn) => {
-            assert!(!yn.statement().is_empty());
-        },
-        other => panic!("Expected YesNo for kanji, got {:?}", other),
-    }
+    assert_eq!(result.unwrap(), LessonCardView::Normal(cards[0].clone()));
 }
 
 #[test]

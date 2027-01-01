@@ -1,4 +1,4 @@
-use super::lesson_state::LessonState;
+use super::lesson_state::{LessonState, TriadKind, triad_kind};
 use leptos::prelude::*;
 use origa::domain::Rating;
 
@@ -26,18 +26,28 @@ pub fn create_on_quiz_select(lesson_state: RwSignal<LessonState>) -> Callback<us
             return;
         };
 
-        if let Some(lesson_card) = lesson_state.get().cards.get(&card_id) {
+        let snapshot = lesson_state.get();
+        if let Some(lesson_card) = snapshot.cards.get(&card_id) {
             if let Some(is_correct) = lesson_card.view().single_choice_correct(option_index) {
-                let rating = Rating::from_outcome(is_correct);
-
-                // Pure-manual advance (ADR-051): the user dismisses the
-                // feedback card themselves via Space/Enter/click. The previous
-                // 1500ms timer was the source of the "stuck on the answer
-                // window" complaint — replaced uniformly for phrase and
-                // non-phrase quiz branches.
+                // Kanji triad (uwuwu #3447): only the last step rates;
+                // earlier steps fold their correctness into the group
+                // flag and advance rating-free.
+                let kind = triad_kind(&snapshot, snapshot.current_index);
                 lesson_state.update(|state| {
                     state.waiting_for_next = true;
-                    state.pending_rating = Some(rating);
+                    match kind {
+                        TriadKind::Step => {
+                            state.triad_wrong |= !is_correct;
+                            state.pending_rating = None;
+                        },
+                        TriadKind::Last => {
+                            state.triad_wrong |= !is_correct;
+                            state.pending_rating = Some(Rating::from_outcome(!state.triad_wrong));
+                        },
+                        TriadKind::Single => {
+                            state.pending_rating = Some(Rating::from_outcome(is_correct));
+                        },
+                    }
                 });
             }
         }
@@ -148,5 +158,93 @@ mod tests {
 
         assert!(!state.showing_answer, "noop callback must not mutate state");
         assert_eq!(state.selected_quiz_option, None);
+    }
+    fn triad_state(wrong_before: bool, at_last: bool) -> RwSignal<LessonState> {
+        use origa::domain::{KanjiMeaningCard, KanjiWordReadingCard};
+        let shared = Ulid::new();
+        let vocab: Card = serde_json::from_str(
+            r#"{"Vocabulary":{"word":{"text":"test"},"reverse_side":null,"pos":null}}"#,
+        )
+        .expect("deserialize stand-in card");
+        let options: Vec<QuizOption> = (0..2)
+            .map(|i| QuizOption::new_simple(format!("opt{i}"), i == 0))
+            .collect();
+        let meaning = LessonCard::new(
+            shared,
+            LessonCardView::KanjiMeaning(KanjiMeaningCard::new(
+                vocab.clone(),
+                QuizCard::new(vocab.clone(), options.clone(), QuizMode::Single),
+                Vec::new(),
+            )),
+            false,
+        );
+        let reading = LessonCard::new(
+            shared,
+            LessonCardView::KanjiWordReading(KanjiWordReadingCard::new(
+                vocab,
+                "相手".to_string(),
+                String::new(),
+                options,
+                0,
+                None,
+            )),
+            false,
+        );
+        let slot_meaning = Ulid::new();
+        let slot_reading = Ulid::new();
+        let mut cards = std::collections::HashMap::new();
+        cards.insert(slot_meaning, meaning);
+        cards.insert(slot_reading, reading);
+        RwSignal::new(LessonState {
+            card_ids: vec![slot_meaning, slot_reading],
+            cards,
+            current_index: usize::from(at_last),
+            triad_wrong: wrong_before,
+            ..LessonState::default()
+        })
+    }
+
+    /// uwuwu #3447: a wrong middle step sets the group flag and no
+    /// rating; the last step folds the flag into one Again.
+    #[test]
+    fn triad_middle_wrong_sets_flag_last_step_rates_again() {
+        let middle = Owner::new().with(|| {
+            provide_context(StoredValue::<()>::new(()));
+            let lesson_state = triad_state(false, false);
+            let on_quiz_select = create_on_quiz_select(lesson_state);
+
+            on_quiz_select.run(1);
+            lesson_state.get()
+        });
+        assert!(middle.triad_wrong);
+        assert_eq!(middle.pending_rating, None, "middle steps never rate");
+
+        let last = Owner::new().with(|| {
+            provide_context(StoredValue::<()>::new(()));
+            let lesson_state = triad_state(true, true);
+            let on_quiz_select = create_on_quiz_select(lesson_state);
+
+            on_quiz_select.run(0);
+            lesson_state.get()
+        });
+        assert_eq!(
+            last.pending_rating,
+            Some(Rating::Again),
+            "a correct last step cannot wash out an earlier mistake"
+        );
+    }
+
+    /// uwuwu #3447: all steps correct — the last step rates Good.
+    #[test]
+    fn triad_last_all_correct_rates_good() {
+        let state = Owner::new().with(|| {
+            provide_context(StoredValue::<()>::new(()));
+            let lesson_state = triad_state(false, true);
+            let on_quiz_select = create_on_quiz_select(lesson_state);
+
+            on_quiz_select.run(0);
+            lesson_state.get()
+        });
+        assert_eq!(state.pending_rating, Some(Rating::Good));
     }
 }

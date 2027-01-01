@@ -15,7 +15,8 @@ import { homeJlptDetailsScenario } from "./home-jlpt-details.ts";
 import { homeScenario } from "./home.ts";
 import { jftCardScenario } from "./jft-card.ts";
 import { kanjiScenario } from "./kanji.ts";
-import { kanjiWritingPracticeScenario } from "./kanji-writing-practice.ts";
+import { lessonKanjiTriadScenario } from "./lesson-kanji-triad.ts";
+import { kanjiDetailScenario } from "./kanji-detail.ts";
 import { lessonAcquaintanceGrammarScenario } from "./lesson-acquaintance-grammar.ts";
 import { lessonCardReversedScenario } from "./lesson-card-reversed.ts";
 import { lessonEmptyScenario } from "./lesson-empty.ts";
@@ -28,11 +29,9 @@ import { lessonAcquaintanceLongTranslationsScenario } from "./lesson-acquaintanc
 import { lessonAudioRecallScenario } from "./lesson-audio-recall.ts";
 import { lessonExampleAudioScenario } from "./lesson-example-audio.ts";
 import { lessonPhraseListenScenario } from "./lesson-phrase-listen.ts";
-import { lessonQuizMultiScenario } from "./lesson-quiz-multi.ts";
 import { lessonCounterPackScenario } from "./lesson-counter-pack.ts";
 import { lessonExampleRecallScenario } from "./lesson-example-recall.ts";
 import { lessonExampleScenario } from "./lesson-example.ts";
-import { lessonReadingQuizScenario } from "./lesson-reading-quiz.ts";
 import { lessonReviewBodyScenario } from "./lesson-review-body.ts";
 import { lessonWordQuizScenario } from "./lesson-word-quiz.ts";
 import { lessonUnificationScenario } from "./lesson-unification.ts";
@@ -63,7 +62,8 @@ export const implementations: Record<string, ShotScenario> = {
   [homeScenario.id]: homeScenario,
   [wordExamplesScenario.id]: wordExamplesScenario,
   [wordsScenario.id]: wordsScenario,
-  [kanjiWritingPracticeScenario.id]: kanjiWritingPracticeScenario,
+  [lessonKanjiTriadScenario.id]: lessonKanjiTriadScenario,
+  [kanjiDetailScenario.id]: kanjiDetailScenario,
   [lessonExampleScenario.id]: lessonExampleScenario,
   [lessonExampleRecallScenario.id]: lessonExampleRecallScenario,
   [counterScoringScenario.id]: counterScoringScenario,
@@ -85,7 +85,6 @@ export const implementations: Record<string, ShotScenario> = {
   [lessonUnificationScenario.id]: lessonUnificationScenario,
   [lessonReviewBodyScenario.id]: lessonReviewBodyScenario,
   [lessonWordQuizScenario.id]: lessonWordQuizScenario,
-  [lessonReadingQuizScenario.id]: lessonReadingQuizScenario,
   [lessonYesnoResultScenario.id]: lessonYesnoResultScenario,
   [lessonCounterPackScenario.id]: lessonCounterPackScenario,
   [countersLessonScenario.id]: countersLessonScenario,
@@ -111,7 +110,6 @@ export const implementations: Record<string, ShotScenario> = {
   [lessonExampleAudioScenario.id]: lessonExampleAudioScenario,
   [lessonPhraseListenScenario.id]: lessonPhraseListenScenario,
   [lessonAudioRecallScenario.id]: lessonAudioRecallScenario,
-  [lessonQuizMultiScenario.id]: lessonQuizMultiScenario,
   [lessonCardReversedScenario.id]: lessonCardReversedScenario,
   [lessonGrammarMutatedScenario.id]: lessonGrammarMutatedScenario,
   [lessonGrammarQuizScenario.id]: lessonGrammarQuizScenario,

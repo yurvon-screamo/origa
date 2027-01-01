@@ -1,10 +1,8 @@
-//! WASM render test for `pages/kanji`: the `KanjiDetail` writing tab.
+//! WASM render test for `pages/kanji`: the `KanjiDetail` stroke reference.
 
 #![cfg(all(target_arch = "wasm32", test))]
 
 use leptos::prelude::*;
-use leptos::task::tick;
-use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
 use crate::pages::kanji::KanjiDetail;
@@ -32,19 +30,16 @@ fn KanjiDetailRouteHost() -> impl IntoView {
     }
 }
 
-/// The mobile writing tab wrapper carries no `kanji-detail-section`
-/// class (uwuwu#2564 phase 1, pinned by uwuwu#2715): re-adding it would
-/// stack the section divider (`padding`/`margin`/`border-top` from
-/// `.kanji-detail-section`) above the stroke grid. The sibling
-/// drawing-practice wrapper keeps the class — that in-page control
-/// proves the selector and the class are live in the same tab block.
+/// uwuwu #3447: sensor writing practice is gone from the kanji detail —
+/// no writing tab, no drawing practice; the stroke-order reference
+/// stays in the mobile overview.
 #[wasm_bindgen_test]
-async fn kanji_detail_writing_tab_wrapper_has_no_detail_section_class() {
+async fn kanji_detail_mobile_shows_stroke_order_without_writing_practice() {
     // Arrange
     require_dead_trailbase().await;
     // No kanji fixture exists in component tests (`KanjiCard::new` needs
     // the CDN dictionary; see `test_support`); the page consumes the
-    // card id and renders the writing tab for any card kind, so the
+    // card id and renders the detail page for any card kind, so the
     // layout pin seeds the prescribed vocabulary fixture.
     let mut user = test_user("kanji-detail-writing");
     let seeded = vocabulary_study_card("日");
@@ -76,33 +71,7 @@ async fn kanji_detail_writing_tab_wrapper_has_no_detail_section_class() {
         view! { <KanjiDetailRouteHost /> }.into_any()
     });
 
-    // Act: wait for the seeded card to load, then open the writing tab.
-    let tab_ready = wait_until(
-        || {
-            wrapper
-                .query_selector("[data-testid=\"kanji-detail-tabs-writing\"]")
-                .ok()
-                .flatten()
-                .is_some()
-        },
-        50,
-        100,
-    )
-    .await;
-    assert!(
-        tab_ready,
-        "kanji detail must render the writing tab once the seeded card loads"
-    );
-    let tab = wrapper
-        .query_selector("[data-testid=\"kanji-detail-tabs-writing\"]")
-        .expect("writing tab query")
-        .expect("writing tab rendered");
-    tab.dyn_ref::<web_sys::HtmlElement>()
-        .expect("tab is an element")
-        .click();
-    tick().await;
-
-    // Assert
+    // Act + Assert: the stroke reference renders in the overview…
     let section = wait_until(
         || {
             wrapper
@@ -115,37 +84,31 @@ async fn kanji_detail_writing_tab_wrapper_has_no_detail_section_class() {
         100,
     )
     .await;
-    assert!(section, "the writing tab must render its stroke section");
-    let section = wrapper
-        .query_selector(".kanji-detail-mobile .kanji-writing-section")
-        .expect("writing section query")
-        .expect("writing section rendered");
-    let writing_wrapper = section
-        .parent_element()
-        .expect("writing section has a wrapper element");
-
-    // Control: the sibling practice wrapper in the same tab keeps the
-    // class, so its absence above is a real signal, not a dead selector.
-    let practice = wrapper
-        .query_selector("[data-testid=\"kanji-detail-writing-mobile\"]")
-        .expect("practice query")
-        .expect("drawing practice rendered in the writing tab");
-    let practice_wrapper = practice
-        .parent_element()
-        .expect("drawing practice has a wrapper element");
     assert!(
-        practice_wrapper
-            .class_list()
-            .contains("kanji-detail-section"),
-        "control: the practice wrapper must keep kanji-detail-section; got class={:?}",
-        practice_wrapper.get_attribute("class")
+        section,
+        "the mobile overview must render the stroke section"
+    );
+    // …and neither the writing tab nor the drawing practice exists.
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"kanji-detail-tabs-writing\"]")
+            .unwrap()
+            .is_none(),
+        "the writing tab is removed"
     );
     assert!(
-        !writing_wrapper
-            .class_list()
-            .contains("kanji-detail-section"),
-        "the writing tab wrapper must not carry kanji-detail-section (stacked divider, uwuwu#2564); got class={:?}",
-        writing_wrapper.get_attribute("class")
+        wrapper
+            .query_selector("[data-testid=\"kanji-detail-writing-mobile\"]")
+            .unwrap()
+            .is_none(),
+        "the drawing practice is removed"
+    );
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"kanji-detail-writing\"]")
+            .unwrap()
+            .is_none(),
+        "the desktop drawing practice is removed"
     );
 
     // Cleanup: the suite shares one page, one IDB and one session cache.

@@ -46,6 +46,39 @@ impl FuriganaSegment {
     }
 }
 
+/// Segments for the kanji word-reading mode (uwuwu #3447, US-3): the
+/// studied kanji never carries furigana — even when it is known — while
+/// every other kanji follows the usual known-kanji rule. A segment that
+/// bundles the target with other kanji (a dictionary entry without
+/// per-kanji spans) loses its reading as a whole, target included.
+pub fn furiganize_segments_kanji_reading(
+    text: &str,
+    known_kanji: &HashSet<char>,
+    target: char,
+) -> Result<Vec<FuriganaSegment>, OrigaError> {
+    let mut known = known_kanji.clone();
+    known.insert(target);
+    // Prefer the single-word dictionary path: its per-kanji reading spans
+    // keep the target in its own segment, so stripping it leaves the
+    // other kanji's furigana intact. The generic path can bundle the
+    // whole word into one segment; stripping that segment is the
+    // documented fallback.
+    let segments = match get_furigana_dict().and_then(|dict| annotate_single_word(text, dict)) {
+        Some(span) => spans_to_segments(vec![span], &known),
+        None => furiganize_segments(text, &known)?,
+    };
+    Ok(segments
+        .into_iter()
+        .map(|segment| {
+            if segment.text().contains(target) {
+                FuriganaSegment::new(segment.text().to_string(), None, true)
+            } else {
+                segment
+            }
+        })
+        .collect())
+}
+
 pub fn furiganize_segments(
     text: &str,
     known_kanji: &HashSet<char>,
@@ -724,6 +757,44 @@ mod tests {
     use super::*;
     use crate::domain::{PrecomputedEntry, install_precomputed_entry, reset_precomputed_store};
     use rstest::rstest;
+
+    /// uwuwu #3447 (US-3): in the kanji word-reading mode the target kanji
+    /// never carries furigana, even when it is a known kanji; other
+    /// not-known kanji of the word keep theirs.
+    #[test]
+    fn kanji_reading_segments_hide_only_the_target_kanji() {
+        crate::corpus::real_dictionaries_or_skip!();
+        setup_furigana_dict();
+        let loaded = crate::dictionary::furigana_dict::get_furigana_dict()
+            .is_some_and(|dict| !dict.lookup_word("相手").is_empty());
+        if !loaded {
+            return;
+        }
+        let known: HashSet<char> = HashSet::from(['相']);
+
+        let segments = furiganize_segments_kanji_reading("相手", &known, '相').unwrap();
+
+        let target: Vec<&FuriganaSegment> = segments.iter().filter(|s| s.text() == "相").collect();
+        assert_eq!(
+            target.len(),
+            1,
+            "the target is its own segment: {segments:?}"
+        );
+        assert_eq!(
+            target[0].reading(),
+            None,
+            "no furigana over the studied kanji"
+        );
+        let other = segments
+            .iter()
+            .find(|s| s.text().contains('手'))
+            .expect("the second kanji segment exists");
+        assert!(
+            other.has_reading(),
+            "the unstudied kanji keeps its furigana"
+        );
+        assert!(!other.is_known());
+    }
 
     // The store key is synthetic but still contains kanji: `furiganize_segments`
     // exits before the store on kanji-free text. No dictionary-backed card

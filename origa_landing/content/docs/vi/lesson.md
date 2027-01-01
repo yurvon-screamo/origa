@@ -21,7 +21,7 @@ Mỗi bài học kéo ba loại thẻ:
 
 - **Thẻ mới.** Rút từ vốn từ, hán tự, ngữ pháp, từ đếm hoặc kho câu đang hoạt động. Số lượng mỗi ngày do tốc độ bạn chọn lúc thiết lập (hoặc đổi sau trong hồ sơ) quyết định. Từ vựng, hán tự, ngữ pháp và từ đếm đi qua giai đoạn làm quen trước (mục kế); câu mới đi thẳng vào ôn tập.
 - **Lượt ôn đến hạn.** Thẻ có khoảng cách cũ đã hết hạn. Chúng được ưu tiên hơn thẻ mới.
-- **Các dạng trộn.** Cùng một từ có thể xuất hiện ở các dạng khác nhau (nhận diện, gợi nhớ, nghe, viết), nên bạn gặp nó từ nhiều phía.
+- **Các dạng trộn.** Cùng một từ có thể xuất hiện ở các dạng khác nhau (nhận diện, gợi nhớ, nghe, ghép), nên bạn gặp nó từ nhiều phía.
 
 Origa quyết định phối cảnh dựa trên cái gì đến hạn, cái gì mới, và dạng nào có sẵn cho từng nội dung. Nếu chẳng có gì đến hạn và không còn thẻ mới, bài học trống.
 
@@ -58,13 +58,13 @@ Trong một bài học bạn sẽ gặp vài dạng:
 - **Nhận diện.** Bạn thấy một từ hay câu tiếng Nhật và chọn hoặc gõ nghĩa tiếng Việt.
 - **Gợi nhớ.** Ngược lại: hiện tiếng Việt, bạn gợi nhớ tiếng Nhật.
 - **Nghe.** Một câu phát lên; bạn chép lại hoặc chọn văn bản khớp.
-- **Viết.** Một hán tự hiện với animation thứ tự nét; bạn viết theo để học cách viết đúng.
+- **Ghép.** Với nghĩa và cách đọc cho trước, bạn ghép hán tự từ các ô thành phần đặt vào vùng cấu trúc.
 - **Đọc hán tự.** Bạn đọc một từ bị ẩn furigana và đưa ra cách đọc.
 - **Ngữ pháp.** Một mẫu ngữ pháp hiện trong văn cảnh; bạn hoàn thành hoặc nhận diện nó.
 - **Kết hợp từ đếm.** Hậu tố đếm (ví dụ 本) ôn các kết hợp số từng cái một: mặt trước là số với hậu tố (8本), đáp án là cách đọc của nó, đánh giá là biết / không biết cổ điển.
 - **Câu ví dụ.** Câu chứa từ bạn đang học hiện ra không kèm nghĩa. Bạn mở nghĩa trước rồi đánh dấu mình có hiểu câu hay không.
 
-Không phải thẻ nào cũng có mọi dạng. Thẻ từ vựng có thể nhận diện hoặc gợi nhớ; thẻ hán tự có thêm viết hoặc đọc; thẻ ngữ pháp có dạng riêng của ngữ pháp; thẻ từ đếm được ôn kiểu cổ điển về nghĩa.
+Không phải thẻ nào cũng có mọi dạng. Thẻ từ vựng có thể nhận diện hoặc gợi nhớ; thẻ hán tự ôn theo ba bước: nghĩa, đọc từ, ghép; thẻ ngữ pháp có dạng riêng của ngữ pháp; thẻ từ đếm được ôn kiểu cổ điển về nghĩa.
 
 ## Đánh giá
 

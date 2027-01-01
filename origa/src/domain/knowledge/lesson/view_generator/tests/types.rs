@@ -57,10 +57,6 @@ fn lesson_card_view_card_returns_inner_card() {
 
     let quiz = LessonCardView::Quiz(QuizCard::new(vocab.clone(), vec![], QuizMode::Single));
     assert_eq!(quiz.card(), &vocab);
-
-    let reading_quiz =
-        LessonCardView::KanjiReadingQuiz(QuizCard::new(vocab.clone(), vec![], QuizMode::Single));
-    assert_eq!(reading_quiz.card(), &vocab);
 }
 
 mod quiz_option_and_card_tests {
@@ -135,12 +131,6 @@ mod lesson_card_view_accessors {
     }
 
     #[test]
-    fn card_accessor_for_writing_variant() {
-        let vocab = create_vocab_card("猫");
-        assert_eq!(LessonCardView::Writing(vocab.clone()).card(), &vocab);
-    }
-
-    #[test]
     fn grammar_info_returns_some_for_grammar_mutated() {
         let rule_id = Ulid::new();
         let info = GrammarInfo::new(Some(rule_id), "Title".into(), "Desc".into());
@@ -168,18 +158,7 @@ mod lesson_card_view_accessors {
                 .is_none()
         );
         assert!(
-            LessonCardView::Writing(vocab.clone())
-                .grammar_info()
-                .is_none()
-        );
-        assert!(
             LessonCardView::Quiz(QuizCard::new(vocab.clone(), vec![], QuizMode::Single))
-                .grammar_info()
-                .is_none()
-        );
-        let reading_quiz = QuizCard::new(vocab.clone(), vec![], QuizMode::Single);
-        assert!(
-            LessonCardView::KanjiReadingQuiz(reading_quiz)
                 .grammar_info()
                 .is_none()
         );

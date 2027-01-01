@@ -92,10 +92,27 @@ pub(crate) fn build_acquaintance_slides(
                         study_card.card(),
                         native_language,
                     )?;
+                    let zones = kanji
+                        .kanji()
+                        .text()
+                        .chars()
+                        .next()
+                        .and_then(|ch| origa::dictionary::kanji_structure::kanji_structure(ch))
+                        .map(|root| match root {
+                            origa::dictionary::kanji_structure::IdsNode::Group {
+                                children, ..
+                            } => children
+                                .iter()
+                                .map(origa::domain::direct_components)
+                                .collect(),
+                            origa::dictionary::kanji_structure::IdsNode::Leaf(_) => Vec::new(),
+                        })
+                        .unwrap_or_default();
                     Some(AcquaintanceSlideData::Kanji {
                         card_id: *card_id,
                         kanji: kanji.kanji().text().to_string(),
                         name,
+                        zones,
                         radicals: data.radicals,
                         example_words: data.example_words,
                         on_readings: data.on_readings,

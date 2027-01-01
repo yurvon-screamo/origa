@@ -28,24 +28,18 @@ export const kanjiScenario: ShotScenario = {
 
     await page.keyboard.press("Escape");
     await page.getByTestId("kanji-card-item").first().click();
-    // The tab strip is the mobile navigation of the detail screen: the
-    // desktop layout keeps the same block hidden and renders the panes
-    // inline. Capture it only where the user can actually see it.
+    // uwuwu#3447: the detail has no tab strip any more — the mobile
+    // overview carries the stroke-order reference inline.
     if (viewport === "mobile") {
-      await expect(page.getByTestId("kanji-detail-tabs")).toBeVisible({
+      await expect(page.getByTestId("kanji-detail")).toBeVisible({
         timeout: 30_000,
       });
-      await sink.shot("kanji-detail-tabs", { marker: "kanji-detail-tabs" });
-      // MobileOverview evidence (uwuwu#2265): the tabs frame above cuts
-      // the example list at the first gloss, so the split-gloss list
-      // needs a fullPage frame. Vocab items carry no test-id — the CSS
-      // selector is the only way to wait for the example list mount.
       await expect(page.locator(".kanji-vocab-item").first()).toBeAttached({
         timeout: 30_000,
       });
       await sink.shot("kanji-detail-overview", {
         fullPage: true,
-        marker: "kanji-detail-tabs",
+        marker: "kanji-detail",
       });
     }
   },

@@ -17,10 +17,10 @@
     Допустим пользователь открыл экран /kanji
     Тогда пользователь видит: kanji-add-drawer (размеры: desktop, mobile).
 
-  @variation-kanji-detail-tabs
+  @variation-kanji-detail-overview
   Сценарий: Список кандзи и дровер добавления
     Допустим пользователь открыл экран /kanji/:id
-    Тогда пользователь видит: kanji-detail-tabs, kanji-detail-overview (размеры: mobile).
+    Тогда пользователь видит: kanji-detail-overview (размеры: mobile).
 
   @excluded-kanji-animation
   Сценарий: excluded:kanji-animation

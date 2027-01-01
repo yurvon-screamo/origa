@@ -83,10 +83,18 @@ EXTRA_CORPUS_GLOBS: tuple[str, ...] = ("origa_ui/locales/ko.json",)
 # Kanji ranges: only codepoints actually present in cdn/ content are kept,
 # otherwise the full ~20k ideograph block would defeat subsetting.
 KANJI_RANGES: tuple[tuple[int, int], ...] = (
+    (0x2E80, 0x2FE0),  # CJK Radicals Supplement (kanji constructor tiles, uwuwu #3447)
+    (0x2F00, 0x2FE0),  # Kangxi Radicals
+    (0x31C0, 0x31E4),  # CJK Strokes (IDS stroke components)
     (0x3400, 0x4DC0),  # CJK Unified Ideographs Extension A
     (0x4E00, 0x9FFF + 1),  # CJK Unified Ideographs
     (0xF900, 0xFAFF + 1),  # CJK Compatibility Ideographs
 )
+# Ideographic description components outside these ranges (the SIP,
+# U+20000+) are not in the JP subset by design: they fall through to the
+# Origa Han Tiles faces in the CSS stacks (uwuwu #3447), and a record
+# using a glyph none of the shipped faces carries is dropped by
+# `build_kanji_ids.py` before it ships.
 
 
 def _is_kanji(codepoint: int) -> bool:
@@ -123,6 +131,23 @@ SOURCES: tuple[Source, ...] = (
         kind="cjk",
         archive="NotoSansKR.zip",
         extract_glob="NotoSansKR-Regular.otf",
+    ),
+    # Kanji constructor tiles (uwuwu #3447): components the JP subset
+    # cannot draw (SIP ideographs, CN-only forms) fall through to this
+    # family in the CSS stacks. BabelStone Han (Arphic Public License),
+    # subset to the IDS components and renamed — a modified font must not
+    # ship under the upstream name (APL §2a). Pinned v18.0.2 release.
+    Source(
+        logical="origa-han-basic",
+        url="https://github.com/babelstone/babelstonehan-ufo/releases/download/v18.0.2/BabelStoneHanBasic.ttf",
+        sha256="c0f98be302082eaa937c91dba63765a4aca570151d5a5f07f8642c7540dd6efa",
+        kind="cjk_tiles",
+    ),
+    Source(
+        logical="origa-han-extra",
+        url="https://github.com/babelstone/babelstonehan-ufo/releases/download/v18.0.2/BabelStoneHanExtra.ttf",
+        sha256="1e863d75c0550cbce1a751334bb6a9509c304107349abf6523d0133c5d48b212",
+        kind="cjk_tiles",
     ),
     Source(
         logical="cormorant-garamond",
@@ -278,8 +303,10 @@ def extract_cjk_corpus() -> set[int]:
     return corpus
 
 
-def write_corpus_file(codepoints: Iterable[int]) -> Path:
-    corpus_path = CACHE_DIR / "cjk_corpus.txt"
+def write_corpus_file(
+    codepoints: Iterable[int], filename: str = "cjk_corpus.txt"
+) -> Path:
+    corpus_path = CACHE_DIR / filename
     chars = "".join(chr(c) for c in sorted(codepoints))
     corpus_path.write_text(chars, encoding="utf-8")
     return corpus_path
@@ -303,12 +330,60 @@ def unicode_for_kind(kind: str) -> str:
     return LATIN_UNICODES
 
 
-def subset_one(src_path: Path, src: Source, corpus_path: Path) -> Path:
+def extract_tiles_corpus() -> set[int]:
+    """Code points of every IDS component in `dictionary/kanji_ids.json`.
+
+    The tiles font carries exactly these (plus nothing else): the JP
+    subset misses SIP ideographs and CN-only forms, those fall through
+    to it by CSS stack order.
+    """
+    components_path = CDN_DIR / "dictionary" / "kanji_ids_components.txt"
+    if components_path.is_file():
+        return {ord(ch) for ch in components_path.read_text(encoding="utf-8")}
+    ids_path = CDN_DIR / "dictionary" / "kanji_ids.json"
+    if not ids_path.is_file():
+        return set()
+    import json
+
+    ids = json.loads(ids_path.read_text(encoding="utf-8"))["ids"]
+    idc = set("⿰⿱⿲⿳⿴⿵⿶⿷⿸⿹⿺⿻")
+    return {ord(ch) for seq in ids.values() for ch in seq if ch not in idc}
+
+
+def rename_tiles_font(path: Path) -> None:
+    """Rename a subset BabelStone face to the family the CSS stacks name.
+
+    The Arphic Public License requires a modified distribution to carry a
+    different font name; the subset is a modification.
+    """
+    from fontTools.ttLib import TTFont
+
+    font = TTFont(path)
+    names = {
+        1: "Origa Han Tiles",
+        2: "Regular",
+        4: "Origa Han Tiles Regular",
+        6: "OrigaHanTiles-Regular",
+        16: "Origa Han Tiles",
+        17: "Regular",
+        25: "OrigaHanTiles-Regular",
+    }
+    for name_id, text in names.items():
+        for platform_id, plat_enc, lang_id in ((3, 1, 0x409), (1, 0, 0), (0, 3, 0)):
+            font["name"].setName(name_id, text, platform_id, plat_enc, lang_id)
+    font.save(path)
+
+
+def subset_one(
+    src_path: Path, src: Source, corpus_path: Path, tiles_path: Path
+) -> Path:
     """Run pyftsubset and return the path to the content-hashed output."""
     raw_out = FONTS_OUT / f"{src.logical}.raw.woff2"
     cmd = [sys.executable, "-m", "fontTools.subset", str(src_path)]
     if src.kind == "cjk":
         cmd += ["--text-file=" + str(corpus_path)]
+    elif src.kind == "cjk_tiles":
+        cmd += ["--text-file=" + str(tiles_path)]
     else:
         cmd += ["--unicodes=" + unicode_for_kind(src.kind)]
     cmd += [
@@ -406,6 +481,7 @@ def main() -> None:
     FONTS_OUT.mkdir(parents=True, exist_ok=True)
 
     corpus_path = write_corpus_file(extract_cjk_corpus())
+    tiles_path = write_corpus_file(extract_tiles_corpus(), "tiles_corpus.txt")
 
     print("Subsetting fonts:")
     produced: list[str] = []
@@ -429,7 +505,9 @@ def main() -> None:
         # Remove only the stale woff2 for this logical before regenerating.
         for stale in FONTS_OUT.glob(f"{src.logical}-*.woff2"):
             stale.unlink()
-        raw = subset_one(source_path, src, corpus_path)
+        raw = subset_one(source_path, src, corpus_path, tiles_path)
+        if src.kind == "cjk_tiles":
+            rename_tiles_font(raw)
         final = hash_rename(raw)
         size_kb = final.stat().st_size // 1024
         print(f"  {final.name}  ({size_kb} KB)")
@@ -521,6 +599,31 @@ def verify_glyph_coverage() -> None:
             f"from {kr.name} (sample: {sample}); regenerate fonts after KO text changes"
         )
     print(f"Hangul coverage OK: {len(used_hangul)} used glyphs present in {kr.name}")
+
+    # Constructor tiles (uwuwu #3447): every component of the written IDS
+    # records must render in the JP face or the tiles face — the constructor
+    # shows them as tiles, a missing glyph is an empty square the learner
+    # cannot tell apart from its neighbours.
+    ids_path = CDN_DIR / "dictionary" / "kanji_ids.json"
+    if ids_path.is_file():
+        import json
+
+        ids = json.loads(ids_path.read_text(encoding="utf-8"))["ids"]
+        idc = set("⿰⿱⿲⿳⿴⿵⿶⿷⿸⿹⿺⿻")
+        needed = sorted(
+            {ord(ch) for seq in ids.values() for ch in seq if ch not in idc}
+        )
+        covered: set[int] = set(TTFont(noto).getBestCmap())
+        for face_pattern in ("origa-han-basic-*.woff2", "origa-han-extra-*.woff2"):
+            for face_path in sorted(FONTS_OUT.glob(face_pattern)):
+                covered |= set(TTFont(face_path).getBestCmap())
+        missing = [chr(cp) for cp in needed if cp not in covered]
+        if missing:
+            sys.exit(
+                "IDS tile coverage regression: "
+                f"{len(missing)} components missing from JP+tiles faces "
+                f"(sample: {''.join(missing[:40])})"
+            )
 
 
 if __name__ == "__main__":

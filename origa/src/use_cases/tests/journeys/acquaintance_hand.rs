@@ -708,7 +708,6 @@ fn favorited_unknown_card_never_enters_exclude_review_but_enters_inject() {
     user.mark_card_as_known(b).unwrap();
 
     let budget = DailyBudget::from_load(*user.daily_load());
-    let level = user.current_japanese_level();
     let lang = *user.native_language();
     let jlpt_content = JlptContent::new();
 
@@ -716,7 +715,6 @@ fn favorited_unknown_card_never_enters_exclude_review_but_enters_inject() {
     let inject = user.knowledge_set().cards_to_lesson_with_policy(
         budget,
         &jlpt_content,
-        level,
         lang,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -724,7 +722,6 @@ fn favorited_unknown_card_never_enters_exclude_review_but_enters_inject() {
     let exclude = user.knowledge_set().cards_to_lesson_with_policy(
         budget,
         &jlpt_content,
-        level,
         lang,
         NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),

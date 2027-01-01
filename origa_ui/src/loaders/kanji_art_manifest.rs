@@ -184,8 +184,7 @@ fn plausible_bundle_svg(bundle_svg: Option<String>) -> Option<String> {
 }
 
 /// Fetches one kanji art SVG through the availability gates (#540) —
-/// the shared runtime path for `KanjiAnimation` and
-/// `KanjiDrawingPractice`:
+/// the shared runtime path for `KanjiAnimation`:
 ///
 /// 1. the in-memory JLPT bundle store (all levels — the caller does not
 ///    know the level);

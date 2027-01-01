@@ -387,16 +387,17 @@ fn view_name(view: &LessonCardView) -> &'static str {
     match view {
         LessonCardView::Normal(_) => "normal",
         LessonCardView::Quiz(_) => "quiz",
+        LessonCardView::KanjiMeaning(_) => "kanji-meaning",
+        LessonCardView::KanjiWordReading(_) => "kanji-word-reading",
+        LessonCardView::KanjiWriting(_) => "kanji-writing",
         LessonCardView::YesNo(_) => "yes-no",
         LessonCardView::AudioRecall(_) => "audio-recall",
         LessonCardView::Reversed(_) => "reversed",
         LessonCardView::GrammarMutated { .. } => "grammar-mutated",
-        LessonCardView::Writing(_) => "writing",
         LessonCardView::PhraseListen { .. } => "phrase-listen",
         LessonCardView::Example { premiere: true, .. } => "example-companion",
         LessonCardView::Example { .. } => "example",
         LessonCardView::CounterBindings { .. } => "counter-bindings",
-        LessonCardView::KanjiReadingQuiz(_) => "kanji-reading-quiz",
         LessonCardView::GrammarQuiz(_) => "grammar-quiz",
     }
 }
@@ -455,7 +456,6 @@ fn a_mixed_seeded_hand_stays_the_same_for_the_same_seed() {
     }
     // Fixture sanity: the draws under test are really reached.
     for kind in [
-        "kanji-reading-quiz",
         "grammar-quiz",
         "phrase-listen",
         "counter-bindings",

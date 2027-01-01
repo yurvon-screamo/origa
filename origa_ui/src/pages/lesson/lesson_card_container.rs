@@ -1,18 +1,18 @@
 use super::audio_recall_card::AudioRecallCardView;
+use super::kanji_constructor_card::KanjiConstructorCardView;
+use super::kanji_word_reading_card::KanjiWordReadingCardView;
 use super::keyboard_handler::{KeyboardActions, create_keyboard_handler, is_typing_target};
 use super::lesson_card_renderer::render_lesson_card;
 use super::lesson_state::LessonContext;
 use super::on_audio_select::create_on_audio_select;
+use super::on_constructor_check::create_on_constructor_check;
 use super::on_dont_know::create_on_dont_know;
 use super::on_quiz_select::create_on_quiz_select;
-use super::on_quiz_submit::create_on_quiz_submit;
-use super::on_quiz_toggle::create_on_quiz_toggle;
 use super::on_rate::{create_on_rate_callback, create_rating_free_advance_callback};
 use super::on_yesno_select::create_on_yesno_select;
 use super::phrase_card::PhraseCardView;
 use super::quiz_card::QuizCardView;
 use super::quiz_card::QuizVariant;
-use super::writing_card::WritingCard;
 use super::yesno_card_view::YesNoCardView;
 use crate::pages::lesson::card_type::CardType;
 use crate::ui_components::stop_current_audio;
@@ -46,11 +46,9 @@ pub fn LessonCardContainer() -> impl IntoView {
         create_rating_free_advance_callback(lesson_state, lesson_ctx.is_completed);
 
     let on_quiz_select = create_on_quiz_select(lesson_state);
+    let on_constructor_check = create_on_constructor_check(lesson_state);
 
     let on_yesno_select = create_on_yesno_select(lesson_state);
-
-    let on_quiz_toggle = create_on_quiz_toggle(lesson_state);
-    let on_quiz_submit = create_on_quiz_submit(lesson_state);
 
     let on_quiz_dont_know = create_on_dont_know(lesson_state);
     let on_yesno_dont_know = create_on_dont_know(lesson_state);
@@ -83,13 +81,21 @@ pub fn LessonCardContainer() -> impl IntoView {
     });
 
     let on_next_card = Callback::new(move |_: ()| {
+        let state = lesson_state.get();
+        // Kanji triad middle steps advance rating-free (uwuwu #3447):
+        // the single review rating lands on the last step.
+        if super::lesson_state::triad_kind(&state, state.current_index)
+            == super::lesson_state::TriadKind::Step
+        {
+            on_rating_free_advance.run(());
+            return;
+        }
         // Pure-manual advance contract: every on_* handler that
         // flips `waiting_for_next` MUST also set `pending_rating`. A `None`
         // here means a handler forgot — fail loudly in debug. In release we
         // fall back to `Rating::Again`, the more conservative SRS choice
         // (re-show the card soon) rather than `Good`, which would silently
         // inflate intervals and skew FSRS parameters.
-        let state = lesson_state.get();
         debug_assert!(
             state.pending_rating.is_some(),
             "on_next_card invoked without pending_rating — handler bug"
@@ -163,8 +169,6 @@ pub fn LessonCardContainer() -> impl IntoView {
             on_yesno_select,
             on_quiz_dont_know,
             on_yesno_dont_know,
-            on_quiz_toggle,
-            on_quiz_submit,
             on_audio_answer: on_audio_select,
             on_replay_audio,
             show_answer: Box::new(show_answer),
@@ -196,13 +200,6 @@ pub fn LessonCardContainer() -> impl IntoView {
             .unwrap_or(false)
     });
 
-    let is_writing_mode = Memo::new(move |_| {
-        current_lesson_card
-            .get()
-            .map(|c| matches!(c.view(), LessonCardView::Writing(_)))
-            .unwrap_or(false)
-    });
-
     let is_phrase_listen_mode = Memo::new(move |_| {
         // Live phrase-listen quiz only: a muted showing (mode sampled
         // false) falls through to the default branch, where the renderer
@@ -216,10 +213,24 @@ pub fn LessonCardContainer() -> impl IntoView {
             && audio_mode_active.get()
     });
 
-    let is_kanji_reading_quiz_mode = Memo::new(move |_| {
+    let is_kanji_meaning_mode = Memo::new(move |_| {
         current_lesson_card
             .get()
-            .map(|c| matches!(c.view(), LessonCardView::KanjiReadingQuiz(_)))
+            .map(|c| matches!(c.view(), LessonCardView::KanjiMeaning(_)))
+            .unwrap_or(false)
+    });
+
+    let is_kanji_word_reading_mode = Memo::new(move |_| {
+        current_lesson_card
+            .get()
+            .map(|c| matches!(c.view(), LessonCardView::KanjiWordReading(_)))
+            .unwrap_or(false)
+    });
+
+    let is_kanji_writing_mode = Memo::new(move |_| {
+        current_lesson_card
+            .get()
+            .map(|c| matches!(c.view(), LessonCardView::KanjiWriting(_)))
             .unwrap_or(false)
     });
 
@@ -251,7 +262,13 @@ pub fn LessonCardContainer() -> impl IntoView {
     let show_answer_sig = Signal::derive(move || lesson_state.get().showing_answer);
     let dont_know_sig = Signal::derive(move || lesson_state.get().dont_know_selected);
     let waiting_for_next_sig = Signal::derive(move || lesson_state.get().waiting_for_next);
-    let multi_submitted_sig = Signal::derive(move || lesson_state.get().multi_quiz_submitted);
+    // Fully correct run (uwuwu #3447, tester bug 2): the constructor's
+    // answer side carries the rating pair so the learner can veto the
+    // pending Good; any wrong step keeps the silent Again + «Next».
+    let triad_all_correct_sig = Signal::derive(move || {
+        let state = lesson_state.get();
+        state.waiting_for_next && state.pending_rating == Some(Rating::Good)
+    });
     let rating_disabled_sig = Signal::derive(move || is_rating.get().is_some());
     let known_kanji_sig = Signal::from(known_kanji);
 
@@ -299,7 +316,7 @@ pub fn LessonCardContainer() -> impl IntoView {
 
     view! {
         <Show when=move || current_lesson_card.get().is_some()>
-            <Show when=move || !is_quiz_mode.get() && !is_writing_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_kanji_reading_quiz_mode.get() && !is_grammar_quiz_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
+            <Show when=move || !is_quiz_mode.get() && !is_yesno_mode.get() && !is_phrase_listen_mode.get() && !is_grammar_quiz_mode.get() && !is_kanji_meaning_mode.get() && !is_kanji_word_reading_mode.get() && !is_kanji_writing_mode.get() && !is_audio_recall_active.get() && !is_counter_bindings_mode.get()>
                 {move || {
                     current_lesson_card.get().map(|lesson_card| {
                         render_lesson_card(
@@ -365,27 +382,6 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     on_rate_binding=on_rate_binding
                                     is_muted=is_muted
                                     test_id=Signal::derive(|| "counter-bindings-card".to_string())
-                                />
-                            })
-                        } else {
-                            None
-                        }
-                    })
-                }}
-            </Show>
-
-            <Show when=move || is_writing_mode.get()>
-                {move || {
-                    current_lesson_card.get().and_then(|lesson_card| {
-                        if let LessonCardView::Writing(card) = lesson_card.into_view() {
-                            Some(view! {
-                                <WritingCard
-                                    card=card
-                                    on_rate=on_rate_callback
-                                    on_show_answer=Callback::new(move |_| show_answer())
-                                    disabled=rating_disabled_sig
-                                    native_language=native_language.get()
-                                    known_kanji=known_kanji_sig
                                 />
                             })
                         } else {
@@ -478,18 +474,23 @@ pub fn LessonCardContainer() -> impl IntoView {
                 }}
             </Show>
 
-            <Show when=move || is_kanji_reading_quiz_mode.get()>
+            <Show when=move || is_kanji_meaning_mode.get()>
                 {move || {
                     current_lesson_card.get().and_then(|lesson_card| {
-                        if let LessonCardView::KanjiReadingQuiz(quiz) = lesson_card.into_view() {
+                        if let LessonCardView::KanjiMeaning(km) = lesson_card.into_view() {
                             let state = lesson_state.get();
                             let selected_option = state.selected_quiz_option;
-                            let selected_options = state.selected_quiz_options.clone();
-                            let multi_result = state.multi_result;
+                            let target = match km.card() {
+                                origa::domain::Card::Kanji(kc) => {
+                                    kc.kanji().text().chars().next()
+                                },
+                                _ => None,
+                            };
+                            let contrast_options = km.contrast().to_vec();
 
                             Some(view! {
                                 <QuizCardView
-                                    quiz_card=quiz
+                                    quiz_card=km.quiz().clone()
                                     show_result=show_answer_sig
                                     selected_option=selected_option
                                     on_select_option=on_quiz_select
@@ -497,14 +498,60 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     dont_know_selected=dont_know_sig
                                     native_language=native_language.get()
                                     known_kanji=known_kanji_sig
-                                    quiz_variant=QuizVariant::Reading
-                                    selected_options=Signal::derive(move || selected_options.clone())
-                                    multi_submitted=multi_submitted_sig
-                                    multi_result=multi_result
-                                    on_toggle=on_quiz_toggle
-                                    on_submit=on_quiz_submit
+                                    contrast_target=target
+                                    contrast_options=contrast_options
                                     waiting_for_next=waiting_for_next_sig
                                     on_next_card=on_next_card
+                                />
+                            })
+                        } else {
+                            None
+                        }
+                    })
+                }}
+            </Show>
+
+            <Show when=move || is_kanji_word_reading_mode.get()>
+                {move || {
+                    current_lesson_card.get().and_then(|lesson_card| {
+                        if let LessonCardView::KanjiWordReading(kr) = lesson_card.into_view() {
+                            let state = lesson_state.get();
+                            let selected_option = state.selected_quiz_option;
+
+                            Some(view! {
+                                <KanjiWordReadingCardView
+                                    reading=kr
+                                    show_result=show_answer_sig
+                                    selected_option=selected_option
+                                    on_select_option=on_quiz_select
+                                    on_dont_know=on_quiz_dont_know
+                                    dont_know_selected=dont_know_sig
+                                    native_language=native_language.get()
+                                    known_kanji=known_kanji_sig
+                                    waiting_for_next=waiting_for_next_sig
+                                    on_next_card=on_next_card
+                                />
+                            })
+                        } else {
+                            None
+                        }
+                    })
+                }}
+            </Show>
+
+            <Show when=move || is_kanji_writing_mode.get()>
+                {move || {
+                    current_lesson_card.get().and_then(|lesson_card| {
+                        if let LessonCardView::KanjiWriting(kw) = lesson_card.into_view() {
+                            Some(view! {
+                                <KanjiConstructorCardView
+                                    writing=kw
+                                    show_result=show_answer_sig
+                                    on_submit_placement=on_constructor_check
+                                    waiting_for_next=waiting_for_next_sig
+                                    on_next_card=on_next_card
+                                    on_rate=on_rate_callback
+                                    show_rating_buttons=triad_all_correct_sig
                                 />
                             })
                         } else {

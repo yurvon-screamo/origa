@@ -27,7 +27,7 @@ If you are new, start here. The guide covers install, sign-in, onboarding, your 
 - **[Counters](/docs/counters):** how counter suffixes (本, 枚, 匹) are studied: meaning and number bindings, one card per suffix.
 - **[How Origa decides what to show you](/docs/fsrs):** the forgetting curve, FSRS, paces and daily limits: why cards run out and why that is normal.
 - **[Vocabulary](/docs/vocabulary):** built-in dictionaries, audio pronunciation, four ways to add cards, and pre-built word sets.
-- **[Kanji](/docs/kanji):** automatic furigana that hides as you learn, writing practice with stroke order, and JLPT-mapped kanji.
+- **[Kanji](/docs/kanji):** automatic furigana that hides as you learn, building kanji from components, with a stroke-order reference, and JLPT-mapped kanji.
 - **[Grammar](/docs/grammar):** JLPT-organized reference with examples built from vocabulary you already know.
 - **[Phrases and listening](/docs/phrases):** native-speaker phrases with original audio, automatically selected for your level.
 - **[Capture](/docs/capture):** OCR and speech recognition: how to use them, when models download, and known limits.
