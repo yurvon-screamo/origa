@@ -20,7 +20,7 @@
 //! are unaffected.
 
 /// Self-hosted Umami tracker script (`umami.origa.jp`, ADR-054
-/// amendment). The host is pinned exactly (no wildcard) — it is also
+/// §9). The host is pinned exactly (no wildcard) — it is also
 /// allow-listed verbatim in the Tauri CSP (`tauri/build_config.rs::
 /// build_csp`), where the same origin executes with Tauri IPC in reach.
 pub(crate) const UMAMI_SCRIPT_SRC: &str = "https://umami.origa.jp/script.js";

@@ -123,16 +123,31 @@ jobs:
         steps:
             # The secret holds a workspace token, and the CLI accepts a
             # workspace token only as RAILWAY_API_TOKEN: as RAILWAY_TOKEN
-            # the same CLI answers "Unauthorized" (verified 26.12.2026;
-            # a redeploy by service ID alone then succeeds). A project
-            # token would take the RAILWAY_TOKEN name instead.
+            # the same CLI answers "Unauthorized" (verified 26.12.2026). A
+            # project token would take the RAILWAY_TOKEN name instead.
+            #
+            # A service ID alone is not a context: this job runs in the CLI
+            # container without a checkout and without a linked project, and
+            # `railway redeploy --service <id>` failed there with "No linked
+            # project found" on v0.8.1 and v0.8.2 (uwuwu#3482). The project
+            # and the environment are passed explicitly instead
+            # (`--project` / `--environment`; verified in the same image
+            # 2027-01-01: `railway status --project … --environment …`
+            # resolves the context with no link). Each service names its
+            # own pair: landing and UI live in different Railway projects.
             - name: Deploy landing
-              run: railway redeploy -y --service ${{ secrets.RAILWAY_SERVICE_ID_LANDING }}
+              run: railway redeploy -y --json
+                --service ${{ secrets.RAILWAY_SERVICE_ID_LANDING }}
+                --project ${{ secrets.RAILWAY_PROJECT_ID_LANDING }}
+                --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_LANDING }}
               env:
                   RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
             - name: Deploy UI
-              run: railway redeploy -y --service ${{ secrets.RAILWAY_SERVICE_ID_UI }}
+              run: railway redeploy -y --json
+                --service ${{ secrets.RAILWAY_SERVICE_ID_UI }}
+                --project ${{ secrets.RAILWAY_PROJECT_ID_UI }}
+                --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_UI }}
               env:
                   RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
