@@ -750,7 +750,7 @@ pub(crate) fn has_constructor(tiles: &[StrokeTile]) -> bool {
 
 /// Kanji constructor step (uwuwu #3481, US-1): zones are the kanji's tiles
 /// in their place and size; the bank holds the kanji's own tiles plus
-/// tiles of look-alike neighbours, capped at eight. A kanji without tiles
+/// tiles of look-alike neighbours, capped at eight, in a shuffled order. A kanji without tiles
 /// for a constructor degrades to the plain showing (the review then has no
 /// writing step).
 pub(crate) fn generate_kanji_writing(
@@ -785,7 +785,6 @@ pub(crate) fn generate_kanji_writing(
         .map(|(id, tile)| ConstructorZone::new(id, tile))
         .collect();
 
-    let own_count = own.len();
     let mut tiles: Vec<StrokeTile> = own.clone();
     for neighbour in neighbours(target, 8) {
         for tile in kanji_tiles(neighbour) {
@@ -798,7 +797,10 @@ pub(crate) fn generate_kanji_writing(
             }
         }
     }
-    tiles[own_count..].shuffle(rng);
+    // The whole bank is shuffled: a bank that opens with the kanji's own
+    // tiles in zone order is solved by taking the tiles in order, and the
+    // step then measures nothing (review round 1, High).
+    tiles.shuffle(rng);
 
     let mut readings: Vec<String> = info.kun_readings().to_vec();
     readings.extend(info.on_readings().iter().cloned());

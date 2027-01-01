@@ -527,7 +527,14 @@ mod kanji_view_tests {
             writing.placement_labels(&placed(&['言', '五', '口'])),
             ["言", "五", "口"]
         );
-        assert_eq!(writing.placement_labels(&[Some(0)]), ["言", "?", "?"]);
+        // A partial placement names the placed tile and `?` for the rest;
+        // the bank index is looked up because the bank is shuffled.
+        let left = writing
+            .tiles()
+            .iter()
+            .position(|tile| tile.element == Some('言'))
+            .unwrap_or_else(|| panic!("言 is in the bank"));
+        assert_eq!(writing.placement_labels(&[Some(left)]), ["言", "?", "?"]);
     }
 
     /// uwuwu #3481 (US-2): fewer than two tiles means no constructor. The
@@ -602,6 +609,62 @@ mod kanji_view_tests {
         }
         assert_eq!(built, multi, "every multi-tile kanji builds");
         assert_eq!(dist, [57, 33, 1775, 225, 39, 5, 1]);
+    }
+
+    /// uwuwu #3481 (review round 1, High): the whole bank is shuffled.
+    /// Taking the bank tiles in order — or the QWERTY row after a digit —
+    /// must not solve the kanji. Over many seeds the identity placement
+    /// (`Some(0), Some(1), Some(2)`) is right only as often as a random
+    /// permutation makes it; before the fix it was right for every seed.
+    #[test]
+    fn kanji_writing_bank_is_shuffled_so_the_zones_are_not_dealt_in_order() {
+        if writing_view('語').is_none() {
+            return;
+        }
+        let seeds = 0..400u64;
+        let mut solved = 0;
+        let mut first_positions = std::collections::HashSet::new();
+        let mut runs = 0;
+        for seed in seeds {
+            let card = Card::Kanji(KanjiCard::new_test("語".to_string()));
+            let LessonCardView::KanjiWriting(writing) = generation::generate_kanji_writing(
+                card,
+                &NativeLanguage::Russian,
+                &mut StdRng::seed_from_u64(seed),
+            )
+            .unwrap() else {
+                panic!("語 gets the constructor");
+            };
+            runs += 1;
+            assert!(writing.tiles().len() >= 3, "the bank holds every zone tile");
+            for zone in writing.zones() {
+                assert!(
+                    writing
+                        .tiles()
+                        .iter()
+                        .any(|tile| tile.strokes == zone.strokes()),
+                    "seed {seed}: the strokes of every zone are in the bank"
+                );
+            }
+            // The bank index of the tile that solves zone 0.
+            let first = writing
+                .tiles()
+                .iter()
+                .position(|tile| tile.strokes == writing.zones()[0].strokes())
+                .unwrap_or_else(|| panic!("seed {seed}: zone 0 has its tile"));
+            first_positions.insert(first);
+            let identity: Vec<Option<usize>> = (0..writing.zones().len()).map(Some).collect();
+            solved += usize::from(writing.is_correct(&identity));
+        }
+        let share = solved as f32 / runs as f32;
+        assert!(
+            share <= 0.3,
+            "the identity placement solved {solved} of {runs} runs (share {share:.3}): the bank deals the zones in order"
+        );
+        assert!(
+            first_positions.len() >= 3,
+            "the first zone's tile moves around the bank"
+        );
     }
 
     /// uwuwu #3447 (US-2): the wrong options are orthographic neighbours,
