@@ -54,7 +54,7 @@ DOCS_EXTRA_FLAGS = (
     "run_wasm_test",
     "run_python_tests",
 )
-KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard")
+KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard", "run_changelog")
 # No PR-only flags since the Screen Examiner left CI (owner order,
 # 2026-12-17, uwuwu#2647): the examiner job and its nightly workflow
 # are gone; every remaining flag forces a full run off-PR.
@@ -66,7 +66,9 @@ JOB_OVERRIDES = {
     "run_docker_landing": "docker-build-landing",
     "run_docker_ui": "docker-build-ui",
 }
-ALL_COMPONENTS = set("core wasm e2e tauri landing utils tts python ci".split())
+ALL_COMPONENTS = set(
+    "core wasm e2e tauri landing utils tts python ci changelog".split()
+)
 # A repo script named anywhere in a `run:`: also behind a variable prefix
 # such as `$GITHUB_WORKSPACE/`, or inside a `docker run` command line. The
 # path must start a token, so `translator/scripts/x.py` is not cut into a
@@ -276,8 +278,12 @@ def is_test_like(path: str) -> bool:
 
 
 def is_doc_like(path: str) -> bool:
+    # Component-tree markdown, plus root-level markdown (uwuwu#3083):
+    # a lone root .md changed no component and is docs-only.
     parts = PurePosixPath(path).parts
-    return len(parts) > 1 and parts[0] in COMPONENT_ROOTS and parts[-1].endswith(".md")
+    if not parts or not parts[-1].endswith(".md"):
+        return False
+    return len(parts) == 1 or parts[0] in COMPONENT_ROOTS
 
 
 def check_census(all_filters: dict[str, list[str]]) -> None:
@@ -797,7 +803,15 @@ def main() -> None:
             plain_class,
             expect_components={"e2e", "store_shots"},
         ),
-        Case("root README", ("README.md",), plain_class),
+        Case("root README", ("README.md",), docs_class),
+        Case("root AGENTS", ("AGENTS.md",), docs_class),
+        Case("root non-markdown", ("notes.txt",), plain_class),
+        Case(
+            "changelog only",
+            ("CHANGELOG.md",),
+            docs_class,
+            expect_flags={"run_changelog": True},
+        ),
         Case("ci change", (".github/workflows/ci.yml",), plain_class),
         Case(
             "qlty config only",

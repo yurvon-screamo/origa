@@ -17,7 +17,7 @@ env:
     CARGO_TERM_COLOR: always
     # Local corpus root for tests and build scripts (origa::corpus contract):
     # the cdn-download job downloads into `<workspace>/cdn` and saves the
-    # cdn-data-v15-<manifest sha256> cache entry and uploads the cdn-data
+    # cdn-data-v15-<manifest files sha256> cache entry and uploads the cdn-data
     # artifact only on a cache miss (uwuwu#3223); every consumer restores that
     # entry and unpacks the artifact only on a cache miss (uwuwu#3200).
     # Jobs that seed the corpus resolve it through this override without
@@ -99,7 +99,8 @@ permissions:
 #    step compares the count of ALL changed files with the count of
 #    files matching a class filter. Equality means every file is in
 #    the class — never use "some file is a test" (incident #791).
-#    Only run_* flags carry the class exclusion. Lint and
+#    Only run_* flags carry the class exclusion. docs_only covers
+#    component-tree markdown and root-level markdown alike. Lint and
 #    e2e-matrix-guard always run; Download CDN, Test, WASM-test and
 #    Python tests stop on docs_only.
 #    `e2e-matrix-guard` reads agent docs through env-docs-contract,
@@ -160,6 +161,12 @@ jobs:
               steps.components.outputs.e2e == 'true' ||
               steps.components.outputs.python == 'true' ||
               steps.components.outputs.ci == 'true' }}
+            # CHANGELOG first-section limit (uwuwu#3032): a cheap guard,
+            # class-independent like the always-running flags — a
+            # docs-only delta that edits CHANGELOG.md must still run it.
+            run_changelog: >-
+              ${{ github.event_name != 'pull_request' ||
+              steps.components.outputs.changelog == 'true' }}
             # A lightweight delta cannot change the release artifacts: the
             # class filters below compare the count of all changed files with
             # the count of files matching a test or agent-doc pattern. Any
@@ -363,9 +370,12 @@ jobs:
                           - 'end2end/*.test.ts'
                           - 'end2end/**/*.test.ts'
                       # Agent docs under component trees: not bundled, not
-                      # spec input. Root READMEs and origa_landing/** are
-                      # excluded — the landing SSR tests pin those files.
+                      # spec input. origa_landing/** is excluded — the
+                      # landing SSR tests pin those files. Root-level
+                      # markdown (AGENTS.md, README.md, ...) counts as
+                      # docs too (uwuwu#3083): it changes no component.
                       docs_md:
+                          - '*.md'
                           - 'origa/*.md'
                           - 'origa/**/*.md'
                           - 'origa_ui/*.md'
@@ -484,6 +494,11 @@ jobs:
                           - .markdownlint.json
                           - .markdownlintignore
                           - .prettierignore
+                      changelog:
+                          # First-section length gate (uwuwu#3032): the
+                          # job itself lives below; keep filter, output
+                          # and job condition together.
+                          - CHANGELOG.md
                       factory:
                           # Filter half of the factory bun audit gate
                           # in Lint (uwuwu#2676): independent of the
@@ -709,6 +724,31 @@ jobs:
                   cargo clippy --locked -p origa-app -p tauri-plugin-aswebauth \
                     --target aarch64-apple-ios --all-targets -- -D warnings
 
+    changelog:
+        name: CHANGELOG limit
+        permissions:
+            contents: read
+        # 500-code-point limit of the first CHANGELOG section, checked
+        # on the PR that edits the file (and on every non-PR run)
+        # instead of only after a stable tag exists (uwuwu#3032). The
+        # extractor script is the single counter: the same command the
+        # store upload jobs run.
+        if: needs.changes.outputs.run_changelog == 'true'
+        needs: [changes]
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: First CHANGELOG section fits the limit
+              run: |
+                  set -euo pipefail
+                  version="$(grep -m1 -E '^## [0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$' CHANGELOG.md | awk '{print $2}')"
+                  test -n "$version"
+                  bash .github/scripts/extract-whatsnew.sh "$version" CHANGELOG.md "$RUNNER_TEMP/whatsnew.txt"
+                  echo "CHANGELOG section $version fits the 500 code point limit"
+
     docs-hygiene:
         name: Docs hygiene
         permissions:
@@ -728,7 +768,7 @@ jobs:
               uses: actions/checkout@v7
 
             - name: No process artifacts in the tree
-              # Classes banned in AGENTS.md («НИКОГДА»): worklogs, plans,
+              # Classes banned in AGENTS.md (NEVER): worklogs, plans,
               # handoff notes, audit dumps, stale backups, dated
               # one-off snapshots. Case-insensitive throughout.
               # Name signatures are repo-wide: worklog (any separators),
@@ -739,7 +779,7 @@ jobs:
               # the dead dirs plus an audits/ dir, and dated files in any
               # extension anywhere under docs/ except docs/marketing —
               # dated research files are the marketing naming convention
-              # (AGENTS.md «Маркетинг и SEO»). The word factcheck is not a
+              # (AGENTS.md Marketing and SEO). The word factcheck is not a
               # signature on purpose, and neither is the .factcheck dir:
               # .factcheck.json files in docs/marketing and the landing
               # blog pin README line numbers, and
@@ -1348,7 +1388,7 @@ jobs:
               run: cargo test -p origa --lib --no-fail-fast
 
             - name: Restore CDN data
-              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest files map>, same
               # key as cdn-download (uwuwu#3200). Restore-only: the job never
               # saves the cache nor downloads from the CDN.
               id: cdn
@@ -1565,7 +1605,7 @@ jobs:
                   targets: wasm32-unknown-unknown
 
             - name: Restore CDN data
-              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest files map>, same
               # key as cdn-download (uwuwu#3200). Restore-only: the job never
               # saves the cache nor downloads from the CDN.
               id: cdn
@@ -1751,7 +1791,7 @@ jobs:
               run: npm ci && npm run build:css
 
             - name: Restore CDN data
-              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest files map>, same
               # key as cdn-download (uwuwu#3200). Restore-only: the job never
               # saves the cache nor downloads from the CDN.
               id: cdn
@@ -1771,6 +1811,17 @@ jobs:
 
             - name: Build WASM
               run: cd origa_ui && trunk build --release
+
+            - name: Check staged fonts in dist
+              run: |
+                  set -euo pipefail
+                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$')
+                  staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
+                  if [ "$staged" -lt "$expected" ]; then
+                    echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
+                    exit 1
+                  fi
+                  echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
               env:
                   ORIGA_CDN_BASE_URL: http://localhost:8080
                   TRAILBASE_URL: http://localhost:4000
@@ -1857,7 +1908,7 @@ jobs:
               run: npm ci && npm run build:css
 
             - name: Restore CDN data
-              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest files map>, same
               # key as cdn-download (uwuwu#3200). Restore-only: the job never
               # saves the cache nor downloads from the CDN.
               id: cdn
@@ -1877,6 +1928,17 @@ jobs:
 
             - name: Build WASM
               run: cd origa_ui && trunk build --release
+
+            - name: Check staged fonts in dist
+              run: |
+                  set -euo pipefail
+                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$')
+                  staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
+                  if [ "$staged" -lt "$expected" ]; then
+                    echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
+                    exit 1
+                  fi
+                  echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
               env:
                   ORIGA_CDN_BASE_URL: http://localhost:8080
                   TRAILBASE_URL: http://localhost:4000
@@ -2050,7 +2112,7 @@ jobs:
               run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
             - name: Restore CDN data
-              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest files map>, same
               # key as cdn-download (uwuwu#3200). Restore-only: the job never
               # saves the cache nor downloads from the CDN.
               id: cdn
@@ -2093,6 +2155,17 @@ jobs:
             # e2e-build / production artifact.
             - name: Build WASM frontend
               run: cd origa_ui && trunk build --release
+
+            - name: Check staged fonts in dist
+              run: |
+                  set -euo pipefail
+                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$')
+                  staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
+                  if [ "$staged" -lt "$expected" ]; then
+                    echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
+                    exit 1
+                  fi
+                  echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
               env:
                   # Mute Umami analytics: this dist runs inside the
                   # android-smoke emulator and must not pollute production
@@ -2230,7 +2303,7 @@ jobs:
                   path: origa_ui/dist/
 
             - name: Restore CDN data
-              # Cache entry cdn-data-v15-<sha256 of the prod manifest>, same
+              # Cache entry cdn-data-v15-<sha256 of the prod manifest files map>, same
               # key as cdn-download (uwuwu#3200). Restore-only: the job never
               # saves the cache nor downloads from the CDN.
               id: cdn
@@ -2720,6 +2793,7 @@ jobs:
                 version,
                 changes,
                 docs-hygiene,
+                changelog,
                 lint,
                 macos-check,
                 ios-check,
@@ -2774,6 +2848,7 @@ jobs:
                   gate "changes" "${{ needs.changes.result }}" "true"
                   gate "lint" "${{ needs.lint.result }}" "${{ needs.changes.outputs.run_lint }}"
                   gate "docs-hygiene" "${{ needs.docs-hygiene.result }}" "true"
+                  gate "changelog" "${{ needs.changelog.result }}" "${{ needs.changes.outputs.run_changelog }}"
                   gate "macos-check" "${{ needs.macos-check.result }}" "${{ needs.changes.outputs.run_macos_check }}"
                   gate "ios-check" "${{ needs.ios-check.result }}" "${{ needs.changes.outputs.run_ios_check }}"
                   gate "cdn-download" "${{ needs.cdn-download.result }}" "${{ needs.changes.outputs.run_cdn_download }}"
