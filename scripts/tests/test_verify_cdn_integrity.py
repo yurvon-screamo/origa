@@ -319,6 +319,16 @@ def test_cache_steps_switch_by_condition_not_by_expression_in_uses():
         )
 
 
+def test_cache_key_digest_ignores_manifest_rewrites():
+    steps = _action_steps()
+    run = steps["Resolve cache key"]["run"]
+    assert "jq -cS '.files'" in run, (
+        "cache key must hash the canonical files map: raw manifest bytes "
+        "change on every rewrite (generated_at, formatting) and split "
+        "cdn-download from its consumers (uwuwu#3308)"
+    )
+
+
 def test_verify_treats_empty_cache_outputs_as_a_miss():
     steps = _action_steps()
     env = steps["Verify cached data"]["env"]
