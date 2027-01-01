@@ -169,7 +169,9 @@ Then(
     expect(new Set(labels).size).toBe(4);
     expect(labels).toContain(OKURIGANA_WORD_READING);
     for (const label of labels) {
-      expect(label, `option keeps the okurigana る once: ${label}`).toMatch(/る$/u);
+      expect(label, `option keeps the okurigana る once: ${label}`).toMatch(
+        /る$/u,
+      );
       expect(label).not.toBe("げんかたる");
       if (label !== OKURIGANA_WORD_READING) {
         // The segment before the okurigana is a reading segment, never
