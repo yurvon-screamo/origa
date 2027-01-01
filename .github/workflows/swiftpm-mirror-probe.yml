@@ -5,6 +5,8 @@ name: SwiftPM Mirror Probe (temporary, origa#3497)
 
 on:
     workflow_dispatch:
+    push:
+        branches: [work/task-3497]
 
 permissions:
     contents: read
