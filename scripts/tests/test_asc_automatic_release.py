@@ -11,6 +11,7 @@ request payload shapes. No network, no keys.
 
 from __future__ import annotations
 
+import asc_set_automatic_release as asc
 import pytest
 from asc_set_automatic_release import (
     NOOP_STATES,
@@ -168,9 +169,6 @@ def test_patch_payload_carries_automatic_and_id():
 # Inflight takeover (uwuwu#3483): an older version in review occupies the
 # editable slot of a stable release
 # ---------------------------------------------------------------------------
-
-import asc_set_automatic_release as asc
-
 
 @pytest.mark.parametrize(
     ("new", "inflight", "state", "expected"),
