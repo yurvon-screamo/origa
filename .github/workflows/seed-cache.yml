@@ -682,3 +682,5 @@ jobs:
             # the composite owns the key/path)
             - name: Setup SwiftPM mirror
               uses: ./.github/actions/swiftpm-mirror
+              with:
+                  fetch-target: aarch64-apple-ios

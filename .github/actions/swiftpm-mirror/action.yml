@@ -1,0 +1,129 @@
+name: "Setup SwiftPM mirror"
+description: "Local bare mirror of the swift-rs SwiftPM package, so swift build never fetches github.com (origa#3497)"
+
+inputs:
+    fetch-target:
+        description: "cargo target for the remote-dependency scan fetch (match the consuming job's target so the downloads are reused by its build)"
+        required: true
+
+runs:
+    using: "composite"
+    steps:
+        # Versions come from Cargo.lock — the single source of truth.
+        # A swift-rs/tauri bump in the lockfile changes the cache key
+        # and the pinned mirror tag by itself; no manual key bump.
+        - name: Resolve swift-rs and tauri versions from Cargo.lock
+          id: versions
+          shell: bash
+          run: |
+              extract() {
+                awk -v pkg="$1" '
+                  $0 == "name = \"" pkg "\"" {found=1; next}
+                  found && /^version = / {gsub(/"/,"",$3); print $3; found=0}
+                ' Cargo.lock
+              }
+              SWIFT_RS=$(extract swift-rs)
+              TAURI=$(extract tauri)
+              echo "swift-rs=${SWIFT_RS} tauri=${TAURI}"
+              if [ "$(printf '%s\n' "$SWIFT_RS" | grep -c .)" != "1" ]; then
+                  echo "::error::Cargo.lock must hold exactly one swift-rs entry (got: ${SWIFT_RS:-nothing})"
+                  exit 1
+              fi
+              if [ "$(printf '%s\n' "$TAURI" | grep -c .)" != "1" ]; then
+                  echo "::error::Cargo.lock must hold exactly one tauri entry (got: ${TAURI:-nothing})"
+                  exit 1
+              fi
+              echo "swift_rs=$SWIFT_RS" >> "$GITHUB_OUTPUT"
+              echo "tauri=$TAURI" >> "$GITHUB_OUTPUT"
+
+        # No restore-keys on purpose: a partial restore would silently
+        # serve a mirror pinned to the previous swift-rs/tauri version
+        # (UC-2). The mirror is a pure git object — arch-independent,
+        # so one key serves intel and arm runners alike.
+        - name: Restore swift-rs mirror
+          id: swiftpm-mirror-cache
+          uses: actions/cache@v6
+          with:
+              path: ~/swiftpm-mirrors/swift-rs.git
+              key: swiftpm-mirror-${{ runner.os }}-swift-rs-v${{ steps.versions.outputs.swift_rs }}-tauri-v${{ steps.versions.outputs.tauri }}-v1
+
+        - name: Clone swift-rs mirror (pinned tag only)
+          if: steps.swiftpm-mirror-cache.outputs.cache-hit != 'true'
+          shell: bash
+          env:
+              SWIFT_RS_VERSION: ${{ steps.versions.outputs.swift_rs }}
+          run: |
+              MIRROR="$HOME/swiftpm-mirrors/swift-rs.git"
+              rm -rf "$MIRROR"
+              mkdir -p "$(dirname "$MIRROR")"
+              git clone --bare https://github.com/Brendonovich/swift-rs "$MIRROR"
+              # The pinned tag must exist upstream: a tauri bump that
+              # raises the SwiftPM `from:` floor past the Cargo.lock
+              # swift-rs version fails here loudly instead of silently
+              # resolving an older package.
+              if ! git -C "$MIRROR" ls-remote origin "refs/tags/$SWIFT_RS_VERSION" | grep -q .; then
+                  echo "::error::swift-rs tag $SWIFT_RS_VERSION does not exist upstream (Cargo.lock pin drift)"
+                  exit 1
+              fi
+              # Prune every other tag: the mirror must not be able to
+              # resolve a different version than the lockfile pin.
+              git -C "$MIRROR" tag -l | grep -vx "$SWIFT_RS_VERSION" | while read -r t; do
+                  git -C "$MIRROR" tag -d "$t"
+              done
+              tags=$(git -C "$MIRROR" tag -l)
+              if [ "$tags" != "$SWIFT_RS_VERSION" ]; then
+                  echo "::error::mirror tag set drifted: got '${tags}', expected only '$SWIFT_RS_VERSION'"
+                  exit 1
+              fi
+              echo "mirror seeded: swift-rs tag $SWIFT_RS_VERSION only"
+
+        # Redirect by git insteadOf, not SwiftPM mirrors.json: the
+        # slice-0 probe (origa#3497, run 53187204435) showed both
+        # mirrors.json variants (file:// and plain path) failing
+        # exit 101 on macos-26-intel while insteadOf passed the cold
+        # offline contour. SwiftPM clones/fetches through git, so the
+        # rewrite applies to the foreign `swift build` unchanged.
+        # Two rewrite rules: the exact Package.swift URL and its .git
+        # spelling (git applies the longest matching prefix).
+        - name: Apply SwiftPM mirror configuration
+          shell: bash
+          run: |
+              MIRROR="$HOME/swiftpm-mirrors/swift-rs.git"
+              if [ ! -d "$MIRROR" ]; then
+                  echo "::error::swift-rs mirror missing at $MIRROR after restore/clone"
+                  exit 1
+              fi
+              git config --global --replace-all url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs"
+              git config --global --add url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs.git"
+              rules=$(git config --global --get-regexp 'url\..*\.insteadof')
+              echo "$rules"
+              printf '%s\n' "$rules" | grep -q "https://github.com/Brendonovich/swift-rs$" || { echo "::error::insteadOf rule without .git missing"; exit 1; }
+              printf '%s\n' "$rules" | grep -q "https://github.com/Brendonovich/swift-rs.git$" || { echo "::error::insteadOf rule with .git missing"; exit 1; }
+              du -sh "$MIRROR"
+
+        # Fail loud on a NEW remote SwiftPM dependency (plan review,
+        # origa#3497): the mirror covers exactly one remote package.
+        # A future tauri/plugin bump adding another `url:` package must
+        # red this step until the mirror is extended, not silently
+        # restore the github.com dependency. The fetch doubles as the
+        # consuming job's dependency download (same target).
+        - name: Assert swift-rs is the only remote SwiftPM dependency
+          shell: bash
+          env:
+              FETCH_TARGET: ${{ inputs.fetch-target }}
+          run: |
+              cargo fetch --locked --target "$FETCH_TARGET"
+              ALLOWED="https://github.com/Brendonovich/swift-rs"
+              files=$(find "$HOME/.cargo/registry/src" -type f \( -path '*/mobile/*/Package.swift' -o -path '*/ios/Package.swift' \) 2>/dev/null | sort)
+              if [ -z "$files" ]; then
+                  echo "::error::no Package.swift found under ~/.cargo/registry/src after cargo fetch — scan is broken, not clean"
+                  exit 1
+              fi
+              urls=$(printf '%s\n' "$files" | while read -r f; do grep -hoE 'url: *"https://[^"]+"' "$f"; done | sed -E 's/.*"(https:[^"]+)".*/\1/' | sort -u)
+              echo "remote SwiftPM dependencies found: ${urls:-none}"
+              unexpected=$(printf '%s\n' "$urls" | grep -vx "$ALLOWED" || true)
+              if [ -n "$unexpected" ]; then
+                  echo "::error::unmirrored remote SwiftPM dependencies: $unexpected — extend .github/actions/swiftpm-mirror (origa#3497) instead of falling back to github.com"
+                  exit 1
+              fi
+              echo "remote SwiftPM dependency scan clean: only $ALLOWED"

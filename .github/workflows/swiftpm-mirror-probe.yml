@@ -19,7 +19,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                runner: [macos-26-intel, xcode-27]
+                runner: [xcode-27]  # v3: intel already green in run 53187204435
         env:
             ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
             IPHONEOS_DEPLOYMENT_TARGET: "26.0"
@@ -127,43 +127,25 @@ jobs:
                     if grep -q "unable to access 'https://github.com/Brendonovich" "/tmp/attempt-${label}.log"; then return 1; fi
                     return 0
                   }
-                  # Path 1: SwiftPM mirrors.json (file:// mirror)
-                  mkdir -p "$HOME/.swiftpm/configuration"
-                  cat > "$HOME/.swiftpm/configuration/mirrors.json" <<EOF
-                  {"object":{"mirrors":[{"original":"https://github.com/Brendonovich/swift-rs","mirror":"file://$MIRROR"}]},"version":1}
-                  EOF
-                  cat "$HOME/.swiftpm/configuration/mirrors.json"
-                  if attempt mirrors-json-fileurl; then
-                    echo "mechanism=mirrors-json-fileurl" >> "$GITHUB_OUTPUT"
-                    echo "MECHANISM OK: mirrors-json-fileurl"
-                  elif
-                    cat > "$HOME/.swiftpm/configuration/mirrors.json" <<EOF
-                  {"object":{"mirrors":[{"original":"https://github.com/Brendonovich/swift-rs","mirror":"$MIRROR"}]},"version":1}
-                  EOF
-                    attempt mirrors-json-path; then
-                    echo "mechanism=mirrors-json-path" >> "$GITHUB_OUTPUT"
-                    echo "MECHANISM OK: mirrors-json-path"
+                  # v2 outcome on macos-26-intel: mirrors.json (file:// and
+                  # plain path) both exit 101, git insteadOf passes. Probe
+                  # v3 replays only insteadOf on xcode-27.
+                  rm -rf "$HOME/.swiftpm/configuration/mirrors.json"
+                  git config --global --replace-all url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs"
+                  git config --global --add url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs.git"
+                  git config --global --get-regexp 'url\..*\.insteadof' || true
+                  if attempt git-insteadof; then
+                    echo "mechanism=git-insteadof" >> "$GITHUB_OUTPUT"
+                    echo "MECHANISM OK: git-insteadof"
                   else
-                    echo "mirrors.json variants failed, trying git insteadOf"
-                    rm -f "$HOME/.swiftpm/configuration/mirrors.json"
-                    git config --global url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs"
-                    git config --global --add url."$MIRROR".insteadOf "https://github.com/Brendonovich/swift-rs.git"
-                    git config --global --get-regexp 'url\..*\.insteadof' || true
-                    if attempt git-insteadof; then
-                      echo "mechanism=git-insteadof" >> "$GITHUB_OUTPUT"
-                      echo "MECHANISM OK: git-insteadof"
-                    else
-                      echo "::error::both mirror mechanisms failed offline"
-                      exit 1
-                    fi
+                    echo "::error::git insteadOf failed offline on this image"
+                    exit 1
                   fi
                   du -sh "$MIRROR"
 
-            - name: Full offline contour with chosen mechanism (intel only)
-              if: matrix.runner == 'macos-26-intel'
+            - name: Full offline contour with chosen mechanism
               shell: bash
               run: |
                   cargo clean -p tauri-plugin-aswebauth -p tauri-plugin-dialog -p origa-app
                   cargo clippy --locked -p origa-app -p tauri-plugin-aswebauth --target aarch64-apple-ios --all-targets -- -D warnings 2>&1 | tee /tmp/offline-clippy-ios.log
-                  cargo check --locked -p origa-app -p tauri-plugin-aswebauth --target aarch64-apple-darwin 2>&1 | tee /tmp/offline-check-darwin.log
-                  grep -c "Couldn't fetch updates" /tmp/offline-clippy-ios.log /tmp/offline-check-darwin.log || true
+                  grep -c "Couldn't fetch updates" /tmp/offline-clippy-ios.log || true
