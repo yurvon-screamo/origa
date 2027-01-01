@@ -1,11 +1,12 @@
 use leptos::prelude::*;
 use leptos_use::use_event_listener;
 use origa::dictionary::kanji_structure::Layout;
-use origa::domain::KanjiWritingCard;
+use origa::domain::{KanjiWritingCard, Rating};
 
 use crate::i18n::*;
 use crate::ui_components::{Heading, HeadingLevel, Text, TextSize, TypographyVariant};
 
+use super::binary_rating_buttons::RatingButtons;
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
 
@@ -38,7 +39,10 @@ fn zone_children_class(layout: Layout) -> &'static str {
 /// zones of the kanji's structure. Click a zone to select it, then click
 /// tiles; digits 1–5 select a zone, the QWERTY row places tiles in bank
 /// order, Space checks. After the check, wrong zones are framed red and
-/// correct ones green; placement is locked.
+/// show the correct components (the error line names what the learner
+/// placed); placement is locked. On a fully correct run the footer
+/// carries the rating pair instead of «Next» (the single triad rating
+/// is the learner's to confirm or veto).
 #[component]
 pub fn KanjiConstructorCardView(
     writing: KanjiWritingCard,
@@ -46,6 +50,12 @@ pub fn KanjiConstructorCardView(
     on_submit_placement: Callback<Vec<Vec<char>>>,
     #[prop(default = Signal::derive(|| false))] waiting_for_next: Signal<bool>,
     #[prop(default = Callback::new(|_: ()| {}))] on_next_card: Callback<()>,
+    #[prop(default = Callback::new(|_: Rating| {}))] on_rate: Callback<Rating>,
+    /// True when every step of the run is correct (the container's
+    /// pending rating is Good): the learner rates Again/Good himself
+    /// instead of the silent Good on «Next».
+    #[prop(default = Signal::derive(|| false))]
+    show_rating_buttons: Signal<bool>,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let tiles_stored = StoredValue::new(writing.tiles().to_vec());
@@ -173,7 +183,10 @@ pub fn KanjiConstructorCardView(
                         <span class="kbd-hint text-xs font-mono">{"[Space]"}</span>
                     </button>
                 </Show>
-                <Show when=move || waiting_for_next.get() && show_result.get()>
+                <Show when=move || show_result.get() && show_rating_buttons.get()>
+                    <RatingButtons on_rate=on_rate />
+                </Show>
+                <Show when=move || waiting_for_next.get() && show_result.get() && !show_rating_buttons.get()>
                     <NextCardButton on_next_card=on_next_card />
                 </Show>
             }
@@ -240,11 +253,27 @@ pub fn KanjiConstructorCardView(
                             >
                                 <div class=format!("h-full p-1 {}", zone_children_class(zone_layout))>
                                     {move || {
-                                        placed
-                                            .get()
-                                            .get(index)
-                                            .cloned()
-                                            .unwrap_or_default()
+                                        let placed_now = placed.get();
+                                        let zone_correct = writing_stored
+                                            .get_value()
+                                            .zone_correct(&placed_now)[index];
+                                        // After a failed check the zone shows
+                                        // the correct components (decision 6);
+                                        // the error line below names what the
+                                        // learner actually placed.
+                                        let shown: Vec<char> =
+                                            if show_result.get() && !zone_correct {
+                                                writing_stored.get_value().zones()[index]
+                                                    .answer()
+                                                    .chars()
+                                                    .collect()
+                                            } else {
+                                                placed_now
+                                                    .get(index)
+                                                    .cloned()
+                                                    .unwrap_or_default()
+                                            };
+                                        shown
                                             .into_iter()
                                             .enumerate()
                                             .map(|(tile_index, tile)| {

@@ -262,6 +262,13 @@ pub fn LessonCardContainer() -> impl IntoView {
     let show_answer_sig = Signal::derive(move || lesson_state.get().showing_answer);
     let dont_know_sig = Signal::derive(move || lesson_state.get().dont_know_selected);
     let waiting_for_next_sig = Signal::derive(move || lesson_state.get().waiting_for_next);
+    // Fully correct run (uwuwu #3447, tester bug 2): the constructor's
+    // answer side carries the rating pair so the learner can veto the
+    // pending Good; any wrong step keeps the silent Again + «Next».
+    let triad_all_correct_sig = Signal::derive(move || {
+        let state = lesson_state.get();
+        state.waiting_for_next && state.pending_rating == Some(Rating::Good)
+    });
     let rating_disabled_sig = Signal::derive(move || is_rating.get().is_some());
     let known_kanji_sig = Signal::from(known_kanji);
 
@@ -543,6 +550,8 @@ pub fn LessonCardContainer() -> impl IntoView {
                                     on_submit_placement=on_constructor_check
                                     waiting_for_next=waiting_for_next_sig
                                     on_next_card=on_next_card
+                                    on_rate=on_rate_callback
+                                    show_rating_buttons=triad_all_correct_sig
                                 />
                             })
                         } else {

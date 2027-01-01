@@ -533,6 +533,77 @@ async fn kanji_constructor_wrong_assembly_shows_the_error_line() {
     );
 }
 
+/// uwuwu #3447 tester bug 1/2: after a failed check the wrong zones
+/// reveal the correct components, and a fully correct run ends on the
+/// rating pair instead of a silent Good behind «Next».
+#[wasm_bindgen_test]
+async fn kanji_constructor_answer_reveals_components_and_offer_rating() {
+    use origa::dictionary::kanji_structure::Layout;
+    use origa::domain::{ConstructorZone, KanjiWritingCard};
+    let wrapper = create_wrapper();
+    let writing = KanjiWritingCard::new(
+        vocab_card_fixture("語"),
+        "язык".to_string(),
+        "ゴ".to_string(),
+        Layout::LeftRight,
+        vec![
+            ConstructorZone::new(
+                0,
+                Layout::LeftRight,
+                vec!["言".to_string()],
+                "言".to_string(),
+            ),
+            ConstructorZone::new(
+                1,
+                Layout::LeftRight,
+                vec!["吾".to_string()],
+                "吾".to_string(),
+            ),
+        ],
+        vec!['言', '吾', '口'],
+    );
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::kanji_constructor_card::KanjiConstructorCardView
+                writing=writing
+                show_result=Signal::from(true)
+                on_submit_placement=Callback::new(|_: Vec<Vec<char>>| ())
+                waiting_for_next=Signal::from(true)
+                show_rating_buttons=Signal::from(true)
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    // Empty placement, checked: both zones reveal their correct tiles.
+    for (zone, tile) in [
+        ("kanji-constructor-zone-0", '言'),
+        ("kanji-constructor-zone-1", '吾'),
+    ] {
+        let text = wrapper
+            .query_selector(&format!("[data-testid='{zone}']"))
+            .unwrap()
+            .expect("zone present")
+            .text_content()
+            .unwrap_or_default();
+        assert!(
+            text.contains(tile),
+            "zone {zone} reveals {tile}; got: {text}"
+        );
+    }
+    // Fully correct run: the rating pair carries the exit.
+    for testid in ["lesson-rating-btn-again", "lesson-rating-btn-good"] {
+        assert!(
+            wrapper
+                .query_selector(&format!("[data-testid='{testid}']"))
+                .unwrap()
+                .is_some(),
+            "rating button {testid} present"
+        );
+    }
+}
+
 // uwuwu#2994 (owner's rule) on the listening quiz: a miss shows the
 // struck wrong translation as plain text above the answer block, and the
 // block names the translation of the right option (`phrase-translation`).
