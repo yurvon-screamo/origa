@@ -111,6 +111,20 @@ The dependencies (`pytest`, `xlrd`, `boto3` and the rest) are declared in `scrip
 
 `scripts/tests` covers the tooling of `scripts/` and the guards of `.github/scripts/`. The CI job `run_python_tests` runs the same command and adds one more module (`translator/scripts/test_judge_calibration.py`); the test list is in `.github/workflows/ci.yml`.
 
+### Backend tests with a database (origa_backend)
+
+CI does not run them. `ci.yml` has no Postgres service and no `ORIGA_TEST_DATABASE_URL`, so every `origa_backend` test that needs the database exits with `[skip]` there. A `[skip]` in CI is not a check.
+
+Before a report that claims the backend is tested, run these tests locally against a fresh Postgres and name the result (command and outcome):
+
+```bash
+docker run -d --name origa-backend-pg -p 54329:5432 -e POSTGRES_USER=origa -e POSTGRES_PASSWORD=origa -e POSTGRES_DB=origa postgres:16
+export ORIGA_TEST_DATABASE_URL=postgres://origa:origa@127.0.0.1:54329/origa
+cargo test -p origa_backend
+```
+
+A fresh database for the run: drop and recreate the container, or the database, so an earlier run cannot vouch for this one. `cargo test --workspace` alone proves nothing about the backend store, the OAuth flow or the MCP tools over a database.
+
 ### Android dev (emulator)
 
 The debug WASM bundle is too large for the Android WebView heap (`OutOfMemoryError` in `RustWebViewClient.shouldInterceptRequest`, tauri-apps/tauri#13554). Always use the `wasm-dev` profile (root `Cargo.toml`: debug symbols stripped, `opt-level = 1`).
