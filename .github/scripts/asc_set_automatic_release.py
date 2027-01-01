@@ -21,9 +21,21 @@ Flow:
        - no version    → POST /v1/appStoreVersions (create with AFTER_APPROVAL)
        - unknown state → fail loud: a new Apple state is a conscious decision,
                          never a silent PATCH.
-  5. POST returns 409 (version appeared between GET and POST, or an older
-     unsabmitted version occupies the slot) → re-GET: found → PATCH;
-     still empty → fail loud with the 409 body.
+  5. POST returns 409 (version appeared between GET and POST, or the slot
+     is occupied) → re-GET: found → PATCH; still empty → step 6.
+  6. Inflight takeover (uwuwu#3483): an OLDER version of the same platform
+     occupies the editable slot — in review, or editable without a review.
+     A version in review has its submission cancelled through the API
+     (PATCH /v1/reviewSubmissions/{id} {canceled: true}; Apple: the version
+     becomes DEVELOPER_REJECTED; both platform jobs run in parallel on one
+     submission, so a submission that is already gone is waited for, not
+     failed). Then the same version record is renamed to the new string and
+     given the freshly uploaded build, What's New of both unreleased
+     versions is joined, the release type set, and the version is submitted
+     for review again. The same or a newer inflight version is never
+     touched: same → treated as "exists" (PATCH), newer → fail loud. An
+     approved version waiting for its release and an unknown state fail
+     loud with the state named.
 
 Zero external dependencies — Python stdlib + openssl (via the JWT helper).
 
@@ -51,6 +63,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# The occupied-slot takeover lives in two sibling modules (uwuwu#3483):
+# pure rules in asc_slot_rules, the App Store Connect calls in
+# asc_slot_takeover (imported lazily: it needs asc_request from here).
+from asc_slot_rules import (  # noqa: F401  (re-exported for callers and tests)
+    APPROVED_WAITING_STATES,
+    CANCELLABLE_SUBMISSION_STATES,
+    RELEASE_TYPE,
+    decide_takeover,
+)
+
 # Sibling CI script in the same directory: sys.path[0] is this script's
 # directory, so the plain import mirrors how the workflow invokes it.
 # An explicit import (vs a copy) fails loudly at startup if the helper
@@ -68,13 +90,6 @@ ASC_API_BASE = "https://api.appstoreconnect.apple.com/v1"
 # 2.5 minutes per fetch.
 VERSION_FETCH_ATTEMPTS = 10
 VERSION_FETCH_BACKOFF_SECONDS = 15
-
-# App Store Connect release type that publishes the version right after
-# approval. AUTOMATIC was accepted up to v0.7.35 and is rejected since the
-# v0.8.0 tag (409 ENTITY_ERROR.ATTRIBUTE.TYPE: "Expected one of: 'MANUAL',
-# 'AFTER_APPROVAL', 'SCHEDULED'"). AFTER_APPROVAL is the Connect UI option
-# "Automatically release this version after approval".
-RELEASE_TYPE = "AFTER_APPROVAL"
 
 
 class Action(enum.Enum):
@@ -145,7 +160,7 @@ def create_outcome(http_code: int) -> str:
     "created"  — draft created with AFTER_APPROVAL, done.
     "conflict" — a version for this (versionString, platform) already exists
                  (it appeared between our GET and POST, or an older
-                 unsabmitted version occupies the slot) → re-fetch and patch.
+                 unsubmitted version occupies the slot) → re-fetch and patch.
     "error"    — anything else → fail loud.
     """
     if http_code < 300:
@@ -316,11 +331,12 @@ def create_version(
     app_id: str,
     version_string: str,
     platform: str,
+    changelog_path: str = "",
 ) -> None:
     """Create the version with AFTER_APPROVAL; on 409 re-fetch and patch instead.
 
     409 semantics: the version appeared between our GET and POST (async
-    auto-creation), or an older unsabmitted version occupies the editable
+    auto-creation), or an older unsubmitted version occupies the editable
     slot. Re-fetch resolves both; if the re-fetch still finds nothing, the
     409 body is the only diagnostic we have — fail loud with it.
     """
@@ -351,18 +367,25 @@ def create_version(
             )
         raise SystemExit(1)
 
-    # Conflict path: re-fetch; found → patch, still empty → fail loud.
+    # Conflict path: re-fetch; found → patch; still empty → an older inflight
+    # version may occupy the slot (uwuwu#3483), take it over; otherwise fail loud.
     print(
         f"POST returned 409 (version already exists or slot occupied), "
         f"re-fetching {version_string}/{platform}…"
     )
     versions = fetch_versions(jwt_token, app_id, version_string, platform)
+    from asc_slot_takeover import take_over_inflight_slot  # lazy: needs asc_request
+
+    if not versions and take_over_inflight_slot(
+        jwt_token, app_id, version_string, platform, changelog_path
+    ):
+        return
     if not versions:
         print(
             "ERROR: POST appStoreVersions returned 409 but the re-fetch "
             f"still found no version for {version_string}/{platform}. "
             f"409 body: {json.dumps(body, ensure_ascii=False)}. "
-            "An older unsabmitted version likely occupies the editable "
+            "An older unsubmitted version likely occupies the editable "
             "slot — resolve it in App Store Connect.",
             file=sys.stderr,
         )
@@ -396,6 +419,11 @@ def main() -> int:
         "--bundle-id",
         default="net.uwuwu.origa",
         help="Bundle identifier (default: net.uwuwu.origa)",
+    )
+    parser.add_argument(
+        "--changelog",
+        default="CHANGELOG.md",
+        help="CHANGELOG.md of the checkout: What's New source for a takeover",
     )
     args = parser.parse_args()
 
@@ -446,7 +474,13 @@ def main() -> int:
         )
         return 0
 
-    create_version(jwt_token, app_id, args.version_string, args.platform)
+    create_version(
+        jwt_token,
+        app_id,
+        args.version_string,
+        args.platform,
+        args.changelog,
+    )
     return 0
 
 
