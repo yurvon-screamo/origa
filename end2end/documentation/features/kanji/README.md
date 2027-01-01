@@ -5,7 +5,7 @@
 - Практика письма кандзи (экран /kanji/:id) — kanji-writing-practice; размеры: desktop, mobile.
 - Список кандзи и дровер добавления (экран /kanji) — kanji-list; размеры: desktop, mobile.
 - Список кандзи и дровер добавления (экран /kanji) — kanji-add-drawer; размеры: desktop, mobile.
-- Список кандзи и дровер добавления (экран /kanji/:id) — kanji-detail-tabs, kanji-detail-overview; размеры: mobile.
+- Список кандзи и дровер добавления (экран /kanji/:id) — kanji-detail-overview; размеры: mobile.
 
 Состояния, которые здесь не снимаются:
 
@@ -23,7 +23,7 @@
 | page-kanji-detail | /kanji/:id | covered |
 | page-kanji | /kanji | covered |
 | variation-kanji-add-modal | /kanji | covered |
-| variation-kanji-detail-tabs | /kanji/:id | covered |
+| variation-kanji-detail-overview | /kanji/:id | covered |
 | excluded-kanji-animation | /kanji/:id | excluded |
 
 Кадры лежат в папке `screenshots/` рядом с этим файлом; полный список состояний и сценариев — в `end2end/documentation/inventory.toml`.

@@ -32,12 +32,10 @@ impl<'a, R: UserRepository> SelectCardsToLessonUseCase<'a, R> {
         debug!(user_id = %user.id(), "Selecting cards to lesson");
 
         let budget = DailyBudget::from_load(*user.daily_load());
-        let user_level = user.current_japanese_level();
         let native_language = *user.native_language();
         let lesson_data = user.knowledge_set().cards_to_lesson_with_policy(
             budget,
             jlpt_content,
-            user_level,
             native_language,
             new_card_policy,
             randomizer,

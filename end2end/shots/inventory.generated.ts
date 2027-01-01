@@ -77,11 +77,11 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "lessonSeed": {
       "seed": 8,
       "expect": {
-        "kind": "normal",
+        "kind": "quiz",
         "withinCards": 1,
         "atCard": 1
       },
-      "note": "seed 8 deals the Normal view on card 1 (kanji 験, exam) on desktop and mobile (measured, uwuwu#2747); the frames document that card and its report modal"
+      "note": "seed 8 deals kanji 題 on card 1 — since uwuwu#3447 a kanji review opens with the meaning quiz, so the kind is quiz; the frames document that card and its report modal (re-pinned uwuwu#3447)"
     }
   },
   "grammar-detail": {
@@ -140,9 +140,9 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "acquaintance-hand"
   },
-  "kanji-writing-practice": {
-    "id": "kanji-writing-practice",
-    "title": "Практика письма кандзи",
+  "kanji-detail": {
+    "id": "kanji-detail",
+    "title": "Страница кандзи",
     "route": "/kanji/:id",
     "locale": "ru-RU",
     "preset": "acquaintance-hand"
@@ -304,6 +304,21 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
       "note": "seed 2 deals the GrammarQuiz view on card 1 (rule ～ます, base word 読む); seeds 1/3/4 draw the plain Normal view"
     }
   },
+  "lesson-kanji-triad": {
+    "id": "lesson-kanji-triad",
+    "title": "Урок: триада кандзи (значение, чтение, конструктор)",
+    "route": "/lesson",
+    "locale": "ru-RU",
+    "preset": "due-corpus",
+    "lessonSeed": {
+      "seed": 5,
+      "expect": {
+        "kind": "quiz",
+        "withinCards": 10
+      },
+      "note": "the due-corpus hand is kanji-only; the first kanji review opens the triad with the meaning quiz (uwuwu#3447)"
+    }
+  },
   "lesson-phrase-listen": {
     "id": "lesson-phrase-listen",
     "title": "Урок: фраза на слух",
@@ -318,36 +333,6 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
         "atCard": 15
       },
       "note": "the seeded pair is the only phrase hand; the listen view is dealt on card 15 on both profiles (measured, uwuwu#2005)"
-    }
-  },
-  "lesson-quiz-multi": {
-    "id": "lesson-quiz-multi",
-    "title": "Урок: квиз с несколькими ответами",
-    "route": "/lesson",
-    "locale": "ru-RU",
-    "preset": "due-corpus",
-    "lessonSeed": {
-      "seed": 4,
-      "expect": {
-        "kind": "quiz",
-        "withinCards": 10
-      },
-      "note": "the multi-choice quiz is the kanji reading quiz (a fifth of the hand); the seed orders it ahead of the writing card"
-    }
-  },
-  "lesson-reading-quiz": {
-    "id": "lesson-reading-quiz",
-    "title": "Урок: квиз чтений кандзи",
-    "route": "/lesson",
-    "locale": "ru-RU",
-    "preset": "due-corpus",
-    "lessonSeed": {
-      "seed": 5,
-      "expect": {
-        "kind": "quiz",
-        "withinCards": 10
-      },
-      "note": "the lenient reading quiz and the writing card must share one walk"
     }
   },
   "lesson-review-body": {
@@ -747,9 +732,9 @@ export const inventory: CoverageRow[] = [
     "kind": "page",
     "route": "/kanji/:id",
     "source": "KanjiDetail",
-    "scenario": "kanji-writing-practice",
+    "scenario": "kanji-detail",
     "screens": [
-      "kanji-writing-practice"
+      "kanji-detail"
     ],
     "viewports": [
       "desktop",
@@ -946,19 +931,18 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
-    "id": "variation:kanji-detail-tabs",
+    "id": "variation:kanji-detail-overview",
     "kind": "variation",
     "route": "/kanji/:id",
     "source": "KanjiDetail",
     "scenario": "kanji",
     "screens": [
-      "kanji-detail-tabs",
       "kanji-detail-overview"
     ],
     "viewports": [
       "mobile"
     ],
-    "viewportsReason": "табы кандзи — мобильная навигация; на desktop блок скрыт CSS",
+    "viewportsReason": "мобильный обзор страницы кандзи (справочник порядка черт, uwuwu#3447); на desktop блок скрыт CSS",
     "status": "covered"
   },
   {
@@ -1345,53 +1329,6 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
-    "id": "variation:lesson-quiz-single",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "QuizVariant",
-    "scenario": "lesson-reading-quiz",
-    "screens": [
-      "quiz-question",
-      "quiz-answer"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
-    "id": "variation:lesson-quiz-multi",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "quiz-option",
-    "scenario": "lesson-quiz-multi",
-    "screens": [
-      "multi-quiz-question",
-      "multi-quiz-result"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
-    "id": "variation:lesson-writing-card",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "Writing",
-    "scenario": "lesson-reading-quiz",
-    "screens": [
-      "writing-card"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
     "id": "variation:lesson-yesno-result",
     "kind": "variation",
     "route": "/lesson",
@@ -1402,6 +1339,54 @@ export const inventory: CoverageRow[] = [
       "yesno-result-expanded",
       "quiz-result",
       "quiz-result-expanded"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:lesson-kanji-meaning",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "KanjiMeaning",
+    "scenario": "lesson-kanji-triad",
+    "screens": [
+      "kanji-meaning-question",
+      "kanji-meaning-answer"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:lesson-kanji-reading",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "KanjiWordReading",
+    "scenario": "lesson-kanji-triad",
+    "screens": [
+      "kanji-reading-question",
+      "kanji-reading-answer"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:lesson-kanji-constructor",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "KanjiWriting",
+    "scenario": "lesson-kanji-triad",
+    "screens": [
+      "kanji-constructor-question",
+      "kanji-constructor-answer"
     ],
     "viewports": [
       "desktop",
@@ -1559,21 +1544,6 @@ export const inventory: CoverageRow[] = [
     "scenario": "lesson-counter-pack",
     "screens": [
       "pack-front"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
-    "id": "variation:lesson-review-body-writing",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "kanji-drawing-canvas",
-    "scenario": "lesson-reading-quiz",
-    "screens": [
-      "writing-card"
     ],
     "viewports": [
       "desktop",
@@ -2109,9 +2079,9 @@ export const states: InventoryState[] = [
     "kind": "page",
     "route": "/kanji/:id",
     "source": "KanjiDetail",
-    "scenario": "kanji-writing-practice",
+    "scenario": "kanji-detail",
     "screens": [
-      "kanji-writing-practice"
+      "kanji-detail"
     ],
     "viewports": [
       "desktop",
@@ -2334,19 +2304,18 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
-    "id": "variation:kanji-detail-tabs",
+    "id": "variation:kanji-detail-overview",
     "kind": "variation",
     "route": "/kanji/:id",
     "source": "KanjiDetail",
     "scenario": "kanji",
     "screens": [
-      "kanji-detail-tabs",
       "kanji-detail-overview"
     ],
     "viewports": [
       "mobile"
     ],
-    "viewportsReason": "табы кандзи — мобильная навигация; на desktop блок скрыт CSS",
+    "viewportsReason": "мобильный обзор страницы кандзи (справочник порядка черт, uwuwu#3447); на desktop блок скрыт CSS",
     "status": "covered",
     "feature": "kanji",
     "published": []
@@ -2847,59 +2816,6 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
-    "id": "variation:lesson-quiz-single",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "QuizVariant",
-    "scenario": "lesson-reading-quiz",
-    "screens": [
-      "quiz-question",
-      "quiz-answer"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "lesson",
-    "published": []
-  },
-  {
-    "id": "variation:lesson-quiz-multi",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "quiz-option",
-    "scenario": "lesson-quiz-multi",
-    "screens": [
-      "multi-quiz-question",
-      "multi-quiz-result"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "lesson",
-    "published": []
-  },
-  {
-    "id": "variation:lesson-writing-card",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "Writing",
-    "scenario": "lesson-reading-quiz",
-    "screens": [
-      "writing-card"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "lesson",
-    "published": []
-  },
-  {
     "id": "variation:lesson-yesno-result",
     "kind": "variation",
     "route": "/lesson",
@@ -2910,6 +2826,60 @@ export const states: InventoryState[] = [
       "yesno-result-expanded",
       "quiz-result",
       "quiz-result-expanded"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "lesson",
+    "published": []
+  },
+  {
+    "id": "variation:lesson-kanji-meaning",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "KanjiMeaning",
+    "scenario": "lesson-kanji-triad",
+    "screens": [
+      "kanji-meaning-question",
+      "kanji-meaning-answer"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "lesson",
+    "published": []
+  },
+  {
+    "id": "variation:lesson-kanji-reading",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "KanjiWordReading",
+    "scenario": "lesson-kanji-triad",
+    "screens": [
+      "kanji-reading-question",
+      "kanji-reading-answer"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "lesson",
+    "published": []
+  },
+  {
+    "id": "variation:lesson-kanji-constructor",
+    "kind": "variation",
+    "route": "/lesson",
+    "source": "KanjiWriting",
+    "scenario": "lesson-kanji-triad",
+    "screens": [
+      "kanji-constructor-question",
+      "kanji-constructor-answer"
     ],
     "viewports": [
       "desktop",
@@ -3139,23 +3109,6 @@ export const states: InventoryState[] = [
     "scenario": "lesson-counter-pack",
     "screens": [
       "pack-front"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "lesson",
-    "published": []
-  },
-  {
-    "id": "variation:lesson-review-body-writing",
-    "kind": "variation",
-    "route": "/lesson",
-    "source": "kanji-drawing-canvas",
-    "scenario": "lesson-reading-quiz",
-    "screens": [
-      "writing-card"
     ],
     "viewports": [
       "desktop",
@@ -3656,7 +3609,7 @@ export const scenarioFeatures: Record<string, string> = {
   "home-new-cards": "home",
   "jft-card": "capture",
   "kanji": "kanji",
-  "kanji-writing-practice": "kanji",
+  "kanji-detail": "kanji",
   "lesson-acquaintance-grammar": "lesson",
   "lesson-acquaintance-kanji": "lesson",
   "lesson-acquaintance-long-translations": "lesson",
@@ -3671,9 +3624,8 @@ export const scenarioFeatures: Record<string, string> = {
   "lesson-example-recall": "lesson",
   "lesson-grammar-mutated": "lesson",
   "lesson-grammar-quiz": "lesson",
+  "lesson-kanji-triad": "lesson",
   "lesson-phrase-listen": "lesson",
-  "lesson-quiz-multi": "lesson",
-  "lesson-reading-quiz": "lesson",
   "lesson-review-body": "lesson",
   "lesson-unification": "lesson",
   "lesson-word-quiz": "lesson",

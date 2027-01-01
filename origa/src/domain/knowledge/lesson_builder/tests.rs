@@ -859,7 +859,6 @@ fn phrases_never_duplicated_in_lesson() {
     let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -910,7 +909,6 @@ fn phrases_merged_into_core_no_tail_zone() {
     let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1000,7 +998,6 @@ fn new_phrases_respect_anchored_plus_tail_combined_ceiling() {
     let lesson = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1081,7 +1078,6 @@ fn first_lesson_new_anchored_phrases_reach_allowance_bound() {
     let lesson = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1131,7 +1127,6 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
     let lesson1 = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1174,7 +1169,6 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
     let lesson2 = ks.cards_to_lesson_with_policy(
         budget,
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1974,7 +1968,6 @@ fn grammar_appears_in_lesson_at_medium_load() {
     let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(9),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -2045,7 +2038,6 @@ fn build_lesson(ks: &KnowledgeSet, policy: NewCardPolicy) -> LessonData {
     ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(22),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         policy,
         &mut LessonRandomizer::from_seed(42),
@@ -2561,7 +2553,6 @@ fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
     let lesson_today = user_today.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
         &content,
-        crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2578,7 +2569,6 @@ fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
     let lesson_tomorrow = user_tomorrow.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
         &content,
-        crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2627,7 +2617,6 @@ fn new_counter_goes_to_the_hand_not_the_review_pool() {
     let lesson = user.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
         &crate::domain::JlptContent::new(),
-        crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2660,7 +2649,6 @@ fn known_counter_stays_out_of_the_lesson() {
     let lesson = user.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
         &crate::domain::JlptContent::new(),
-        crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2694,7 +2682,6 @@ fn favorite_known_counter_does_not_return_as_semantic_show() {
     let lesson = user.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
         &crate::domain::JlptContent::new(),
-        crate::domain::JapaneseLevel::N5,
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2822,8 +2809,8 @@ const HARD_WORDS: [&str; 10] = [
 ];
 const KANJI_CHARACTERS: [&str; 10] = ["年", "夏", "海", "分", "読", "書", "見", "行", "食", "飲"];
 
-/// Hard (three «again»), due vocabulary written in kanji, plus kanji cards
-/// for the reverse companions. `insert_reversed` puts the same cards with
+/// Hard (three «again»), due vocabulary written in kanji, plus kanji
+/// cards in the same set. `insert_reversed` puts the same cards with
 /// the same ids into the set in the opposite order; the ratings always
 /// run by ascending id, so the review dates line up in both sets.
 fn hard_vocab_set(insert_reversed: bool) -> KnowledgeSet {
@@ -2870,7 +2857,6 @@ pub(super) fn seeded_lesson(ks: &KnowledgeSet, seed: u64) -> LessonData {
     ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(22),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(seed),
@@ -2879,12 +2865,111 @@ pub(super) fn seeded_lesson(ks: &KnowledgeSet, seed: u64) -> LessonData {
 
 /// The hand as card views: ids are fixed by the fixture, everything in
 /// the hand must follow from the seed.
+/// Loads the real furigana dictionary when the process slot is empty;
+/// false when a fixture without 持参 already owns it.
+fn furigana_dict_with_word(word: &str) -> bool {
+    if crate::dictionary::furigana_dict::get_furigana_dict()
+        .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+    {
+        return true;
+    }
+    if crate::dictionary::furigana_dict::is_furigana_dict_loaded() {
+        return false;
+    }
+    let path = crate::corpus::cdn_dir()
+        .join("dictionaries")
+        .join("JmdictFurigana.txt");
+    if crate::corpus::corpus_absent(&path, "furigana dictionary") {
+        return false;
+    }
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return false;
+    };
+    let _ = crate::dictionary::furigana_dict::init_furigana_dict(&content);
+    crate::dictionary::furigana_dict::get_furigana_dict()
+        .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+}
+
+/// uwuwu #3447 (US-1): a kanji review expands into the consecutive triad
+/// meaning → word reading → constructor under one card id; the first
+/// review after the acquaintance hand is the full group.
+#[test]
+fn kanji_triad_expands_meaning_into_reading_and_writing_slots() {
+    real_dictionaries_or_skip!();
+    crate::test_support::init_kanji_structures_from_cdn();
+    if !crate::dictionary::kanji_structure::is_kanji_structure_loaded()
+        || !furigana_dict_with_word("持参")
+    {
+        return;
+    }
+    let mut ks = KnowledgeSet::new();
+    let kanji_id = Ulid::from(4242u128);
+    ks.study_cards.insert(
+        kanji_id,
+        StudyCard::new(Card::Kanji(KanjiCard::new_test("持".to_string()))),
+    );
+    ks.study_cards.insert(
+        Ulid::from(4243u128),
+        StudyCard::new(Card::Vocabulary(
+            VocabularyCard::from_known_word("持参", &NativeLanguage::Russian)
+                .expect("持参 is in the dictionary"),
+        )),
+    );
+    let meaning =
+        crate::domain::knowledge::lesson::view_generator::generation::generate_kanji_meaning(
+            Card::Kanji(KanjiCard::new_test("持".to_string())),
+            &NativeLanguage::Russian,
+            &mut StdRng::seed_from_u64(1),
+        )
+        .unwrap();
+    let LessonCardView::KanjiMeaning(km) = &meaning else {
+        panic!("fixture: 持 review is a meaning quiz, got {meaning:?}");
+    };
+    let data = LessonData {
+        cards: vec![(kanji_id, LessonCard::new(kanji_id, meaning.clone(), false))],
+        core_count: 1,
+    };
+    let _ = km;
+
+    let expanded = super::expand_kanji_triads(
+        data,
+        &ks,
+        NativeLanguage::Russian,
+        &mut LessonRandomizer::from_seed(7),
+    );
+
+    let kinds: Vec<&str> = expanded
+        .cards
+        .iter()
+        .map(|(_, card)| match card.view() {
+            LessonCardView::KanjiMeaning(_) => "meaning",
+            LessonCardView::KanjiWordReading(kr) => {
+                assert_eq!(kr.word(), "持参");
+                "reading"
+            },
+            LessonCardView::KanjiWriting(_) => "writing",
+            other => panic!("unexpected triad step: {other:?}"),
+        })
+        .collect();
+    assert_eq!(kinds, ["meaning", "reading", "writing"]);
+    assert!(
+        expanded
+            .cards
+            .iter()
+            .all(|(_, card)| card.card_id() == kanji_id),
+        "all steps belong to the one kanji card"
+    );
+    let keys: std::collections::HashSet<Ulid> = expanded.cards.iter().map(|(id, _)| *id).collect();
+    assert_eq!(keys.len(), 3, "slot ids stay unique");
+    assert_eq!(expanded.core_count, 3);
+}
+
 pub(super) fn hand_shape(lesson: &LessonData) -> Vec<&LessonCardView> {
     lesson.cards.iter().map(|(_, card)| card.view()).collect()
 }
 
 #[test]
-fn same_seed_builds_the_same_hand_with_companions_and_quiz_options() {
+fn same_seed_builds_the_same_hand() {
     // Arrange
     real_dictionaries_or_skip!();
     // The example index is process-wide; the mixed-hand test installs one
@@ -2899,23 +2984,6 @@ fn same_seed_builds_the_same_hand_with_companions_and_quiz_options() {
     let second = seeded_lesson(&ks, 7);
 
     // Assert
-    let kanji = first
-        .cards
-        .iter()
-        .filter(|(_, card)| matches!(card.card(), Card::Kanji(_)))
-        .count();
-    let optioned = first
-        .cards
-        .iter()
-        .filter(|(_, card)| {
-            matches!(
-                card.view(),
-                LessonCardView::Quiz(_) | LessonCardView::YesNo(_)
-            )
-        })
-        .count();
-    assert!(kanji >= 2, "fixture sanity: kanji companions, got {kanji}");
-    assert!(optioned >= 1, "fixture sanity: a quiz or a yes/no view");
     assert_eq!(hand_shape(&first), hand_shape(&second));
 }
 
@@ -2924,8 +2992,8 @@ fn different_seeds_build_different_hands() {
     // Arrange
     real_dictionaries_or_skip!();
     // The example index is process-wide; another test installs one with
-    // refs for words of this fixture, and a companion between the two
-    // builds would separate the hands for a reason that is not the seed.
+    // refs for words of this fixture, and an example premiere between the
+    // two builds would separate the hands for a reason that is not the seed.
     let _example_index = crate::dictionary::example::EXAMPLE_INDEX_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());

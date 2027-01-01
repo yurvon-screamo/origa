@@ -431,10 +431,8 @@ pub(crate) async fn run_startup_pipeline(
     }
 
     // Phase D: post-load data seeding (BEFORE signaling completion).
-    // Стартовая миграция компаньонов кандзи удалена: guard от
-    // removed-слов живёт в
-    // KnowledgeSet::create_companion_vocab_cards, досоздание компаньонов
-    // выполняют пайплайны добавления кандзи (онбординг/sets/ручное).
+    // uwuwu #3447: kanji companion cards are gone — adding a kanji creates
+    // the kanji card only; word reading is checked by deck words.
     crate::loaders::startup_user_writers::run_seeder(repository).await;
 
     // Phase D-2: examples index (the word page degrades to an empty

@@ -35,8 +35,8 @@ pub use acquaintance::{
 };
 pub use error::{ErrorCategory, OrigaError};
 pub use furigana::{
-    FuriganaSegment, furiganize_segments, furiganize_text, furiganize_text_html,
-    furiganize_text_precomputed,
+    FuriganaSegment, furiganize_segments, furiganize_segments_kanji_reading, furiganize_text,
+    furiganize_text_html, furiganize_text_precomputed,
 };
 pub use furigana_annotator::{AnnotatedSpan, annotate_text};
 pub use furigana_tokens::furiganize_segments_from_precomputed_tokens;
@@ -63,21 +63,24 @@ pub use jlpt_progress::{
     CategoryCounts, CategoryProgress, JlptProgress, LevelProgressDetail, ProgressUpdate,
 };
 pub use knowledge::NewCardPolicy;
+/// Kanji structure rules (uwuwu #3447): components, look-alikes.
+pub use knowledge::kanji_structure::{
+    component_leaves, direct_components, distinguishing, neighbours, shared_ratio, similarity,
+    similarity_of, weighted_components,
+};
 pub use knowledge::{
-    Card, CardStatus, CardType, CounterBindingItem, CounterBindingMemory, CounterCard,
-    DailyHistoryItem, ExampleCard, ExampleKanjiWord, GrammarInfo, GrammarQuizCard, GrammarRuleCard,
-    InsightsLog, KanjiCard, KnowledgeSet, LessonCard, LessonCardView, LessonData,
-    LessonEmptyDiagnosis, LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, MultiQuizResult,
-    NewCardsHorizon, PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, StudyTotals,
-    VocabularyCard, WORD_ALIASES, WORD_CANDIDATES, WordIdentityCleanupReport,
-    WordIdentityScanGroup, WordIdentityScanReport, WordKey, YesNoCard, canonical_surface,
-    diagnose_empty_lesson, estimate_completion_date, find_vocabulary_card_by_word,
-    install_precompute_for_cards, keeps_in_batch, refresh_phrase_views, scan_duplicate_cards,
-    variants_of, word_key,
+    Card, CardStatus, CardType, ConstructorZone, ContrastOption, CounterBindingItem,
+    CounterBindingMemory, CounterCard, DailyHistoryItem, ExampleCard, ExampleKanjiWord,
+    GrammarInfo, GrammarQuizCard, GrammarRuleCard, InsightsLog, KanjiCard, KanjiMeaningCard,
+    KanjiWordReadingCard, KanjiWritingCard, KnowledgeSet, LessonCard, LessonCardView, LessonData,
+    LessonEmptyDiagnosis, LessonRandomizer, LessonViewGenerator, MAX_LESSON_SIZE, NewCardsHorizon,
+    PhraseCard, QuizCard, QuizMode, QuizOption, StudyCard, StudyTotals, VocabularyCard,
+    WORD_ALIASES, WORD_CANDIDATES, WordIdentityCleanupReport, WordIdentityScanGroup,
+    WordIdentityScanReport, WordKey, YesNoCard, canonical_surface, diagnose_empty_lesson,
+    estimate_completion_date, find_vocabulary_card_by_word, install_precompute_for_cards,
+    keeps_in_batch, refresh_phrase_views, scan_duplicate_cards, variants_of, word_key,
 };
-pub(crate) use knowledge::{
-    CreateFromTextResult, MAX_COMPANION_WORDS, distribute_new_cards, jlpt_sort_key,
-};
+pub(crate) use knowledge::{CreateFromTextResult, distribute_new_cards, jlpt_sort_key};
 pub use knowledge::{
     ExampleCandidate, count_unknown_words, deck_vocabulary_words, due_debt_count,
     hand_fits_due_queue, is_due_debt, new_cards_horizon, pick_easiest_example,

@@ -57,6 +57,7 @@ mod grammar_card_view_tests {
 
 mod kanji_view_tests {
     use super::*;
+    use crate::domain::QuizMode;
 
     fn make_ks() -> KnowledgeSet {
         let mut ks = KnowledgeSet::new();
@@ -84,50 +85,239 @@ mod kanji_view_tests {
         sc
     }
 
+    /// uwuwu #3447 (US-1, US-5): a kanji review is the same format on
+    /// every seed — the meaning quiz. No random draw, no reading quiz, no
+    /// yes/no, no plain question card, no sensor writing.
     #[test]
-    fn review_kanji_produces_yesno() {
+    fn kanji_review_is_a_meaning_quiz_under_every_seed() {
         real_dictionaries_or_skip!();
         let ks = make_ks();
         let sc = make_reviewed_kanji("日", 5.0, 3.0, Rating::Good);
         let mut generator = LessonViewGenerator::new(&ks, NativeLanguage::Russian);
 
-        let mut yesno_count = 0;
         for seed in 0..300 {
             let mut rng = StdRng::seed_from_u64(seed);
-            if matches!(
-                generator.apply_view(&sc, false, &mut rng),
-                LessonCardView::YesNo(_)
-            ) {
-                yesno_count += 1;
+            match generator.apply_view(&sc, false, &mut rng) {
+                LessonCardView::KanjiMeaning(meaning) => {
+                    assert_eq!(meaning.quiz().mode(), QuizMode::Single, "seed {seed}");
+                    assert_eq!(meaning.quiz().options().len(), 4, "seed {seed}");
+                    assert_eq!(meaning.contrast().len(), 3, "seed {seed}");
+                },
+                other => panic!("seed {seed}: a kanji review is a meaning quiz, got {other:?}"),
             }
         }
-        assert!(
-            yesno_count > 0,
-            "review kanji (not high diff) should get YesNo sometimes"
+    }
+
+    /// Loads the real furigana dictionary when the process slot is still
+    /// empty; skips (returns false) when a fixture without the word under
+    /// test already owns the slot.
+    fn furigana_dict_with(word: &str) -> bool {
+        if crate::dictionary::furigana_dict::get_furigana_dict()
+            .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+        {
+            return true;
+        }
+        if crate::dictionary::furigana_dict::is_furigana_dict_loaded() {
+            return false;
+        }
+        let path = crate::corpus::cdn_dir()
+            .join("dictionaries")
+            .join("JmdictFurigana.txt");
+        if crate::corpus::corpus_absent(&path, "furigana dictionary") {
+            return false;
+        }
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            return false;
+        };
+        let _ = crate::dictionary::furigana_dict::init_furigana_dict(&content);
+        crate::dictionary::furigana_dict::get_furigana_dict()
+            .is_some_and(|dict| !dict.lookup_word(word).is_empty())
+    }
+
+    /// uwuwu #3447 (US-3): the reading step checks one deck word read
+    /// without furigana over the studied kanji; the options are whole-word
+    /// readings with the target's reading swapped.
+    #[test]
+    fn kanji_reading_word_picks_the_deck_word_and_swaps_the_target_reading() {
+        real_dictionaries_or_skip!();
+        if !furigana_dict_with("相手") {
+            return;
+        }
+        let mut ks = make_ks();
+        ks.create_card(crate::domain::Card::Vocabulary(
+            crate::domain::VocabularyCard::from_known_word("相手", &NativeLanguage::Russian)
+                .expect("相手 is in the dictionary"),
+        ))
+        .unwrap();
+        let card = Card::Kanji(KanjiCard::new_test("相".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_reading_word(card, &ks, &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        let LessonCardView::KanjiWordReading(reading) = view else {
+            panic!("a kanji reading step is a word reading, got {view:?}");
+        };
+        assert_eq!(reading.word(), "相手");
+        assert_eq!(reading.options().len(), 4);
+        let correct: Vec<&str> = reading
+            .options()
+            .iter()
+            .filter(|o| o.is_correct())
+            .map(|o| o.text())
+            .collect();
+        assert_eq!(correct, ["あいて"], "the dictionary reading is the answer");
+        for option in reading.options().iter().filter(|o| !o.is_correct()) {
+            assert!(
+                option.text().ends_with('手') || option.text().contains('て'),
+                "distractor keeps the rest of the word: {}",
+                option.text()
+            );
+        }
+    }
+
+    /// uwuwu #3447 (US-4): the writing step assembles the kanji from
+    /// tiles into structure zones; a wrong zone is reported per zone.
+    #[test]
+    fn kanji_writing_zones_match_the_structure_and_check_per_zone() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let card = Card::Kanji(KanjiCard::new_test("語".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_writing(card, &NativeLanguage::Russian, &mut rng).unwrap();
+
+        let LessonCardView::KanjiWriting(writing) = view else {
+            panic!("a kanji writing step is the constructor, got {view:?}");
+        };
+        // 語 = ⿰言吾 in the IDS data: two zones.
+        assert_eq!(writing.zones().len(), 2);
+        assert_eq!(writing.zones()[0].answer(), "言");
+        assert_eq!(writing.zones()[1].answer(), "吾");
+        for tile in ['言', '吾'] {
+            assert!(
+                writing.tiles().contains(&tile),
+                "tile {tile} is in the bank"
+            );
+        }
+        assert!(writing.tiles().len() <= 8, "the bank stays small");
+        assert!(writing.is_correct(&[vec!['言'], vec!['吾']],));
+        assert!(!writing.is_correct(&[vec!['吾'], vec!['言']]));
+        assert_eq!(
+            writing.zone_correct(&[vec!['言'], vec!['五']]),
+            [true, false]
         );
     }
 
-    #[test]
-    fn review_kanji_not_high_difficulty_produces_writing() {
+    /// uwuwu #3447 (decision 5, review round 1 High/Common 2): no
+    /// constructor from strokes (人, 十 — the owner's «шаг выпадает»).
+    /// A SIP component (言 = 亠 + 𠄠 + 口) is fine now: the tiles font
+    /// draws it.
+    #[rstest::rstest]
+    #[case::strokes('人')]
+    #[case::strokes_with_dictionary_leaf('十')]
+    fn kanji_writing_drops_stroke_only_decompositions(#[case] kanji: char) {
         real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let card = Card::Kanji(KanjiCard::new_test(kanji.to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_writing(card.clone(), &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        assert_eq!(
+            view,
+            LessonCardView::Normal(card),
+            "{kanji} gets no constructor"
+        );
+    }
+
+    /// The constructor builds for ordinary dictionary kanji (drawability
+    /// of the tiles themselves is pinned against the font cmaps in
+    /// `scripts/tests/test_kanji_ids_tiles.py`).
+    #[test]
+    fn kanji_writing_builds_for_dictionary_kanji() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let mut rng = StdRng::seed_from_u64(42);
+        let mut built = 0;
+        for kanji in ["長", "語", "持", "時", "駅", "題"] {
+            let card = Card::Kanji(KanjiCard::new_test(kanji.to_string()));
+            let view = generation::generate_kanji_writing(card, &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+            let LessonCardView::KanjiWriting(writing) = view else {
+                continue;
+            };
+            built += 1;
+            assert!(
+                !writing.tiles().is_empty(),
+                "{kanji}: the bank is not empty"
+            );
+        }
+        assert!(built >= 5, "fixture sanity: {built} of the six kanji build");
+    }
+
+    /// uwuwu #3447 (decision 5): a kanji without a decomposition record
+    /// (一) has no constructor step.
+    #[test]
+    fn kanji_writing_falls_back_without_a_structure_record() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
+        let card = Card::Kanji(KanjiCard::new_test("一".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_writing(card.clone(), &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        assert_eq!(view, LessonCardView::Normal(card));
+    }
+
+    /// uwuwu #3447 (US-2): the wrong options are orthographic neighbours,
+    /// and each carries the components that tell it from the target, so
+    /// the answer card can show the difference after a mistake.
+    #[test]
+    fn kanji_meaning_distractors_are_lookalike_neighbours_with_differing_components() {
+        real_dictionaries_or_skip!();
+        crate::test_support::init_kanji_structures_from_cdn();
+        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+            return;
+        }
         let ks = make_ks();
-        let sc = make_reviewed_kanji("日", 5.0, 3.0, Rating::Good);
+        let sc = make_reviewed_kanji("持", 5.0, 3.0, Rating::Good);
         let mut generator = LessonViewGenerator::new(&ks, NativeLanguage::Russian);
 
-        let mut writing_count = 0;
-        for seed in 0..300 {
-            let mut rng = StdRng::seed_from_u64(seed);
-            if matches!(
-                generator.apply_view(&sc, false, &mut rng),
-                LessonCardView::Writing(_)
-            ) {
-                writing_count += 1;
-            }
+        let mut rng = StdRng::seed_from_u64(42);
+        let LessonCardView::KanjiMeaning(meaning) = generator.apply_view(&sc, false, &mut rng)
+        else {
+            panic!("a kanji review is a meaning quiz");
+        };
+
+        let tai = meaning
+            .contrast()
+            .iter()
+            .find(|o| o.kanji() == '待')
+            .expect("待 is a look-alike distractor of 持");
+        assert_eq!(tai.target_differing(), ["扌"]);
+        assert_eq!(tai.own_differing(), ["彳"]);
+        for option in meaning.contrast() {
+            assert_ne!(option.kanji(), '持', "the target is not its own distractor");
         }
-        assert!(
-            writing_count > 0,
-            "review kanji should get Writing sometimes"
-        );
     }
 }
 

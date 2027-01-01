@@ -3,7 +3,7 @@ title: "Kanji in Origa"
 slug: /docs/kanji
 locale: en
 meta_title: "Kanji in Origa — Furigana, Writing, JLPT Mapping"
-meta_description: "How kanji works in Origa: automatic furigana that hides as you learn, writing practice with stroke order, JLPT-mapped kanji dictionaries, and reading tests."
+meta_description: "How kanji works in Origa: automatic furigana that hides as you learn, building kanji from components, JLPT-mapped kanji dictionaries, and reading tests."
 target_keywords: ["japanese kanji app", "kanji learning", "kanji writing practice", "jlpt kanji", "furigana app"]
 lastmod: 2026-07-23
 status: ready
@@ -13,7 +13,7 @@ status: ready
 
 # Kanji
 
-Kanji is woven through every part of Origa: vocabulary, grammar examples, phrases. This page covers the kanji-specific features: furigana behavior, writing practice, dictionaries, and tests.
+Kanji is woven through every part of Origa: vocabulary, grammar examples, phrases. This page covers the kanji-specific features: furigana behavior, building kanji from components, dictionaries, and tests.
 
 ## Automatic furigana
 
@@ -23,11 +23,11 @@ The key behavior is **gradual hiding**. When you first see a kanji, furigana sho
 
 This forces you to recall readings of kanji you have mastered, while still supporting you on kanji you are still learning.
 
-## Writing practice
+## Building kanji from components
 
-For kanji cards, the lesson can include a writing view. The kanji is shown with its stroke order animated. You watch the correct sequence of strokes play out, then follow along.
+A kanji review has three steps. First the meaning: you pick the right meaning, and the wrong options are look-alike kanji. Then the reading: a word containing the kanji is shown without furigana over it, and you pick the whole word's reading. Finally the assembly: given the meaning and the readings, you build the kanji from component tiles placed into its structural zones. After a mistake, the answer side shows what differs — for a meaning mistake, the look-alike pair and the components that tell them apart.
 
-Writing practice is currently a guided animation rather than free-form handwriting recognition. You learn the stroke order by observing and tracing.
+The kanji detail page keeps a stroke-order reference you can watch.
 
 ## JLPT-mapped kanji dictionaries
 

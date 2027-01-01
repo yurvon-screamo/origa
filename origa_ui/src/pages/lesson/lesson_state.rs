@@ -1,6 +1,6 @@
 use crate::repository::HybridUserRepository;
 use leptos::prelude::*;
-use origa::domain::{LessonCard, MultiQuizResult, NativeLanguage, Rating};
+use origa::domain::{LessonCard, NativeLanguage, Rating};
 use std::collections::{HashMap, HashSet};
 use ulid::Ulid;
 
@@ -75,9 +75,60 @@ pub struct LessonState {
     pub core_count: usize,
     pub waiting_for_next: bool,
     pub pending_rating: Option<Rating>,
-    pub selected_quiz_options: HashSet<usize>,
-    pub multi_quiz_submitted: bool,
-    pub multi_result: Option<MultiQuizResult>,
+    /// Kanji triad (uwuwu #3447): a step of the current group was
+    /// answered wrong. Reset when the group ends; the last step folds
+    /// it into the single review rating.
+    pub triad_wrong: bool,
+}
+
+/// Position of a slot inside a kanji triad group (uwuwu #3447): the
+/// builder emits meaning → word reading → constructor as consecutive
+/// slots sharing one card id. `Single` covers every non-triad slot and
+/// a triad view standing alone.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum TriadKind {
+    Single,
+    Step,
+    Last,
+}
+
+pub(crate) fn triad_kind(state: &LessonState, index: usize) -> TriadKind {
+    use origa::domain::LessonCardView;
+    let is_triad_view = |slot: Option<&Ulid>| {
+        slot.and_then(|id| state.cards.get(id)).is_some_and(|card| {
+            matches!(
+                card.view(),
+                LessonCardView::KanjiMeaning(_)
+                    | LessonCardView::KanjiWordReading(_)
+                    | LessonCardView::KanjiWriting(_)
+            )
+        })
+    };
+    let Some(current_id) = state.card_ids.get(index) else {
+        return TriadKind::Single;
+    };
+    if !is_triad_view(Some(current_id)) {
+        return TriadKind::Single;
+    }
+    let card_id = state.cards.get(current_id).map(|card| card.card_id());
+    let same_neighbor = |neighbor: Option<&Ulid>| match neighbor {
+        Some(slot) if is_triad_view(Some(slot)) => {
+            state.cards.get(slot).map(|card| card.card_id()) == card_id
+        },
+        _ => false,
+    };
+    let prev_same = same_neighbor(
+        state
+            .card_ids
+            .get(index.wrapping_sub(1))
+            .filter(|_| index > 0),
+    );
+    let next_same = same_neighbor(state.card_ids.get(index + 1));
+    match (prev_same, next_same) {
+        (false, false) => TriadKind::Single,
+        (_, true) => TriadKind::Step,
+        _ => TriadKind::Last,
+    }
 }
 
 #[derive(Clone)]

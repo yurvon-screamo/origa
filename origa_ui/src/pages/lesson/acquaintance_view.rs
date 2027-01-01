@@ -484,6 +484,7 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
             AcquaintanceSlideData::Kanji {
                 kanji,
                 name,
+                zones,
                 radicals,
                 example_words,
                 on_readings,
@@ -493,6 +494,7 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
                 <KanjiSlide
                     kanji=kanji.clone()
                     name=name.clone()
+                    zones=zones.clone()
                     radicals=radicals.clone()
                     example_words=example_words.clone()
                     on_readings=on_readings.clone()
@@ -642,6 +644,7 @@ fn WordSlide(
 fn KanjiSlide(
     kanji: String,
     name: String,
+    zones: Vec<Vec<String>>,
     radicals: Option<Vec<RadicalDisplay>>,
     example_words: Option<Vec<(String, String)>>,
     on_readings: Option<Vec<ReadingItem>>,
@@ -669,6 +672,32 @@ fn KanjiSlide(
                     test_id=Signal::derive(|| "acquaintance-kanji-animation".to_string())
                 />
             </div>
+            // uwuwu #3447: the zone decomposition the constructor step
+            // will ask for — shown here so it never asks cold.
+            <Show when={let zones_empty = zones.is_empty(); move || !zones_empty}>
+                <div
+                    data-testid="acquaintance-kanji-zones"
+                    class="flex items-stretch justify-center gap-2 mt-4"
+                >
+                    {zones
+                        .iter()
+                        .map(|zone| {
+                            view! {
+                                <div class="border-2 border-dashed border-[var(--fg-muted)] px-3 py-2 flex flex-wrap items-center justify-center gap-1">
+                                    {zone
+                                        .iter()
+                                        .map(|part| {
+                                            view! {
+                                                <span class="font-serif text-2xl">{part.clone()}</span>
+                                            }
+                                        })
+                                        .collect::<Vec<_>>()}
+                                </div>
+                            }
+                        })
+                        .collect::<Vec<_>>()}
+                </div>
+            </Show>
             <KanjiCardDetails
                 kanji
                 name

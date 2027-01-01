@@ -25,7 +25,6 @@
 | `tauri/icons/`, `tauri/gen/**` | иконки приложений — генерённые | да | `tauri/tauri.conf.json`; руками не править |
 | `tauri/msix/Assets/` | иконки MSIX-пакета | да | `tauri/scripts/build-msix.ps1` |
 | `origa/src/ocr/ocr_example.jpg` | фикстура OCR-теста | да | `origa/src/ocr/tests.rs` |
-| `origa_ui/src/ui_components/kanji_drawing/test_kanji_med_spaced.svg` | фикстура парсера SVG | да | `origa_ui/src/ui_components/kanji_drawing/svg_parser.rs` |
 | `end2end/fixtures/standard_sample1.wav` | фикстура e2e и STT-теста | да | `end2end/bdd/steps/words.steps.ts`, `origa/src/stt/tests.rs` |
 | `end2end/documentation/` | документационный контур скринов: инвентарь, README/Gherkin по фичам и PNG | да (только метаданные и кадры) | `end2end/shots/`; маркетинг и дизайн — источник актуальных картинок |
 | `end2end/shots/examiner/canary-fixtures/` | статическая canary-выборка экзаменатора: мутации кадра home (overlap/broken/clean) + манифест с sha256 | да | `end2end/shots/examiner/static.ts` (`exam-static --canary-only`, CI-джоба `examiner`); регенерация — `end2end/shots/examiner/canary-fixtures/generate.ts` |

@@ -23,11 +23,11 @@ Hành vi then chốt là **ẩn dần**. Lần đầu bạn gặp một hán t�
 
 Cách này buộc bạn gợi nhớ âm đọc của hán tự đã thành thạo, trong khi vẫn đỡ bạn trên hán tự đang học.
 
-## Luyện viết
+## Ghép hán tự từ các thành phần
 
-Với thẻ hán tự, bài học có thể gồm dạng viết. Hán tự hiện với animation thứ tự nét. Bạn xem trình tự nét đúng diễn ra, rồi viết theo.
+Ôn hán tự có ba bước. Trước hết là nghĩa: bạn chọn nghĩa đúng, các lựa chọn sai là những hán tự giống nhau. Tiếp theo là đọc: một từ chứa hán tự đó hiện không có furigana phía trên, và bạn chọn cách đọc của cả từ. Cuối cùng là ghép: với nghĩa và cách đọc cho trước, bạn ghép hán tự từ các ô thành phần đặt vào các vùng cấu trúc của nó. Khi chọn sai, thẻ đáp án cho thấy điểm khác biệt.
 
-Luyện viết hiện tại là animation có dẫn đường chứ không phải nhận dạng viết tay tự do. Bạn học thứ tự nét bằng cách quan sát và viết theo.
+Trang chi tiết hán tự vẫn giữ phần tham khảo thứ tự nét để xem.
 
 ## Từ điển hán tự bám JLPT
 

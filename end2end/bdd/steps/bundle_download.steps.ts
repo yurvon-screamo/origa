@@ -156,6 +156,7 @@ Then("бандл-копии не хранятся в кэше после рас�
     "dictionary/vocabulary.rkyv",
     "dictionary/kanji.rkyv",
     "dictionary/radicals.rkyv",
+    "dictionary/kanji_ids.rkyv",
     "grammar/grammar_v3.rkyv",
     "pitch/index.rkyv",
   ]) {

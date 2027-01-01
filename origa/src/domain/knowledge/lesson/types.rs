@@ -5,7 +5,6 @@ use ulid::Ulid;
 
 use crate::domain::Card;
 use crate::domain::knowledge::card::CardType;
-use crate::domain::memory::Rating;
 use crate::domain::srs::RateMode;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuizOption {
@@ -49,7 +48,6 @@ impl QuizOption {
 pub enum QuizMode {
     #[default]
     Single,
-    Multi,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -86,79 +84,6 @@ impl QuizCard {
             .get(index)
             .map(|o| o.is_correct())
             .unwrap_or(false)
-    }
-
-    pub fn check_multi_answers(&self, selected: &[usize]) -> MultiQuizResult {
-        let correct_indices: Vec<usize> = self
-            .options
-            .iter()
-            .enumerate()
-            .filter(|(_, o)| o.is_correct())
-            .map(|(i, _)| i)
-            .collect();
-
-        let selected_set: std::collections::HashSet<usize> = selected.iter().copied().collect();
-        let correct_set: std::collections::HashSet<usize> =
-            correct_indices.iter().copied().collect();
-
-        let correct_selections: Vec<usize> = selected
-            .iter()
-            .filter(|&&i| correct_set.contains(&i))
-            .copied()
-            .collect();
-
-        let missed: Vec<usize> = correct_indices
-            .iter()
-            .filter(|&&i| !selected_set.contains(&i))
-            .copied()
-            .collect();
-
-        let wrong_selections: Vec<usize> = selected
-            .iter()
-            .filter(|&&i| !correct_set.contains(&i))
-            .copied()
-            .collect();
-
-        let is_perfect = missed.is_empty() && wrong_selections.is_empty();
-
-        MultiQuizResult {
-            correct_selections,
-            missed,
-            wrong_selections,
-            is_perfect,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct MultiQuizResult {
-    pub correct_selections: Vec<usize>,
-    pub missed: Vec<usize>,
-    pub wrong_selections: Vec<usize>,
-    pub is_perfect: bool,
-}
-
-impl MultiQuizResult {
-    pub fn rating(&self) -> Rating {
-        if self.is_perfect {
-            Rating::Good
-        } else {
-            Rating::Again
-        }
-    }
-
-    pub fn is_lenient_pass(&self) -> bool {
-        self.wrong_selections.is_empty()
-            && self.correct_selections.len() * 2
-                >= (self.correct_selections.len() + self.missed.len())
-    }
-
-    pub fn rating_lenient(&self) -> Rating {
-        if self.is_lenient_pass() {
-            Rating::Good
-        } else {
-            Rating::Again
-        }
     }
 }
 
@@ -286,6 +211,264 @@ impl GrammarInfo {
     }
 }
 
+/// One wrong option of a kanji meaning quiz, with the components that
+/// tell it from the target (uwuwu #3447, US-2): shown on the answer side
+/// after a mistake so the learner sees what differs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContrastOption {
+    /// The option text (the neighbour's meaning).
+    text: String,
+    /// The neighbour kanji itself.
+    kanji: char,
+    /// Direct components of the target that the neighbour does not have.
+    target_differing: Vec<String>,
+    /// Direct components of the neighbour that the target does not have.
+    own_differing: Vec<String>,
+}
+
+impl ContrastOption {
+    pub fn new(
+        text: String,
+        kanji: char,
+        target_differing: Vec<String>,
+        own_differing: Vec<String>,
+    ) -> Self {
+        Self {
+            text,
+            kanji,
+            target_differing,
+            own_differing,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn kanji(&self) -> char {
+        self.kanji
+    }
+
+    pub fn target_differing(&self) -> &[String] {
+        &self.target_differing
+    }
+
+    pub fn own_differing(&self) -> &[String] {
+        &self.own_differing
+    }
+}
+
+/// One zone of the kanji constructor (uwuwu #3447, US-4): a direct child
+/// of the structure root. `children` are the zone's component texts in
+/// reading order (a nested group flattens to its leaves); `answer` is
+/// the concatenation of those texts — the sequence the learner must
+/// place into the zone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConstructorZone {
+    id: usize,
+    layout: crate::dictionary::kanji_structure::Layout,
+    children: Vec<String>,
+    answer: String,
+}
+
+impl ConstructorZone {
+    pub fn new(
+        id: usize,
+        layout: crate::dictionary::kanji_structure::Layout,
+        children: Vec<String>,
+        answer: String,
+    ) -> Self {
+        Self {
+            id,
+            layout,
+            children,
+            answer,
+        }
+    }
+
+    pub fn id(&self) -> usize {
+        self.id
+    }
+
+    pub fn layout(&self) -> crate::dictionary::kanji_structure::Layout {
+        self.layout
+    }
+
+    pub fn children(&self) -> &[String] {
+        &self.children
+    }
+
+    pub fn answer(&self) -> &str {
+        &self.answer
+    }
+}
+
+/// Kanji constructor step (uwuwu #3447, US-4): given the meaning and the
+/// readings, assemble the kanji from component tiles into the zones of
+/// its structure. `tiles` mixes the kanji's own components with
+/// look-alike distractors.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KanjiWritingCard {
+    card: Card,
+    meaning: String,
+    readings: String,
+    root_layout: crate::dictionary::kanji_structure::Layout,
+    zones: Vec<ConstructorZone>,
+    tiles: Vec<char>,
+}
+
+impl KanjiWritingCard {
+    pub fn new(
+        card: Card,
+        meaning: String,
+        readings: String,
+        root_layout: crate::dictionary::kanji_structure::Layout,
+        zones: Vec<ConstructorZone>,
+        tiles: Vec<char>,
+    ) -> Self {
+        Self {
+            card,
+            meaning,
+            readings,
+            root_layout,
+            zones,
+            tiles,
+        }
+    }
+
+    pub fn card(&self) -> &Card {
+        &self.card
+    }
+
+    pub fn meaning(&self) -> &str {
+        &self.meaning
+    }
+
+    pub fn readings(&self) -> &str {
+        &self.readings
+    }
+
+    pub fn root_layout(&self) -> crate::dictionary::kanji_structure::Layout {
+        self.root_layout
+    }
+
+    pub fn zones(&self) -> &[ConstructorZone] {
+        &self.zones
+    }
+
+    pub fn tiles(&self) -> &[char] {
+        &self.tiles
+    }
+
+    /// Per-zone correctness of a placement, zone by zone in zone order.
+    /// A missing zone counts as wrong.
+    pub fn zone_correct(&self, placed: &[Vec<char>]) -> Vec<bool> {
+        self.zones
+            .iter()
+            .enumerate()
+            .map(|(index, zone)| {
+                placed
+                    .get(index)
+                    .map(|tiles| tiles.iter().collect::<String>() == zone.answer)
+                    .unwrap_or(false)
+            })
+            .collect()
+    }
+
+    pub fn is_correct(&self, placed: &[Vec<char>]) -> bool {
+        placed.len() == self.zones.len() && self.zone_correct(placed).iter().all(|v| *v)
+    }
+}
+
+/// Kanji word-reading step (uwuwu #3447, US-3): one word read without
+/// furigana over the studied kanji. `target` is the char index of the
+/// studied kanji in `word`. Options are whole-word readings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KanjiWordReadingCard {
+    card: Card,
+    word: String,
+    translation: String,
+    options: Vec<QuizOption>,
+    target: usize,
+    audio: Option<String>,
+}
+
+impl KanjiWordReadingCard {
+    pub fn new(
+        card: Card,
+        word: String,
+        translation: String,
+        options: Vec<QuizOption>,
+        target: usize,
+        audio: Option<String>,
+    ) -> Self {
+        Self {
+            card,
+            word,
+            translation,
+            options,
+            target,
+            audio,
+        }
+    }
+
+    pub fn card(&self) -> &Card {
+        &self.card
+    }
+
+    pub fn word(&self) -> &str {
+        &self.word
+    }
+
+    pub fn translation(&self) -> &str {
+        &self.translation
+    }
+
+    pub fn options(&self) -> &[QuizOption] {
+        &self.options
+    }
+
+    pub fn target(&self) -> usize {
+        self.target
+    }
+
+    pub fn audio(&self) -> Option<&str> {
+        self.audio.as_deref()
+    }
+}
+
+/// Kanji meaning quiz (uwuwu #3447, US-2): the meaning quiz whose wrong
+/// options are orthographic neighbours, each carrying its differing
+/// components for the answer side.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KanjiMeaningCard {
+    card: Card,
+    quiz: QuizCard,
+    contrast: Vec<ContrastOption>,
+}
+
+impl KanjiMeaningCard {
+    pub fn new(card: Card, quiz: QuizCard, contrast: Vec<ContrastOption>) -> Self {
+        Self {
+            card,
+            quiz,
+            contrast,
+        }
+    }
+
+    pub fn card(&self) -> &Card {
+        &self.card
+    }
+
+    pub fn quiz(&self) -> &QuizCard {
+        &self.quiz
+    }
+
+    pub fn contrast(&self) -> &[ContrastOption] {
+        &self.contrast
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GrammarQuizCard {
     card: Card,
@@ -331,7 +514,6 @@ pub enum LessonCardView {
         card: Card,
         grammar_info: GrammarInfo,
     },
-    Writing(Card),
     PhraseListen {
         card: Card,
         audio_file: String,
@@ -370,8 +552,10 @@ pub enum LessonCardView {
         #[serde(default)]
         audio: bool,
     },
-    KanjiReadingQuiz(QuizCard),
     GrammarQuiz(GrammarQuizCard),
+    KanjiMeaning(KanjiMeaningCard),
+    KanjiWordReading(KanjiWordReadingCard),
+    KanjiWriting(KanjiWritingCard),
     /// Пачка связок счётного суффикса (issue #415): каждая цифра ×
     /// суффикс — отдельный показ классическим «знаю / не знаю»,
     /// порядок — `CounterCard::binding_showcase`. Чтение резолвится из
@@ -404,14 +588,15 @@ impl LessonCardView {
             LessonCardView::Normal(card)
             | LessonCardView::Reversed(card)
             | LessonCardView::GrammarMutated { card, .. }
-            | LessonCardView::Writing(card)
             | LessonCardView::PhraseListen { card, .. }
             | LessonCardView::AudioRecall(card)
             | LessonCardView::Example { card, .. } => card,
             LessonCardView::Quiz(quiz) => quiz.card(),
             LessonCardView::YesNo(yc) => yc.card(),
-            LessonCardView::KanjiReadingQuiz(quiz) => quiz.card(),
             LessonCardView::GrammarQuiz(gq) => gq.card(),
+            LessonCardView::KanjiMeaning(km) => km.card(),
+            LessonCardView::KanjiWordReading(kr) => kr.card(),
+            LessonCardView::KanjiWriting(kw) => kw.card(),
             LessonCardView::CounterBindings { card, .. } => card,
         }
     }
@@ -421,10 +606,12 @@ impl LessonCardView {
     /// вердиктом; мультивыбор разбирает `QuizCard::check_multi_answers`.
     pub fn single_choice_correct(&self, option_index: usize) -> Option<bool> {
         match self {
-            LessonCardView::Quiz(q) | LessonCardView::KanjiReadingQuiz(q) => {
-                Some(q.check_answer(option_index))
-            },
+            LessonCardView::Quiz(q) => Some(q.check_answer(option_index)),
             LessonCardView::GrammarQuiz(gq) => Some(gq.quiz().check_answer(option_index)),
+            LessonCardView::KanjiMeaning(km) => Some(km.quiz().check_answer(option_index)),
+            LessonCardView::KanjiWordReading(kr) => {
+                kr.options().get(option_index).map(|o| o.is_correct())
+            },
             LessonCardView::PhraseListen { options, .. } => {
                 options.get(option_index).map(|o| o.is_correct())
             },
@@ -440,12 +627,13 @@ impl LessonCardView {
             | LessonCardView::Quiz(_)
             | LessonCardView::YesNo(_)
             | LessonCardView::Reversed(_)
-            | LessonCardView::Writing(_)
             | LessonCardView::PhraseListen { .. }
             | LessonCardView::AudioRecall(_)
             | LessonCardView::Example { .. }
-            | LessonCardView::KanjiReadingQuiz(_)
-            | LessonCardView::CounterBindings { .. } => None,
+            | LessonCardView::CounterBindings { .. }
+            | LessonCardView::KanjiMeaning(_)
+            | LessonCardView::KanjiWordReading(_)
+            | LessonCardView::KanjiWriting(_) => None,
         }
     }
 }
@@ -706,11 +894,6 @@ mod tests {
         let view = quiz_view(Card::Phrase(PhraseCard::new(Ulid::new())), 2);
         assert_eq!(view.single_choice_correct(2), Some(true));
         assert_eq!(view.single_choice_correct(1), Some(false));
-        let kanji_reading = match view {
-            LessonCardView::Quiz(q) => LessonCardView::KanjiReadingQuiz(q),
-            other => other,
-        };
-        assert_eq!(kanji_reading.single_choice_correct(2), Some(true));
     }
 
     #[test]

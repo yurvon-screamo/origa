@@ -6,7 +6,7 @@
 //! в урок, каким бы пустым ни было ядро.
 
 use crate::domain::{
-    DailyBudget, JapaneseLevel, JlptContent, LessonRandomizer, NativeLanguage, NewCardPolicy, User,
+    DailyBudget, JlptContent, LessonRandomizer, NativeLanguage, NewCardPolicy, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::CompleteAcquaintanceHandUseCase;
@@ -19,7 +19,6 @@ fn lesson_card_ids(user: &User) -> Vec<Ulid> {
         .cards_to_lesson_with_policy(
             DailyBudget::with_daily_cards(22),
             &JlptContent::new(),
-            JapaneseLevel::N5,
             NativeLanguage::Russian,
             NewCardPolicy::Exclude,
             &mut LessonRandomizer::from_seed(42),

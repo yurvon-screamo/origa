@@ -79,9 +79,9 @@
 | variation-lesson-example-audio | /lesson | covered |
 | variation-lesson-phrase-listen | /lesson | covered |
 | variation-lesson-audio-recall | /lesson | covered |
-| variation-lesson-quiz-single | /lesson | covered |
-| variation-lesson-quiz-multi | /lesson | covered |
-| variation-lesson-writing-card | /lesson | covered |
+| variation-lesson-kanji-meaning | /lesson | covered |
+| variation-lesson-kanji-reading | /lesson | covered |
+| variation-lesson-kanji-constructor | /lesson | covered |
 | variation-lesson-yesno-result | /lesson | covered |
 | variation-lesson-counter-pack | /lesson | covered |
 | variation-counters-lesson | /lesson | covered |
@@ -92,7 +92,6 @@
 | variation-lesson-review-body-yesno | /lesson | covered |
 | variation-lesson-review-body-audio-recall | /lesson | covered |
 | variation-lesson-review-body-counter-bindings | /lesson | covered |
-| variation-lesson-review-body-writing | /lesson | covered |
 | variation-lesson-card-reversed | /lesson | covered |
 | variation-lesson-card-grammar-mutated | /lesson | covered |
 | variation-lesson-grammar-quiz | /lesson | covered |

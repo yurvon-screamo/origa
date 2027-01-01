@@ -52,6 +52,8 @@ const KANJI_SOURCE: &str = "dictionary/kanji.json";
 const KANJI_BLOB: &str = "dictionary/kanji.rkyv";
 const RADICALS_SOURCE: &str = "dictionary/radicals.json";
 const RADICALS_BLOB: &str = "dictionary/radicals.rkyv";
+const KANJI_IDS_SOURCE: &str = "dictionary/kanji_ids.json";
+const KANJI_IDS_BLOB: &str = "dictionary/kanji_ids.rkyv";
 const CHUNK_COUNT: usize = 11;
 
 fn sha256_hex(data: &[u8]) -> String {
@@ -472,6 +474,12 @@ fn build_radicals_blob(cdn_dir: &Path) -> Result<bool, String> {
     build_deflated_json_blob(cdn_dir, RADICALS_SOURCE, RADICALS_BLOB)
 }
 
+/// Deflated-JSON blob of kanji_ids.json (uwuwu #3447): kanji structures
+/// from Wikidata P5753, built by `scripts/build_kanji_ids.py`.
+fn build_kanji_ids_blob(cdn_dir: &Path) -> Result<bool, String> {
+    build_deflated_json_blob(cdn_dir, KANJI_IDS_SOURCE, KANJI_IDS_BLOB)
+}
+
 fn build_pitch_index_blob(cdn_dir: &Path) -> Result<bool, String> {
     build_single_source_index(
         cdn_dir,
@@ -512,6 +520,8 @@ pub fn run_build_cdn_rkyv(cdn_dir: Option<PathBuf>) -> Result<(), OrigaError> {
         build_kanji_blob(&cdn_dir).map_err(|reason| OrigaError::RepositoryError { reason })?;
     let radicals_rebuilt =
         build_radicals_blob(&cdn_dir).map_err(|reason| OrigaError::RepositoryError { reason })?;
+    let kanji_ids_rebuilt =
+        build_kanji_ids_blob(&cdn_dir).map_err(|reason| OrigaError::RepositoryError { reason })?;
 
     if !furigana_rebuilt
         && !vocabulary_rebuilt
@@ -522,6 +532,7 @@ pub fn run_build_cdn_rkyv(cdn_dir: Option<PathBuf>) -> Result<(), OrigaError> {
         && !grammar_rebuilt
         && !kanji_rebuilt
         && !radicals_rebuilt
+        && !kanji_ids_rebuilt
     {
         println!("All CDN rkyv blobs are fresh, nothing to do");
     }
@@ -575,6 +586,10 @@ mod tests {
             (
                 RADICALS_SOURCE.to_string(),
                 br#"{"radicals":[{"r":"\u4e00"}]}"#.to_vec(),
+            ),
+            (
+                KANJI_IDS_SOURCE.to_string(),
+                br#"{"ids":{"\u6301":"\u2ff0\u624c\u5bfa"}}"#.to_vec(),
             ),
         ];
         for index in 1..=CHUNK_COUNT {
@@ -835,10 +850,11 @@ mod tests {
     fn deflated_json_blob_builds_skips_and_binds_guard_to_source() {
         // Arrange: one case per deflated-JSON family (uwuwu #1484).
         type DeflatedJsonBuilder = fn(&Path) -> Result<bool, String>;
-        let cases: [(&str, &str, DeflatedJsonBuilder); 3] = [
+        let cases: [(&str, &str, DeflatedJsonBuilder); 4] = [
             (GRAMMAR_V3_SOURCE, GRAMMAR_V3_BLOB, build_grammar_v3_blob),
             (KANJI_SOURCE, KANJI_BLOB, build_kanji_blob),
             (RADICALS_SOURCE, RADICALS_BLOB, build_radicals_blob),
+            (KANJI_IDS_SOURCE, KANJI_IDS_BLOB, build_kanji_ids_blob),
         ];
 
         for (source_path, blob_path, build) in cases {
@@ -869,10 +885,11 @@ mod tests {
     fn changed_deflated_json_source_invalidates_freshness() {
         // Arrange: one case per deflated-JSON family (uwuwu #1484).
         type DeflatedJsonBuilder = fn(&Path) -> Result<bool, String>;
-        let cases: [(&str, &str, DeflatedJsonBuilder); 3] = [
+        let cases: [(&str, &str, DeflatedJsonBuilder); 4] = [
             (GRAMMAR_V3_SOURCE, GRAMMAR_V3_BLOB, build_grammar_v3_blob),
             (KANJI_SOURCE, KANJI_BLOB, build_kanji_blob),
             (RADICALS_SOURCE, RADICALS_BLOB, build_radicals_blob),
+            (KANJI_IDS_SOURCE, KANJI_IDS_BLOB, build_kanji_ids_blob),
         ];
 
         for (source_path, blob_path, build) in cases {

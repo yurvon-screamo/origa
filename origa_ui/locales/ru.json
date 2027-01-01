@@ -311,7 +311,6 @@
     "go_home": "На главную",
     "on_yomi": "音読み [онъёми]",
     "kun_yomi": "訓読み [кунъёми]",
-    "writing_card_kanji_only": "WritingCard поддерживает только кандзи",
     "yes": "Да",
     "no": "Нет",
     "is_this_correct": "Верно ли это утверждение?",
@@ -319,7 +318,6 @@
     "next": "Далее →",
     "did_not_understand": "Не понял",
     "understood": "Понял",
-    "choose_all_readings": "Выберите все чтения этого кандзи:",
     "check": "Проверить",
     "enter_key": "[Enter]",
     "pos_verb": "глагол",
@@ -609,7 +607,6 @@
     "drawing_instruction": "Обведите кандзи по пунктирной линии",
     "drawing_clear": "Очистить",
     "drawing_skip": "Пропустить",
-    "writing_practice": "Практика написания",
     "stroke_order": "Порядок черт",
     "vocabulary": "Словарь",
     "radicals": "Радикалы",
@@ -617,7 +614,6 @@
     "kun_reading": "кунъёми",
     "reading_rare_hint": "редко",
     "tab_overview": "Обзор",
-    "tab_writing": "Написание",
     "tab_stats": "Статистика"
   },
   "sets": {

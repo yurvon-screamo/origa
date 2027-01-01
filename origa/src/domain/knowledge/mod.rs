@@ -1,6 +1,5 @@
 mod card;
 mod card_status;
-mod companion_candidates;
 mod counter;
 mod daily_history;
 mod empty_diagnosis;
@@ -9,7 +8,7 @@ mod example_companions;
 mod grammar;
 mod insights_log;
 mod kanji;
-mod kanji_companions;
+pub mod kanji_structure;
 pub mod lesson;
 mod lesson_builder;
 mod new_cards_horizon;
@@ -38,8 +37,9 @@ pub use grammar::GrammarRuleCard;
 pub use insights_log::InsightsLog;
 pub use kanji::{ExampleKanjiWord, KanjiCard};
 pub use lesson::{
-    CounterBindingItem, ExampleCandidate, GrammarInfo, GrammarQuizCard, LessonCard, LessonCardView,
-    LessonData, LessonRandomizer, LessonViewGenerator, MultiQuizResult, QuizCard, QuizMode,
+    ConstructorZone, ContrastOption, CounterBindingItem, ExampleCandidate, GrammarInfo,
+    GrammarQuizCard, KanjiMeaningCard, KanjiWordReadingCard, KanjiWritingCard, LessonCard,
+    LessonCardView, LessonData, LessonRandomizer, LessonViewGenerator, QuizCard, QuizMode,
     QuizOption, YesNoCard, count_unknown_words, deck_vocabulary_words, pick_easiest_example,
     refresh_phrase_views,
 };
@@ -67,13 +67,10 @@ use ulid::Ulid;
 
 use chrono::Utc;
 
-use crate::dictionary::kanji::get_kanji_info;
 use crate::domain::{
-    DailyBudget, JapaneseLevel, JlptContent, NativeLanguage, OrigaError, RateMode, Rating,
-    RatingContext, local_day, srs::rate_memory,
+    DailyBudget, JlptContent, NativeLanguage, OrigaError, RateMode, Rating, RatingContext,
+    local_day, srs::rate_memory,
 };
-
-pub(crate) const MAX_COMPANION_WORDS: usize = 3;
 
 /// Collects the surface form of every vocabulary card whose memory state
 /// qualifies as known. `include_in_progress` widens the predicate to also
@@ -105,11 +102,10 @@ pub struct KnowledgeSet {
     study_cards: HashMap<Ulid, StudyCard>,
     #[serde(default)]
     deleted_cards: HashSet<Ulid>,
-    // Words of deleted Vocabulary cards. Consulted ONLY by
-    // `create_companion_vocab_cards` so a word the user dismissed is never
-    // auto-(re)introduced as a kanji companion on the next migration run.
-    // Manual `create_card` always succeeds (it does not consult this set) and
-    // evicts the word, so a dismissed word can still be re-added by hand.
+    // Words of deleted Vocabulary cards. Kept since uwuwu#3447 removed
+    // companion-card creation: the set still travels with sync and feeds
+    // the word-identity scan. Manual `create_card` evicts the word, so a
+    // dismissed word can still be re-added by hand.
     #[serde(default)]
     deleted_companion_words: HashSet<String>,
     #[serde(flatten)]
@@ -215,14 +211,6 @@ impl Default for KnowledgeSet {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// Guard словарного аудита: слово, удалённое из популярных списков
-/// (`removed_popular_words.rs`), компаньоном не создаётся ни в одном
-/// пайплайне (онбординг, ручное добавление кандзи, sets). Заменяет guard
-/// удалённой стартовой миграции.
-pub(crate) fn is_removed_companion_word(word: &str) -> bool {
-    crate::dictionary::removed_popular_words::REMOVED_POPULAR_WORDS.contains(&word)
 }
 
 impl KnowledgeSet {
@@ -375,9 +363,7 @@ impl KnowledgeSet {
 
         // A manually (re)created Vocabulary card clears the word from the
         // dismissed-companion blocklist: the user explicitly reintroduced it,
-        // so future companion auto-creation should not be suppressed by a stale
-        // dismissal. The companion path skips blocklisted words BEFORE reaching
-        // `create_card`, so this eviction never fires for companion cards.
+        // so a stale dismissal must not outlive the card.
         if let Card::Vocabulary(vocab) = study_card.card() {
             let key = word_key(vocab.word().text());
             self.deleted_companion_words.remove(vocab.word().text());
@@ -491,13 +477,12 @@ impl KnowledgeSet {
     }
 
     /// Вариант с явной политикой новых карт: `Exclude` держит незнакомые
-    /// карты вне урока независимо от пути
-    /// попадания (впрыск/избранное/padding/companions); фразы освобождены.
+    /// карты вне урока независимо от пути попадания (впрыск/избранное/
+    /// padding); фразы освобождены.
     pub fn cards_to_lesson_with_policy(
         &self,
         budget: DailyBudget,
         jlpt_content: &JlptContent,
-        user_level: JapaneseLevel,
         native_language: NativeLanguage,
         new_card_policy: NewCardPolicy,
         randomizer: &mut LessonRandomizer,
@@ -510,21 +495,16 @@ impl KnowledgeSet {
             new_card_policy,
             randomizer,
         );
-        let with_companions = kanji_companions::add_kanji_companions(
-            core,
-            self,
-            user_level,
-            native_language,
-            chrono::Utc::now(),
-            randomizer,
-        );
-        let with_companions = match new_card_policy {
-            NewCardPolicy::Inject => with_companions,
+        // uwuwu #3447: kanji companion words are no longer mixed into the
+        // lesson — word reading is checked by the deck words themselves.
+        let with_core = core;
+        let with_core = match new_card_policy {
+            NewCardPolicy::Inject => with_core,
             NewCardPolicy::Exclude => {
-                lesson_builder::drop_new_cards(with_companions, self, new_card_policy)
+                lesson_builder::drop_new_cards(with_core, self, new_card_policy)
             },
         };
-        let interleaved = lesson_builder::interleave_core_by_type(with_companions);
+        let interleaved = lesson_builder::interleave_core_by_type(with_core);
         // NEW anchored phrases are capped per LESSON (not per day): every
         // lesson of the day receives the full allowance, so an evening
         // lesson is no longer starved by a morning one (see DailyBudget).
@@ -545,12 +525,15 @@ impl KnowledgeSet {
             example_companions::attach_example_companions(spaced, self, randomizer);
         // #528 v3: due example SRS cards mix in last («like phrases»):
         // own schedule, deduped against every slot the lesson has.
-        example_companions::mix_due_example_cards(
+        let with_due_examples = example_companions::mix_due_example_cards(
             with_premieres,
             self,
             chrono::Utc::now(),
             randomizer,
-        )
+        );
+        // uwuwu #3447: LAST pass — the kanji triad steps must stay
+        // consecutive; interleave/spacing above would separate them.
+        lesson_builder::expand_kanji_triads(with_due_examples, self, native_language, randomizer)
     }
 
     /// #528 v3: the PREMIERE first review of a freshly created example
@@ -642,65 +625,6 @@ impl KnowledgeSet {
     fn update_history(&mut self, rating: Rating, was_new: bool, is_phrase: bool, mode: RateMode) {
         self.stats
             .update(&self.study_cards, rating, was_new, is_phrase, mode);
-    }
-
-    pub fn create_companion_vocab_cards(
-        &mut self,
-        kanji_char: &str,
-        native_language: &NativeLanguage,
-    ) -> Vec<StudyCard> {
-        let kanji_info = match get_kanji_info(kanji_char) {
-            Ok(info) => info,
-            Err(_) => {
-                tracing::debug!(kanji = %kanji_char, "Kanji not found, skipping companion creation");
-                return Vec::new();
-            },
-        };
-
-        let mut created = Vec::new();
-        for word in companion_candidates::companion_candidates(kanji_info.popular_words()) {
-            // Guard: removed-слова аудита словаря компаньонами
-            // не создаются ни в одном пайплайне.
-            if is_removed_companion_word(word) {
-                tracing::debug!(
-                    kanji = %kanji_char,
-                    word = %word,
-                    "Companion word is in the audit removal list, skipping"
-                );
-                continue;
-            }
-            let companion_key = word_key(word);
-            if self.deleted_companion_words.contains(word.as_str())
-                || self
-                    .deleted_companion_words
-                    .contains(companion_key.as_str())
-            {
-                tracing::debug!(
-                    kanji = %kanji_char,
-                    word = %word,
-                    "Companion word previously dismissed by user, skipping"
-                );
-                continue;
-            }
-            match VocabularyCard::from_known_word(word, native_language) {
-                Ok(vocab_card) => match self.create_card(Card::Vocabulary(vocab_card)) {
-                    Ok(study_card) => {
-                        tracing::debug!(kanji = %kanji_char, word = %word, "Companion vocab card created");
-                        created.push(study_card);
-                    },
-                    Err(OrigaError::DuplicateCard { .. }) => {
-                        tracing::debug!(kanji = %kanji_char, word = %word, "Companion already exists, skipping");
-                    },
-                    Err(e) => {
-                        tracing::warn!(kanji = %kanji_char, word = %word, error = %e, "Failed to create companion card");
-                    },
-                },
-                Err(_) => {
-                    tracing::debug!(kanji = %kanji_char, word = %word, "No translation for companion word, skipping");
-                },
-            }
-        }
-        created
     }
 
     /// Idempotent cleanup of historical duplicates by the checked key.

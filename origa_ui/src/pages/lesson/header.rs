@@ -249,12 +249,14 @@ fn base_lesson_card(view: &LessonCardView) -> Option<&Card> {
     Some(match view {
         LessonCardView::Normal(card)
         | LessonCardView::Reversed(card)
-        | LessonCardView::Writing(card)
         | LessonCardView::AudioRecall(card)
         | LessonCardView::Example { card, .. }
         | LessonCardView::GrammarMutated { card, .. }
         | LessonCardView::PhraseListen { card, .. } => card,
-        LessonCardView::Quiz(quiz) | LessonCardView::KanjiReadingQuiz(quiz) => quiz.card(),
+        LessonCardView::Quiz(quiz) => quiz.card(),
+        LessonCardView::KanjiMeaning(km) => km.card(),
+        LessonCardView::KanjiWordReading(kr) => kr.card(),
+        LessonCardView::KanjiWriting(kw) => kw.card(),
         LessonCardView::YesNo(yesno) => yesno.card(),
         LessonCardView::GrammarQuiz(grammar_quiz) => grammar_quiz.card(),
         LessonCardView::CounterBindings { card, .. } => card,

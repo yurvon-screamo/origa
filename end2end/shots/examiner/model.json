@@ -64,9 +64,6 @@
     "jft-card:sets-jft-badge": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "kanji-writing-practice:kanji-writing-practice": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
-    },
     "lesson-acquaintance-grammar:grammar-answer": {
       "questions": [
         "text-overlap",
@@ -163,31 +160,6 @@
         "lesson-stage": ["presentation"]
       }
     },
-    "lesson-reading-quiz:quiz-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state",
-        "lesson-stage",
-        "quiz-single-highlight",
-        "card-has-japanese"
-      ],
-      "expect": {
-        "lesson-stage": ["quiz-answer"]
-      }
-    },
-    "lesson-reading-quiz:quiz-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state",
-        "lesson-stage",
-        "card-has-japanese"
-      ],
-      "expect": {
-        "lesson-stage": ["quiz-question"]
-      }
-    },
     "lesson-review-body:review-body-quiz-*": {
       "questions": [
         "text-overlap",
@@ -195,7 +167,9 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["quiz-answer", "quiz-question"] }
+      "expect": {
+        "lesson-stage": ["quiz-answer", "quiz-question"]
+      }
     },
     "lesson-word-quiz:word-quiz-*": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
@@ -207,7 +181,9 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-question"] }
+      "expect": {
+        "lesson-stage": ["training-question"]
+      }
     },
     "lesson-review-body:review-body-audio-recall-*": {
       "questions": [
@@ -216,7 +192,9 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-question", "training-revealed"] }
+      "expect": {
+        "lesson-stage": ["training-question", "training-revealed"]
+      }
     },
     "lesson-review-body:review-body-counter-bindings-*": {
       "questions": [
@@ -225,7 +203,9 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-question", "training-revealed"] }
+      "expect": {
+        "lesson-stage": ["training-question", "training-revealed"]
+      }
     },
     "lesson-review-body:review-body-normal-*": {
       "questions": [
@@ -234,7 +214,9 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-question", "training-revealed"] }
+      "expect": {
+        "lesson-stage": ["training-question", "training-revealed"]
+      }
     },
     "lesson-review-body:review-body-writing-*": {
       "questions": [
@@ -243,7 +225,9 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-question", "training-revealed"] }
+      "expect": {
+        "lesson-stage": ["training-question", "training-revealed"]
+      }
     },
     "lesson-unification:acquaintance-presentation": {
       "questions": [
@@ -476,12 +460,6 @@
     "lesson-acquaintance-word:word-training-answer": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "lesson-reading-quiz:writing-card": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
-    },
-    "kanji:kanji-detail-tabs": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
-    },
     "kanji:kanji-detail-overview": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
@@ -525,7 +503,9 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-question"] }
+      "expect": {
+        "lesson-stage": ["training-question"]
+      }
     },
     "lesson-audio-recall:audio-recall-answer": {
       "questions": [
@@ -534,12 +514,29 @@
         "broken-state",
         "lesson-stage"
       ],
-      "expect": { "lesson-stage": ["training-revealed"] }
+      "expect": {
+        "lesson-stage": ["training-revealed"]
+      }
     },
-    "lesson-quiz-multi:multi-quiz-question": {
+    "lesson-kanji-triad:kanji-meaning-question": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "lesson-quiz-multi:multi-quiz-result": {
+    "lesson-kanji-triad:kanji-meaning-answer": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-kanji-triad:kanji-reading-question": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-kanji-triad:kanji-reading-answer": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-kanji-triad:kanji-constructor-question": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "lesson-kanji-triad:kanji-constructor-answer": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "kanji-detail:kanji-detail": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     }
   }

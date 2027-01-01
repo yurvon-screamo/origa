@@ -169,6 +169,10 @@ pub enum AcquaintanceSlideData {
         card_id: Ulid,
         kanji: String,
         name: String,
+        /// Constructor zones (uwuwu #3447): the direct children of the
+        /// kanji structure root, each flattened to its component texts —
+        /// the same zones the constructor step asks for.
+        zones: Vec<Vec<String>>,
         radicals: Option<Vec<RadicalDisplay>>,
         example_words: Option<Vec<(String, String)>>,
         on_readings: Option<Vec<ReadingItem>>,
@@ -594,6 +598,7 @@ mod slide_audio_tests {
             card_id: Ulid::new(),
             kanji: "読".to_string(),
             name: "читать".to_string(),
+            zones: vec![vec!["言".to_string()], vec!["吾".to_string()]],
             radicals: None,
             example_words: None,
             on_readings: None,

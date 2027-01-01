@@ -421,9 +421,7 @@ pub fn LessonContent() -> impl IntoView {
                             core_count,
                             waiting_for_next: false,
                             pending_rating: None,
-                            selected_quiz_options: HashSet::new(),
-                            multi_quiz_submitted: false,
-                            multi_result: None,
+                            triad_wrong: false,
                         });
                     }
                 },

@@ -1,6 +1,5 @@
 use super::lesson_builder::MAX_LESSON_SIZE;
 use super::*;
-use crate::corpus::real_dictionaries_or_skip;
 use crate::domain::DailyBudget;
 use crate::domain::JapaneseLevel;
 use crate::domain::JlptContent;
@@ -98,7 +97,6 @@ fn cards_to_lesson_includes_favorite_cards() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -137,7 +135,6 @@ fn cards_to_lesson_includes_high_difficulty_cards() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -582,7 +579,6 @@ fn recalculate_daily_stats_preserves_new_cards_on_create_card() {
     let lesson_cards = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -663,7 +659,6 @@ fn new_cards_sorted_by_jlpt_level() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(2),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -702,7 +697,6 @@ fn new_cards_unknown_level_go_last() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -759,7 +753,6 @@ fn new_cards_jlpt_sort_does_not_affect_other_categories() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -827,7 +820,6 @@ fn new_cards_interleaved_by_type_within_jlpt_level() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(15),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -883,7 +875,6 @@ fn new_cards_interleave_handles_missing_type() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -939,7 +930,6 @@ fn new_cards_interleave_across_jlpt_levels() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(4),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1012,7 +1002,6 @@ fn new_cards_interleave_preserves_jlpt_priority() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(3),
         &jlpt_content,
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1074,7 +1063,6 @@ fn phrase_new_cards_limited() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1142,7 +1130,6 @@ fn phrase_new_cards_zero_when_limit_below_ratio() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(0),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1220,7 +1207,6 @@ fn limited_types_still_respect_daily_limit() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1263,7 +1249,6 @@ fn lesson_size_respects_max_limit() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(100),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1298,7 +1283,6 @@ fn high_difficulty_cards_respect_max_lesson_size() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1357,7 +1341,6 @@ fn phrases_added_after_core_cards_learning() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1409,7 +1392,6 @@ fn phrases_added_after_core_cards_review() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1462,7 +1444,6 @@ fn onboarding_scoring_does_not_consume_daily_limit() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(15),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1500,7 +1481,6 @@ fn favorite_card_appears_once_when_due_high_difficulty() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1536,7 +1516,6 @@ fn favorite_card_appears_once_when_new() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1574,7 +1553,6 @@ fn favorite_card_appears_once_when_due_known() {
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
         &JlptContent::new(),
-        JapaneseLevel::N5,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1591,178 +1569,9 @@ fn favorite_card_appears_once_when_due_known() {
     );
 }
 
-mod identity_tests;
-
-mod companion_vocab_cards {
-    use super::*;
-    use crate::corpus::real_dictionaries_or_skip;
-    use crate::domain::NativeLanguage;
-
-    #[test]
-    fn create_companion_vocab_cards_creates_cards_for_known_kanji() {
-        real_dictionaries_or_skip!();
-
-        let mut knowledge_set = KnowledgeSet::new();
-        let created = knowledge_set.create_companion_vocab_cards("日", &NativeLanguage::Russian);
-
-        assert!(
-            !created.is_empty(),
-            "Should create at least one companion card for 日"
-        );
-        assert!(
-            created.len() <= 3,
-            "Should create at most MAX_COMPANION_WORDS (3) cards, got {}",
-            created.len()
-        );
-
-        for study_card in &created {
-            assert!(
-                matches!(study_card.card(), Card::Vocabulary(_)),
-                "All companion cards should be vocabulary cards"
-            );
-        }
-    }
-
-    #[test]
-    fn create_companion_vocab_cards_returns_empty_for_unknown_kanji() {
-        real_dictionaries_or_skip!();
-
-        let mut knowledge_set = KnowledgeSet::new();
-        let created = knowledge_set.create_companion_vocab_cards("∃", &NativeLanguage::Russian);
-
-        assert!(
-            created.is_empty(),
-            "Should return empty vec for unknown kanji"
-        );
-    }
-
-    #[test]
-    fn create_companion_vocab_cards_skips_audit_removed_words() {
-        real_dictionaries_or_skip!();
-
-        // Фикстура: единственное популярное слово кандзи 拷 — 拷問 —
-        // входит в removal-список аудита словаря
-        let kanji_info = crate::dictionary::kanji::get_kanji_info("拷").unwrap();
-        assert!(
-            kanji_info
-                .popular_words()
-                .iter()
-                .take(3)
-                .any(|word| word.as_str() == "拷問"),
-            "fixture: 拷問 должно быть в топ-популярных словах 拷"
-        );
-        assert!(super::super::is_removed_companion_word("拷問"));
-
-        let mut knowledge_set = KnowledgeSet::new();
-
-        // Act
-        let created = knowledge_set.create_companion_vocab_cards("拷", &NativeLanguage::Russian);
-
-        // Assert: removed-слово не создаётся ни в одном пайплайне
-        assert!(
-            created.is_empty(),
-            "единственное популярное слово 拷 — removal-слово 拷問, компаньоны не создаются"
-        );
-    }
-
-    #[test]
-    fn create_companion_vocab_cards_skips_duplicates() {
-        real_dictionaries_or_skip!();
-
-        let mut knowledge_set = KnowledgeSet::new();
-        let first = knowledge_set.create_companion_vocab_cards("日", &NativeLanguage::Russian);
-        let second = knowledge_set.create_companion_vocab_cards("日", &NativeLanguage::Russian);
-
-        assert!(
-            !first.is_empty(),
-            "First call should create companion cards"
-        );
-        assert!(
-            second.is_empty(),
-            "Second call should return empty vec (all duplicates)"
-        );
-    }
-
-    #[test]
-    fn create_companion_vocab_cards_does_not_duplicate_an_existing_lemma_card() {
-        real_dictionaries_or_skip!();
-
-        // Arrange
-        let mut knowledge_set = KnowledgeSet::new();
-        let lemma_card =
-            VocabularyCard::from_known_word("食べる", &NativeLanguage::Russian).unwrap();
-        knowledge_set
-            .create_card(Card::Vocabulary(lemma_card))
-            .unwrap();
-
-        // Act
-        let created = knowledge_set.create_companion_vocab_cards("食", &NativeLanguage::Russian);
-
-        // Assert
-        assert!(!created.is_empty());
-        let matching = knowledge_set
-            .study_cards()
-            .values()
-            .filter(|study| matches!(study.card(), Card::Vocabulary(card) if card.word().text() == "食べる"))
-            .count();
-        assert_eq!(matching, 1);
-    }
-
-    #[test]
-    fn create_companion_vocab_cards_skips_alias_of_existing_canonical() {
-        real_dictionaries_or_skip!();
-
-        // Arrange
-        let mut knowledge_set = KnowledgeSet::new();
-        let canonical = VocabularyCard::from_known_word("祭", &NativeLanguage::Russian).unwrap();
-        knowledge_set
-            .create_card(Card::Vocabulary(canonical))
-            .unwrap();
-
-        // Act
-        knowledge_set.create_companion_vocab_cards("祭", &NativeLanguage::Russian);
-
-        // Assert
-        let festival_cards = knowledge_set
-            .study_cards()
-            .values()
-            .filter(|study| {
-                matches!(study.card(), Card::Vocabulary(card) if crate::domain::word_key(card.word().text()).as_str() == "祭")
-            })
-            .count();
-        assert_eq!(festival_cards, 1);
-    }
-
-    #[test]
-    fn create_companion_vocab_cards_creates_fewer_than_max() {
-        real_dictionaries_or_skip!();
-
-        let mut knowledge_set = KnowledgeSet::new();
-
-        let kanji_info = crate::dictionary::kanji::get_kanji_info("一").unwrap();
-        let popular_count = kanji_info.popular_words().len();
-
-        let created = knowledge_set.create_companion_vocab_cards("一", &NativeLanguage::Russian);
-
-        assert!(
-            created.len() <= popular_count.min(3),
-            "Should create at most min(popular_words, MAX_COMPANION_WORDS) cards"
-        );
-    }
-}
-
 mod deleted_companion_words {
     use super::*;
-    use crate::corpus::real_dictionaries_or_skip;
-    use crate::domain::{NativeLanguage, RateMode, Rating};
-
-    fn first_companion_word(created: &[StudyCard]) -> String {
-        let sc = created.first().expect("at least one companion created");
-        match sc.card() {
-            Card::Vocabulary(v) => v.word().text().to_string(),
-            _ => panic!("companion card must be Vocabulary"),
-        }
-    }
+    use crate::domain::{RateMode, Rating};
 
     fn vocab_word_of(sc: &StudyCard) -> String {
         match sc.card() {
@@ -1798,27 +1607,6 @@ mod deleted_companion_words {
         assert!(
             ks.deleted_companion_words_for_test().is_empty(),
             "deleting a non-Vocabulary card must not populate the blocklist"
-        );
-    }
-
-    #[test]
-    fn dismissed_companion_word_is_not_recreated() {
-        real_dictionaries_or_skip!();
-
-        let mut ks = KnowledgeSet::new();
-        let created = ks.create_companion_vocab_cards("日", &NativeLanguage::Russian);
-        assert!(!created.is_empty(), "fixture: 日 should yield companions");
-
-        let dismissed = first_companion_word(&created);
-        let dismissed_id = *created.first().unwrap().card_id();
-        ks.delete_card(dismissed_id).unwrap();
-        assert!(ks.deleted_companion_words_for_test().contains(&dismissed));
-
-        let recreated = ks.create_companion_vocab_cards("日", &NativeLanguage::Russian);
-        let dismissed_recreated = recreated.iter().any(|sc| vocab_word_of(sc) == dismissed);
-        assert!(
-            !dismissed_recreated,
-            "a companion word the user dismissed must not be re-created on the next run"
         );
     }
 
@@ -2682,32 +2470,6 @@ fn merge_transfers_loser_memory_when_winner_arrives_with_the_tombstone() {
     assert!(matches!(winner.card(), Card::Vocabulary(v) if v.word().text() == "祭"));
     assert_eq!(winner.memory().reps(), 3);
     assert!(stale.deleted_cards().contains(&variant_id));
-}
-
-#[test]
-fn deleting_a_companion_suppresses_its_key_variant_on_recreation() {
-    real_dictionaries_or_skip!();
-
-    // Arrange
-    let mut ks = KnowledgeSet::new();
-    let created = ks.create_companion_vocab_cards("祭", &NativeLanguage::Russian);
-    let companion = created
-        .iter()
-        .find(|sc| matches!(sc.card(), Card::Vocabulary(v) if v.word().text() == "祭り"))
-        .expect("祭 has the 祭り companion");
-    let companion_id = *companion.card_id();
-    ks.delete_card(companion_id).unwrap();
-
-    // Act
-    let again = ks.create_companion_vocab_cards("祭", &NativeLanguage::Russian);
-
-    // Assert
-    assert!(
-        !again
-            .iter()
-            .any(|sc| matches!(sc.card(), Card::Vocabulary(v) if v.word().text() == "祭り")),
-        "dismissed companion must stay suppressed by key"
-    );
 }
 
 #[test]

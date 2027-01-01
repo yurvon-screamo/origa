@@ -47,6 +47,7 @@ VERSIONED_FILES: list[str] = [
     "dictionary/chunk_11.json",
     "dictionary/kanji.json",
     "dictionary/radicals.json",
+    "dictionary/kanji_ids.json",
     "grammar/grammar_v3.json",
     # Counter-word registry (issue #415): a hand-edited data file, like
     # grammar/ — release-updated tier in _cdn_cache. Manifest tracking is
@@ -77,6 +78,8 @@ VERSIONED_FILES: list[str] = [
     "grammar/grammar_v3.rkyv",
     "dictionary/kanji.rkyv",
     "dictionary/radicals.rkyv",
+    # Kanji structures (uwuwu #3447), same deflated-JSON family.
+    "dictionary/kanji_ids.rkyv",
     # SudachiDict (lindera 5.x, current clients)
     "dictionaries/sudachidict-20260723/char_def.bin",
     "dictionaries/sudachidict-20260723/matrix.mtx",
@@ -840,6 +843,7 @@ DEFLATED_JSON_BLOB_SOURCES: dict[str, str] = {
     "grammar/grammar_v3.rkyv": "grammar/grammar_v3.json",
     "dictionary/kanji.rkyv": "dictionary/kanji.json",
     "dictionary/radicals.rkyv": "dictionary/radicals.json",
+    "dictionary/kanji_ids.rkyv": "dictionary/kanji_ids.json",
 }
 
 # Deflated precompute blobs (#521): stored deflate-compressed on the CDN

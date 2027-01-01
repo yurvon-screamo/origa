@@ -8,6 +8,27 @@ use super::lesson_state::LessonState;
 /// bindings pack (issue #415) is ONE slot with N per-binding showings —
 /// one card, however many bindings it has (an empty pack never reaches
 /// a lesson: the view generator degrades it to Normal).
+/// Group-aware slot count (uwuwu #3447): a kanji triad is ONE card —
+/// only its last step counts, middle steps contribute zero. A triad
+/// view standing alone counts one.
+pub(super) fn slot_card_count_at(state: &LessonState, index: usize) -> usize {
+    let Some(slot_id) = state.card_ids.get(index) else {
+        return 1;
+    };
+    let Some(card) = state.cards.get(slot_id) else {
+        return 1;
+    };
+    match card.view() {
+        LessonCardView::KanjiMeaning(_)
+        | LessonCardView::KanjiWordReading(_)
+        | LessonCardView::KanjiWriting(_) => match super::lesson_state::triad_kind(state, index) {
+            super::lesson_state::TriadKind::Step => 0,
+            _ => 1,
+        },
+        view => slot_card_count(view),
+    }
+}
+
 pub(super) fn slot_card_count(view: &LessonCardView) -> usize {
     match view {
         LessonCardView::CounterBindings { .. } => 1,
@@ -24,25 +45,16 @@ pub(super) fn slot_card_count(view: &LessonCardView) -> usize {
 /// packs are core cards), so the core section simply counts the same
 /// cards over its prefix.
 pub(super) fn display_progress(state: &LessonState) -> (usize, usize, usize) {
-    let cards_of = |id: &ulid::Ulid| -> usize {
-        state
-            .cards
-            .get(id)
-            .map(|card| slot_card_count(card.view()))
-            .unwrap_or(1)
-    };
-    let total: usize = state.card_ids.iter().map(cards_of).sum();
-    let core: usize = state
-        .card_ids
-        .iter()
-        .take(state.core_count)
-        .map(cards_of)
+    let total: usize = (0..state.card_ids.len())
+        .map(|index| slot_card_count_at(state, index))
         .sum();
-    let current: usize = state
-        .card_ids
-        .iter()
+    let core: usize = (0..state.card_ids.len())
+        .take(state.core_count)
+        .map(|index| slot_card_count_at(state, index))
+        .sum();
+    let current: usize = (0..state.card_ids.len())
         .take(state.current_index)
-        .map(cards_of)
+        .map(|index| slot_card_count_at(state, index))
         .sum();
     (current, total, core)
 }
@@ -307,5 +319,72 @@ mod tests {
         let mut mid = state.clone();
         mid.current_index = 1;
         assert_eq!(display_progress(&mid), (1, 2, 2));
+    }
+    /// uwuwu #3447: a kanji triad is one card — progress counts it once,
+    /// at the last step.
+    #[test]
+    fn kanji_triad_counts_once_at_its_last_step() {
+        use origa::domain::{
+            KanjiMeaningCard, KanjiWordReadingCard, KanjiWritingCard, QuizCard, QuizMode,
+            QuizOption,
+        };
+        let shared = Ulid::new();
+        let card: Card = serde_json::from_str(
+            r#"{"Vocabulary":{"word":{"text":"test"},"reverse_side":null,"pos":null}}"#,
+        )
+        .expect("deserialize stand-in card");
+        let options = vec![QuizOption::new_simple("a".to_string(), true)];
+        let meaning = LessonCard::new(
+            shared,
+            LessonCardView::KanjiMeaning(KanjiMeaningCard::new(
+                card.clone(),
+                QuizCard::new(card.clone(), options.clone(), QuizMode::Single),
+                Vec::new(),
+            )),
+            false,
+        );
+        let reading = LessonCard::new(
+            shared,
+            LessonCardView::KanjiWordReading(KanjiWordReadingCard::new(
+                card.clone(),
+                "相手".to_string(),
+                String::new(),
+                options,
+                0,
+                None,
+            )),
+            false,
+        );
+        let writing = LessonCard::new(
+            shared,
+            LessonCardView::KanjiWriting(KanjiWritingCard::new(
+                card,
+                "язык".to_string(),
+                String::new(),
+                origa::dictionary::kanji_structure::Layout::LeftRight,
+                Vec::new(),
+                Vec::new(),
+            )),
+            false,
+        );
+        let slots = vec![
+            (Ulid::new(), meaning),
+            (Ulid::new(), reading),
+            (Ulid::new(), writing),
+            normal_slot("потом"),
+        ];
+        let state = state_from(slots, 4);
+
+        for index in 0..=2 {
+            let mut s = state.clone();
+            s.current_index = index;
+            let (current, total, _) = display_progress(&s);
+            assert_eq!(total, 2, "the triad plus one card");
+            assert_eq!(current, 0, "index {index}: the triad has not completed yet");
+        }
+        let mut done = state.clone();
+        done.current_index = 3;
+        let (current, total, _) = display_progress(&done);
+        assert_eq!((current, total), (1, 2));
     }
 }
