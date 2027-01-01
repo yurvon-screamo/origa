@@ -1,7 +1,8 @@
 -- origa#3165, owner's decision 2027-01-01: codes, access tokens, refresh
 -- chains and PAR handles live in Postgres, not in the process memory.
 -- The record itself is sealed (AES-256-GCM under SECRET_KEY): a leaked
--- dump must not hand over live tokens. The lookup columns stay plain, they
+-- dump must not hand over live tokens, and neither must the key: the key
+-- column is the SHA-256 of the secret. The lookup columns stay plain, they
 -- carry no secret, so cascades and the expiry sweep run in SQL.
 ALTER TABLE oauth_record
     ADD COLUMN sealed    BYTEA,

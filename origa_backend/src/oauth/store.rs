@@ -10,8 +10,11 @@
 //! start the sealed records are replayed into the image, so a restarted
 //! process keeps answering for the tokens it issued before.
 //!
-//! The columns beside the sealed blob carry no secret (client, subject,
-//! family, expiry): the cascades and the expiry sweep delete by them.
+//! No column carries a secret in plain text: the key column is the SHA-256
+//! of the token, code or handle, and the columns beside the sealed blob
+//! (client, subject, family, expiry) only serve the cascades and the expiry
+//! sweep. A row that no longer decrypts (the key was rotated) is dropped
+//! with a warning: the client signs in again, the service starts.
 
 use crate::db::Db;
 use crate::secrets::Cipher;
@@ -22,6 +25,7 @@ use oauth_as::{
     WriteOutcome,
 };
 use serde_json::Value;
+use sha2::Sha256;
 use std::fmt;
 use std::sync::Arc;
 
@@ -106,12 +110,28 @@ impl PgStorage {
             {
                 let key: String = row.get(0);
                 let sealed: Vec<u8> = row.get(1);
-                let plain = self
+                let value = match self
                     .cipher
                     .decrypt(&sealed)
-                    .map_err(|e| StorageError::new(format!("sealed {kind} record {key}: {e}")))?;
-                let value: Value = serde_json::from_slice(&plain)
-                    .map_err(|e| StorageError::new(format!("sealed {kind} record {key}: {e}")))?;
+                    .map_err(|e| e.to_string())
+                    .and_then(|plain| {
+                        serde_json::from_slice::<Value>(&plain).map_err(|e| e.to_string())
+                    }) {
+                    Ok(value) => value,
+                    Err(reason) => {
+                        // Sealed under another key, or damaged: the record is
+                        // unusable for good. It goes, the client signs in
+                        // again; the service starts.
+                        tracing::warn!(
+                            kind,
+                            key,
+                            reason,
+                            "a sealed OAuth record cannot be read and is dropped"
+                        );
+                        self.forget_volatile_raw(kind, &key).await?;
+                        continue;
+                    },
+                };
                 records.push((key, value));
             }
             for (key, value) in records {
@@ -208,7 +228,7 @@ impl PgStorage {
                    client_id = EXCLUDED.client_id, subject = EXCLUDED.subject, family_id = EXCLUDED.family_id",
                 &[
                     &record.kind,
-                    &record.key,
+                    &key_hash(record.key),
                     &expires_at,
                     &sealed,
                     &record.client_id,
@@ -221,7 +241,13 @@ impl PgStorage {
         Ok(())
     }
 
-    async fn forget_volatile(&self, kind: &str, key: &str) -> Result<(), StorageError> {
+    /// Forgets by the secret itself (hashed here).
+    async fn forget_volatile(&self, kind: &str, secret: &str) -> Result<(), StorageError> {
+        self.forget_volatile_raw(kind, &key_hash(secret)).await
+    }
+
+    /// Forgets by the stored key.
+    async fn forget_volatile_raw(&self, kind: &str, key: &str) -> Result<(), StorageError> {
         self.client()
             .await?
             .execute(
@@ -311,6 +337,17 @@ impl PgStorage {
         )
         .await
     }
+}
+
+/// The database key of a secret: its SHA-256, hex. The token, the code and
+/// the PAR handle never reach the database as plain text, neither in the
+/// sealed body's columns nor in the key.
+fn key_hash(secret: &str) -> String {
+    use sha2::Digest;
+    Sha256::digest(secret.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn db_err(e: impl std::fmt::Display) -> StorageError {
@@ -430,11 +467,11 @@ impl Storage for PgStorage {
         &self,
         code: &str,
     ) -> Result<Option<AuthorizationCodeRecord>, StorageError> {
-        let taken = self.inner.take_authorization_code(code).await?;
-        if taken.is_some() {
-            self.forget_volatile("code", code).await?;
-        }
-        Ok(taken)
+        // Database first: a failed delete leaves the image untouched and
+        // the client retries, instead of a spent code coming back after a
+        // restart.
+        self.forget_volatile("code", code).await?;
+        self.inner.take_authorization_code(code).await
     }
     async fn put_pushed_authorization_request(
         &self,
@@ -447,14 +484,10 @@ impl Storage for PgStorage {
         &self,
         request_uri: &str,
     ) -> Result<Option<oauth_as::par::PushedAuthorizationRequest>, StorageError> {
-        let taken = self
-            .inner
+        self.forget_volatile("par", request_uri).await?;
+        self.inner
             .take_pushed_authorization_request(request_uri)
-            .await?;
-        if taken.is_some() {
-            self.forget_volatile("par", request_uri).await?;
-        }
-        Ok(taken)
+            .await
     }
     async fn put_token(&self, token: IssuedToken) -> Result<WriteOutcome, StorageError> {
         self.persist_token(&token).await?;
@@ -467,8 +500,8 @@ impl Storage for PgStorage {
         self.inner.get_token(access_token).await
     }
     async fn delete_token(&self, access_token: &str) -> Result<(), StorageError> {
-        self.inner.delete_token(access_token).await?;
-        self.forget_volatile("token", access_token).await
+        self.forget_volatile("token", access_token).await?;
+        self.inner.delete_token(access_token).await
     }
     async fn put_refresh_token(
         &self,
@@ -507,11 +540,8 @@ impl Storage for PgStorage {
         &self,
         refresh_token: &str,
     ) -> Result<Option<RefreshTokenRecord>, StorageError> {
-        let taken = self.inner.take_refresh_token(refresh_token).await?;
-        if taken.is_some() {
-            self.forget_volatile("refresh", refresh_token).await?;
-        }
-        Ok(taken)
+        self.forget_volatile("refresh", refresh_token).await?;
+        self.inner.take_refresh_token(refresh_token).await
     }
 
     async fn revoke_token_family(

@@ -17,6 +17,7 @@ use axum::{Json, Router};
 use common::test_database_url;
 use http_body_util::BodyExt;
 use jwt_helper::access_token;
+use oauth_as::{AuthorizationCodeRecord, IssuedToken, RefreshTokenRecord};
 use origa_backend::db;
 use origa_backend::http::AppState;
 use origa_backend::learning::LearningStore;
@@ -407,6 +408,14 @@ async fn full_flow_and_persistence() {
         "the refresh token survives the restart"
     );
     // At rest the token is sealed: the JSON column carries no secret.
+    // The key column is the SHA-256 of the token, never the token.
+    let digest = {
+        use sha2::Digest;
+        sha2::Sha256::digest(access.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
     let row = db
         .pool()
         .get()
@@ -414,10 +423,10 @@ async fn full_flow_and_persistence() {
         .expect("pool")
         .query_one(
             "SELECT record, sealed FROM oauth_record WHERE kind = 'token' AND key = $1",
-            &[&access],
+            &[&digest],
         )
         .await
-        .expect("token row");
+        .expect("token row under its hash");
     let record: serde_json::Value = row.get(0);
     assert_eq!(record, serde_json::json!({}), "the plain column is empty");
     let sealed: Vec<u8> = row.get(1);
@@ -490,5 +499,238 @@ async fn instructions_follow_the_language_of_the_request() {
     assert!(
         origa_backend::oauth::mcp::instructions(origa_backend::oauth::pages::Lang::En)
             .contains("Read first")
+    );
+}
+
+/// The volatile records across "restarts" (a fresh store over the same
+/// database): spent codes and PAR handles stay spent, a rotated refresh
+/// chain keeps its new token and its spent one, a deleted client's records
+/// go, the expiry sweep reaches the database, and a row sealed under
+/// another key does not stop the service from starting.
+#[tokio::test]
+async fn volatile_records_across_restarts() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    db::migrations::migrate(&url, 7_316_500_010)
+        .await
+        .expect("migrations");
+    let open = || async {
+        let db = db::Db::new(db::pool(&url).expect("pool"));
+        PgStorage::open(&db, Cipher::new("test-key"))
+            .await
+            .expect("open storage")
+    };
+    let client = oauth_as::ClientId::new("volatile-client");
+    let scope = oauth_as::ScopeSet::from_tokens(["read"]).expect("scopes");
+    let now = std::time::SystemTime::now();
+    let hour = std::time::Duration::from_secs(3600);
+    let window = || oauth_as::RevocationWindow {
+        recorded_at: now,
+        until: now + hour,
+    };
+    use oauth_as::Storage;
+
+    let first = open().await;
+    first
+        .put_authorization_code(AuthorizationCodeRecord::new(
+            "code-1",
+            client.clone(),
+            "https://c.example/cb",
+            scope.clone(),
+            SUB,
+            "chal",
+            now + hour,
+        ))
+        .await
+        .expect("put code");
+    first
+        .put_pushed_authorization_request(oauth_as::par::PushedAuthorizationRequest::new(
+            "urn:par:1",
+            client.clone(),
+            now + hour,
+        ))
+        .await
+        .expect("put par");
+    let spent_code = open()
+        .await
+        .take_authorization_code("code-1")
+        .await
+        .expect("take code");
+    assert!(spent_code.is_some(), "the code survives the first restart");
+    assert!(
+        open()
+            .await
+            .take_authorization_code("code-1")
+            .await
+            .expect("take again")
+            .is_none(),
+        "a spent code does not come back after another restart"
+    );
+    assert!(
+        open()
+            .await
+            .take_pushed_authorization_request("urn:par:1")
+            .await
+            .expect("take par")
+            .is_some(),
+        "the PAR handle survives a restart"
+    );
+    assert!(
+        open()
+            .await
+            .take_pushed_authorization_request("urn:par:1")
+            .await
+            .expect("take par again")
+            .is_none(),
+        "a spent PAR handle does not come back"
+    );
+
+    // Rotation: the spent record, the new access token and the next refresh
+    // token are all written through.
+    let first = open().await;
+    let r1 = RefreshTokenRecord::new(
+        "refresh-1",
+        client.clone(),
+        Some(SUB.to_string()),
+        scope.clone(),
+        "family-1",
+    );
+    let t1 = IssuedToken::new(
+        "access-1".to_string(),
+        client.clone(),
+        Some(SUB.to_string()),
+        scope.clone(),
+        now,
+        now + hour,
+    );
+    first.put_refresh_token(r1.clone()).await.expect("put r1");
+    first.put_token(t1.clone()).await.expect("put t1");
+    // `RefreshTokenRecord` is non_exhaustive: the spent twin is made through serde.
+    let mut spent_json = serde_json::to_value(&r1).expect("r1 to json");
+    spent_json["state"] = serde_json::json!("Spent");
+    let spent: RefreshTokenRecord = serde_json::from_value(spent_json).expect("spent record");
+    let t2 = IssuedToken::new(
+        "access-2".to_string(),
+        client.clone(),
+        Some(SUB.to_string()),
+        scope.clone(),
+        now,
+        now + hour,
+    );
+    let r2 = RefreshTokenRecord::new(
+        "refresh-2",
+        client.clone(),
+        Some(SUB.to_string()),
+        scope.clone(),
+        "family-1",
+    );
+    assert!(
+        first
+            .rotate_refresh_token(&r1, &spent, &t2, Some(&r2))
+            .await
+            .expect("rotate"),
+        "the rotation lands"
+    );
+    let restarted = open().await;
+    let old = restarted
+        .get_refresh_token("refresh-1")
+        .await
+        .expect("get r1");
+    assert!(
+        old.as_ref()
+            .is_some_and(|record| record.state == oauth_as::RefreshTokenState::Spent),
+        "the spent refresh token is kept as spent: {old:?}"
+    );
+    assert!(
+        restarted
+            .get_refresh_token("refresh-2")
+            .await
+            .expect("get r2")
+            .is_some(),
+        "the next refresh token survives the restart"
+    );
+    assert!(
+        restarted
+            .get_token("access-2")
+            .await
+            .expect("get t2")
+            .is_some(),
+        "the new access token survives the restart"
+    );
+
+    // The expiry sweep reaches the database.
+    restarted
+        .sweep_expired(now + 2 * hour)
+        .await
+        .expect("sweep");
+    assert!(
+        open()
+            .await
+            .get_token("access-2")
+            .await
+            .expect("get t2")
+            .is_none(),
+        "an expired token stays gone after the sweep and a restart"
+    );
+
+    // A deleted client takes its records with it.
+    let first = open().await;
+    first
+        .put_token(IssuedToken::new(
+            "access-3".to_string(),
+            client.clone(),
+            Some(SUB.to_string()),
+            scope,
+            now,
+            now + hour,
+        ))
+        .await
+        .expect("put t3");
+    first
+        .delete_client(&client, window())
+        .await
+        .expect("delete client");
+    assert!(
+        open()
+            .await
+            .get_token("access-3")
+            .await
+            .expect("get t3")
+            .is_none(),
+        "the deleted client's token is gone from the database"
+    );
+
+    // A row sealed under another key does not stop the start: it is dropped.
+    let db = db::Db::new(db::pool(&url).expect("pool"));
+    let other = Cipher::new("another-key");
+    let sealed = other
+        .encrypt(br#"{"access_token":"access-old","client_id":"x"}"#)
+        .expect("seal");
+    db.pool().get().await.expect("pool").execute(
+        "INSERT INTO oauth_record (kind, key, record, sealed) VALUES ('token', 'stale-key', '{}'::jsonb, $1) ON CONFLICT (kind, key) DO UPDATE SET sealed = EXCLUDED.sealed",
+        &[&sealed],
+    ).await.expect("insert stale");
+    let started = open().await;
+    let left: i64 = db
+        .pool()
+        .get()
+        .await
+        .expect("pool")
+        .query_one(
+            "SELECT count(*) FROM oauth_record WHERE kind = 'token' AND key = 'stale-key'",
+            &[],
+        )
+        .await
+        .expect("count")
+        .get(0);
+    assert_eq!(left, 0, "the unreadable row is dropped, not kept");
+    assert!(
+        started
+            .get_token("access-old")
+            .await
+            .expect("get")
+            .is_none()
     );
 }
