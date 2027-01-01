@@ -2,7 +2,7 @@
   "id": "app-store/iphone-kanji-ru",
   "store": "app-store",
   "file": "app-store/iphone-kanji--ru.png",
-  "sha256": "717be749e363765a30d4a336710f319a87338e211b9188f826361e37e4fd1292",
+  "sha256": "781755457bb37010e49f9dfe35d69427f8dff425dd7398fb45fc888269be713b",
   "bytes": 235558,
   "width": 390,
   "height": 844,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "app-store-iphone-ru",
   "proof": "stamped",
-  "capturedAt": "2027-01-01T14:53:46.308Z",
-  "commit": "bafae5c1ca4f7e099dd78bb5c9bac13f829f356c"
+  "capturedAt": "2027-01-01T16:16:23.044Z",
+  "commit": "a8a0140b27529be67de21ccf42215db54a026a40"
 }
