@@ -318,12 +318,12 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "due-corpus",
     "lessonSeed": {
-      "seed": 5,
+      "seed": 1,
       "expect": {
         "kind": "quiz",
         "withinCards": 10
       },
-      "note": "the due-corpus hand is kanji-only; the first kanji review opens the triad with the meaning quiz (uwuwu#3447)"
+      "note": "the due-corpus hand is kanji-only; the first kanji review opens the triad with the meaning quiz (uwuwu#3447). Re-pinned from seed 5 after master #1301 (uwuwu#3486) shifted the deal: seed 5 now opens with a kanji cut into fewer than two tiles, so the review ends after the reading and no constructor follows within 10 cards (uwuwu#3481)"
     }
   },
   "lesson-phrase-listen": {
