@@ -278,11 +278,14 @@ async fn login_submit(
         },
         Err(TrailBaseError::Status { status: 401, .. }) => {
             // A fresh sign-up that cannot log in yet: the upstream wants the
-            // email confirmed first, the password is not to blame.
+            // email confirmed first, the password is not to blame. A plain
+            // sign-in failure cannot tell a wrong password from an
+            // unconfirmed email (the upstream answers both with the same
+            // empty 401), so the page names both.
             let key = if registered {
                 "register_confirm_email"
             } else {
-                "login_failed_401"
+                "login_failed_or_unconfirmed"
             };
             html(login_page(lang, &next, Some(key)))
         },

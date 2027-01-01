@@ -672,3 +672,37 @@ fn stored_row() -> Value {
         "daily_load": 2
     })
 }
+
+/// The plain sign-in form of an address that still needs confirmation: the
+/// upstream answers the same empty 401 for a wrong password and for an
+/// unconfirmed email, so the page names both instead of blaming the password.
+#[tokio::test]
+async fn plain_sign_in_names_the_unconfirmed_email_too() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let mock_state = Arc::new(Mutex::new(MockState {
+        confirm_before_login: true,
+        ..MockState::default()
+    }));
+    let (router, _host) = app(&url, mock_state.clone(), lock_key("plain-login")).await;
+    mock_state.lock().expect("mock lock").signed_up = true;
+
+    let mut form = HashMap::new();
+    form.insert("action", "login");
+    form.insert("email", "new@example.org");
+    form.insert("password", "Probe-pass-12345");
+    form.insert("next", "/");
+    let (status, _headers, html) = post_form(&router, "/oauth/login", form, "en").await;
+    assert_eq!(status, StatusCode::OK, "{html}");
+    let shown = visible_text(&html);
+    assert!(
+        shown.contains(&string(EN, "login_failed_or_unconfirmed")),
+        "the plain form names the unconfirmed email as a possible cause: {shown}"
+    );
+    assert!(
+        !shown.contains(&string(EN, "login_failed_401")),
+        "the password alone is not blamed: {shown}"
+    );
+}

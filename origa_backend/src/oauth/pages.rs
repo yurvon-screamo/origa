@@ -391,6 +391,7 @@ mod tests {
             "register_exists",
             "provider_refused",
             "login_failed_401",
+            "login_failed_or_unconfirmed",
         ];
         for lang in Lang::ALL.iter().copied() {
             let ui = lang.ui();

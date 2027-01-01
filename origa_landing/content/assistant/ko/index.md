@@ -36,4 +36,4 @@ https://api.origa.jp/mcp
 
 ## 접근 해지
 
-[연결 페이지](https://api.origa.jp/oauth/connections)에서 연결된 모든 앱을 볼 수 있습니다. 클릭 한 번으로 연결을 해지하면 챗봇의 토큰은 즉시 작동을 멈춥니다.
+[연결 페이지](https://api.origa.jp/oauth/connections)에서 연결된 모든 앱을 볼 수 있습니다. 연결을 해지하면 확인을 요청합니다. 확인하면 챗봇의 토큰은 즉시 작동을 멈춥니다.

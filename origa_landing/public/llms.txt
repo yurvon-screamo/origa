@@ -69,4 +69,4 @@ What the chatbot can do once connected:
   office, a trip.
 
 Revoking access: https://api.origa.jp/oauth/connections lists every
-connected application and revokes it in one click.
+connected application and revokes it after a confirmation.
