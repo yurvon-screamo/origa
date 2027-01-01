@@ -1,55 +1,16 @@
-// Hint measurement split into two self-contained page.evaluate passes
-// (geometry / contrast), extracted without behavior change (uwuwu#3493).
-// Each evaluate callback stays self-contained: no module-scope closures.
+// Hint measurement split into self-contained page.evaluate passes
+// (label extents / geometry / contrast), extracted without behavior
+// change (uwuwu#3493). Each evaluate callback stays self-contained:
+// no module-scope closures (Playwright serializes the callback).
 import type { Page } from "@playwright/test";
 
 import type { HintMeasure } from "./kbd_hints.steps.ts";
-
-type Rgba = [number, number, number, number];
-type Rgb = [number, number, number];
+import { measureHintContrast } from "./kbd_hints.steps-part-c.ts";
+import { measureLabelExtents } from "./kbd_hints.steps-part-d.ts";
 
 async function measureHintGeometry(page: Page) {
-  return page.evaluate(() => {
-    // Right edge of the label glyphs that precede the hint inside its
-    // button on the hint's own visual line (Range over the real text
-    // nodes), plus the bottom of all preceding label glyphs: at narrow
-    // widths a multiline button legitimately wraps the hint onto the
-    // next line, where a gap is not the right measure (uwuwu#2254 C1).
-    // Nulls when no label glyph precedes the hint.
-    const labelExtent = (
-      button: HTMLElement,
-      hint: HTMLElement,
-      hintRect: DOMRect,
-    ): { right: number | null; maxBottom: number | null } => {
-      const preceding = Node.DOCUMENT_POSITION_FOLLOWING;
-      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-      let right: number | null = null;
-      let maxBottom: number | null = null;
-      let textNode = walker.nextNode();
-      while (textNode) {
-        const isLabelGlyph =
-          !hint.contains(textNode) &&
-          (textNode.compareDocumentPosition(hint) & preceding) !== 0 &&
-          (textNode.textContent ?? "").trim() !== "";
-        if (isLabelGlyph) {
-          const range = document.createRange();
-          range.selectNodeContents(textNode);
-          for (const rect of range.getClientRects()) {
-            maxBottom =
-              maxBottom === null
-                ? rect.bottom
-                : Math.max(maxBottom, rect.bottom);
-            const onHintLine =
-              rect.bottom > hintRect.top && rect.top < hintRect.bottom;
-            if (onHintLine) {
-              right = right === null ? rect.right : Math.max(right, rect.right);
-            }
-          }
-        }
-        textNode = walker.nextNode();
-      }
-      return { right, maxBottom };
-    };
+  const extents = await measureLabelExtents(page);
+  return page.evaluate((extents) => {
     const isVisible = (hint: HTMLElement): boolean => {
       const rect = hint.getBoundingClientRect();
       const style = getComputedStyle(hint);
@@ -59,7 +20,7 @@ async function measureHintGeometry(page: Page) {
         style.visibility !== "hidden"
       );
     };
-    const measureHint = (hint: HTMLElement) => {
+    const measureHint = (hint: HTMLElement, index: number) => {
       const button = hint.closest("button");
       const hintRect = hint.getBoundingClientRect();
       // A long hint can itself wrap into several line fragments: the gap
@@ -82,7 +43,7 @@ async function measureHintGeometry(page: Page) {
         if (corner) {
           rightInset = button.getBoundingClientRect().right - hintRect.right;
         } else {
-          const extent = labelExtent(button, hint, hintFirst);
+          const extent = extents[index];
           gap = extent.right === null ? null : hintFirst.left - extent.right;
           hintBelowLabel =
             extent.maxBottom !== null && hintFirst.top >= extent.maxBottom - 1;
@@ -103,81 +64,7 @@ async function measureHintGeometry(page: Page) {
     return [...document.querySelectorAll<HTMLElement>(".kbd-hint")]
       .filter(isVisible)
       .map(measureHint);
-  });
-}
-
-async function measureHintContrast(page: Page): Promise<number[]> {
-  return page.evaluate(() => {
-    type Rgba = [number, number, number, number];
-    type Rgb = [number, number, number];
-    const parse = (value: string): Rgba => {
-      const m = value.match(/[\d.]+/g) ?? [];
-      return [
-        Number(m[0] ?? 0),
-        Number(m[1] ?? 0),
-        Number(m[2] ?? 0),
-        m.length > 3 ? Number(m[3]) : 1,
-      ];
-    };
-    const blendSrgb = (fg: Rgba, bg: Rgb): Rgb => [
-      fg[0] * fg[3] + bg[0] * (1 - fg[3]),
-      fg[1] * fg[3] + bg[1] * (1 - fg[3]),
-      fg[2] * fg[3] + bg[2] * (1 - fg[3]),
-    ];
-    const luminance = (rgb: Rgb): number => {
-      const channel = (v: number): number => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      };
-      return (
-        0.2126 * channel(rgb[0]) +
-        0.7152 * channel(rgb[1]) +
-        0.0722 * channel(rgb[2])
-      );
-    };
-    const contrastOf = (a: Rgb, b: Rgb): number => {
-      const light = Math.max(luminance(a), luminance(b));
-      const dark = Math.min(luminance(a), luminance(b));
-      return (light + 0.05) / (dark + 0.05);
-    };
-    // Effective background under the hint: composite ancestor backgrounds
-    // from the nearest one upwards over an opaque white base; the alpha
-    // the hint itself paints with includes its own opacity chain up to
-    // the ancestor that first turns opaque.
-    const effective = (hint: HTMLElement) => {
-      const fg = parse(getComputedStyle(hint).color);
-      let alpha = fg[3];
-      const layers: Rgba[] = [];
-      let node: HTMLElement | null = hint;
-      while (node && alpha > 0) {
-        const style = getComputedStyle(node);
-        alpha *= Number(style.opacity);
-        if (node !== hint) {
-          const bg = parse(style.backgroundColor);
-          if (bg[3] > 0) layers.push(bg);
-          if (bg[3] >= 1) break;
-        }
-        node = node.parentElement;
-      }
-      let bg: Rgb = [255, 255, 255];
-      for (let i = layers.length - 1; i >= 0; i--) {
-        bg = blendSrgb(layers[i], bg);
-      }
-      return contrastOf(blendSrgb([fg[0], fg[1], fg[2], alpha], bg), bg);
-    };
-    const isVisible = (hint: HTMLElement): boolean => {
-      const rect = hint.getBoundingClientRect();
-      const style = getComputedStyle(hint);
-      return (
-        rect.width > 0 &&
-        style.display !== "none" &&
-        style.visibility !== "hidden"
-      );
-    };
-    return [...document.querySelectorAll<HTMLElement>(".kbd-hint")]
-      .filter(isVisible)
-      .map((hint) => effective(hint));
-  });
+  }, extents);
 }
 
 /**
