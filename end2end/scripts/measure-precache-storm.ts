@@ -266,19 +266,28 @@ async function seedUser(): Promise<Credentials> {
   await page.setViewportSize({ width: 1280, height: 720 });
   const level = (process.env.MEASURE_LEVEL ?? "N4") as
     "N5" | "N4" | "N3" | "N2" | "N1";
-  const slow = level === "N1";
+  if (process.env.MEASURE_DEBUG === "1") {
+    page.on("console", (message) => {
+      const text = message.text();
+      if (message.type() === "error" || message.type() === "warning")
+        console.log(`[console.${message.type()}] ${text.slice(0, 300)}`);
+    });
+    page.on("pageerror", (error) =>
+      console.log(`[pageerror] ${String(error).slice(0, 300)}`),
+    );
+  }
   await uiLogin(page, user.email, user.password, { settleTimeout: 300_000 });
   await completeOnboardingToScoring(page, {
     level,
     skipApps: true,
-    scoringReadyTimeout: slow ? 240_000 : 60_000,
+    scoringReadyTimeout: 240_000,
     onboardingUrlTimeout: 90_000,
   });
   const onboarding = new OnboardingPage(page);
   await expect(onboarding.scoringHint).toBeVisible({ timeout: 30_000 });
   await onboarding.clickMarkAllKnown();
   await expect(onboarding.scoringComplete).toBeVisible({
-    timeout: slow ? 240_000 : 60_000,
+    timeout: 240_000,
   });
   await onboarding.clickFinish();
   // The finish checkpoint saves the whole corpus; the profile under
