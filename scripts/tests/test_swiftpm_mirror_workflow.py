@@ -21,6 +21,7 @@ offline.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -247,6 +248,76 @@ def test_apply_step_registers_both_url_spellings_idempotently(tmp_path):
     assert str(home / "swiftpm-mirrors" / "swift-rs.git") in rules
 
 
+def test_insteadof_redirect_resolves_both_spellings_from_the_local_mirror_offline(
+    tmp_path,
+):
+    # Review round (test review): the config rules alone do not prove
+    # resolution — a dead proxy makes any real github.com fetch fail,
+    # so a successful ls-remote of both spellings can only have come
+    # from the local bare mirror.
+    home = tmp_path / "home"
+    mirror = home / "swiftpm-mirrors" / "swift-rs.git"
+    mirror.parent.mkdir(parents=True)
+    src = tmp_path / "src"
+    src.mkdir()
+    subprocess.run(
+        ["git", "init", "-q", "-b", "main", str(src)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    _git(src, "config", "user.email", "test@example.invalid")
+    _git(src, "config", "user.name", "test")
+    (src / "f.txt").write_text("marker\n", encoding="utf-8")
+    _git(src, "add", ".")
+    _git(src, "commit", "-qm", "init")
+    _git(src, "tag", "1.0.9")
+    subprocess.run(
+        ["git", "clone", "--bare", "-q", str(src), str(mirror)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    env = {"HOME": str(home)}
+    result = _run_step(
+        tmp_path, "Apply SwiftPM mirror configuration", cwd=tmp_path, env=env
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    dead_proxy = {
+        **os.environ,
+        **env,
+        "http_proxy": "http://127.0.0.1:9",
+        "https_proxy": "http://127.0.0.1:9",
+        "HTTP_PROXY": "http://127.0.0.1:9",
+        "HTTPS_PROXY": "http://127.0.0.1:9",
+    }
+    for url in (_ALLOWED_URL, f"{_ALLOWED_URL}.git"):
+        listing = subprocess.run(
+            ["git", "ls-remote", url],
+            env=dead_proxy,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert listing.returncode == 0, f"{url}: {listing.stdout} {listing.stderr}"
+        assert "refs/tags/1.0.9" in listing.stdout, f"{url}: {listing.stdout}"
+
+
+def test_apply_step_fails_loud_when_the_mirror_is_missing(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    result = _run_step(
+        tmp_path,
+        "Apply SwiftPM mirror configuration",
+        cwd=tmp_path,
+        env={"HOME": str(home)},
+    )
+    assert result.returncode == 1
+    assert "::error::swift-rs mirror missing at" in result.stdout
+
+
 # --- Clone step: the mirror keeps exactly the pinned tag ----------------------
 
 
@@ -374,6 +445,50 @@ def test_every_apple_job_invokes_the_mirror_with_its_own_target(
     call = _composite_call(_workflow_jobs(workflow)[job_name])
     assert call is not None, f"{workflow}:{job_name} does not set up the mirror"
     assert call["with"]["fetch-target"] == fetch_target
+
+
+_CARGO_BUILD_RE = re.compile(r"^\s*cargo\s+(check|clippy|build|tauri)\b", re.M)
+
+
+def _is_cargo_build_step(step: dict) -> bool:
+    return bool(_CARGO_BUILD_RE.search(str(step.get("run", ""))))
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job_name"),
+    [
+        ("ci.yml", "macos-check"),
+        ("ci.yml", "ios-check"),
+        ("_build-tauri-apple.yml", "build-ios"),
+        ("_build-tauri-apple.yml", "build-macos"),
+    ],
+)
+def test_mirror_step_precedes_the_first_cargo_build_step(workflow, job_name):
+    # Test-review Common: presence alone is not enough — a composite
+    # placed after the first cargo check/clippy/build would let that
+    # step's foreign `swift build` fetch github.com exactly as before
+    # origa#3497, with every presence pin still green.
+    steps = _workflow_jobs(workflow)[job_name]["steps"]
+    composite_idx = next(
+        (
+            i
+            for i, s in enumerate(steps)
+            if s.get("uses") == "./.github/actions/swiftpm-mirror"
+        ),
+        None,
+    )
+    assert composite_idx is not None, (
+        f"{workflow}:{job_name} does not set up the mirror"
+    )
+    cargo_idx = next((i for i, s in enumerate(steps) if _is_cargo_build_step(s)), None)
+    assert cargo_idx is not None, (
+        f"{workflow}:{job_name} has no cargo build step to order against"
+    )
+    assert composite_idx < cargo_idx, (
+        f"{workflow}:{job_name}: mirror setup at step {composite_idx} must "
+        f"precede the first cargo build step at {cargo_idx} "
+        f"({steps[cargo_idx].get('name')!r})"
+    )
 
 
 def test_seed_job_invokes_the_mirror():
