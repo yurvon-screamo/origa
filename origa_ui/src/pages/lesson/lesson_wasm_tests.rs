@@ -7932,7 +7932,8 @@ async fn example_companion_keyboard_contract() {
 
     // #528 v2 companion contract: Space reveals the translation through
     // the shared pipeline; on the ANSWER side 1/2 push the binary
-    // self-assessment through on_example_answer (rating-free); the
+    // self-assessment through on_example_answer (rates the example
+    // via RateExampleUseCase); the
     // on_rate callback is unreachable for the example view at any point.
     let ctx = lesson_context();
     ctx.is_completed.set(false);
