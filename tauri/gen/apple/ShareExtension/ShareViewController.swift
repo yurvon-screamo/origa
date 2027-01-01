@@ -178,25 +178,6 @@ class ShareViewController: UIViewController {
         writePending(kind: "error", text: message, fileName: nil, mimeType: nil, cachePath: nil)
     }
 
-    private func escapeJSON(_ value: String) -> String {
-        var escaped = ""
-        for ch in value.unicodeScalars {
-            switch ch {
-            case "\"": escaped += "\\\"" 
-            case "\\": escaped += "\\\\"
-            case "\n": escaped += "\\n"
-            case "\r": escaped += "\\r"
-            case "\t": escaped += "\\t"
-            default:
-                if ch.value < 0x20 {
-                    escaped += String(format: "\\u%04x", ch.value)
-                } else {
-                    escaped.unicodeScalars.append(ch)
-                }
-            }
-        }
-        return "\"\(escaped)\""
-    }
 
     private func close() {
         extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
