@@ -1,34 +1,15 @@
-import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { type askD3 } from "./d3.ts";
+import { type ExamRecord } from "./examine.ts";
 
-import { askD3 } from "./d3.ts";
-import {
-  examBase,
-  examPreamble,
-  isContextOverflow,
-  mapVerdicts,
-  questionSpecs,
-  withRetry,
-  DEFAULT_NUM_CTX,
-  type ExamRecord,
-} from "./examine.ts";
-import { sha256Hex } from "../manifest.ts";
-import {
-  questionsForScreen,
-  type ExamModel,
-  type ScreenExamPlan,
-} from "./model.ts";
-import { frameImagePath } from "../frames.ts";
-import type { FrameEntry } from "../frames.ts";
-import { collectUnanswered } from "./report.ts";
-import { classifyTiers, type TierOptions } from "./tiers.ts";
-import { selectFrames, pushListSection } from "./static-part-a.ts";
+import { type ExamModel, type ScreenExamPlan } from "./model.ts";
+
+import { type TierOptions } from "./tiers.ts";
+import { selectFrames } from "./static-part-a.ts";
 import {
   loadCanaryFixtures,
-  canaryFailure,
   checkCanaryExpectations,
 } from "./static-part-b.ts";
-import { frameSummaryRow, renderStaticReport } from "./static-part-c.ts";
+import { renderStaticReport } from "./static-part-c.ts";
 import {
   assertPngPin,
   verifyFramePins,

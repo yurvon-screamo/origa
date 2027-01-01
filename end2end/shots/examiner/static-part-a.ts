@@ -1,5 +1,5 @@
 // Part of `static.ts`, extracted without behavior change (uwuwu#3493).
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import type { StaticFrame, ShardSpec } from "./static";
 
 export function selectFrames(

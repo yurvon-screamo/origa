@@ -1,18 +1,8 @@
-import { resolve, sep } from "node:path";
-
-import type { CoverageIssue, CoverageRow } from "./coverage-types.ts";
-import { matchesScreen } from "./coverage-checks.ts";
-import {
-  readProof,
-  sha256Hex,
-  type ShotEntry,
-  type ShotProof,
-} from "./manifest.ts";
 import {
   resolveProofFile,
   formatCoverageReport,
 } from "./coverage-report-part-a.ts";
-import { frameMatches, compareManifest } from "./coverage-report-part-b.ts";
+import { compareManifest } from "./coverage-report-part-b.ts";
 import { provedRows } from "./coverage-report-part-c.ts";
 export { provedRows };
 

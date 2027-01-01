@@ -15,100 +15,18 @@ export type { FiledCount, Options, ProofCommits }; // used by split siblings (uw
  * the work to the Playwright driver (`screenshots-spec/capture.spec.ts`),
  * which owns the browser session.
  */
-import { execFile, execFileSync, spawn } from "node:child_process";
-import { promisify } from "node:util";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+
 import { config as loadDotenv } from "dotenv";
 
-import { applySelectiveCapture } from "../shots/capture-selective.ts";
-import {
-  readStoreProof,
-  staleProofReason,
-  type ProofScope,
-} from "../shots/proof.ts";
-import { assertCaptureFlags } from "./shots-flags.ts";
-import { localProofContext, runCoverage, runStore } from "./shots-commands.ts";
-import { listDescriptors } from "../shots/inventory.generated.ts";
-import { presetsOfScenarios } from "../shots/selected-presets.ts";
-import {
-  APP_PORT,
-  SERVE_MODE,
-  TRAILBASE_BASE_URL,
-  defaultRunDir,
-  resolveCdnSource,
-} from "../shots/config.ts";
-import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
-import { examStaticCommand } from "./shots-exam-static.ts";
-import { regenerateInventory } from "./gen-inventory.ts";
-import {
-  collectFindings,
-  collectUnanswered,
-  renderIssueDraft,
-  renderReport,
-} from "../shots/examiner/report.ts";
-import {
-  foreignManifestReason,
-  type ShotEntry,
-  type ShotManifest,
-} from "../shots/manifest.ts";
-import { runPreflight } from "../shots/preflight.ts";
-import {
-  documentationDir,
-  dropPublishedLinksFromInventory,
-  mergeFrame,
-  type UploadInfo,
-} from "../shots/frames.ts";
-import {
-  DEFAULT_VIEWPORTS,
-  VIEWPORTS,
-  type ViewportTag,
-} from "../shots/viewports.ts";
-import {
-  STAGE_DRIVER,
-  STAGE_WEBSERVER,
-  formatDuration,
-  playwrightDriverCommand,
-  resolveCaptureTimeout,
-  watchDriver,
-} from "../shots/driver-watch.ts";
-import { run, parseOptions } from "./shots-part-a.ts";
-import { validateCaptureOptions } from "./shots-part-b.ts";
-import {
-  end2endRoot,
-  examReportCommand,
-  fileFindings,
-} from "./shots-part-c.ts";
-import {
-  repoRoot,
-  headCommit,
-  listCommand,
-  proofCommits,
-  readRunManifests,
-} from "./shots-part-d.ts";
-import {
-  dropPublishedCommand,
-  writeCaptureEntries,
-  runDriver,
-  foreignRunDirectory,
-} from "./shots-part-e.ts";
-import {
-  CDN_HOST,
-  CDN_BUCKET,
-  CDN_ENDPOINT,
-  CDN_PROFILE,
-  DEFAULT_APP_BASE_URL,
-  storeCommand,
-  reportCaptureEntries,
-  captureRefusal,
-  readManifestEntries,
-  uploadEntry,
-  renderMarkdown,
-  usage,
-} from "./shots-part-f.ts";
-import { captureCommand } from "./shots-part-g.ts";
-import { coverageCommand, main } from "./shots-part-h.ts";
+import { type ProofScope } from "../shots/proof.ts";
+
+import { type ViewportTag } from "../shots/viewports.ts";
+
+import { end2endRoot } from "./shots-part-c.ts";
+
+import { main } from "./shots-part-h.ts";
 
 loadDotenv({ path: join(end2endRoot, ".env"), override: true, quiet: true });
 

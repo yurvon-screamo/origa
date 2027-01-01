@@ -2,10 +2,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  ASSET_PATTERN,
   CHUNK_BYTES,
   CHUNK_OVERLAP,
-  chunksOf,
   scanBundle,
   endpointVariants,
 } from "./bundle-part-a.ts";

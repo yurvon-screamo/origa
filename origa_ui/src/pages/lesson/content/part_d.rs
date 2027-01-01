@@ -11,7 +11,7 @@ use origa::domain::NativeLanguage;
 pub(super) async fn select_acquaintance_hand(
     repo: HybridUserRepository,
     lesson_query: &StoredValue<String>,
-    resolved_mode: &StoredValue<LessonMode>,
+    _resolved_mode: &StoredValue<LessonMode>,
 ) -> (
     LessonRandomizer,
     Vec<Ulid>,
@@ -28,7 +28,7 @@ pub(super) async fn select_acquaintance_hand(
     // не вводит.
     #[cfg(feature = "grammar_practice_lesson_mode")]
     let is_gated_practice_mode = matches!(
-        resolved_mode.get_value(),
+        _resolved_mode.get_value(),
         LessonMode::GrammarPractice { .. }
     );
     #[cfg(not(feature = "grammar_practice_lesson_mode"))]

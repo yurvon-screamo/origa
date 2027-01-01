@@ -1,12 +1,6 @@
 // Part of `lesson.ts`, extracted without behavior change (uwuwu#3493).
 import { expect, type Page } from "@playwright/test";
-import {
-  awaitHandVisible,
-  answerTrainingRemember,
-  answerTrainingForgot,
-  completeTrainingUntilCriterion,
-  setupLessonWithCards,
-} from "./lesson-part-c.ts";
+import { awaitHandVisible } from "./lesson-part-c.ts";
 
 export async function runAcquaintancePresentation(page: Page): Promise<void> {
   await awaitHandVisible(page);

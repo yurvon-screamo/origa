@@ -10,14 +10,7 @@ export type { PngHeader }; // used by split siblings (uwuwu#3493)
  * other shape decodes to `null`, and the caller then compares by digest as
  * before.
  */
-import { inflateSync } from "node:zlib";
-import {
-  SIGNATURE,
-  SAMPLES_PER_PIXEL,
-  readHeader,
-  readImageData,
-} from "./png-decode-part-a.ts";
-import { paeth, unfilterRow, toRgba } from "./png-decode-part-b.ts";
+
 import { decodePngRgba } from "./png-decode-part-c.ts";
 export { decodePngRgba };
 

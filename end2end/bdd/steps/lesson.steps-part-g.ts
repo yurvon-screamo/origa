@@ -1,16 +1,8 @@
 // Part of `lesson.steps.ts`, extracted without behavior change (uwuwu#3493).
-import { expect, type Page } from "@playwright/test";
-import { Given, When, Then } from "../fixtures";
-import { HomePage, LessonPage, WordsPage } from "../../pages";
-import {
-  answerTrainingForgot,
-  answerTrainingRemember,
-  awaitHandVisible,
-  completeAcquaintanceHandIfPresent,
-  completeLessonFlexible,
-  completeTrainingUntilCriterion,
-  runAcquaintancePresentation,
-} from "../../helpers/lesson";
+import { expect } from "@playwright/test";
+import { When, Then } from "../fixtures";
+import { LessonPage } from "../../pages";
+import { completeTrainingUntilCriterion } from "../../helpers/lesson";
 import { expectCenteredInLessonCard } from "../../helpers/lesson-centering.ts";
 
 Then("звук переключён", async ({ page }) => {

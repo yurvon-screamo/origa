@@ -1,5 +1,5 @@
 // Part of `lesson.ts`, extracted without behavior change (uwuwu#3493).
-import { expect, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 
 export const MAX_LESSON_ITERATIONS = 50;
 

@@ -1,6 +1,6 @@
 // Part of `counter.steps.ts`, extracted without behavior change (uwuwu#3493).
 import { expect } from "@playwright/test";
-import { When, Then, Given } from "../fixtures";
+import { When, Then } from "../fixtures";
 import { awaitHandVisible } from "../../helpers/lesson";
 import { attachPageDiagnostics } from "./counter.steps-part-a.ts";
 

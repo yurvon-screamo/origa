@@ -1,5 +1,5 @@
 // Part of `counter.steps.ts`, extracted without behavior change (uwuwu#3493).
-import { When, Then, Given } from "../fixtures";
+import { Given } from "../fixtures";
 
 export function attachPageDiagnostics(
   page: import("@playwright/test").Page,

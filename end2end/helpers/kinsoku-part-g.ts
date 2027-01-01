@@ -1,11 +1,7 @@
 // Part of `kinsoku.ts`, extracted without behavior change (uwuwu#3493).
 import type { Locator } from "@playwright/test";
-import { brokenKinsokuLines, collectCellGeometry } from "./kinsoku-part-b.ts";
-import {
-  chainLines,
-  rubyOverlapPx,
-  measureRubyOverlap,
-} from "./kinsoku-part-f.ts";
+import { collectCellGeometry } from "./kinsoku-part-b.ts";
+import { chainLines } from "./kinsoku-part-f.ts";
 import type { ChainLineReport } from "./kinsoku";
 
 export async function measureChains(

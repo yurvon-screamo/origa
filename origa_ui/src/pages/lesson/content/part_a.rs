@@ -172,7 +172,6 @@ pub fn LessonContent() -> impl IntoView {
         i18n,
         is_disposed,
         is_loading,
-        is_completed,
         is_syncing_cards,
         error_message,
         empty_diagnosis,

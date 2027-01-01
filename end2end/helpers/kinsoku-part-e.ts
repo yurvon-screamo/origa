@@ -1,6 +1,6 @@
 // Part of `kinsoku.ts`, extracted without behavior change (uwuwu#3493).
 import type { Locator } from "@playwright/test";
-import { collectRootGeometry, groupInkLines } from "./kinsoku-part-c.ts";
+import { groupInkLines } from "./kinsoku-part-c.ts";
 import type { RubyInkBox } from "./kinsoku";
 
 export function minRubyInkGap(inks: RubyInkBox[]): number | null {

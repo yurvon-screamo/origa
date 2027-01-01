@@ -1,6 +1,6 @@
 // Part of `static.ts`, extracted without behavior change (uwuwu#3493).
 import { readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { askD3 } from "./d3.ts";
 import {
   examBase,
@@ -13,11 +13,7 @@ import {
   type ExamRecord,
 } from "./examine.ts";
 import { sha256Hex } from "../manifest.ts";
-import {
-  questionsForScreen,
-  type ExamModel,
-  type ScreenExamPlan,
-} from "./model.ts";
+import { questionsForScreen } from "./model.ts";
 import type {
   StaticFrame,
   StaticExamOptions,

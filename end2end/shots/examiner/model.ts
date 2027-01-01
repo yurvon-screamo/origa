@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { findQuestion, type ExamQuestion } from "./questions.ts";
+import { type ExamQuestion } from "./questions.ts";
 import {
   ExamModelError,
   screenKey,

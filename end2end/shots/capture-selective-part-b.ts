@@ -1,34 +1,15 @@
 // Part of `capture-selective.ts`, extracted without behavior change (uwuwu#3493).
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  applyPublishedFact,
-  documentationDir,
-  frameImagePath,
-  mergeFrame,
-} from "./frames.ts";
+import { applyPublishedFact } from "./frames.ts";
 import {
   parseInventoryToml,
   serializeInventoryToml,
 } from "./inventory-toml.ts";
-import {
-  pixelDigest,
-  readProof,
-  sha256Hex,
-  type ShotEntry,
-} from "./manifest.ts";
-import {
-  mergeProof,
-  proofFrameKey,
-  readStoreProof,
-  writeStoreProof,
-  type ProofScope,
-  type StoreProof,
-} from "./proof.ts";
+import { pixelDigest, sha256Hex, type ShotEntry } from "./manifest.ts";
+import { proofFrameKey, type StoreProof } from "./proof.ts";
 import { renderGenModule } from "../scripts/gen-inventory.ts";
 import {
-  FEATURES_RELPATH,
-  LEGACY_IMAGES_RELPATH,
   baseFramePaths,
   baseFrame,
   INVENTORY_RELPATH,

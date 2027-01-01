@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { test, Then, When } from "../fixtures";
+import { test, Then } from "../fixtures";
 import { captureEvidence } from "../../helpers/evidence";
 import "./kbd_hints.steps-part-a.ts";
 import { measureHints } from "./kbd_hints.steps-part-b.ts";

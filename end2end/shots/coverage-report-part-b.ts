@@ -7,10 +7,7 @@ import {
   type ShotEntry,
   type ShotProof,
 } from "./manifest.ts";
-import {
-  resolveProofFile,
-  formatCoverageReport,
-} from "./coverage-report-part-a.ts";
+import { resolveProofFile } from "./coverage-report-part-a.ts";
 import type { ProofContext } from "./coverage-report";
 
 export function frameMatches(

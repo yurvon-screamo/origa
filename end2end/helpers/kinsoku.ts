@@ -1,13 +1,11 @@
-import type { Locator } from "@playwright/test";
 import {
   SMALL_KANA,
-  collectLines,
   measureWordLines,
   measureCellLines,
   allowedPitchEm,
 } from "./kinsoku-part-a.ts";
-import { brokenKinsokuLines, collectCellGeometry } from "./kinsoku-part-b.ts";
-import { collectRootGeometry, groupInkLines } from "./kinsoku-part-c.ts";
+import { brokenKinsokuLines } from "./kinsoku-part-b.ts";
+import { groupInkLines } from "./kinsoku-part-c.ts";
 import { measureWordPitch, measureRubySegments } from "./kinsoku-part-d.ts";
 import { minRubyInkGap, measureRubyGap } from "./kinsoku-part-e.ts";
 import {

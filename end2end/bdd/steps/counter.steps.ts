@@ -1,12 +1,3 @@
-import { expect } from "@playwright/test";
-import { When, Then, Given } from "../fixtures";
-import { getAppBaseUrl } from "../../config";
-import { awaitHandVisible } from "../../helpers/lesson";
-import {
-  countReviewedCounterBindings,
-  readPersistedUser,
-  reviewedCounterBindingNumbers,
-} from "../../helpers/indexeddb";
 import { attachPageDiagnostics } from "./counter.steps-part-a.ts";
 import "./counter.steps-part-b.ts";
 import "./counter.steps-part-c.ts";

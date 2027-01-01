@@ -1,21 +1,8 @@
 // Part of `review-body.ts`, extracted without behavior change (uwuwu#3493).
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expectPinnedGoals,
-  expectPinnedHand,
-  firstFrameKinds,
-  frameWhenAllowed,
-  framesFirstOfKind,
-  shouldStopWalk,
-  type LessonKind,
-  type LessonPin,
-} from "../pin.ts";
+import { type LessonKind } from "../pin.ts";
 import { clickControl, visibleNow } from "./step-locator.ts";
-import {
-  clickFirstVisible,
-  isVisible,
-  waitForKanjiDiagram,
-} from "./review-body-part-a.ts";
+import { clickFirstVisible } from "./review-body-part-a.ts";
 import type { StepControls } from "./review-body";
 
 export const PHRASE_LISTEN_MARKER = '[data-testid="phrase-audio-player"]';

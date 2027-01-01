@@ -1,7 +1,7 @@
 // Part of `home.steps.ts`, extracted without behavior change (uwuwu#3493).
 import { expect, type Page } from "@playwright/test";
-import { Given, When, Then } from "../fixtures";
-import { HomePage, GrammarPage } from "../../pages";
+import { Given, Then } from "../fixtures";
+import { HomePage } from "../../pages";
 import {
   readStoredUser,
   seedTypicalUserState,

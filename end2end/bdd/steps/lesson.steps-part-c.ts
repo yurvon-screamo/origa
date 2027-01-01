@@ -1,15 +1,10 @@
 // Part of `lesson.steps.ts`, extracted without behavior change (uwuwu#3493).
-import { expect, type Page } from "@playwright/test";
-import { Given, When, Then } from "../fixtures";
-import { HomePage, LessonPage, WordsPage } from "../../pages";
+import { expect } from "@playwright/test";
+import { When, Then } from "../fixtures";
+import { LessonPage } from "../../pages";
 import {
   answerTrainingForgot,
   answerTrainingRemember,
-  awaitHandVisible,
-  completeAcquaintanceHandIfPresent,
-  completeLessonFlexible,
-  completeTrainingUntilCriterion,
-  runAcquaintancePresentation,
 } from "../../helpers/lesson";
 
 Then("отображается страница урока с карточкой", async ({ page }) => {

@@ -1,10 +1,5 @@
 // Part of `inventory-toml-values.ts`, extracted without behavior change (uwuwu#3493).
-import {
-  TomlError,
-  splitTopLevel,
-  asString,
-  asNumber,
-} from "./inventory-toml-values-part-a.ts";
+import { TomlError, splitTopLevel } from "./inventory-toml-values-part-a.ts";
 import type { RawValue } from "./inventory-toml-values";
 
 export function parseString(raw: string, line: number): string {

@@ -1,31 +1,13 @@
 // Part of `review-body.ts`, extracted without behavior change (uwuwu#3493).
-import { type Locator, type Page } from "@playwright/test";
-import {
-  expectPinnedGoals,
-  expectPinnedHand,
-  firstFrameKinds,
-  frameWhenAllowed,
-  framesFirstOfKind,
-  shouldStopWalk,
-  type LessonKind,
-  type LessonPin,
-} from "../pin.ts";
+import { type Page } from "@playwright/test";
+import { frameWhenAllowed, type LessonKind } from "../pin.ts";
 import type { ShotSink } from "../types.ts";
-import {
-  clickFirstVisible,
-  isVisible,
-  waitForKanjiDiagram,
-} from "./review-body-part-a.ts";
+import { waitForKanjiDiagram } from "./review-body-part-a.ts";
 import {
   PHRASE_LISTEN_MARKER,
   QUESTION_MARKERS,
-  REVEALS,
-  ADVANCES,
   firstVisible,
-  CARD_SETTLE_MS,
-  UNKNOWN_PROBES,
   QUESTION_SHOTS,
-  advanceStep,
   advancePastReveal,
 } from "./review-body-part-b.ts";
 import type { CardStep } from "./review-body";

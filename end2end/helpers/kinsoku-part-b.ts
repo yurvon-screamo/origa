@@ -1,12 +1,6 @@
 // Part of `kinsoku.ts`, extracted without behavior change (uwuwu#3493).
 import type { Locator } from "@playwright/test";
-import {
-  SMALL_KANA,
-  collectLines,
-  measureWordLines,
-  measureCellLines,
-  allowedPitchEm,
-} from "./kinsoku-part-a.ts";
+import { SMALL_KANA } from "./kinsoku-part-a.ts";
 import type { LineGlyph, CellGlyph, CellGeometry } from "./kinsoku";
 
 export function brokenKinsokuLines(lines: LineGlyph[]): string[] {

@@ -1,18 +1,9 @@
 // Part of `static.ts`, extracted without behavior change (uwuwu#3493).
-import { basename, join } from "node:path";
-import {
-  examBase,
-  examPreamble,
-  isContextOverflow,
-  mapVerdicts,
-  questionSpecs,
-  withRetry,
-  DEFAULT_NUM_CTX,
-  type ExamRecord,
-} from "./examine.ts";
+import { basename } from "node:path";
+import { type ExamRecord } from "./examine.ts";
 import { collectUnanswered } from "./report.ts";
-import { classifyTiers, type TierOptions } from "./tiers.ts";
-import { selectFrames, pushListSection } from "./static-part-a.ts";
+import { classifyTiers } from "./tiers.ts";
+import { pushListSection } from "./static-part-a.ts";
 import type { StaticReportOptions } from "./static";
 
 export function frameSummaryRow(record: ExamRecord): string {

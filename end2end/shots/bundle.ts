@@ -1,20 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-import { derivedPortTrioNote, type E2ePorts } from "./config.ts";
-import {
-  ASSET_PATTERN,
-  CHUNK_BYTES,
-  CHUNK_OVERLAP,
-  chunksOf,
-  scanBundle,
-  endpointVariants,
-} from "./bundle-part-a.ts";
+import { chunksOf, scanBundle } from "./bundle-part-a.ts";
 import {
   readDistBundleChunks,
   readServedBundleChunks,
-  findEndpoint,
-  describeChunks,
 } from "./bundle-part-b.ts";
 import {
   verifyBakedUrls,

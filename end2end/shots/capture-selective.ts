@@ -1,58 +1,8 @@
-import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { type ShotEntry } from "./manifest.ts";
 
-import {
-  applyPublishedFact,
-  documentationDir,
-  frameImagePath,
-  mergeFrame,
-} from "./frames.ts";
-import {
-  parseInventoryToml,
-  serializeInventoryToml,
-} from "./inventory-toml.ts";
-import {
-  pixelDigest,
-  readProof,
-  sha256Hex,
-  type ShotEntry,
-} from "./manifest.ts";
-import {
-  NOISE_MAX_CHANNEL_DELTA,
-  RASTER_JITTER_MAX_DELTA,
-  isRasterJitter,
-  isRenderNoise,
-  pixelDifference,
-} from "./png-pixels.ts";
-import {
-  mergeProof,
-  proofFrameKey,
-  readStoreProof,
-  writeStoreProof,
-  type ProofScope,
-  type StoreProof,
-} from "./proof.ts";
-import { renderGenModule } from "../scripts/gen-inventory.ts";
-import {
-  FEATURES_RELPATH,
-  LEGACY_IMAGES_RELPATH,
-  baseFramePaths,
-  baseFrame,
-  INVENTORY_RELPATH,
-  GEN_RELPATH,
-  gitBlobText,
-} from "./capture-selective-part-a.ts";
-import {
-  assertSimulationStable,
-  assertAnchorEquality,
-  assertProjectionSync,
-  resolveLegacyBaseDigests,
-} from "./capture-selective-part-b.ts";
-import {
-  assertProofInventoryStable,
-  applySelectiveCapture,
-} from "./capture-selective-part-c.ts";
+import { type ProofScope, type StoreProof } from "./proof.ts";
+
+import { applySelectiveCapture } from "./capture-selective-part-c.ts";
 export { applySelectiveCapture };
 
 /**

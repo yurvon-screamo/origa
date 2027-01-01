@@ -1,6 +1,6 @@
 // Part of `lesson.steps.ts`, extracted without behavior change (uwuwu#3493).
-import { expect, type Page } from "@playwright/test";
-import { Given, When, Then } from "../fixtures";
+import { expect } from "@playwright/test";
+import { Then } from "../fixtures";
 import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
 
 Then("крупное слово переносится по правилам kinsoku", async ({ page }) => {

@@ -1,12 +1,7 @@
 // Part of `capture-selective.ts`, extracted without behavior change (uwuwu#3493).
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  applyPublishedFact,
-  documentationDir,
-  frameImagePath,
-  mergeFrame,
-} from "./frames.ts";
+import { documentationDir, frameImagePath, mergeFrame } from "./frames.ts";
 import {
   pixelDigest,
   readProof,
@@ -25,18 +20,9 @@ import {
   proofFrameKey,
   readStoreProof,
   writeStoreProof,
-  type ProofScope,
   type StoreProof,
 } from "./proof.ts";
-import {
-  FEATURES_RELPATH,
-  LEGACY_IMAGES_RELPATH,
-  baseFramePaths,
-  baseFrame,
-  INVENTORY_RELPATH,
-  GEN_RELPATH,
-  gitBlobText,
-} from "./capture-selective-part-a.ts";
+import { baseFramePaths, baseFrame } from "./capture-selective-part-a.ts";
 import {
   assertSimulationStable,
   assertAnchorEquality,

@@ -1,7 +1,7 @@
 // Part of `home.steps.ts`, extracted without behavior change (uwuwu#3493).
-import { expect, type Page } from "@playwright/test";
-import { Given, When, Then } from "../fixtures";
-import { HomePage, GrammarPage } from "../../pages";
+import { expect } from "@playwright/test";
+import { Then } from "../fixtures";
+import { HomePage } from "../../pages";
 
 Then("приветственная карточка содержит имя пользователя", async ({ page }) => {
   const homePage = new HomePage(page);

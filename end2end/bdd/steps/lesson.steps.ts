@@ -1,22 +1,7 @@
-import { expect, type Page } from "@playwright/test";
-import { Given, When, Then } from "../fixtures";
-import { HomePage, LessonPage, WordsPage } from "../../pages";
-import {
-  answerTrainingForgot,
-  answerTrainingRemember,
-  awaitHandVisible,
-  completeAcquaintanceHandIfPresent,
-  completeLessonFlexible,
-  completeTrainingUntilCriterion,
-  runAcquaintancePresentation,
-} from "../../helpers/lesson";
-import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
-import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
-import { expectCenteredInLessonCard } from "../../helpers/lesson-centering.ts";
 import "./lesson.steps-part-a.ts";
 import "./lesson.steps-part-b.ts";
 import "./lesson.steps-part-c.ts";
-import { rewriteSeededWord } from "./lesson.steps-part-d.ts";
+
 import "./lesson.steps-part-d.ts";
 import "./lesson.steps-part-e.ts";
 import "./lesson.steps-part-f.ts";

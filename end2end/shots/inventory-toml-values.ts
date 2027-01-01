@@ -4,12 +4,7 @@ import {
   asString,
   asNumber,
 } from "./inventory-toml-values-part-a.ts";
-import {
-  parseString,
-  parseArrayValue,
-  parseInlineTable,
-  parseValue,
-} from "./inventory-toml-values-part-b.ts";
+import { parseString, parseValue } from "./inventory-toml-values-part-b.ts";
 import { asRecord } from "./inventory-toml-values-part-c.ts";
 export { asRecord };
 

@@ -13,7 +13,6 @@ pub(super) fn spawn_lesson_load_effect<F: Fn() -> bool + Copy + 'static>(
     i18n: leptos_i18n::I18nContext<crate::i18n::Locale>,
     is_disposed: StoredValue<()>,
     is_loading: RwSignal<bool>,
-    is_completed: RwSignal<bool>,
     is_syncing_cards: RwSignal<bool>,
     error_message: RwSignal<Option<String>>,
     empty_diagnosis: RwSignal<Option<LessonEmptyDiagnosis>>,

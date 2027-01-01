@@ -1,16 +1,7 @@
 // Part of `static.ts`, extracted without behavior change (uwuwu#3493).
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import {
-  examBase,
-  examPreamble,
-  isContextOverflow,
-  mapVerdicts,
-  questionSpecs,
-  withRetry,
-  DEFAULT_NUM_CTX,
-  type ExamRecord,
-} from "./examine.ts";
+import { type ExamRecord } from "./examine.ts";
 import type { CanaryFixture, CanaryExpectationFailure } from "./static";
 
 export async function loadCanaryFixtures(

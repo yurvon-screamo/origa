@@ -1,7 +1,7 @@
 // Part of `lesson.steps.ts`, extracted without behavior change (uwuwu#3493).
-import { expect, type Page } from "@playwright/test";
-import { Given, When, Then } from "../fixtures";
-import { HomePage, LessonPage, WordsPage } from "../../pages";
+import { expect } from "@playwright/test";
+import { When, Then } from "../fixtures";
+import { HomePage, WordsPage } from "../../pages";
 
 When(
   "пользователь добавил слово из текста {string}",

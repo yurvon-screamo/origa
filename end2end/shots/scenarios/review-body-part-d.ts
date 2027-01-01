@@ -1,35 +1,16 @@
 // Part of `review-body.ts`, extracted without behavior change (uwuwu#3493).
-import { type Locator, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import {
   expectPinnedGoals,
   expectPinnedHand,
   firstFrameKinds,
-  frameWhenAllowed,
   framesFirstOfKind,
   shouldStopWalk,
   type LessonKind,
-  type LessonPin,
 } from "../pin.ts";
 import type { ShotSink } from "../types.ts";
-import {
-  PHRASE_LISTEN_MARKER,
-  QUESTION_MARKERS,
-  REVEALS,
-  ADVANCES,
-  firstVisible,
-  CARD_SETTLE_MS,
-  UNKNOWN_PROBES,
-  QUESTION_SHOTS,
-  advanceStep,
-  advancePastReveal,
-} from "./review-body-part-b.ts";
-import {
-  kindFromMarkers,
-  detectKind,
-  detectKindNow,
-  frameQuestion,
-  stepThroughCard,
-} from "./review-body-part-c.ts";
+import { CARD_SETTLE_MS, UNKNOWN_PROBES } from "./review-body-part-b.ts";
+import { detectKindNow, stepThroughCard } from "./review-body-part-c.ts";
 import type { WalkTarget } from "./review-body";
 
 export async function settledKind(page: Page): Promise<LessonKind> {

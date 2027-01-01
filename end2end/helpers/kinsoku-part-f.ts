@@ -1,7 +1,7 @@
 // Part of `kinsoku.ts`, extracted without behavior change (uwuwu#3493).
 import type { Locator } from "@playwright/test";
-import { brokenKinsokuLines, collectCellGeometry } from "./kinsoku-part-b.ts";
-import { collectRootGeometry, groupInkLines } from "./kinsoku-part-c.ts";
+import { collectCellGeometry } from "./kinsoku-part-b.ts";
+import { collectRootGeometry } from "./kinsoku-part-c.ts";
 import type {
   ChainLineReport,
   CellGeometry,
