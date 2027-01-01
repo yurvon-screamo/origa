@@ -21,9 +21,8 @@ Flow:
        - no version    → POST /v1/appStoreVersions (create with AFTER_APPROVAL)
        - unknown state → fail loud: a new Apple state is a conscious decision,
                          never a silent PATCH.
-  5. POST returns 409 (version appeared between GET and POST, or an older
-     unsabmitted version occupies the slot) → re-GET: found → PATCH;
-     still empty → step 6.
+  5. POST returns 409 (version appeared between GET and POST, or the slot
+     is occupied) → re-GET: found → PATCH; still empty → step 6.
   6. Inflight takeover (uwuwu#3483): an OLDER version of the same platform
      sits in review and occupies the editable slot. Its review submission is
      cancelled through the API (PATCH /v1/reviewSubmissions/{id}
@@ -87,18 +86,29 @@ VERSION_FETCH_BACKOFF_SECONDS = 15
 # "Automatically release this version after approval".
 RELEASE_TYPE = "AFTER_APPROVAL"
 
-# Inflight states that occupy the editable slot of a platform. A newer
-# release cannot be created while one of them is live (409
-# ENTITY_ERROR.RELATIONSHIP.INVALID, the stable v0.8.2 incident). All four
-# are the states from which Apple lets a submission be withdrawn.
-OCCUPYING_STATES = frozenset(
+# States that occupy the editable slot of a platform: a newer release
+# cannot be created while one of them is live (409
+# ENTITY_ERROR.RELATIONSHIP.INVALID, the stable v0.8.2 incident). Three
+# groups, each with its own takeover path (uwuwu#3483):
+REVIEW_STATES = frozenset({"WAITING_FOR_REVIEW", "IN_REVIEW"})
+# Approved by Apple and waiting for a release: no active submission to
+# cancel, not editable — Apple's UI can still withdraw it, the API path is
+# not documented, so the step reports it instead of guessing.
+APPROVED_WAITING_STATES = frozenset(
+    {"PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE"}
+)
+# Editable without any review in flight (a draft, a rejected or a
+# developer-rejected version): renamed and rebuilt in place, no cancel.
+EDITABLE_SLOT_STATES = frozenset(
     {
-        "WAITING_FOR_REVIEW",
-        "IN_REVIEW",
-        "PENDING_DEVELOPER_RELEASE",
-        "PENDING_APPLE_RELEASE",
+        "PREPARE_FOR_SUBMISSION",
+        "DEVELOPER_REJECTED",
+        "REJECTED",
+        "METADATA_REJECTED",
+        "INVALID_BINARY",
     }
 )
+OCCUPYING_STATES = REVIEW_STATES | APPROVED_WAITING_STATES | EDITABLE_SLOT_STATES
 
 # appStoreState of the version right after its submission was cancelled.
 CANCELLED_STATE = "DEVELOPER_REJECTED"
@@ -111,10 +121,6 @@ CANCELLABLE_SUBMISSION_STATES = (
     "IN_REVIEW",
     "UNRESOLVED_ISSUES",
 )
-
-# Root CHANGELOG.md of the checkout: the What's New of the release when an
-# older inflight version is taken over (set by main() from --changelog).
-CHANGELOG_PATH = ""
 
 SLOT_POLL_ATTEMPTS = 8
 SLOT_POLL_SECONDS = 10
@@ -191,7 +197,7 @@ def create_outcome(http_code: int) -> str:
     "created"  — draft created with AFTER_APPROVAL, done.
     "conflict" — a version for this (versionString, platform) already exists
                  (it appeared between our GET and POST, or an older
-                 unsabmitted version occupies the slot) → re-fetch and patch.
+                 unsubmitted version occupies the slot) → re-fetch and patch.
     "error"    — anything else → fail loud.
     """
     if http_code < 300:
@@ -238,11 +244,13 @@ def decide_takeover(
     "absent"       — nothing occupies the slot (the 409 has another cause).
     "same"         — the inflight version IS the release: nothing to take over.
     "newer"        — the inflight version is newer than the release: never
-                     cancelled, the caller fails loud.
-    "uncancellable"— an older version occupies the slot in a state Apple does
-                     not let a submission be withdrawn from.
-    "takeover"     — an older version in review: cancel, rename, rebuild,
-                     resubmit.
+                     touched, the caller fails loud.
+    "approved"     — an older version is approved and waits for its release:
+                     no submission to cancel, not editable; reported, not
+                     guessed.
+    "takeover"     — an older version in review (cancel its submission, then
+                     rename, rebuild, resubmit) or editable (rename, rebuild,
+                     resubmit right away).
     """
     if inflight_version is None or inflight_state is None:
         return "absent"
@@ -250,8 +258,8 @@ def decide_takeover(
         return "same"
     if version_key(inflight_version) > version_key(new_version):
         return "newer"
-    if inflight_state not in OCCUPYING_STATES:
-        return "uncancellable"
+    if inflight_state in APPROVED_WAITING_STATES:
+        return "approved"
     return "takeover"
 
 
@@ -431,11 +439,12 @@ def create_version(
     app_id: str,
     version_string: str,
     platform: str,
+    changelog_path: str = "",
 ) -> None:
     """Create the version with AFTER_APPROVAL; on 409 re-fetch and patch instead.
 
     409 semantics: the version appeared between our GET and POST (async
-    auto-creation), or an older unsabmitted version occupies the editable
+    auto-creation), or an older unsubmitted version occupies the editable
     slot. Re-fetch resolves both; if the re-fetch still finds nothing, the
     409 body is the only diagnostic we have — fail loud with it.
     """
@@ -474,7 +483,7 @@ def create_version(
     )
     versions = fetch_versions(jwt_token, app_id, version_string, platform)
     if not versions and take_over_inflight_slot(
-        jwt_token, app_id, version_string, platform, CHANGELOG_PATH
+        jwt_token, app_id, version_string, platform, changelog_path
     ):
         return
     if not versions:
@@ -482,7 +491,7 @@ def create_version(
             "ERROR: POST appStoreVersions returned 409 but the re-fetch "
             f"still found no version for {version_string}/{platform}. "
             f"409 body: {json.dumps(body, ensure_ascii=False)}. "
-            "An older unsabmitted version likely occupies the editable "
+            "An older unsubmitted version likely occupies the editable "
             "slot — resolve it in App Store Connect.",
             file=sys.stderr,
         )
@@ -557,12 +566,24 @@ def cancel_version_submission(
         )
         raise SystemExit(1)
     submission_id = None
+    fellow_items: list[str] = []
     for submission in body.get("data", []):
-        for item in (
-            submission.get("relationships", {}).get("items", {}).get("data", [])
+        items = submission.get("relationships", {}).get("items", {}).get("data", [])
+        if any(
+            item.get("type") == "appStoreVersions" and item.get("id") == version_id
+            for item in items
         ):
-            if item.get("type") == "appStoreVersions" and item.get("id") == version_id:
-                submission_id = submission["id"]
+            submission_id = submission["id"]
+            # One submission may carry the versions of BOTH platforms
+            # (uwuwu#3483 review): cancelling it releases the other
+            # platform's version too, and that platform's own job then
+            # takes its version over from the editable state. Say so in
+            # the log instead of leaving it silent.
+            fellow_items = [
+                f"{item.get('type')} {item.get('id')}"
+                for item in items
+                if item.get("id") != version_id
+            ]
     if submission_id is None:
         raise SystemExit(
             f"ERROR: no review submission carries {platform} version {version_id}; "
@@ -589,7 +610,16 @@ def cancel_version_submission(
             file=sys.stderr,
         )
         raise SystemExit(1)
-    print(f"{platform}: review submission {submission_id} cancelled")
+    print(
+        f"{platform}: review submission {submission_id} cancelled"
+        + (
+            "; it also carried "
+            + ", ".join(fellow_items)
+            + " — that item leaves the queue with it and is handled by its own job"
+            if fellow_items
+            else ""
+        )
+    )
 
 
 def wait_for_cancelled_version(jwt_token: str, version_id: str, platform: str) -> str:
@@ -767,19 +797,22 @@ def take_over_inflight_slot(
             file=sys.stderr,
         )
         raise SystemExit(1)
-    if decision == "uncancellable":
+    if decision == "approved":
         print(
-            f"ERROR: {platform}: inflight version {inflight_version} is in state "
-            f"{inflight_state}, which Apple does not let a submission be withdrawn "
-            "from — resolve it in App Store Connect.",
+            f"ERROR: {platform}: inflight version {inflight_version} is approved "
+            f"and waits for its release ({inflight_state}). There is no review to "
+            "cancel and the API path to withdraw it is not documented: release it "
+            "or remove it from release in App Store Connect, then re-run the tag.",
             file=sys.stderr,
         )
         raise SystemExit(1)
 
     version_id = record["id"]
     old_whats_new = record.get("attributes", {}).get("whatsNew")
-    cancel_version_submission(jwt_token, app_id, platform, version_id)
-    state = wait_for_cancelled_version(jwt_token, version_id, platform)
+    state = inflight_state
+    if inflight_state in REVIEW_STATES:
+        cancel_version_submission(jwt_token, app_id, platform, version_id)
+        state = wait_for_cancelled_version(jwt_token, version_id, platform)
     build_id = find_uploaded_build(jwt_token, app_id, version_string, platform)
     new_notes = None
     if changelog_path and os.path.isfile(changelog_path):
@@ -848,9 +881,6 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    global CHANGELOG_PATH
-    CHANGELOG_PATH = args.changelog
-
     key_path = os.environ.get("APPLE_API_KEY_PATH", "")
     key_id = os.environ.get("APPLE_API_KEY", "")
     issuer_id = os.environ.get("APPLE_API_ISSUER", "")
@@ -898,7 +928,13 @@ def main() -> int:
         )
         return 0
 
-    create_version(jwt_token, app_id, args.version_string, args.platform)
+    create_version(
+        jwt_token,
+        app_id,
+        args.version_string,
+        args.platform,
+        args.changelog,
+    )
     return 0
 
 

@@ -178,12 +178,15 @@ def test_patch_payload_carries_automatic_and_id():
         ("0.8.2", "0.8.2", "WAITING_FOR_REVIEW", "same"),
         ("0.8.2", "0.8.3", "WAITING_FOR_REVIEW", "newer"),
         ("0.8.2", "0.8.10", "IN_REVIEW", "newer"),
-        ("0.8.2", "0.8.1", "PREPARE_FOR_SUBMISSION", "uncancellable"),
-        ("0.8.2", "0.8.1", "REJECTED", "uncancellable"),
+        ("0.8.2", "0.8.1", "PREPARE_FOR_SUBMISSION", "takeover"),
+        ("0.8.2", "0.8.1", "DEVELOPER_REJECTED", "takeover"),
+        ("0.8.2", "0.8.1", "REJECTED", "takeover"),
+        ("0.8.2", "0.8.1", "METADATA_REJECTED", "takeover"),
+        ("0.8.2", "0.8.1", "INVALID_BINARY", "takeover"),
         ("0.8.2", "0.8.1", "WAITING_FOR_REVIEW", "takeover"),
         ("0.8.2", "0.8.1", "IN_REVIEW", "takeover"),
-        ("0.8.2", "0.8.1", "PENDING_DEVELOPER_RELEASE", "takeover"),
-        ("0.8.2", "0.7.31", "PENDING_APPLE_RELEASE", "takeover"),
+        ("0.8.2", "0.8.1", "PENDING_DEVELOPER_RELEASE", "approved"),
+        ("0.8.2", "0.7.31", "PENDING_APPLE_RELEASE", "approved"),
     ],
 )
 def test_decide_takeover(new: str, inflight, state, expected: str):
@@ -279,7 +282,6 @@ def _inflight(version: str, state: str, whats_new: str = "Old notes"):
 
 def test_takeover_cancels_renames_rebuilds_and_resubmits(monkeypatch):
     monkeypatch.setattr(asc.time, "sleep", lambda _: None)
-    monkeypatch.setattr(asc, "CHANGELOG_PATH", "")
     fake = _FakeAsc(
         [
             (200, _inflight("0.8.1", "WAITING_FOR_REVIEW")),
@@ -405,12 +407,15 @@ def test_takeover_leaves_a_newer_inflight_version_alone(monkeypatch):
     assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
 
 
-def test_takeover_refuses_an_uncancellable_occupant(monkeypatch):
-    fake = _FakeAsc([(200, _inflight("0.8.1", "PREPARE_FOR_SUBMISSION"))])
+def test_takeover_reports_an_approved_occupant_instead_of_guessing(monkeypatch, capsys):
+    fake = _FakeAsc([(200, _inflight("0.8.1", "PENDING_DEVELOPER_RELEASE"))])
     monkeypatch.setattr(asc, "asc_request", fake)
     with pytest.raises(SystemExit):
         asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
     assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
+    err = capsys.readouterr().err
+    assert "is approved and waits for its release (PENDING_DEVELOPER_RELEASE)" in err
+    assert "release it or remove it from release" in err
 
 
 def test_takeover_absent_slot_returns_false(monkeypatch):
@@ -462,3 +467,95 @@ def test_takeover_reports_an_apple_refusal_to_cancel(monkeypatch, capsys):
     assert all(
         m in ("GET",) or u.startswith("/reviewSubmissions") for m, u in fake.methods()
     )
+
+
+def test_takeover_of_an_editable_occupant_skips_the_cancel(monkeypatch, capsys):
+    # A developer-rejected or draft version has no submission in flight:
+    # the record is renamed and rebuilt in place, nothing is cancelled.
+    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    fake = _FakeAsc(
+        [
+            (200, _inflight("0.8.1", "DEVELOPER_REJECTED", "Draft notes")),
+            (
+                200,
+                {
+                    "data": [
+                        {
+                            "id": "b-new",
+                            "attributes": {
+                                "processingState": "VALID",
+                                "expired": False,
+                            },
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"id": "pre"}}
+                            },
+                        }
+                    ],
+                    "included": [
+                        {
+                            "type": "preReleaseVersion",
+                            "id": "pre",
+                            "attributes": {"platform": "IOS"},
+                        }
+                    ],
+                },
+            ),
+            (200, {"data": {"id": "old-v"}}),
+            (
+                200,
+                {"data": {"id": "sub-2", "attributes": {"state": "READY_FOR_REVIEW"}}},
+            ),
+            (
+                200,
+                {
+                    "data": {
+                        "id": "sub-2",
+                        "attributes": {"state": "WAITING_FOR_REVIEW"},
+                    }
+                },
+            ),
+        ]
+    )
+    monkeypatch.setattr(asc, "asc_request", fake)
+    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
+    assert fake.methods() == [
+        ("GET", "/apps/app/appStoreVersions"),
+        ("GET", "/builds"),
+        ("PATCH", "/appStoreVersions/old-v"),
+        ("POST", "/reviewSubmissions"),
+        ("PATCH", "/reviewSubmissions/sub-2"),
+    ]
+    assert "cancelled" not in capsys.readouterr().out
+
+
+def test_cancel_names_the_other_items_of_a_shared_submission(monkeypatch, capsys):
+    # Both platforms in ONE submission (the v0.8.2 incident): the cancel
+    # releases the other platform's version too — the log must say so.
+    fake = _FakeAsc(
+        [
+            (
+                200,
+                {
+                    "data": [
+                        {
+                            "id": "sub-shared",
+                            "relationships": {
+                                "items": {
+                                    "data": [
+                                        {"type": "appStoreVersions", "id": "mac-v"},
+                                        {"type": "appStoreVersions", "id": "ios-v"},
+                                    ]
+                                }
+                            },
+                        }
+                    ]
+                },
+            ),
+            (200, {"data": {"id": "sub-shared", "attributes": {"state": "CANCELING"}}}),
+        ]
+    )
+    monkeypatch.setattr(asc, "asc_request", fake)
+    asc.cancel_version_submission("jwt", "app", "IOS", "ios-v")
+    out = capsys.readouterr().out
+    assert "review submission sub-shared cancelled" in out
+    assert "it also carried appStoreVersions mac-v" in out
