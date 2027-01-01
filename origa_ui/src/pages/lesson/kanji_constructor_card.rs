@@ -280,7 +280,7 @@ pub fn KanjiConstructorCardView(
                                 data-zone-index=index
                                 data-zone-element=zone.element().map(String::from).unwrap_or_else(|| "?".to_string())
                                 data-zone-state=move || zone_state(writing_ref.get_value().zone_correct(&placed.get())[index], show_result.get())
-                                data-placed=move || placed.get()[index].is_some()
+                                data-placed=move || placed.get()[index].is_some().to_string()
                                 style=style
                                 class=move || {
                                     let state = show_result.get().then(|| {
