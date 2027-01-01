@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "scope": "full",
+  "capturedAt": "2027-01-01T14:59:11.695Z",
+  "frames": {
+    "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "d82f77d12cde3b1a9027d4c4d3c109e3c09e0ab2c5f0ed80787b6517b1318c75",
+      "basePixelDigest": "d82f77d12cde3b1a9027d4c4d3c109e3c09e0ab2c5f0ed80787b6517b1318c75",
+      "captureCommit": "fdcc079920d32957e1927d103c00c29bf154f86f",
+      "baseCommit": "c867cef442f241b58bd4b89e4a54be0e1475325e",
+      "capturedAt": "2027-01-01T14:59:11.695Z"
+    },
+    "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "c548021a8c53dff098d5e252caa31c92d0413eae69ced72222ad6539ef5ef7b3",
+      "basePixelDigest": "c548021a8c53dff098d5e252caa31c92d0413eae69ced72222ad6539ef5ef7b3",
+      "captureCommit": "fdcc079920d32957e1927d103c00c29bf154f86f",
+      "baseCommit": "c867cef442f241b58bd4b89e4a54be0e1475325e",
+      "capturedAt": "2027-01-01T14:59:11.695Z"
+    },
+    "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "c03b49b3e5dfcb5417aab76bb5fe4272ef803233302254979263c96513433c2e",
+      "basePixelDigest": "c03b49b3e5dfcb5417aab76bb5fe4272ef803233302254979263c96513433c2e",
+      "captureCommit": "fdcc079920d32957e1927d103c00c29bf154f86f",
+      "baseCommit": "c867cef442f241b58bd4b89e4a54be0e1475325e",
+      "capturedAt": "2027-01-01T14:59:11.695Z"
+    },
+    "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "364dbb00cb71d7991f10569be05e31611ad6c048b0b1733acab52d780c9f2167",
+      "basePixelDigest": "364dbb00cb71d7991f10569be05e31611ad6c048b0b1733acab52d780c9f2167",
+      "captureCommit": "fdcc079920d32957e1927d103c00c29bf154f86f",
+      "baseCommit": "c867cef442f241b58bd4b89e4a54be0e1475325e",
+      "capturedAt": "2027-01-01T14:59:11.695Z"
+    },
+    "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
+      "changed": true,
+      "pixelDigest": "a817bdcd2b74feea94385953b7b3e0e3c528c2d11f3f13eef1d78ae9894632fa",
+      "basePixelDigest": "a817bdcd2b74feea94385953b7b3e0e3c528c2d11f3f13eef1d78ae9894632fa",
+      "captureCommit": "fdcc079920d32957e1927d103c00c29bf154f86f",
+      "baseCommit": "c867cef442f241b58bd4b89e4a54be0e1475325e",
+      "capturedAt": "2027-01-01T14:59:11.695Z"
+    }
+  }
+}
