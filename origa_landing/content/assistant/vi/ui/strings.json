@@ -12,7 +12,6 @@
   "provider_no_code": "Nhà cung cấp không trả về mã. Hãy bắt đầu đăng nhập lại.",
   "login_expired": "Phiên đăng nhập đã hết hạn. Hãy bắt đầu lại.",
   "login_failed": "Đăng nhập hiện không khả dụng. Thử lại sau.",
-  "login_failed_401": "Email hoặc mật khẩu sai.",
   "login_failed_or_unconfirmed": "Email hoặc mật khẩu sai, hoặc email này chưa được xác minh. Nếu bạn mới đăng ký, hãy xác minh email từ thư trước.",
   "consent_title": "Cho phép truy cập?",
   "application": "Ứng dụng",

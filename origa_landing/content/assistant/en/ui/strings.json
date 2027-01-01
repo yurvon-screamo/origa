@@ -12,7 +12,6 @@
   "provider_no_code": "The provider returned no code. Start the sign-in again.",
   "login_expired": "The login session expired. Start again.",
   "login_failed": "Sign-in is unavailable right now. Try again in a moment.",
-  "login_failed_401": "Wrong email or password.",
   "login_failed_or_unconfirmed": "Wrong email or password, or this email is not confirmed yet. If you signed up recently, confirm the email from the letter first.",
   "consent_title": "Allow access?",
   "application": "Application",

@@ -514,7 +514,10 @@ async fn sign_up_names_the_email_confirmation_instead_of_a_wrong_password() {
     );
     let shown = visible_text(&html);
     assert!(
-        !shown.contains(&string(EN, "login_failed_401")),
+        !shown.contains(
+            // the retired text that blamed the password alone
+            "Wrong email or password."
+        ),
         "the password is right, the email is just not confirmed yet: {shown}"
     );
     assert!(
@@ -530,7 +533,10 @@ async fn sign_up_names_the_email_confirmation_instead_of_a_wrong_password() {
     let (_status, _headers, html) = post_form(&router, "/oauth/login", form, "ru").await;
     let shown = visible_text(&html);
     assert!(
-        !shown.contains(&string(RU, "login_failed_401")),
+        !shown.contains(
+            // the retired text that blamed the password alone
+            "Неверная почта или пароль."
+        ),
         "the same page in Russian: {shown}"
     );
 }
@@ -702,7 +708,10 @@ async fn plain_sign_in_names_the_unconfirmed_email_too() {
         "the plain form names the unconfirmed email as a possible cause: {shown}"
     );
     assert!(
-        !shown.contains(&string(EN, "login_failed_401")),
+        !shown.contains(
+            // the retired text that blamed the password alone
+            "Wrong email or password."
+        ),
         "the password alone is not blamed: {shown}"
     );
 
@@ -719,7 +728,10 @@ async fn plain_sign_in_names_the_unconfirmed_email_too() {
         "the plain form names the unconfirmed email in Russian too: {shown}"
     );
     assert!(
-        !shown.contains(&string(RU, "login_failed_401")),
+        !shown.contains(
+            // the retired text that blamed the password alone
+            "Неверная почта или пароль."
+        ),
         "the password alone is not blamed in Russian either: {shown}"
     );
 }

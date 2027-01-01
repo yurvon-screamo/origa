@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn every_locale_renders_its_pages_without_leftover_placeholders() {
         for lang in Lang::ALL.iter().copied() {
-            let login = login_page(lang, "/x?a=1", Some("login_failed_401"));
+            let login = login_page(lang, "/x?a=1", Some("login_failed_or_unconfirmed"));
             assert!(login.contains("role=\"alert\""), "{lang:?}: {login}");
             assert!(!login.contains("{{"), "{lang:?}: {login}");
             let consent = consent_page(
@@ -390,7 +390,6 @@ mod tests {
             "connections_title",
             "register_exists",
             "provider_refused",
-            "login_failed_401",
             "login_failed_or_unconfirmed",
         ];
         for lang in Lang::ALL.iter().copied() {
