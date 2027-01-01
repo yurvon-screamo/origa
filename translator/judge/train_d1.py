@@ -22,6 +22,17 @@ import torch.nn.functional as F
 from huggingface_hub import snapshot_download
 from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModel, AutoTokenizer
+import sys as _sys_3493
+from pathlib import Path as _Path_3493
+
+if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
+    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
+
+from _train_d1_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    LANG_NAME,
+    state_of,
+)
+
 
 DATA = Path("/home/yurvon/origa-translator/data/judge/judge_train_v62.jsonl")
 SNAP = Path(snapshot_download("LiquidAI/d1-2B"))
@@ -54,14 +65,6 @@ TIER_Q = json.loads(
 )
 TIER_OF = {"DEFECT": "0", "PARTIAL": "1", "OK": "2"}
 
-LANG_NAME = {
-    "ru": "Russian",
-    "en": "English",
-    "vi": "Vietnamese",
-    "ko": "Korean",
-    "zh-Hans": "Chinese (Simplified)",
-    "zh-Hant-TW": "Traditional Chinese (Taiwan)",
-}
 
 EPOCHS, BS, ACCUM, LR, WARMUP, SEED, MAXLEN = 1, 4, 4, 1e-4, 0.03, 42, 448
 CKPT_EVERY = 1000
@@ -70,15 +73,6 @@ random.seed(SEED)
 torch.manual_seed(SEED)
 
 
-def state_of(state, translation, lang):
-    return json.dumps(
-        {
-            "japanese": state,
-            "translation": translation,
-            "target_locale": f"{lang} ({LANG_NAME.get(lang, lang)})",
-        },
-        ensure_ascii=False,
-    )
 
 
 def main():

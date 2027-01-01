@@ -9,6 +9,7 @@ tested here without running git.
 from __future__ import annotations
 
 import hashlib
+import sys
 import struct
 import subprocess
 import zlib
@@ -18,12 +19,24 @@ import pytest
 
 import _store_screenshots_contract as contract
 import store_screenshots as ss
+import _store_screenshots_b as _ss_b
+
+
+def _patch_contract(monkeypatch, name, value):
+    """Patch a contract name wherever the split modules look it up."""
+    monkeypatch.setattr(contract, name, value)
+    for mod in list(sys.modules.values()):
+        if mod is not None and getattr(mod, "__name__", "").startswith(
+            "_store_screenshots_contract"
+        ) and hasattr(mod, name):
+            monkeypatch.setattr(mod, name, value)
 
 
 @pytest.fixture(autouse=True)
 def _git_facts(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tmp fixture is not a git tree: pin the two tree-dependent facts."""
     monkeypatch.setattr(ss, "head_commit", lambda root: "a" * 40)
+    monkeypatch.setattr(_ss_b, "head_commit", lambda root: "a" * 40)
 
 
 def _png(width: int, height: int) -> bytes:
@@ -795,8 +808,8 @@ def test_a_new_frame_without_a_base_file_is_allowed(
         },
         scope="full",
     )
-    monkeypatch.setattr(
-        contract, "read_proof", lambda path: {"commit": capture, "screen": "new"}
+    _patch_contract(
+        monkeypatch, "read_proof", lambda path: {"commit": capture, "screen": "new"}
     )
     assert contract.proof_issues(root, "HEAD", [relpath], []) == []
 
@@ -2068,10 +2081,8 @@ def test_removing_the_preset_from_inputs_turns_the_fixture_green(
     assert any(
         "app-store/one" in issue for issue in contract.reproducibility_issues(root)
     )
-    monkeypatch.setattr(
-        contract,
-        "preset_relpath",
-        lambda preset: "end2end/shots/presets/absent.ts",
+    _patch_contract(
+        monkeypatch, "preset_relpath", lambda preset: "end2end/shots/presets/absent.ts"
     )
     assert not any(
         "app-store/one" in issue for issue in contract.reproducibility_issues(root)

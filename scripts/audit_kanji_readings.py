@@ -7,188 +7,75 @@ import argparse
 from collections import defaultdict
 from pathlib import Path
 from _cdn_corpus import corpus_dir
+import sys as _sys_3493
+from pathlib import Path as _Path_3493
+
+if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
+    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
+
+from _audit_kanji_readings_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    KATAKANA_TO_HIRAGANA,
+    kata_to_hira,
+    is_kanji,
+    parse_furigana_spans,
+    word_covers_reading,
+)
+from _audit_kanji_readings_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    build_alive_readings,
+    reading_matches_on,
+    reading_matches_kun,
+    build_furigana_lookup,
+)
+from _audit_kanji_readings_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    JLPT_GLOB,
+    load_jlpt_lists,
+    load_jlpt_word_set,
+)
+from _audit_kanji_readings_d import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    CHUNK_GLOB,
+    load_chunks,
+)
+from _audit_kanji_readings_e import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    JLPT_ORDER,
+    jlpt_priority,
+)
+
+
+
+
+
 
 ROOT = Path(__file__).resolve().parent.parent
 KANJI_PATH = corpus_dir() / "dictionary" / "kanji.json"
 FURIGANA_PATH = corpus_dir() / "dictionaries" / "JmdictFurigana.txt"
-CHUNK_GLOB = str(corpus_dir() / "dictionary" / "chunk_*.json")
-JLPT_GLOB = str(corpus_dir() / "well_known_set" / "jlpt_n*.json")
 REPORT_PATH = ROOT / "scripts" / "kanji_audit_changes.json"
 
-KATAKANA_TO_HIRAGANA = str.maketrans(
-    "ァアイウエオカキクケコサシスセソタチツテトナニヌネノ"
-    "ハヒフヘホマミムメモヤユヨラリルレロワヲン"
-    "ッャュョヮ"
-    "ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ"
-    "ヴ",
-    "ぁあいうえおかきくけこさしすせそたちつてとなにぬねの"
-    "はひふへほまみむめもやゆよらりるれろわをん"
-    "っゃゅょゎ"
-    "がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ"
-    "ゔ",
-)
 
 
-def kata_to_hira(s: str) -> str:
-    return s.translate(KATAKANA_TO_HIRAGANA)
 
 
-def is_kanji(ch: str) -> bool:
-    cp = ord(ch)
-    return 0x4E00 <= cp <= 0x9FFF or 0x3400 <= cp <= 0x4DBF or 0xF900 <= cp <= 0xFAFF
 
 
-def parse_furigana_spans(word: str, spans_str: str) -> list[tuple[int, str]]:
-    """Return list of (kanji_position_in_word, reading_in_hiragana)."""
-    results = []
-    for span in spans_str.split(";"):
-        span = span.strip()
-        if not span:
-            continue
-        pos_str, reading = span.split(":", 1)
-        if "-" in pos_str:
-            start_s, end_s = pos_str.split("-", 1)
-            start, end = int(start_s), int(end_s)
-        else:
-            start = end = int(pos_str)
-        reading_hira = kata_to_hira(reading)
-        for pos in range(start, end + 1):
-            if pos < len(word) and is_kanji(word[pos]):
-                results.append((pos, reading_hira))
-    return results
 
 
-def build_alive_readings(path: Path) -> dict[str, set[str]]:
-    """Phase 1: Parse JmdictFurigana.txt → { kanji_char: set of hiragana readings }."""
-    alive: dict[str, set[str]] = defaultdict(set)
-    with open(path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.rstrip("\n\r")
-            if not line or "|" not in line:
-                continue
-            parts = line.split("|")
-            if len(parts) < 3:
-                continue
-            word = parts[0]
-            spans_str = parts[2]
-            if not spans_str:
-                continue
-            for _pos, reading in parse_furigana_spans(word, spans_str):
-                alive[word[_pos]].add(reading)
-    return alive
 
 
-def load_chunks() -> dict[str, dict]:
-    """Load all chunk files → { word: { english_translation, russian_translation } }."""
-    chunks: dict[str, dict] = {}
-    for f in sorted(glob.glob(CHUNK_GLOB)):
-        with open(f, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        for word, entry in data.items():
-            chunks[word] = entry
-    return chunks
 
 
-def load_jlpt_lists() -> dict[str, list[str]]:
-    """Load JLPT lists → { 'N5': [words...], ... }."""
-    jlpt: dict[str, list[str]] = {}
-    for f in sorted(glob.glob(JLPT_GLOB)):
-        with open(f, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        level = data.get("level", "")
-        words = data.get("words", [])
-        if level and words:
-            jlpt[level] = words
-    return jlpt
 
 
-def load_jlpt_word_set() -> set[str]:
-    """Load all JLPT words into a single set for fast membership testing."""
-    words: set[str] = set()
-    for f in sorted(glob.glob(JLPT_GLOB)):
-        with open(f, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        words.update(data.get("words", []))
-    return words
 
 
-JLPT_ORDER = ["N5", "N4", "N3", "N2", "N1"]
 
 
-def jlpt_priority(level: str) -> int:
-    return JLPT_ORDER.index(level) if level in JLPT_ORDER else 99
 
 
-def reading_matches_on(on_hira: str, alive_set: set[str]) -> bool:
-    """Check if an ON reading (converted to hiragana) matches any alive reading."""
-    for alive in alive_set:
-        if alive == on_hira:
-            return True
-        if alive.startswith(on_hira) or on_hira.startswith(alive):
-            return True
-    return False
 
 
-def reading_matches_kun(kun: str, alive_set: set[str]) -> bool:
-    """Check if a KUN reading matches any alive reading."""
-    prefix = kun.split(".")[0] if "." in kun else kun
-    for alive in alive_set:
-        if alive.startswith(prefix) or prefix.startswith(alive):
-            return True
-    return False
 
 
-def word_covers_reading(
-    word: str,
-    kanji: str,
-    reading_hira: str,
-    reading_type: str,
-    furigana_lookup: dict[str, list[tuple[str, str]]],
-) -> bool:
-    """Check if a word demonstrates the given reading for the kanji."""
-    if kanji not in word:
-        return False
-    entries = furigana_lookup.get(word, [])
-    if not entries:
-        return False
-    for _full_reading, spans_str in entries:
-        for pos, span_reading in parse_furigana_spans(word, spans_str):
-            if word[pos] == kanji:
-                span_hira = span_reading
-                if reading_type == "on":
-                    if (
-                        span_hira == reading_hira
-                        or span_hira.startswith(reading_hira)
-                        or reading_hira.startswith(span_hira)
-                    ):
-                        return True
-                else:
-                    prefix = (
-                        reading_hira.split(".")[0]
-                        if "." in reading_hira
-                        else reading_hira
-                    )
-                    if span_hira.startswith(prefix) or prefix.startswith(span_hira):
-                        return True
-    return False
 
 
-def build_furigana_lookup(path: Path) -> dict[str, list[tuple[str, str]]]:
-    """Build word → [(full_reading, spans_str), ...] from JmdictFurigana."""
-    lookup: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    with open(path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.rstrip("\n\r")
-            if not line or "|" not in line:
-                continue
-            parts = line.split("|")
-            if len(parts) < 3:
-                continue
-            word = parts[0]
-            full_reading = parts[1]
-            spans_str = parts[2]
-            lookup[word].append((full_reading, spans_str))
-    return lookup
 
 
 def main():

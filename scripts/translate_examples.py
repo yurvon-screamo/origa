@@ -26,116 +26,56 @@ import requests
 import torch
 import torch.nn.functional as F
 from _cdn_corpus import corpus_dir
+import sys as _sys_3493
+from pathlib import Path as _Path_3493
+
+if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
+    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
+
+from _translate_examples_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    RE_HANGUL,
+    RE_CYR,
+    RE_KANA,
+    RE_CJK,
+    RE_LATIN,
+    RE_VI_MARK,
+    detect_language,
+    Heads,
+)
+from _translate_examples_b import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    TR_URL,
+    SYS_EN,
+    SYS_JA,
+    INSTR_EN,
+    INSTR_JA,
+    LNAME,
+    gen_one,
+)
+from _translate_examples_c import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    EMB_URL,
+    embed,
+)
+
+
+
 
 REPO = Path(__file__).resolve().parent.parent
 DATA = corpus_dir() / "examples" / "data"
 WORK = Path("/tmp/opencode/examples_tr")
-TR_URL = "http://127.0.0.1:8091/v1/chat/completions"
-EMB_URL = "http://127.0.0.1:8090/v1/embeddings"
 HEADS = Path("/home/yurvon/origa-translator/model/judge_heads_v3.pt")
 LOCALES = ("ru", "vi", "ko")
 BLOCK = 48
 CONC = 15
 
-SYS_EN = "You are a skilled Japanese translator. Translate the sentence accurately and naturally."
-SYS_JA = "あなたは熟練した日本語翻訳者です。文を正確かつ自然に翻訳してください。"
-INSTR_EN = "Translate the following Japanese sentence into {lname}:\n{x}"
-INSTR_JA = {
-    "vi": "次の日本語の文をベトナム語に翻訳してください:\n{x}",
-    "ru": "次の日本語の文をロシア語に翻訳してください:\n{x}",
-    "ko": "次の日本語の文を韓国語に翻訳してください:\n{x}",
-}
-LNAME = {"vi": "Vietnamese", "ru": "Russian", "ko": "Korean"}
-
-RE_HANGUL = re.compile(r"[가-힣]")
-RE_CYR = re.compile(r"[А-ЯЁа-яё]")
-RE_KANA = re.compile(r"[ひ-んア-ンー]")
-RE_CJK = re.compile(r"[一-龥]")
-RE_LATIN = re.compile(r"[A-Za-z]")
-RE_VI_MARK = re.compile(
-    r"[ăâêôơưđĂÂÊÔƠƯĐ]|[áàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]"
-)
 
 
-def detect_language(text: str) -> str:
-    t = (text or "").strip()
-    if not t:
-        return "empty"
-    n = max(len(t), 1)
-    c = {
-        "ko": len(RE_HANGUL.findall(t)),
-        "ru": len(RE_CYR.findall(t)),
-        "ja": len(RE_KANA.findall(t)) + len(RE_CJK.findall(t)),
-        "vi": len(RE_VI_MARK.findall(t)),
-        "en": len(RE_LATIN.findall(t)),
-    }
-    for k in ("ko", "ru", "ja", "vi"):
-        if c[k] / n >= 0.25:
-            return k
-    if c["vi"] >= 2:
-        return "vi"
-    return "en" if c["en"] / n >= 0.5 else "other"
 
 
-class Heads(torch.nn.Module):
-    """Judge v3 heads: query (ja state) x passage (translation) cosine."""
-
-    def __init__(self, dim):
-        super().__init__()
-        self.s = torch.nn.Sequential(
-            torch.nn.Linear(dim, 256), torch.nn.GELU(), torch.nn.Linear(256, 256)
-        )
-        self.a = torch.nn.Sequential(
-            torch.nn.Linear(dim, 256), torch.nn.GELU(), torch.nn.Linear(256, 256)
-        )
-
-    def forward(self, sv, av):
-        zq = F.normalize(self.s(sv), dim=-1)
-        zc = F.normalize(self.a(av), dim=-1)
-        return (zq * zc).sum(-1)
 
 
-def gen_one(x: str, lang: str) -> tuple[str, bool, int]:
-    """Generate + language check + JA-retry. Returns (text, lang_ok, retries)."""
-
-    def call(system: str, instr: str) -> str:
-        r = requests.post(
-            TR_URL,
-            json={
-                "model": "tr600k",
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": instr},
-                ],
-                "temperature": 0.0,
-                "max_tokens": 200,
-            },
-            timeout=180,
-        )
-        r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"].strip()
-
-    out = call(SYS_EN, INSTR_EN.format(lname=LNAME[lang], x=x))
-    retries = 0
-    if detect_language(out) != lang:
-        out2 = call(SYS_JA, INSTR_JA[lang].format(x=x))
-        retries = 1
-        if detect_language(out2) == lang or len(out2) > len(out):
-            out = out2
-    return out, detect_language(out) == lang, retries
 
 
-def embed(texts: list[str], prefix: str) -> dict[str, np.ndarray]:
-    """e5b embeddings with the judge-v3 `query:`/`passage:` prefixes."""
-    out: dict[str, np.ndarray] = {}
-    for s in range(0, len(texts), 64):
-        chunk = texts[s : s + 64]
-        payload = [(prefix + t)[:1000] for t in chunk]
-        r = requests.post(EMB_URL, json={"model": "e5b", "input": payload}, timeout=600)
-        r.raise_for_status()
-        for t, item in zip(chunk, r.json()["data"]):
-            out[t] = np.asarray(item["embedding"], dtype=np.float32)
-    return out
+
 
 
 def main() -> int:

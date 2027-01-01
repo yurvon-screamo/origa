@@ -19,6 +19,16 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from transformers import AutoModel, AutoTokenizer
+import sys as _sys_3493
+from pathlib import Path as _Path_3493
+
+if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
+    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
+
+from _judge_quick_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
+    Heads,
+)
+
 
 DATA = Path("/home/yurvon/origa-translator/data/judge")
 EPOCHS = 5
@@ -37,18 +47,6 @@ ENCODERS = {
 }
 
 
-class Heads(nn.Module):
-    def __init__(self, dim):
-        super().__init__()
-        self.s = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256))
-        self.a = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256))
-
-    def forward(self, sv, avs):
-        zq = F.normalize(self.s(sv), dim=-1)
-        zc = F.normalize(self.a(avs.reshape(-1, avs.shape[-1])), dim=-1).view(
-            avs.shape[0], avs.shape[1], -1
-        )
-        return torch.einsum("bd,bkd->bk", zq, zc)
 
 
 def main():

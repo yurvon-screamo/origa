@@ -185,6 +185,9 @@ def test_run_cargo_audit_is_classified_heavy():
     silently unpin both for this job.
     """
     text = LIGHTWEIGHT_FILE.read_text(encoding="utf-8")
+    # The tuple may live in a split sibling module in the same directory.
+    for sibling in sorted(LIGHTWEIGHT_FILE.parent.glob("_check_lightweight_delta*.py")):
+        text += "\n" + sibling.read_text(encoding="utf-8")
     block = re.search(r"^HEAVY_FLAGS = \((.*?)^\)", text, re.M | re.S)
     assert block, "HEAVY_FLAGS tuple not found in check_lightweight_delta.py"
     assert f'"{FLAG}"' in block.group(1), (

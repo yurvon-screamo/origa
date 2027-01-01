@@ -15,12 +15,22 @@ exercised black-box against a fake remote object map.
 from __future__ import annotations
 
 import hashlib
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
 import _cdn_s3
+
+def _patch_cdn_s3(monkeypatch, name, value):
+    """Patch a _cdn_s3 name wherever the split modules look it up."""
+    monkeypatch.setattr(_cdn_s3, name, value)
+    for mod in list(sys.modules.values()):
+        if mod is not None and getattr(mod, "__name__", "").startswith("_cdn_s3"):
+            if hasattr(mod, name):
+                monkeypatch.setattr(mod, name, value)
+
 from _cdn_s3 import (
     MULTIPART_THRESHOLD_BYTES,
     SYNC_REASON_FORCE,
@@ -167,7 +177,7 @@ def test_upload_file_passes_metadata_and_transfer_config(tmp_path, monkeypatch):
     local = tmp_path / "noto.woff2"
     local.write_bytes(b"x" * 100)
     fake = _FakeUploadClient()
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: fake)
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: fake)
 
     upload_file(
         local, "fonts/noto.woff2", "public, max-age=1, immutable", dry_run=False
@@ -188,7 +198,7 @@ def test_upload_file_dry_run_skips_client(tmp_path, monkeypatch, capsys):
     local = tmp_path / "index.json"
     local.write_text("{}")
     fake = _FakeUploadClient()
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: fake)
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: fake)
 
     upload_file(local, "grammar/grammar_v3.json", "no-cache", dry_run=True)
 
@@ -208,7 +218,7 @@ def test_upload_file_aborts_with_key_on_boto3_error(tmp_path, monkeypatch):
     local = tmp_path / "broken.woff2"
     local.write_bytes(b"x" * 10)
     err = ClientError({"Error": {"Code": "SlowDown", "Message": "boom"}}, "PutObject")
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: _FakeUploadClient(err))
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: _FakeUploadClient(err))
 
     with pytest.raises(SystemExit) as exc:
         upload_file(local, "fonts/broken.woff2", "immutable", dry_run=False)
@@ -225,7 +235,7 @@ def test_upload_file_aborts_on_s3transfer_retry_error(tmp_path, monkeypatch):
     local = tmp_path / "flaky.woff2"
     local.write_bytes(b"x" * 10)
     err = RetriesExceededError(last_exception=RuntimeError("timeout"))
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: _FakeUploadClient(err))
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: _FakeUploadClient(err))
 
     with pytest.raises(SystemExit) as exc:
         upload_file(local, "fonts/flaky.woff2", "immutable", dry_run=False)
@@ -250,7 +260,7 @@ def test_list_remote_objects_paginates_and_normalizes_prefix(monkeypatch):
         {"Contents": [{"Key": "fonts/sub/c.bin", "Size": 2}]},  # no LastModified
         {},  # empty trailing page
     ]
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: _FakeListClient(pages))
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: _FakeListClient(pages))
 
     objects = list_remote_objects("fonts")  # no trailing slash -> normalized
 
@@ -270,15 +280,13 @@ def test_sync_directory_uploads_new_changed_and_newer_skips_unchanged(
 ):
     local_dir = _build_sync_dir(tmp_path)
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
 
     # a.woff2: same size, remote newer -> skip.
     # c.bin: size differs -> upload.
     # 一.svg: same size but remote older -> upload (mtime signal).
     future = 9_999_999_999.0
-    monkeypatch.setattr(
-        _cdn_s3,
-        "list_remote_objects",
+    _patch_cdn_s3(monkeypatch, "list_remote_objects",
         lambda prefix: {
             "assets/a.woff2": RemoteObject(4, future),
             "assets/sub/c.bin": RemoteObject(999, future),
@@ -306,10 +314,8 @@ def test_sync_directory_same_size_newer_local_is_reuploaded(tmp_path, monkeypatc
     target = local_dir / "x.json"
     target.write_bytes(b"exact-8")  # 7 bytes
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
-    monkeypatch.setattr(
-        _cdn_s3,
-        "list_remote_objects",
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "list_remote_objects",
         lambda prefix: {"d/x.json": RemoteObject(7, 0.0)},  # same size, ancient remote
     )
 
@@ -326,10 +332,8 @@ def test_sync_directory_ignore_mtime_skips_same_size_newer_local(tmp_path, monke
     target = local_dir / "a.opus"
     target.write_bytes(b"exact-8")
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
-    monkeypatch.setattr(
-        _cdn_s3,
-        "list_remote_objects",
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "list_remote_objects",
         lambda prefix: {"d/a.opus": RemoteObject(7, 0.0)},  # same size, ancient remote
     )
 
@@ -346,10 +350,8 @@ def test_sync_directory_force_uploads_even_matching_remote(tmp_path, monkeypatch
     target = local_dir / "a.opus"
     target.write_bytes(b"exact-8")
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
-    monkeypatch.setattr(
-        _cdn_s3,
-        "list_remote_objects",
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "list_remote_objects",
         lambda prefix: {
             "d/a.opus": RemoteObject(7, 9_999_999_999.0)
         },  # identical-looking
@@ -366,12 +368,12 @@ def test_sync_directory_dry_run_does_nothing_offline(tmp_path, monkeypatch):
     # so a dry-run preview stays instant and offline.
     local_dir = _build_sync_dir(tmp_path)
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
 
     def fail_list(prefix: str) -> dict[str, RemoteObject]:
         raise AssertionError("dry-run must not list remote objects")
 
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", fail_list)
+    _patch_cdn_s3(monkeypatch, "list_remote_objects", fail_list)
 
     sync_directory(local_dir, "assets", "public, immutable", dry_run=True)
 
@@ -386,8 +388,8 @@ def test_sync_directory_cjk_key_round_trips(tmp_path, monkeypatch):
     local_dir.mkdir()
     (local_dir / "一.svg").write_bytes(b"<svg/>")
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", lambda prefix: {})
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "list_remote_objects", lambda prefix: {})
 
     sync_directory(local_dir, "kanji_animations", "immutable", dry_run=False)
 
@@ -400,8 +402,8 @@ def test_sync_directory_uses_normalized_prefix_key(tmp_path, monkeypatch):
     local_dir.mkdir()
     (local_dir / "x.woff2").write_bytes(b"data")
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", lambda prefix: {})
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "list_remote_objects", lambda prefix: {})
 
     sync_directory(local_dir, "fonts/", "immutable", dry_run=False)
 
@@ -476,12 +478,12 @@ def test_sync_directory_with_plan_does_not_relist_remote(tmp_path, monkeypatch):
     local_dir = _build_sync_dir(tmp_path)
     plan = build_sync_plan(local_dir, "assets", {})
     calls, fake_upload = _record_uploads()
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
+    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload)
 
     def fail_list(prefix: str) -> dict[str, RemoteObject]:
         raise AssertionError("plan execution must not re-list remote")
 
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", fail_list)
+    _patch_cdn_s3(monkeypatch, "list_remote_objects", fail_list)
 
     sync_directory(
         local_dir,
@@ -521,7 +523,7 @@ class _FakeSession:
 def _fresh_client(monkeypatch):
     # The real _s3_client is a module singleton; reset it so each case
     # exercises Session construction itself.
-    monkeypatch.setattr(_cdn_s3, "_s3_client", None)
+    _patch_cdn_s3(monkeypatch, "_s3_client", None)
     monkeypatch.setattr("boto3.Session", _FakeSession)
     yield
     _FakeSession.profile_name = None
@@ -556,7 +558,7 @@ def test_upload_file_passes_chunk_size_config_and_checksum(tmp_path, monkeypatch
     local = tmp_path / "Origa_x64-setup.exe"
     local.write_bytes(b"x" * 100)
     fake = _FakeUploadClient()
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: fake)
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: fake)
 
     chunk = 8 * 1024 * 1024
     upload_file(
@@ -592,7 +594,7 @@ def test_upload_file_retries_once_without_checksum_on_store_rejection(
         "CreateMultipartUpload",
     )
     flaky = _FlakyUploadClient(err)
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: flaky)
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: flaky)
 
     upload_file(
         local,
@@ -620,7 +622,7 @@ def test_upload_file_catches_boto3_flavored_upload_error(tmp_path, monkeypatch, 
     local.write_bytes(b"x" * 10)
     err = Boto3Flavor("Failed to upload x: InternalError on UploadPart")
     flaky = _FlakyUploadClient(err)
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: flaky)
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: flaky)
 
     upload_file(
         local,
@@ -646,7 +648,7 @@ def test_upload_file_boto3_flavor_without_checksum_fails_with_key(
     local = tmp_path / "Origa_x64-setup.exe"
     local.write_bytes(b"x" * 10)
     err = Boto3Flavor("Failed to upload x: InternalError on UploadPart")
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: _FakeUploadClient(err))
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: _FakeUploadClient(err))
 
     with pytest.raises(SystemExit) as exc:
         upload_file(local, "content/grammar/n5.json", "no-cache", dry_run=False)
@@ -706,7 +708,7 @@ def test_stat_object_returns_metadata_and_checksum_mode(monkeypatch):
             "ChecksumSHA256": "AbCd+/==",
         }
     )
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: fake)
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: fake)
 
     metadata = _cdn_s3.stat_object("content/grammar/n5.json")
 
@@ -727,7 +729,7 @@ def test_stat_object_returns_none_with_warning_on_error(monkeypatch, capsys):
     from botocore.exceptions import ClientError
 
     err = ClientError({"Error": {"Code": "404", "Message": "NoSuchKey"}}, "HeadObject")
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: _FakeHeadClient(exc=err))
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: _FakeHeadClient(exc=err))
 
     assert _cdn_s3.stat_object("releases/9.9.9/missing.exe") is None
     assert "WARNING" in capsys.readouterr().err
@@ -759,7 +761,7 @@ def test_download_object_streams_body_and_returns_sha256(
             }
             return {"Body": Body()}
 
-    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: FakeDownloadClient())
+    _patch_cdn_s3(monkeypatch, "_s3_upload_client", lambda: FakeDownloadClient())
     target = tmp_path / "kanji.json"
 
     digest = _cdn_s3.download_object("dictionary/kanji.json", target)
@@ -773,12 +775,17 @@ def test_bucket_follows_the_environment(monkeypatch: pytest.MonkeyPatch) -> None
     reachable for the fallback name through ``ORIGA_CDN_BUCKET``."""
     import importlib
 
+    import _cdn_s3_b
+
     monkeypatch.setenv("ORIGA_CDN_BUCKET", "origa")
+    importlib.reload(_cdn_s3_b)  # S3_BUCKET now lives in the split sibling
     reloaded = importlib.reload(_cdn_s3)
     assert reloaded.S3_BUCKET == "origa"
     assert reloaded.s3_uri("manifest.json") == "s3://origa/manifest.json"
     monkeypatch.delenv("ORIGA_CDN_BUCKET")
     monkeypatch.setenv("ORIGA_CDN_BUCKET", "")
+    importlib.reload(_cdn_s3_b)
     reloaded = importlib.reload(_cdn_s3)
     assert reloaded.S3_BUCKET == "origa-content"
+    importlib.reload(_cdn_s3_b)
     importlib.reload(_cdn_s3)
