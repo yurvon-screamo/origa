@@ -1,0 +1,19 @@
+<main class="card">
+  <h1>{{login_title}}</h1>
+  {{error}}
+  <p>Choose how to sign in:</p>
+  <div class="row">
+    <a href="/oauth/provider/google?next={{next_url}}"><button type="button">Google</button></a>
+    <a href="/oauth/provider/apple?next={{next_url}}"><button type="button">Apple</button></a>
+    <a href="/oauth/provider/yandex?next={{next_url}}"><button type="button">Yandex</button></a>
+  </div>
+  <form method="post" action="/oauth/login">
+    <label>Email<input name="email" type="email" required></label>
+    <label>Password<input name="password" type="password" required></label>
+    <input type="hidden" name="next" value="{{next}}">
+    <div class="row">
+      <button class="primary" type="submit" name="action" value="login">Sign in</button>
+      <button type="submit" name="action" value="register">Create account</button>
+    </div>
+  </form>
+</main>

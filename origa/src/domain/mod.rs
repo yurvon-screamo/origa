@@ -26,6 +26,7 @@ mod srs;
 mod stats;
 pub(crate) mod tokenizer;
 mod user;
+mod user_wire;
 pub(crate) mod value_objects;
 mod well_known_set;
 
@@ -69,6 +70,7 @@ pub use knowledge::kanji_structure::{
     ComponentKey, distinguishing, neighbours, shared_ratio, similarity, similarity_of,
     weighted_components,
 };
+pub use knowledge::knowledge_set_codec;
 pub use knowledge::{
     Card, CardStatus, CardType, ConstructorZone, ContrastOption, CounterBindingItem,
     CounterBindingMemory, CounterCard, DailyHistoryItem, ExampleCard, ExampleKanjiWord,
@@ -92,6 +94,9 @@ pub use onboarding_level::{
 pub use onboarding_scoring::scoring_queue;
 pub use ready_phrases::ready_phrases_for_word;
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
+pub use user_wire::{
+    UserRow, canonical_id_from_trailbase_id, redact as redact_id, user_to_json, uuid_to_ulid,
+};
 
 /// Re-exported so the UI can stay layering-clean: presentation code reaches
 /// the rare-reading threshold through the domain, not by reaching into the
@@ -104,7 +109,7 @@ pub(crate) use knowledge::collect_known_vocabulary_words;
 pub use memory::{
     CardState, Difficulty, GhostRung, GhostState, MemoryHistory, MemoryState, Rating, Stability,
 };
-pub use score_content::ScoreContentResult;
+pub use score_content::{ScoreContentResult, score_content};
 pub use srs::{RateMode, RatingContext};
 pub use tokenizer::{
     DictionaryData, PartOfSpeech, PrecomputedEntry, PrecomputedToken, SUDACHIDICT_DIR, TokenInfo,

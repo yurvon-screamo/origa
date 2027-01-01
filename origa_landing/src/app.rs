@@ -117,6 +117,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("privacy") view=PrivacyPage />
                     <Route path=path!("terms") view=TermsPage />
                     <Route path=path!("blog") view=BlogIndexPage />
+                    <Route path=path!("assistant") view=AssistantPage />
                     <Route path=path!("blog/:slug") view=BlogPostPage />
                     <Route path=path!("docs") view=DocsIndexPage />
                     <Route path=path!("docs/:slug") view=DocsArticlePage />
@@ -130,6 +131,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("privacy") view=PrivacyPage />
                     <Route path=path!("terms") view=TermsPage />
                     <Route path=path!("blog") view=BlogIndexPage />
+                    <Route path=path!("assistant") view=AssistantPage />
                     <Route path=path!("blog/:slug") view=BlogPostPage />
                     <Route path=path!("docs") view=DocsIndexPage />
                     <Route path=path!("docs/:slug") view=DocsArticlePage />
@@ -143,6 +145,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("privacy") view=PrivacyPage />
                     <Route path=path!("terms") view=TermsPage />
                     <Route path=path!("blog") view=BlogIndexPage />
+                    <Route path=path!("assistant") view=AssistantPage />
                     <Route path=path!("blog/:slug") view=BlogPostPage />
                     <Route path=path!("docs") view=DocsIndexPage />
                     <Route path=path!("docs/:slug") view=DocsArticlePage />
@@ -156,6 +159,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("privacy") view=PrivacyPage />
                     <Route path=path!("terms") view=TermsPage />
                     <Route path=path!("blog") view=BlogIndexPage />
+                    <Route path=path!("assistant") view=AssistantPage />
                     <Route path=path!("blog/:slug") view=BlogPostPage />
                     <Route path=path!("docs") view=DocsIndexPage />
                     <Route path=path!("docs/:slug") view=DocsArticlePage />
@@ -169,6 +173,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("privacy") view=PrivacyPage />
                     <Route path=path!("terms") view=TermsPage />
                     <Route path=path!("blog") view=BlogIndexPage />
+                    <Route path=path!("assistant") view=AssistantPage />
                     <Route path=path!("blog/:slug") view=BlogPostPage />
                     <Route path=path!("docs") view=DocsIndexPage />
                     <Route path=path!("docs/:slug") view=DocsArticlePage />

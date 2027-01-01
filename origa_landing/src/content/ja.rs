@@ -292,6 +292,20 @@ pub static CONTENT: Content = Content {
     legal_privacy_link: "プライバシーポリシー",
     legal_terms_link: "利用規約",
 
+    assistant_title: "AIアシスタントでOrigaを使う（MCP） | Origa",
+
+    assistant_desc: "OrigaをChatGPT、Gemini、ClaudeなどMCP対応のチャットボットに接続します。チャット内で復習、単語の追加、進捗の確認ができます。",
+
+    assistant_h2: "AIアシスタントでOrigaを使う",
+
+    assistant_text: "チャットボットをOrigaに接続すると、チャットを出ずに復習し、単語を追加し、進捗を確認できます。",
+
+    assistant_copy: "アドレスをコピー",
+
+    assistant_copied: "コピーしました",
+
+    assistant_more: "接続方法",
+
     privacy_meta_title: "プライバシーポリシー | Origa",
     privacy_meta_description: "Origaが収集するデータ（アカウント、学習進捗、診断情報、利用分析）、その目的、保存場所、そしてあなたの権利。",
     privacy_h1: "プライバシーポリシー",

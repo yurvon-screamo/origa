@@ -339,7 +339,7 @@ impl PreviewModalState {
     /// (P1: dispose after the list refresh, uwuwu#3461).
     pub fn create_cards(
         &self,
-    ) -> impl Future<Output = Result<CreateCardsFromAnalysisResult, String>> {
+    ) -> impl Future<Output = Result<CreateCardsFromAnalysisResult, String>> + use<> {
         let inputs = self.creation_inputs();
         let repository = self.repository.clone();
         let disposed = self.disposed;

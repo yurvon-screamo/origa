@@ -8,7 +8,7 @@ use wasm_bindgen::JsValue;
 
 use super::get_session;
 use super::hybrid_repository::LocalUserPresence;
-use super::trailbase_id::{canonical_id_from_trailbase_id, redact};
+use origa::domain::{canonical_id_from_trailbase_id, redact_id as redact};
 
 pub(crate) const DB_NAME: &str = "origa";
 pub(crate) const DB_VERSION: u32 = 1;
