@@ -177,6 +177,269 @@ mod kanji_view_tests {
         }
     }
 
+    /// uwuwu #3484: a kun reading enters a word distractor as its segment
+    /// only — the body before its own okurigana. The corpus stores full
+    /// kun forms without a segment dot, so the body comes from the
+    /// furigana span at position 0; a dot, when present, cuts first. An
+    /// ambiguous or missing span drops the candidate instead of guessing.
+    #[rstest::rstest]
+    #[case::segment_from_span('見', "みる", Some("み"))]
+    #[case::ambiguous_span_is_skipped('下', "さがる", None)]
+    #[case::no_entry_is_skipped('飲', "のむ", None)]
+    #[case::dot_reading_gives_body('集', "あつ.まる", Some("あつ"))]
+    #[case::leading_dot_is_skipped('集', ".まる", None)]
+    #[case::katakana_span_is_normalized('検', "けんしょう", Some("けん"))]
+    fn kun_segment_is_the_body_before_the_kanjis_own_okurigana(
+        #[case] kanji: char,
+        #[case] full_reading: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        // Arrange
+        let dict = crate::dictionary::furigana_dict::FuriganaDictionary::from_text(
+            "見る|みる|0:み\n下がる|さがる|0:さが\n下りる|さがる|0:さ\n検証|ケンショウ|0:ケン",
+        )
+        .unwrap();
+        let entries = dict.lookup_prefixed(&kanji.to_string());
+
+        // Act
+        let segment = generation::kun_segment(kanji, full_reading, &entries);
+
+        // Assert
+        assert_eq!(segment.as_deref(), expected);
+    }
+
+    /// uwuwu #3484 (plan review Low-2, code review Low): the production
+    /// candidate path converts the extracted segment to the slot script
+    /// before splicing — a katakana slot gets `カタ`, a hiragana slot
+    /// gets `かた`, never the raw segment from the dictionary span.
+    #[rstest::rstest]
+    #[case::katakana_slot("ゴ", "カタ")]
+    #[case::hiragana_slot("ご", "かた")]
+    fn reading_candidates_segment_follows_the_slot_script(
+        #[case] slot_reading: &str,
+        #[case] expected_segment: &str,
+    ) {
+        // Arrange
+        real_dictionaries_or_skip!();
+        if !furigana_dict_with("語る") {
+            return;
+        }
+        let dict = crate::dictionary::furigana_dict::get_furigana_dict()
+            .expect("the furigana dictionary is loaded by furigana_dict_with");
+        let info =
+            crate::dictionary::kanji::get_kanji_info("語").expect("語 is in the kanji dictionary");
+
+        // Act
+        let candidates = generation::target_reading_candidates('語', info, slot_reading, dict);
+
+        // Assert
+        assert!(
+            candidates.iter().any(|c| c == expected_segment),
+            "slot {slot_reading}: segment converted to {expected_segment}, got {candidates:?}"
+        );
+    }
+
+    /// uwuwu #3484: for `集まる` no distractor glues the full kun reading
+    /// onto the word okurigana; every option carries `まる` exactly once.
+    #[test]
+    fn reading_distractors_for_atsumaru_keep_the_word_okurigana_once() {
+        real_dictionaries_or_skip!();
+        if !furigana_dict_with("集まる") {
+            return;
+        }
+        let mut ks = make_ks();
+        ks.create_card(crate::domain::Card::Vocabulary(
+            crate::domain::VocabularyCard::from_known_word("集まる", &NativeLanguage::Russian)
+                .expect("集まる is in the dictionary"),
+        ))
+        .unwrap();
+        let card = Card::Kanji(KanjiCard::new_test("集".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_reading_word(card, &ks, &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        let LessonCardView::KanjiWordReading(reading) = view else {
+            panic!("a kanji reading step is a word reading, got {view:?}");
+        };
+        assert_eq!(reading.word(), "集まる");
+        assert_eq!(reading.options().len(), 4);
+        let correct: Vec<&str> = reading
+            .options()
+            .iter()
+            .filter(|o| o.is_correct())
+            .map(|o| o.text())
+            .collect();
+        assert_eq!(
+            correct,
+            ["あつまる"],
+            "the dictionary reading is the answer"
+        );
+        for option in reading.options() {
+            assert_ne!(
+                option.text(),
+                "あつまるまる",
+                "full kun reading glued to okurigana"
+            );
+            assert_eq!(
+                option.text().matches("まる").count(),
+                1,
+                "word okurigana kept exactly once: {}",
+                option.text()
+            );
+            assert!(
+                option.text().ends_with("まる"),
+                "distractor differs only in the kanji segment: {}",
+                option.text()
+            );
+        }
+    }
+
+    /// uwuwu #3484: for `語る` the full kun reading `かたる` never enters
+    /// as a segment — `げんかたる` and friends cannot arise.
+    #[test]
+    fn reading_distractors_for_kataru_never_insert_the_full_kun_reading() {
+        real_dictionaries_or_skip!();
+        if !furigana_dict_with("語る") {
+            return;
+        }
+        let mut ks = make_ks();
+        ks.create_card(crate::domain::Card::Vocabulary(
+            crate::domain::VocabularyCard::from_known_word("語る", &NativeLanguage::Russian)
+                .expect("語る is in the dictionary"),
+        ))
+        .unwrap();
+        let card = Card::Kanji(KanjiCard::new_test("語".to_string()));
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let view =
+            generation::generate_kanji_reading_word(card, &ks, &NativeLanguage::Russian, &mut rng)
+                .unwrap();
+
+        let LessonCardView::KanjiWordReading(reading) = view else {
+            panic!("a kanji reading step is a word reading, got {view:?}");
+        };
+        assert_eq!(reading.word(), "語る");
+        assert_eq!(reading.options().len(), 4);
+        let correct: Vec<&str> = reading
+            .options()
+            .iter()
+            .filter(|o| o.is_correct())
+            .map(|o| o.text())
+            .collect();
+        assert_eq!(correct, ["かたる"], "the dictionary reading is the answer");
+        for option in reading.options().iter().filter(|o| !o.is_correct()) {
+            assert_ne!(
+                option.text(),
+                "げんかたる",
+                "full kun reading glued to okurigana"
+            );
+            let segment = option
+                .text()
+                .strip_suffix('る')
+                .expect("every option keeps the word okurigana");
+            assert_ne!(
+                segment,
+                "かたる",
+                "full kun reading inserted as the segment: {}",
+                option.text()
+            );
+        }
+    }
+
+    /// uwuwu #3484: corpus table of twelve (kanji, okurigana word) pairs.
+    /// Wherever a reading step is generated, every option keeps the word
+    /// okurigana exactly once; at most two of the twelve may degrade to
+    /// Normal for lack of resolvable segments (the plan's deficit bound).
+    #[test]
+    fn reading_steps_for_okurigana_words_keep_the_suffix_once_across_the_corpus_table() {
+        real_dictionaries_or_skip!();
+        const TABLE: &[(&str, &str, &str, &str)] = &[
+            ("集", "集まる", "あつまる", "まる"),
+            ("語", "語る", "かたる", "る"),
+            ("食", "食べる", "たべる", "べる"),
+            ("飲", "飲む", "のむ", "む"),
+            ("書", "書く", "かく", "く"),
+            ("話", "話す", "はなす", "す"),
+            ("読", "読む", "よむ", "む"),
+            ("買", "買う", "かう", "う"),
+            ("帰", "帰る", "かえる", "る"),
+            ("行", "行く", "いく", "く"),
+            ("会", "会う", "あう", "う"),
+            ("知", "知る", "しる", "る"),
+        ];
+        let mut generated = 0usize;
+        let mut attempted = 0usize;
+        for (kanji, word, correct, suffix) in TABLE {
+            if !furigana_dict_with(word) {
+                continue;
+            }
+            attempted += 1;
+            let mut ks = make_ks();
+            ks.create_card(crate::domain::Card::Vocabulary(
+                crate::domain::VocabularyCard::from_known_word(word, &NativeLanguage::Russian)
+                    .expect("table word is in the dictionary"),
+            ))
+            .unwrap();
+            let card = Card::Kanji(KanjiCard::new_test((*kanji).to_string()));
+            let mut rng = StdRng::seed_from_u64(42);
+            let view = generation::generate_kanji_reading_word(
+                card,
+                &ks,
+                &NativeLanguage::Russian,
+                &mut rng,
+            )
+            .unwrap();
+            let LessonCardView::KanjiWordReading(reading) = view else {
+                continue;
+            };
+            generated += 1;
+            assert_eq!(reading.word(), *word);
+            assert_eq!(reading.options().len(), 4);
+            let corrects: Vec<&str> = reading
+                .options()
+                .iter()
+                .filter(|o| o.is_correct())
+                .map(|o| o.text())
+                .collect();
+            assert_eq!(corrects, [*correct], "the dictionary reading is the answer");
+            // Structural invariant: the word okurigana tail is kept
+            // exactly once and only the kanji segment in front of it
+            // changes. A substring count would misfire on one-kana
+            // suffixes that also occur inside a segment.
+            let correct_segment = correct
+                .strip_suffix(suffix)
+                .expect("the table suffix tails the correct reading");
+            for option in reading.options() {
+                let segment = option.text().strip_suffix(suffix).unwrap_or_else(|| {
+                    panic!(
+                        "{word}: distractor keeps the word okurigana: {}",
+                        option.text()
+                    )
+                });
+                if !option.is_correct() {
+                    assert_ne!(
+                        segment,
+                        correct_segment,
+                        "{word}: distractor differs in the kanji segment: {}",
+                        option.text()
+                    );
+                }
+            }
+        }
+        // A fixture dictionary installed by a parallel test may lack
+        // most table words; the deficit bound then proves nothing and
+        // the test skips, like its siblings.
+        if attempted < TABLE.len() {
+            return;
+        }
+        assert!(
+            generated >= TABLE.len() - 2,
+            "at most two of the twelve table words may degrade to Normal, got {generated}"
+        );
+    }
+
     /// uwuwu #3447 (US-4): the writing step assembles the kanji from
     /// tiles into structure zones; a wrong zone is reported per zone.
     #[test]
