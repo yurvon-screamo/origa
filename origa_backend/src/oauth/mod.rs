@@ -46,7 +46,7 @@ pub async fn build(
     session_store: SessionStore,
 ) -> Result<Arc<HostState>, String> {
     let issuer = config.api_url().trim_end_matches('/').to_string();
-    let storage = store::PgStorage::open(db)
+    let storage = store::PgStorage::open(db, crate::secrets::Cipher::new(config.secret_key()))
         .await
         .map_err(|e| format!("oauth storage: {e}"))?;
     let mut server_config = ServerConfig::new(issuer.clone(), format!("{issuer}/device"));
@@ -109,7 +109,8 @@ impl oauth_as::RegistrationPolicy for OpenRegistration {
     }
 }
 
-/// Periodic sweep of expired codes and tokens in the in-memory store.
+/// Periodic sweep of expired codes and tokens: the in-process image and
+/// the sealed rows in Postgres go together.
 fn spawn_sweeper(server: Arc<AuthorizationServer<store::PgStorage, SystemClock>>) {
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));

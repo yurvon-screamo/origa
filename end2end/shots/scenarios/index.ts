@@ -13,6 +13,7 @@ import { homeNewCardsScenario } from "./home-new-cards.ts";
 import { homeAccuracyChartScenario } from "./home-accuracy-chart.ts";
 import { homeJlptDetailsScenario } from "./home-jlpt-details.ts";
 import { homeScenario } from "./home.ts";
+import { homeStudiedExamplesScenario } from "./home-studied-examples.ts";
 import { jftCardScenario } from "./jft-card.ts";
 import { kanjiScenario } from "./kanji.ts";
 import { lessonKanjiTriadScenario } from "./lesson-kanji-triad.ts";
@@ -70,6 +71,7 @@ export const implementations: Record<string, ShotScenario> = {
   [homeNewCardsScenario.id]: homeNewCardsScenario,
   [homeAccuracyChartScenario.id]: homeAccuracyChartScenario,
   [homeJlptDetailsScenario.id]: homeJlptDetailsScenario,
+  [homeStudiedExamplesScenario.id]: homeStudiedExamplesScenario,
   [feedbackFormScenario.id]: feedbackFormScenario,
   [tokenPopupScenario.id]: tokenPopupScenario,
   [recoveryBannerScenario.id]: recoveryBannerScenario,

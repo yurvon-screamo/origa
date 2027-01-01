@@ -12,6 +12,7 @@ export const PRESET_IDS = [
   "due-card-forms",
   "due-corpus",
   "due-examples",
+  "studied-today-examples",
   "due-grammar-quiz",
   "due-hard-words",
   "due-words",

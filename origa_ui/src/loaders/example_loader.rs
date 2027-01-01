@@ -243,6 +243,15 @@ pub async fn load_word_examples_via<P: CdnProvider>(
     join_all(jobs).await
 }
 
+/// Serializes tests over the process-global example stores (index
+/// OnceLock + data cache): every crate test that installs or resets
+/// example details holds this lock.
+#[cfg(test)]
+pub(crate) fn example_store_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[cfg(test)]
 #[path = "example_loader_tests.rs"]
 mod tests;

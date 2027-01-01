@@ -27,6 +27,11 @@
     Допустим пользователь открыл экран /home
     Тогда пользователь видит: home-jlpt-details (размеры: desktop, mobile).
 
+  @variation-home-studied-examples
+  Сценарий: Изучали сегодня: карточки примеров
+    Допустим пользователь открыл экран /home
+    Тогда пользователь видит: studied-examples (размеры: desktop, mobile).
+
   @variation-home-jft
   Сценарий: Карточка готовности JFT-Basic
     Допустим пользователь открыл экран /home

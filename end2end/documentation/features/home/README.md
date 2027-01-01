@@ -8,6 +8,7 @@
 - График точности за месяц (экран /home) — accuracy-chart; размеры: desktop, mobile.
 - JLPT-карточка: раскрытая матрица категорий (экран /home) — home-jlpt-details; размеры: desktop, mobile.
 - Карточка готовности JFT-Basic (экран /home) — home-jft; размеры: desktop, mobile.
+- Изучали сегодня: карточки примеров (экран /home) — studied-examples; размеры: desktop, mobile.
 
 Состояния, которые здесь не снимаются:
 
@@ -20,6 +21,7 @@
 - График точности за месяц — зайти в раздел /home.
 - JLPT-карточка: раскрытая матрица категорий — открыть экран /home.
 - Горизонт новых карт — перейти к экрану /home.
+- Изучали сегодня: карточки примеров — открыть экран /home.
 
 ## Индекс состояний
 
@@ -31,6 +33,7 @@
 | variation-home-jlpt | /home | covered |
 | variation-home-new-cards | /home | covered |
 | variation-home-jft | /home | covered |
+| variation-home-studied-examples | /home | covered |
 | excluded-loading-overlay | — | excluded |
 | excluded-load-error | — | excluded |
 

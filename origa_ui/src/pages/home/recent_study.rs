@@ -44,7 +44,10 @@ pub fn StudiedTodayList(
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 items-stretch">
                     <For
                         each=move || items.get()
-                        key=|item| item.card_id.clone()
+                        // The key carries the meaning: the list is patched in
+                        // place when example details land (uwuwu#3488), and
+                        // a row keyed by id alone would keep its empty line.
+                        key=|item| (item.card_id.clone(), item.meaning.clone())
                         children=move |item| {
                             let card_type = item.card_type.clone();
                             let japanese = item.japanese.clone();

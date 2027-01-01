@@ -2,6 +2,7 @@ use super::AccuracyChartCard;
 use super::content_sync::{
     handle_home_sync_error, run_sync, show_sync_success_toast, show_sync_toast,
 };
+use super::studied_today_examples::publish_studied_today;
 use super::{
     ActivityChart, ActivityDataPoint, CompletionForecast, JftReadinessCard, JlptProgressCard,
     JlptSkeleton, RecentlyStudiedItem, StatsSection, StudiedTodayList, TodayOverview,
@@ -260,7 +261,12 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                             local_day::today_start(),
                         ));
                         new_cards.set(compute_new_cards_horizon(&user));
-                        recent_studied.set(compute_studied_today(ks, user.native_language()));
+                        publish_studied_today(
+                            recent_studied,
+                            compute_studied_today(ks, user.native_language()),
+                            *user.native_language(),
+                            disposed,
+                        );
                         forecast.set(compute_completion_forecast(
                             ks,
                             ks.lesson_history(),
@@ -366,7 +372,12 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         local_day::today_start(),
                     ));
                     new_cards.set(compute_new_cards_horizon(&user));
-                    recent_studied.set(compute_studied_today(ks, user.native_language()));
+                    publish_studied_today(
+                        recent_studied,
+                        compute_studied_today(ks, user.native_language()),
+                        *user.native_language(),
+                        disposed,
+                    );
                     forecast.set(compute_completion_forecast(
                         ks,
                         ks.lesson_history(),
