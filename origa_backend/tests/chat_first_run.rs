@@ -7,7 +7,6 @@
 //! upstream wants the email confirmed first. Skips without
 //! `ORIGA_TEST_DATABASE_URL`; the tools that read the corpus also skip
 //! without the local corpus.
-// integration tests: expect() is the assertion language here
 mod common;
 
 #[path = "common/jwt.rs"]
@@ -172,9 +171,10 @@ async fn load_dictionary(dir: &str) {
         .await;
 }
 
-fn lock_key(name: &str) -> i64 {
-    7_316_500_100 + i64::from(name.as_bytes().first().copied().unwrap_or_default())
-}
+/// One advisory lock key for every test of the file: the test threads of
+/// one binary must not migrate `refinery_schema_history` in parallel on an
+/// empty database.
+const MIGRATION_LOCK_KEY: i64 = 7_316_500_005;
 
 async fn app(
     url: &str,
@@ -334,7 +334,7 @@ async fn fresh_chat_account_lists_sets_and_imports_without_the_app() {
     };
     load_dictionary(&dir).await;
     let mock_state = Arc::new(Mutex::new(MockState::default()));
-    let (router, host) = app(&url, mock_state.clone(), lock_key("fresh")).await;
+    let (router, host) = app(&url, mock_state.clone(), MIGRATION_LOCK_KEY).await;
     let client_id = register_client(&router).await;
     seed_token(&host, &client_id, "fresh-token").await;
 
@@ -383,20 +383,10 @@ async fn day_queue_offers_the_new_cards_after_an_import() {
     };
     load_dictionary(&dir).await;
     let mock_state = Arc::new(Mutex::new(MockState {
-        row: Some(json!({
-            "id": 7,
-            "trailbase_id": SUB,
-            "username": "probe",
-            "email": "probe@example.org",
-            "native_language": 0,
-            "knowledge_set": "{\"study_cards\":{},\"lesson_history\":[]}",
-            "updated_at": "2026-12-31T00:00:00+00:00",
-            "imported_sets": "[]",
-            "daily_load": 2
-        })),
+        row: Some(stored_row()),
         ..MockState::default()
     }));
-    let (router, host) = app(&url, mock_state, lock_key("queue")).await;
+    let (router, host) = app(&url, mock_state, MIGRATION_LOCK_KEY).await;
     let client_id = register_client(&router).await;
     seed_token(&host, &client_id, "queue-token").await;
 
@@ -441,20 +431,10 @@ async fn text_tools_tokenize_after_the_production_dictionary_load() {
     };
     load_dictionary(&dir).await;
     let mock_state = Arc::new(Mutex::new(MockState {
-        row: Some(json!({
-            "id": 7,
-            "trailbase_id": SUB,
-            "username": "probe",
-            "email": "probe@example.org",
-            "native_language": 0,
-            "knowledge_set": "{\"study_cards\":{},\"lesson_history\":[]}",
-            "updated_at": "2026-12-31T00:00:00+00:00",
-            "imported_sets": "[]",
-            "daily_load": 2
-        })),
+        row: Some(stored_row()),
         ..MockState::default()
     }));
-    let (router, host) = app(&url, mock_state, lock_key("text")).await;
+    let (router, host) = app(&url, mock_state, MIGRATION_LOCK_KEY).await;
     let client_id = register_client(&router).await;
     seed_token(&host, &client_id, "text-token").await;
     let text = "私は毎日日本語を勉強しています。";
@@ -498,7 +478,7 @@ async fn sign_up_names_the_email_confirmation_instead_of_a_wrong_password() {
         confirm_before_login: true,
         ..MockState::default()
     }));
-    let (router, _host) = app(&url, mock_state.clone(), lock_key("signup")).await;
+    let (router, _host) = app(&url, mock_state.clone(), MIGRATION_LOCK_KEY).await;
     mock_state.lock().expect("mock lock").signed_up = false;
 
     let mut form = HashMap::new();
@@ -514,15 +494,12 @@ async fn sign_up_names_the_email_confirmation_instead_of_a_wrong_password() {
     );
     let shown = visible_text(&html);
     assert!(
-        !shown.contains(
-            // the retired text that blamed the password alone
-            "Wrong email or password."
-        ),
-        "the password is right, the email is just not confirmed yet: {shown}"
+        shown.contains(&string(EN, "register_confirm_email")),
+        "the page tells the user to confirm the email: {shown}"
     );
     assert!(
-        shown.to_lowercase().contains("verif"),
-        "the page tells the user to confirm the email: {shown}"
+        !shown.contains("Wrong email or password."),
+        "the password is right, the email is just not confirmed yet: {shown}"
     );
 
     let mut form = HashMap::new();
@@ -530,14 +507,16 @@ async fn sign_up_names_the_email_confirmation_instead_of_a_wrong_password() {
     form.insert("email", "new@example.org");
     form.insert("password", "Probe-pass-12345");
     form.insert("next", "/");
-    let (_status, _headers, html) = post_form(&router, "/oauth/login", form, "ru").await;
+    let (status, _headers, html) = post_form(&router, "/oauth/login", form, "ru").await;
+    assert_eq!(status, StatusCode::OK, "{html}");
     let shown = visible_text(&html);
     assert!(
-        !shown.contains(
-            // the retired text that blamed the password alone
-            "Неверная почта или пароль."
-        ),
-        "the same page in Russian: {shown}"
+        shown.contains(&string(RU, "register_confirm_email")),
+        "the sign-up page names the email confirmation in Russian too: {shown}"
+    );
+    assert!(
+        !shown.contains("Неверная почта или пароль."),
+        "the password alone is not blamed in Russian either: {shown}"
     );
 }
 
@@ -611,7 +590,7 @@ async fn rate_card_answers_not_found_for_an_unknown_card() {
         row: Some(stored_row()),
         ..MockState::default()
     }));
-    let (router, host) = app(&url, mock_state, lock_key("rate")).await;
+    let (router, host) = app(&url, mock_state, MIGRATION_LOCK_KEY).await;
     let client_id = register_client(&router).await;
     seed_token(&host, &client_id, "rate-token").await;
 
@@ -643,7 +622,7 @@ async fn upstream_read_failure_does_not_create_a_learning_row() {
         fail_list: true,
         ..MockState::default()
     }));
-    let (router, host) = app(&url, mock_state.clone(), lock_key("upstream")).await;
+    let (router, host) = app(&url, mock_state.clone(), MIGRATION_LOCK_KEY).await;
     let client_id = register_client(&router).await;
     seed_token(&host, &client_id, "upstream-token").await;
 
@@ -692,7 +671,7 @@ async fn plain_sign_in_names_the_unconfirmed_email_too() {
         confirm_before_login: true,
         ..MockState::default()
     }));
-    let (router, _host) = app(&url, mock_state.clone(), lock_key("plain-login")).await;
+    let (router, _host) = app(&url, mock_state.clone(), MIGRATION_LOCK_KEY).await;
     mock_state.lock().expect("mock lock").signed_up = true;
 
     let mut form = HashMap::new();
@@ -734,4 +713,85 @@ async fn plain_sign_in_names_the_unconfirmed_email_too() {
         ),
         "the password alone is not blamed in Russian either: {shown}"
     );
+}
+
+/// The landing page of every locale and `llms.txt` describe the revocation
+/// the way the service works: the connections page asks for a confirmation
+/// (tester round 2, bug 2: the page promised a one-click revocation).
+#[test]
+fn landing_describes_the_revocation_with_a_confirmation() {
+    let pages = [
+        (
+            "en",
+            include_str!("../../origa_landing/content/assistant/en/index.md"),
+            "confirm",
+        ),
+        (
+            "ru",
+            include_str!("../../origa_landing/content/assistant/ru/index.md"),
+            "подтверждение",
+        ),
+        (
+            "ja",
+            include_str!("../../origa_landing/content/assistant/ja/index.md"),
+            "確認",
+        ),
+        (
+            "ko",
+            include_str!("../../origa_landing/content/assistant/ko/index.md"),
+            "확인",
+        ),
+        (
+            "vi",
+            include_str!("../../origa_landing/content/assistant/vi/index.md"),
+            "xác nhận",
+        ),
+    ];
+    let one_click = [
+        "one click",
+        "one-click",
+        "1-click",
+        "один клик",
+        "одно нажатие",
+        "ワンクリック",
+        "원클릭",
+        "한 번의 클릭",
+        "một cú nhấp",
+        "một lần nhấp",
+    ];
+    for (locale, page, confirmation) in pages {
+        let revoke: Vec<&str> = page
+            .lines()
+            .filter(|line| line.contains("oauth/connections"))
+            .collect();
+        assert_eq!(
+            revoke.len(),
+            1,
+            "{locale}: one paragraph about the connections page"
+        );
+        let paragraph = revoke[0].to_lowercase();
+        assert!(
+            paragraph.contains(confirmation),
+            "{locale}: the paragraph names the confirmation before a revocation: {paragraph}"
+        );
+        for promise in one_click {
+            assert!(
+                !paragraph.contains(promise),
+                "{locale}: the page still promises a one-click revocation: {paragraph}"
+            );
+        }
+    }
+    let llms = include_str!("../../origa_landing/public/llms.txt").to_lowercase();
+    // The file is hard-wrapped: the sentence is read as one line.
+    let joined = llms.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        joined.contains("revokes it after a confirmation"),
+        "llms.txt describes the revocation confirmation: {joined}"
+    );
+    for promise in one_click {
+        assert!(
+            !joined.contains(promise),
+            "llms.txt still promises a one-click revocation: {promise}"
+        );
+    }
 }
