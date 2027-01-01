@@ -448,6 +448,18 @@ Then("фуригана таблицы не пересекает строку в�
 Then(
   "между сеткой деталей и карточкой «Потренировать» есть зазор",
   async ({ page }) => {
+    // The detail renders asynchronously: a measurement taken right after
+    // the navigation read a DOM without the practice card and failed with
+    // «не найдена» once in two CI runs of one commit (uwuwu#3469). Wait for
+    // both measured elements; the measurement and its threshold below are
+    // unchanged.
+    const practiceTitle = page
+      .locator(".grammar-detail-section-title", { hasText: /^Потренировать$/ })
+      .last();
+    await expect(practiceTitle).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".grammar-detail-grid").last()).toBeVisible({
+      timeout: 15_000,
+    });
     const geometry = await page.evaluate(() => {
       const title = [
         ...document.querySelectorAll(".grammar-detail-section-title"),
@@ -560,6 +572,9 @@ When(
     // Find a card that is already FULLY inside the viewport and click it —
     // no auto-scrolling happens for an element that is on screen.
     const cards = page.getByTestId("grammar-card-item");
+    // A list that has not rendered yet counts as 0 cards and ends with the
+    // «no fully visible grammar card» error below — wait for the list first.
+    await expect(cards.first()).toBeVisible({ timeout: 15_000 });
     const total = await cards.count();
     const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
     for (let i = 0; i < total; i++) {
