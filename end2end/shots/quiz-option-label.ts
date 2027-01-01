@@ -11,5 +11,8 @@
 
 /** The label of a quiz option tile: its text without the keyboard digit. */
 export function quizOptionLabel(tileText: string): string {
-  return tileText.trim().replace(/\s+\d+\s*$/, "").trim();
+  return tileText
+    .trim()
+    .replace(/\s+\d+\s*$/, "")
+    .trim();
 }

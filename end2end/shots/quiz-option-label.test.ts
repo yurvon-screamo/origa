@@ -5,7 +5,10 @@ import { quizOptionLabel } from "./quiz-option-label.ts";
 
 test("quizOptionLabel strips the keyboard digit from an option tile", () => {
   assert.equal(quizOptionLabel("птица\n1"), "птица");
-  assert.equal(quizOptionLabel("точка, пункт, капля, немного\n3"), "точка, пункт, капля, немного");
+  assert.equal(
+    quizOptionLabel("точка, пункт, капля, немного\n3"),
+    "точка, пункт, капля, немного",
+  );
   assert.equal(quizOptionLabel("  делать\n4  "), "делать");
 });
 
