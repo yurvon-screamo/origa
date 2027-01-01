@@ -40,10 +40,7 @@ type StoredStudyCards = Record<string, StoredCard>;
 type StoredUser = {
   key: string;
   cards: StoredStudyCards;
-  user: {
-    knowledge_set?: { study_cards?: StoredStudyCards };
-    updated_at?: string;
-  };
+  user: { knowledge_set?: { study_cards?: StoredStudyCards } };
 };
 
 /** The stored user record with its study cards read out. */

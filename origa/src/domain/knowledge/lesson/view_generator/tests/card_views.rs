@@ -208,17 +208,35 @@ mod kanji_view_tests {
         assert_eq!(segment.as_deref(), expected);
     }
 
-    /// uwuwu #3484 (plan review Low-2): the extracted segment goes through
-    /// the slot script conversion before it is spliced into the word.
+    /// uwuwu #3484 (plan review Low-2, code review Low): the production
+    /// candidate path converts the extracted segment to the slot script
+    /// before splicing — a katakana slot gets `カタ`, a hiragana slot
+    /// gets `かた`, never the raw segment from the dictionary span.
     #[rstest::rstest]
-    #[case::katakana_slot("けん", "ケンゴ", "ケン")]
-    #[case::hiragana_slot("ケン", "けんご", "けん")]
-    fn segment_conversion_follows_the_slot_script(
-        #[case] segment: &str,
+    #[case::katakana_slot("ゴ", "カタ")]
+    #[case::hiragana_slot("ご", "かた")]
+    fn reading_candidates_segment_follows_the_slot_script(
         #[case] slot_reading: &str,
-        #[case] expected: &str,
+        #[case] expected_segment: &str,
     ) {
-        assert_eq!(generation::convert_script(segment, slot_reading), expected);
+        // Arrange
+        real_dictionaries_or_skip!();
+        if !furigana_dict_with("語る") {
+            return;
+        }
+        let dict = crate::dictionary::furigana_dict::get_furigana_dict()
+            .expect("the furigana dictionary is loaded by furigana_dict_with");
+        let info =
+            crate::dictionary::kanji::get_kanji_info("語").expect("語 is in the kanji dictionary");
+
+        // Act
+        let candidates = generation::target_reading_candidates('語', info, slot_reading, dict);
+
+        // Assert
+        assert!(
+            candidates.iter().any(|c| c == expected_segment),
+            "slot {slot_reading}: segment converted to {expected_segment}, got {candidates:?}"
+        );
     }
 
     /// uwuwu #3484: for `集まる` no distractor glues the full kun reading

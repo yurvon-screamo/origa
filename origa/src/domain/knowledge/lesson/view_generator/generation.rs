@@ -465,7 +465,7 @@ fn reading_parts_from_entry(
     (composed == entry.reading).then_some(parts)
 }
 
-pub(super) fn convert_script(reading: &str, like: &str) -> String {
+fn convert_script(reading: &str, like: &str) -> String {
     if like.chars().any(|c| ('\u{30A1}'..='\u{30FF}').contains(&c)) {
         hiragana_to_katakana(reading)
     } else {
@@ -531,7 +531,7 @@ fn whole_reading(parts: &[ReadingPart], target_index: usize, replacement: &str) 
 /// as they are; kun-readings enter as their segment (uwuwu #3484), the
 /// rarity check running on the full reading before extraction. The
 /// prefixed furigana entries are memoized per kanji for the call.
-fn target_reading_candidates(
+pub(super) fn target_reading_candidates(
     target: char,
     info: &KanjiInfo,
     slot_reading: &str,
