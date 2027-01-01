@@ -786,12 +786,13 @@ pub(crate) fn generate_kanji_writing(
         .collect();
 
     let own_count = own.len();
-    let mut tiles: Vec<StrokeTile> = own;
+    let mut tiles: Vec<StrokeTile> = own.clone();
     for neighbour in neighbours(target, 8) {
         for tile in kanji_tiles(neighbour) {
-            // A tile repeats another one in the bank only with other
-            // strokes: a copy the learner cannot tell apart is no option.
-            let is_new = tiles.iter().all(|known| known.strokes != tile.strokes);
+            // A distractor is a component the kanji itself does not
+            // contain: another 馬 next to the kanji's own 馬 is no option,
+            // whatever its stroke geometry.
+            let is_new = own.iter().all(|known| known.element != tile.element);
             if is_new && tiles.len() < 8 {
                 tiles.push(tile.clone());
             }

@@ -12,7 +12,7 @@ use super::binary_rating_buttons::RatingButtons;
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
 
-const ZONE_BASE: &str = "absolute transition-colors ";
+const ZONE_BASE: &str = "absolute border-2 transition-colors cursor-pointer ";
 const TILE_KEY_ROW: [char; 10] = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
 
 /// Machine-readable state of a zone: empty before the check, then
@@ -25,7 +25,7 @@ fn zone_state(correct: bool, result_shown: bool) -> &'static str {
     }
 }
 
-/// Border class of a zone: green/red after the check, the accent for the
+/// Border of a zone: green or red after the check, the accent for the
 /// selected zone, a dashed muted frame otherwise.
 fn zone_border(selected: bool, state: Option<bool>) -> &'static str {
     match state {
