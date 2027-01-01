@@ -37,6 +37,14 @@ const SUB: &str = "A2rIWFcSTym4bqxjoG0H2Q==";
 const ISSUER: &str = "http://127.0.0.1:8787";
 const EN: &str = include_str!("../../origa_landing/content/assistant/en/ui/strings.json");
 const RU: &str = include_str!("../../origa_landing/content/assistant/ru/ui/strings.json");
+const JA: &str = include_str!("../../origa_landing/content/assistant/ja/ui/strings.json");
+const KO: &str = include_str!("../../origa_landing/content/assistant/ko/ui/strings.json");
+const VI: &str = include_str!("../../origa_landing/content/assistant/vi/ui/strings.json");
+
+/// The service strings of every locale the sign-up page is pinned in:
+/// (`accept-language`, the raw `strings.json`).
+const SIGN_UP_LOCALES: [(&str, &str); 5] =
+    [("en", EN), ("ru", RU), ("ja", JA), ("ko", KO), ("vi", VI)];
 
 /// The mock TrailBase: no learning row until one is created, and the sign-up
 /// route that asks for the email confirmation before the first login.
@@ -517,6 +525,41 @@ async fn sign_up_names_the_email_confirmation_instead_of_a_wrong_password() {
     assert!(
         !shown.contains("Неверная почта или пароль."),
         "the password alone is not blamed in Russian either: {shown}"
+    );
+
+    // The remaining locales of the page, the same assertion (test review
+    // round 2: a mixed-language string in `ja` passed the EN/RU pin).
+    for (locale, strings) in SIGN_UP_LOCALES.into_iter().skip(2) {
+        let mut form = HashMap::new();
+        form.insert("action", "register");
+        form.insert("email", "new@example.org");
+        form.insert("password", "Probe-pass-12345");
+        form.insert("next", "/");
+        let (status, _headers, html) = post_form(&router, "/oauth/login", form, locale).await;
+        assert_eq!(status, StatusCode::OK, "{locale}: {html}");
+        let shown = visible_text(&html);
+        assert!(
+            shown.contains(&string(strings, "register_confirm_email")),
+            "the sign-up page names the email confirmation in {locale}: {shown}"
+        );
+    }
+}
+
+/// The Japanese service strings are Japanese: no Hangul syllables (test
+/// round 5 found `register_confirm_email` ending in a Korean word).
+#[test]
+fn japanese_service_strings_carry_no_hangul() {
+    let hangul = JA
+        .char_indices()
+        .filter(|(_, character)| ('\u{AC00}'..='\u{D7A3}').contains(character))
+        .collect::<Vec<_>>();
+    assert!(
+        hangul.is_empty(),
+        "ja/ui/strings.json carries Hangul at {:?}: {}",
+        hangul.iter().map(|(offset, _)| offset).collect::<Vec<_>>(),
+        JA.lines()
+            .find(|line| line.contains("register_confirm_email"))
+            .unwrap_or_default()
     );
 }
 
