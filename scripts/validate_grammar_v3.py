@@ -137,7 +137,7 @@ def validate_corpus(
         report.error("corpus", "grammar must be a non-empty array")
         return
 
-    (lang, rule, rule_ids, seen_shorts, seen_titles) = _validate_corpus_part_2(check_anchors, report, required_langs, rules)
+    (rule_ids, seen_shorts, seen_titles) = _validate_corpus_part_2(check_anchors, report, required_langs, rules)
     for rule in rules:
         if not isinstance(rule, dict):
             continue

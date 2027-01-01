@@ -184,7 +184,7 @@ def test_step_inputs_reject_a_module_no_component_enables():
     all_filters["store_shots"] = [
         p for p in all_filters["store_shots"] if not p.startswith("scripts/_store")
     ]
-    with pytest.raises(AssertionError, match="_store_screenshots_proof.py"):
+    with pytest.raises(AssertionError, match=r"_store_screenshots_(proof|c)\.py"):
         delta.check_step_inputs(wf, all_filters)
 
 

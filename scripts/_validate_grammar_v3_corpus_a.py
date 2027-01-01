@@ -19,4 +19,4 @@ def _validate_corpus_part_2(check_anchors, report, required_langs, rules):
             _format_map_check.check_rule_format_map(rule, report)
     seen_titles: dict[str, dict[str, str]] = {lang: {} for lang in LANGS}
     seen_shorts: dict[tuple[str, str, str], list[str]] = {}
-    return (lang, rule, rule_ids, seen_shorts, seen_titles)
+    return (rule_ids, seen_shorts, seen_titles)
