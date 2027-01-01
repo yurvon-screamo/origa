@@ -25,7 +25,7 @@ Bộ dữ liệu từ đếm (cách đọc, kết hợp số, mức JLPT) đư�
 
 ## Animation hán tự
 
-Dữ liệu thứ tự nét, animation và dữ liệu phân giải kanji thành bộ phận (thẻ nét) đến từ [KanjiVG](https://kanjivg.tagaini.es/) theo CC BY-SA 3.0.
+Dữ liệu thứ tự nét, animation và dữ liệu phân giải Hán tự thành bộ phận (thẻ nét) đến từ [KanjiVG](https://kanjivg.tagaini.es/) theo CC BY-SA 3.0.
 
 ## Phân đoạn văn bản
 
