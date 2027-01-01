@@ -573,6 +573,18 @@ fn levels_up_to(target: JapaneseLevel) -> Vec<JapaneseLevel> {
         .collect()
 }
 
+/// The words of a level as the server loaded them.
+fn level_coverage_words(level: JapaneseLevel) -> Vec<String> {
+    let Some(content) = loaded_jlpt_content() else {
+        return Vec::new();
+    };
+    content
+        .words_by_level
+        .get(&level)
+        .map(|words| words.iter().map(|word| word.to_string()).collect())
+        .unwrap_or_default()
+}
+
 fn level_coverage(user: &User, level: JapaneseLevel) -> (usize, usize, Vec<String>) {
     let Some(content) = loaded_jlpt_content() else {
         return (0, 0, Vec::new());
@@ -702,6 +714,23 @@ pub async fn create_mock_test(
         .into_iter()
         .map(|card| card_json(card, &lang))
         .collect();
+    // Cards of the level the user already has but has not learned: the
+    // body of a mock test for an account that just imported a set.
+    let mut level_cards: Vec<Value> = user
+        .knowledge_set()
+        .study_cards()
+        .values()
+        .filter(|card| {
+            let key = card.card().content_key();
+            levels_up_to(target)
+                .iter()
+                .any(|level| level_coverage_words(*level).iter().any(|word| word == &key))
+                && !card.memory().is_known_card()
+        })
+        .map(|card| card_json(card, &lang))
+        .collect();
+    level_cards.truncate(size.saturating_sub(items.len()));
+    items.extend(level_cards);
     if items.len() < size {
         for word in level_coverage(user, target).2 {
             if items.len() >= size {

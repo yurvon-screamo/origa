@@ -426,7 +426,14 @@ mod render_for_shots {
         let _ = std::fs::create_dir_all(dir);
         std::fs::write(
             format!("{dir}/consent.html"),
-            consent_page(Lang::En, "client-123", "Origa Study Bot", "read review write", "/authorize", "csrf"),
+            consent_page(
+                Lang::En,
+                "client-123",
+                "Origa Study Bot",
+                "read review write",
+                "/authorize",
+                "csrf",
+            ),
         )
         .expect("write");
         let rows = [ConnectionRow {
