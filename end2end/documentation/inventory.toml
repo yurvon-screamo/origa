@@ -118,6 +118,14 @@ preset = "onboarded"
 feature = "home"
 
 [[scenarios]]
+id = "home-studied-examples"
+title = "Изучали сегодня: карточки примеров"
+route = "/home"
+locale = "ru-RU"
+preset = "studied-today-examples"
+feature = "home"
+
+[[scenarios]]
 id = "jft-card"
 title = "Карточка готовности JFT-Basic"
 route = "/home"
@@ -664,6 +672,17 @@ route = "/home"
 source = "today-overview"
 scenario = "home-new-cards"
 screens = ["new-cards-deep-debt", "new-cards-next-lesson"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "home"
+
+[[states]]
+id = "variation:home-studied-examples"
+kind = "variation"
+route = "/home"
+source = "recent-study"
+scenario = "home-studied-examples"
+screens = ["studied-examples"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "home"

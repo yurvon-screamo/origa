@@ -126,6 +126,13 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "onboarded"
   },
+  "home-studied-examples": {
+    "id": "home-studied-examples",
+    "title": "Изучали сегодня: карточки примеров",
+    "route": "/home",
+    "locale": "ru-RU",
+    "preset": "studied-today-examples"
+  },
   "jft-card": {
     "id": "jft-card",
     "title": "Карточка готовности JFT-Basic",
@@ -828,6 +835,21 @@ export const inventory: CoverageRow[] = [
     "screens": [
       "new-cards-deep-debt",
       "new-cards-next-lesson"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:home-studied-examples",
+    "kind": "variation",
+    "route": "/home",
+    "source": "recent-study",
+    "scenario": "home-studied-examples",
+    "screens": [
+      "studied-examples"
     ],
     "viewports": [
       "desktop",
@@ -2187,6 +2209,23 @@ export const states: InventoryState[] = [
     "screens": [
       "new-cards-deep-debt",
       "new-cards-next-lesson"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "home",
+    "published": []
+  },
+  {
+    "id": "variation:home-studied-examples",
+    "kind": "variation",
+    "route": "/home",
+    "source": "recent-study",
+    "scenario": "home-studied-examples",
+    "screens": [
+      "studied-examples"
     ],
     "viewports": [
       "desktop",
@@ -3607,6 +3646,7 @@ export const scenarioFeatures: Record<string, string> = {
   "home-accuracy-chart": "home",
   "home-jlpt-details": "home",
   "home-new-cards": "home",
+  "home-studied-examples": "home",
   "jft-card": "capture",
   "kanji": "kanji",
   "kanji-detail": "kanji",

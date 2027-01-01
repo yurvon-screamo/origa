@@ -52,6 +52,9 @@
     "home-new-cards:new-cards-next-lesson": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
+    "home-studied-examples:studied-examples": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
     "home:home": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
