@@ -24,14 +24,18 @@ Flow:
   5. POST returns 409 (version appeared between GET and POST, or the slot
      is occupied) → re-GET: found → PATCH; still empty → step 6.
   6. Inflight takeover (uwuwu#3483): an OLDER version of the same platform
-     sits in review and occupies the editable slot. Its review submission is
-     cancelled through the API (PATCH /v1/reviewSubmissions/{id}
-     {canceled: true}; Apple: the version becomes DEVELOPER_REJECTED), the
-     same version record is renamed to the new string and given the freshly
-     uploaded build, What's New of both unreleased versions is joined, the
-     release type set, and the version is submitted for review again. The
-     same or a newer inflight version is never touched: same → treated as
-     "exists" (PATCH), newer → fail loud.
+     occupies the editable slot — in review, or editable without a review.
+     A version in review has its submission cancelled through the API
+     (PATCH /v1/reviewSubmissions/{id} {canceled: true}; Apple: the version
+     becomes DEVELOPER_REJECTED; both platform jobs run in parallel on one
+     submission, so a submission that is already gone is waited for, not
+     failed). Then the same version record is renamed to the new string and
+     given the freshly uploaded build, What's New of both unreleased
+     versions is joined, the release type set, and the version is submitted
+     for review again. The same or a newer inflight version is never
+     touched: same → treated as "exists" (PATCH), newer → fail loud. An
+     approved version waiting for its release and an unknown state fail
+     loud with the state named.
 
 Zero external dependencies — Python stdlib + openssl (via the JWT helper).
 
@@ -248,6 +252,8 @@ def decide_takeover(
     "approved"     — an older version is approved and waits for its release:
                      no submission to cancel, not editable; reported, not
                      guessed.
+    "unknown"      — a state outside the three groups: the slot decision
+                     fails loud with the state named, like decide_action.
     "takeover"     — an older version in review (cancel its submission, then
                      rename, rebuild, resubmit) or editable (rename, rebuild,
                      resubmit right away).
@@ -260,6 +266,11 @@ def decide_takeover(
         return "newer"
     if inflight_state in APPROVED_WAITING_STATES:
         return "approved"
+    if (
+        inflight_state not in REVIEW_STATES
+        and inflight_state not in EDITABLE_SLOT_STATES
+    ):
+        return "unknown"
     return "takeover"
 
 
@@ -543,12 +554,15 @@ def find_inflight_version(
 
 def cancel_version_submission(
     jwt_token: str, app_id: str, platform: str, version_id: str
-) -> None:
+) -> bool:
     """Cancel the review submission that carries `version_id`.
 
-    Apple: PATCH /v1/reviewSubmissions/{id} with `canceled: true`. A version
-    a reviewer already opened (IN_REVIEW) can be refused with 409 — that is
-    reported as is, the caller decides.
+    Apple: PATCH /v1/reviewSubmissions/{id} with `canceled: true`. Returns
+    False — without failing — when there is nothing left to cancel: the
+    other platform's job runs in parallel on the same submission
+    (uwuwu#3483) and may have cancelled it a moment earlier. The caller
+    then waits for the version to become editable anyway. A refusal that
+    is not a conflict (401, 403, …) still fails loud.
     """
     params = urllib.parse.urlencode(
         {
@@ -585,11 +599,12 @@ def cancel_version_submission(
                 if item.get("id") != version_id
             ]
     if submission_id is None:
-        raise SystemExit(
-            f"ERROR: no review submission carries {platform} version {version_id}; "
-            "it cannot be cancelled through the API — remove it from review in "
-            "App Store Connect."
+        print(
+            f"{platform}: no live review submission carries version {version_id} "
+            "any more — likely cancelled by the other platform's job; waiting "
+            "for the version to become editable."
         )
+        return False
     payload = {
         "data": {
             "type": "reviewSubmissions",
@@ -603,6 +618,14 @@ def cancel_version_submission(
         method="PATCH",
         payload=payload,
     )
+    if code == 409:
+        print(
+            f"{platform}: cancel reviewSubmissions/{submission_id} answered 409: "
+            f"{json.dumps(body, ensure_ascii=False)} — the submission is being "
+            "cancelled (the other platform's job) or Apple refuses; waiting for "
+            "the version to become editable."
+        )
+        return False
     if code >= 300:
         print(
             f"ERROR: cancel reviewSubmissions/{submission_id} returned HTTP {code}: "
@@ -797,6 +820,16 @@ def take_over_inflight_slot(
             file=sys.stderr,
         )
         raise SystemExit(1)
+    if decision == "unknown":
+        print(
+            f"ERROR: {platform}: inflight version {inflight_version} is in state "
+            f"{inflight_state!r}, which is neither in review nor editable nor "
+            "approved-waiting — classify it in asc_set_automatic_release.py "
+            "(REVIEW_STATES / EDITABLE_SLOT_STATES / APPROVED_WAITING_STATES) "
+            "before trusting this step with it.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
     if decision == "approved":
         print(
             f"ERROR: {platform}: inflight version {inflight_version} is approved "
@@ -811,6 +844,9 @@ def take_over_inflight_slot(
     old_whats_new = record.get("attributes", {}).get("whatsNew")
     state = inflight_state
     if inflight_state in REVIEW_STATES:
+        # The two platform jobs run in parallel on one submission: a missing
+        # or already-cancelling submission is not an error here, the wait
+        # below decides (the version turns editable or the step fails loud).
         cancel_version_submission(jwt_token, app_id, platform, version_id)
         state = wait_for_cancelled_version(jwt_token, version_id, platform)
     build_id = find_uploaded_build(jwt_token, app_id, version_string, platform)

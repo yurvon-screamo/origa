@@ -110,7 +110,7 @@ def test_create_outcome_created(code: int):
 
 def test_create_outcome_conflict():
     # 409 = version appeared between GET and POST (async auto-creation), or
-    # an older unsabmitted version occupies the slot → re-fetch and patch.
+    # an older unsubmitted version occupies the slot → re-fetch and patch.
     assert create_outcome(409) == "conflict"
 
 
@@ -187,6 +187,9 @@ def test_patch_payload_carries_automatic_and_id():
         ("0.8.2", "0.8.1", "IN_REVIEW", "takeover"),
         ("0.8.2", "0.8.1", "PENDING_DEVELOPER_RELEASE", "approved"),
         ("0.8.2", "0.7.31", "PENDING_APPLE_RELEASE", "approved"),
+        ("0.8.2", "0.8.1", "PENDING_CONTRACT", "unknown"),
+        ("0.8.2", "0.8.1", "READY_FOR_SALE", "unknown"),
+        ("0.8.2", "0.8.1", "SOME_NEW_APPLE_STATE", "unknown"),
     ],
 )
 def test_decide_takeover(new: str, inflight, state, expected: str):
@@ -380,51 +383,89 @@ def test_takeover_cancels_renames_rebuilds_and_resubmits(monkeypatch):
 
 
 def test_takeover_joins_whats_new_with_the_changelog(monkeypatch, tmp_path):
-    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
     (tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
-    fake = _FakeAsc(
-        [
-            (200, _inflight("0.8.1", "IN_REVIEW")),
-            (200, {"data": [{"id": "s", "relationships": {"items": {"data": []}}}]}),
-        ]
-    )
-    monkeypatch.setattr(asc, "asc_request", fake)
-    with pytest.raises(SystemExit):
-        # no submission carries the version: the flow stops before any edit
-        asc.take_over_inflight_slot(
-            "jwt", "app", "0.8.2", "MAC_OS", str(tmp_path / "CHANGELOG.md")
-        )
     assert asc.join_whats_new(
         "Old notes", asc.changelog_section(CHANGELOG, "0.8.2")
     ).startswith("Old notes\n\n- Контент")
 
 
-def test_takeover_leaves_a_newer_inflight_version_alone(monkeypatch):
-    fake = _FakeAsc([(200, _inflight("0.8.3", "WAITING_FOR_REVIEW"))])
+def test_review_occupant_waits_when_the_submission_is_already_gone(monkeypatch, capsys):
+    # Race of the two platform jobs on one submission: job A cancelled it a
+    # moment ago, job B's version still read WAITING_FOR_REVIEW. No live
+    # submission is left — B waits for the editable state and takes over.
+    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    fake = _FakeAsc(
+        [
+            (200, _inflight("0.8.1", "WAITING_FOR_REVIEW")),
+            (200, {"data": []}),
+            (
+                200,
+                {
+                    "data": {
+                        "attributes": {
+                            "appStoreState": "DEVELOPER_REJECTED",
+                            "whatsNew": "Old notes",
+                        }
+                    }
+                },
+            ),
+            (
+                200,
+                {
+                    "data": [
+                        {
+                            "id": "b-new",
+                            "attributes": {
+                                "processingState": "VALID",
+                                "expired": False,
+                            },
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"id": "pre"}}
+                            },
+                        }
+                    ],
+                    "included": [
+                        {
+                            "type": "preReleaseVersion",
+                            "id": "pre",
+                            "attributes": {"platform": "IOS"},
+                        }
+                    ],
+                },
+            ),
+            (200, {"data": {"id": "old-v"}}),
+            (
+                200,
+                {"data": {"id": "sub-2", "attributes": {"state": "READY_FOR_REVIEW"}}},
+            ),
+            (
+                200,
+                {
+                    "data": {
+                        "id": "sub-2",
+                        "attributes": {"state": "WAITING_FOR_REVIEW"},
+                    }
+                },
+            ),
+        ]
+    )
     monkeypatch.setattr(asc, "asc_request", fake)
-    with pytest.raises(SystemExit):
-        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
-    assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
+    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
+    assert fake.methods() == [
+        ("GET", "/apps/app/appStoreVersions"),
+        ("GET", "/reviewSubmissions"),
+        ("GET", "/appStoreVersions/old-v"),
+        ("GET", "/builds"),
+        ("PATCH", "/appStoreVersions/old-v"),
+        ("POST", "/reviewSubmissions"),
+        ("PATCH", "/reviewSubmissions/sub-2"),
+    ]
+    assert "likely cancelled by the other platform's job" in capsys.readouterr().out
 
 
-def test_takeover_reports_an_approved_occupant_instead_of_guessing(monkeypatch, capsys):
-    fake = _FakeAsc([(200, _inflight("0.8.1", "PENDING_DEVELOPER_RELEASE"))])
-    monkeypatch.setattr(asc, "asc_request", fake)
-    with pytest.raises(SystemExit):
-        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
-    assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
-    err = capsys.readouterr().err
-    assert "is approved and waits for its release (PENDING_DEVELOPER_RELEASE)" in err
-    assert "release it or remove it from release" in err
-
-
-def test_takeover_absent_slot_returns_false(monkeypatch):
-    fake = _FakeAsc([(200, {"data": []})])
-    monkeypatch.setattr(asc, "asc_request", fake)
-    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is False
-
-
-def test_takeover_reports_an_apple_refusal_to_cancel(monkeypatch, capsys):
+def test_review_occupant_waits_after_a_conflict_on_cancel(monkeypatch, capsys):
+    # Both jobs PATCH the same submission: the second gets a 409 and waits.
+    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
     fake = _FakeAsc(
         [
             (200, _inflight("0.8.1", "IN_REVIEW")),
@@ -455,17 +496,132 @@ def test_takeover_reports_an_apple_refusal_to_cancel(monkeypatch, capsys):
                     }
                 },
             ),
+            (200, {"data": {"attributes": {"appStoreState": "DEVELOPER_REJECTED"}}}),
+            (
+                200,
+                {
+                    "data": [
+                        {
+                            "id": "b-new",
+                            "attributes": {
+                                "processingState": "VALID",
+                                "expired": False,
+                            },
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"id": "pre"}}
+                            },
+                        }
+                    ],
+                    "included": [
+                        {
+                            "type": "preReleaseVersion",
+                            "id": "pre",
+                            "attributes": {"platform": "IOS"},
+                        }
+                    ],
+                },
+            ),
+            (200, {"data": {"id": "old-v"}}),
+            (
+                200,
+                {"data": {"id": "sub-2", "attributes": {"state": "READY_FOR_REVIEW"}}},
+            ),
+            (
+                200,
+                {
+                    "data": {
+                        "id": "sub-2",
+                        "attributes": {"state": "WAITING_FOR_REVIEW"},
+                    }
+                },
+            ),
+        ]
+    )
+    monkeypatch.setattr(asc, "asc_request", fake)
+    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
+    assert ("PATCH", "/reviewSubmissions/sub-1") in fake.methods()
+    assert "answered 409" in capsys.readouterr().out
+
+
+def test_takeover_fails_loud_when_the_version_never_turns_editable(monkeypatch):
+    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    fake = _FakeAsc(
+        [(200, _inflight("0.8.1", "WAITING_FOR_REVIEW")), (200, {"data": []})]
+    )
+    answers = [
+        (200, {"data": {"attributes": {"appStoreState": "WAITING_FOR_REVIEW"}}})
+    ] * asc.SLOT_POLL_ATTEMPTS
+    fake.answers.extend(answers)
+    monkeypatch.setattr(asc, "asc_request", fake)
+    with pytest.raises(SystemExit):
+        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+
+
+def test_takeover_fails_loud_on_an_unknown_occupant_state(monkeypatch, capsys):
+    fake = _FakeAsc([(200, _inflight("0.8.1", "SOME_NEW_APPLE_STATE"))])
+    monkeypatch.setattr(asc, "asc_request", fake)
+    with pytest.raises(SystemExit):
+        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+    assert "'SOME_NEW_APPLE_STATE'" in capsys.readouterr().err
+    assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
+
+
+def test_takeover_leaves_a_newer_inflight_version_alone(monkeypatch):
+    fake = _FakeAsc([(200, _inflight("0.8.3", "WAITING_FOR_REVIEW"))])
+    monkeypatch.setattr(asc, "asc_request", fake)
+    with pytest.raises(SystemExit):
+        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+    assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
+
+
+def test_takeover_reports_an_approved_occupant_instead_of_guessing(monkeypatch, capsys):
+    fake = _FakeAsc([(200, _inflight("0.8.1", "PENDING_DEVELOPER_RELEASE"))])
+    monkeypatch.setattr(asc, "asc_request", fake)
+    with pytest.raises(SystemExit):
+        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+    assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
+    err = capsys.readouterr().err
+    assert "is approved and waits for its release (PENDING_DEVELOPER_RELEASE)" in err
+    assert "release it or remove it from release" in err
+
+
+def test_takeover_absent_slot_returns_false(monkeypatch):
+    fake = _FakeAsc([(200, {"data": []})])
+    monkeypatch.setattr(asc, "asc_request", fake)
+    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is False
+
+
+def test_takeover_reports_a_non_conflict_refusal_to_cancel(monkeypatch, capsys):
+    fake = _FakeAsc(
+        [
+            (200, _inflight("0.8.1", "WAITING_FOR_REVIEW")),
+            (
+                200,
+                {
+                    "data": [
+                        {
+                            "id": "sub-1",
+                            "relationships": {
+                                "items": {
+                                    "data": [
+                                        {"type": "appStoreVersions", "id": "old-v"}
+                                    ]
+                                }
+                            },
+                        }
+                    ]
+                },
+            ),
+            (403, {"error": {"errors": [{"detail": "not allowed"}]}}),
         ]
     )
     monkeypatch.setattr(asc, "asc_request", fake)
     with pytest.raises(SystemExit):
         asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
-    err = capsys.readouterr().err
-    assert "cancel reviewSubmissions/sub-1 returned HTTP 409" in err
-    assert "cannot be canceled" in err
+    assert "cancel reviewSubmissions/sub-1 returned HTTP 403" in capsys.readouterr().err
     # nothing was edited after the refusal
     assert all(
-        m in ("GET",) or u.startswith("/reviewSubmissions") for m, u in fake.methods()
+        m == "GET" or u.startswith("/reviewSubmissions") for m, u in fake.methods()
     )
 
 
