@@ -1,13 +1,20 @@
 //! Postgres-backed `oauth-as` storage.
 //!
-//! Semantics come from the library's `MemoryStorage`; this wrapper adds
-//! write-through persistence for the two record kinds that must survive a
-//! restart: client registrations and consents. Authorization codes,
-//! tokens, refresh chains, PAR handles and replay ids live in memory for
-//! the process lifetime (a restart asks chat bots to reconnect), recorded
-//! here as an accepted deviation from the plan.
+//! Every record lives in Postgres and survives a restart: client
+//! registrations and consents as JSON, and (owner's decision of 2027-01-01,
+//! task origa#3165) authorization codes, access tokens, refresh chains and
+//! PAR handles sealed with AES-256-GCM under `SECRET_KEY`. The library's
+//! `MemoryStorage` stays as the in-process image: it owns the cascade
+//! semantics (consent revocation, family revocation, rotation), and every
+//! mutation is written through to the database after it lands there. On
+//! start the sealed records are replayed into the image, so a restarted
+//! process keeps answering for the tokens it issued before.
+//!
+//! The columns beside the sealed blob carry no secret (client, subject,
+//! family, expiry): the cascades and the expiry sweep delete by them.
 
 use crate::db::Db;
+use crate::secrets::Cipher;
 use oauth_as::device::DeviceGrantState;
 use oauth_as::store::{MemoryStorage, Storage, StorageError};
 use oauth_as::{
@@ -21,7 +28,22 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct PgStorage {
     pool: deadpool_postgres::Pool,
+    cipher: Cipher,
     inner: Arc<MemoryStorage>,
+}
+
+/// The record kinds that carry a secret and are sealed at rest.
+const SEALED_KINDS: [&str; 4] = ["refresh", "token", "code", "par"];
+
+/// What the write-through needs to know about a volatile record besides
+/// its sealed body.
+struct Volatile<'a> {
+    kind: &'a str,
+    key: &'a str,
+    client_id: &'a str,
+    subject: Option<&'a str>,
+    family_id: Option<&'a str>,
+    expires_at: Option<std::time::SystemTime>,
 }
 
 impl fmt::Debug for PgStorage {
@@ -31,10 +53,13 @@ impl fmt::Debug for PgStorage {
 }
 
 impl PgStorage {
-    /// Opens the store and replays the persisted clients and consents.
-    pub async fn open(db: &Db) -> Result<Self, StorageError> {
+    /// Opens the store and replays every persisted record into the
+    /// in-process image: clients, consents, then the sealed codes, tokens,
+    /// refresh chains and PAR handles.
+    pub async fn open(db: &Db, cipher: Cipher) -> Result<Self, StorageError> {
         let storage = Self {
             pool: db.pool().clone(),
+            cipher,
             inner: Arc::new(MemoryStorage::new()),
         };
         storage.load().await?;
@@ -65,6 +90,55 @@ impl PgStorage {
             let record: oauth_as::consent::ConsentRecord = serde_json::from_value(value)
                 .map_err(|e| StorageError::new(format!("stored consent: {e}")))?;
             self.inner.put_consent(record).await?;
+        }
+        for kind in SEALED_KINDS {
+            let mut records = Vec::new();
+            for row in self
+                .client()
+                .await?
+                .query(
+                    "SELECT key, sealed FROM oauth_record WHERE kind = $1 AND sealed IS NOT NULL
+                     ORDER BY key",
+                    &[&kind],
+                )
+                .await
+                .map_err(db_err)?
+            {
+                let key: String = row.get(0);
+                let sealed: Vec<u8> = row.get(1);
+                let plain = self
+                    .cipher
+                    .decrypt(&sealed)
+                    .map_err(|e| StorageError::new(format!("sealed {kind} record {key}: {e}")))?;
+                let value: Value = serde_json::from_slice(&plain)
+                    .map_err(|e| StorageError::new(format!("sealed {kind} record {key}: {e}")))?;
+                records.push((key, value));
+            }
+            for (key, value) in records {
+                match kind {
+                    "refresh" => {
+                        let record: RefreshTokenRecord = serde_json::from_value(value)
+                            .map_err(|e| StorageError::new(format!("stored refresh {key}: {e}")))?;
+                        let _ = self.inner.put_refresh_token(record).await?;
+                    },
+                    "token" => {
+                        let record: IssuedToken = serde_json::from_value(value)
+                            .map_err(|e| StorageError::new(format!("stored token {key}: {e}")))?;
+                        let _ = self.inner.put_token(record).await?;
+                    },
+                    "code" => {
+                        let record: AuthorizationCodeRecord = serde_json::from_value(value)
+                            .map_err(|e| StorageError::new(format!("stored code {key}: {e}")))?;
+                        self.inner.put_authorization_code(record).await?;
+                    },
+                    _ => {
+                        let record: oauth_as::par::PushedAuthorizationRequest =
+                            serde_json::from_value(value)
+                                .map_err(|e| StorageError::new(format!("stored par {key}: {e}")))?;
+                        let _ = self.inner.put_pushed_authorization_request(record).await?;
+                    },
+                }
+            }
         }
         Ok(())
     }
@@ -106,6 +180,136 @@ impl PgStorage {
             .await
             .map_err(db_err)?;
         Ok(())
+    }
+}
+
+impl PgStorage {
+    /// Write-through of one volatile record: the body sealed, the lookup
+    /// columns plain.
+    async fn persist_volatile(
+        &self,
+        record: &Volatile<'_>,
+        value: &Value,
+    ) -> Result<(), StorageError> {
+        let plain = serde_json::to_vec(value).map_err(|e| {
+            StorageError::new(format!("{} record does not serialize: {e}", record.kind))
+        })?;
+        let sealed = self.cipher.encrypt(&plain).map_err(|e| {
+            StorageError::new(format!("{} record cannot be sealed: {e}", record.kind))
+        })?;
+        let expires_at = record.expires_at.map(chrono::DateTime::<chrono::Utc>::from);
+        self.client()
+            .await?
+            .execute(
+                "INSERT INTO oauth_record (kind, key, record, expires_at, sealed, client_id, subject, family_id)
+                 VALUES ($1, $2, '{}'::jsonb, $3, $4, $5, $6, $7)
+                 ON CONFLICT (kind, key) DO UPDATE SET
+                   record = EXCLUDED.record, expires_at = EXCLUDED.expires_at, sealed = EXCLUDED.sealed,
+                   client_id = EXCLUDED.client_id, subject = EXCLUDED.subject, family_id = EXCLUDED.family_id",
+                &[
+                    &record.kind,
+                    &record.key,
+                    &expires_at,
+                    &sealed,
+                    &record.client_id,
+                    &record.subject,
+                    &record.family_id,
+                ],
+            )
+            .await
+            .map_err(db_err)?;
+        Ok(())
+    }
+
+    async fn forget_volatile(&self, kind: &str, key: &str) -> Result<(), StorageError> {
+        self.client()
+            .await?
+            .execute(
+                "DELETE FROM oauth_record WHERE kind = $1 AND key = $2",
+                &[&kind, &key],
+            )
+            .await
+            .map_err(db_err)?;
+        Ok(())
+    }
+
+    /// The library's cascades remove whole groups from the image; the same
+    /// groups go from the database by their plain columns.
+    async fn forget_volatile_where(
+        &self,
+        sql: &str,
+        params: &[&(dyn tokio_postgres::types::ToSql + Sync)],
+    ) -> Result<(), StorageError> {
+        self.client()
+            .await?
+            .execute(sql, params)
+            .await
+            .map_err(db_err)?;
+        Ok(())
+    }
+
+    async fn persist_code(&self, record: &AuthorizationCodeRecord) -> Result<(), StorageError> {
+        self.persist_volatile(
+            &Volatile {
+                kind: "code",
+                key: &record.code,
+                client_id: record.client_id.as_str(),
+                subject: Some(record.subject.as_str()),
+                family_id: None,
+                expires_at: Some(record.expires_at),
+            },
+            &serde_json::to_value(record).map_err(|e| StorageError::new(format!("code: {e}")))?,
+        )
+        .await
+    }
+
+    async fn persist_par(
+        &self,
+        record: &oauth_as::par::PushedAuthorizationRequest,
+    ) -> Result<(), StorageError> {
+        self.persist_volatile(
+            &Volatile {
+                kind: "par",
+                key: &record.request_uri,
+                client_id: record.client_id.as_str(),
+                subject: None,
+                family_id: None,
+                expires_at: Some(record.expires_at),
+            },
+            &serde_json::to_value(record).map_err(|e| StorageError::new(format!("par: {e}")))?,
+        )
+        .await
+    }
+
+    async fn persist_token(&self, record: &IssuedToken) -> Result<(), StorageError> {
+        self.persist_volatile(
+            &Volatile {
+                kind: "token",
+                key: &record.access_token,
+                client_id: record.client_id.as_str(),
+                subject: record.subject.as_deref(),
+                family_id: record.family_id.as_deref(),
+                expires_at: Some(record.expires_at),
+            },
+            &serde_json::to_value(record).map_err(|e| StorageError::new(format!("token: {e}")))?,
+        )
+        .await
+    }
+
+    async fn persist_refresh(&self, record: &RefreshTokenRecord) -> Result<(), StorageError> {
+        self.persist_volatile(
+            &Volatile {
+                kind: "refresh",
+                key: &record.refresh_token,
+                client_id: record.client_id.as_str(),
+                subject: record.subject.as_deref(),
+                family_id: Some(&record.family_id),
+                expires_at: record.expires_at,
+            },
+            &serde_json::to_value(record)
+                .map_err(|e| StorageError::new(format!("refresh: {e}")))?,
+        )
+        .await
     }
 }
 
@@ -159,6 +363,13 @@ impl Storage for PgStorage {
             )
             .await
             .map_err(db_err)?;
+        // The library's delete_client cascade removes the client's codes,
+        // tokens, refresh chains and PAR handles from the image.
+        self.forget_volatile_where(
+            "DELETE FROM oauth_record WHERE kind = ANY($1) AND client_id = $2",
+            &[&SEALED_KINDS.to_vec(), &client_id.as_str()],
+        )
+        .await?;
         Ok(existed)
     }
 
@@ -198,6 +409,7 @@ impl Storage for PgStorage {
         &self,
         record: AuthorizationCodeRecord,
     ) -> Result<(), StorageError> {
+        self.persist_code(&record).await?;
         self.inner.put_authorization_code(record).await
     }
     async fn compare_and_swap_authorization_code(
@@ -205,31 +417,47 @@ impl Storage for PgStorage {
         expected: &oauth_as::authorization::AuthorizationCodeState,
         updated: AuthorizationCodeRecord,
     ) -> Result<bool, StorageError> {
-        self.inner
-            .compare_and_swap_authorization_code(expected, updated)
-            .await
+        let swapped = self
+            .inner
+            .compare_and_swap_authorization_code(expected, updated.clone())
+            .await?;
+        if swapped {
+            self.persist_code(&updated).await?;
+        }
+        Ok(swapped)
     }
     async fn take_authorization_code(
         &self,
         code: &str,
     ) -> Result<Option<AuthorizationCodeRecord>, StorageError> {
-        self.inner.take_authorization_code(code).await
+        let taken = self.inner.take_authorization_code(code).await?;
+        if taken.is_some() {
+            self.forget_volatile("code", code).await?;
+        }
+        Ok(taken)
     }
     async fn put_pushed_authorization_request(
         &self,
         record: oauth_as::par::PushedAuthorizationRequest,
     ) -> Result<WriteOutcome, StorageError> {
+        self.persist_par(&record).await?;
         self.inner.put_pushed_authorization_request(record).await
     }
     async fn take_pushed_authorization_request(
         &self,
         request_uri: &str,
     ) -> Result<Option<oauth_as::par::PushedAuthorizationRequest>, StorageError> {
-        self.inner
+        let taken = self
+            .inner
             .take_pushed_authorization_request(request_uri)
-            .await
+            .await?;
+        if taken.is_some() {
+            self.forget_volatile("par", request_uri).await?;
+        }
+        Ok(taken)
     }
     async fn put_token(&self, token: IssuedToken) -> Result<WriteOutcome, StorageError> {
+        self.persist_token(&token).await?;
         self.inner.put_token(token).await
     }
     async fn get_token(
@@ -239,12 +467,14 @@ impl Storage for PgStorage {
         self.inner.get_token(access_token).await
     }
     async fn delete_token(&self, access_token: &str) -> Result<(), StorageError> {
-        self.inner.delete_token(access_token).await
+        self.inner.delete_token(access_token).await?;
+        self.forget_volatile("token", access_token).await
     }
     async fn put_refresh_token(
         &self,
         record: RefreshTokenRecord,
     ) -> Result<WriteOutcome, StorageError> {
+        self.persist_refresh(&record).await?;
         self.inner.put_refresh_token(record).await
     }
     async fn get_refresh_token(
@@ -260,15 +490,28 @@ impl Storage for PgStorage {
         access: &IssuedToken,
         next: Option<&RefreshTokenRecord>,
     ) -> Result<bool, StorageError> {
-        self.inner
+        let swapped = self
+            .inner
             .rotate_refresh_token(expected, spent, access, next)
-            .await
+            .await?;
+        if swapped {
+            self.persist_refresh(spent).await?;
+            self.persist_token(access).await?;
+            if let Some(next) = next {
+                self.persist_refresh(next).await?;
+            }
+        }
+        Ok(swapped)
     }
     async fn take_refresh_token(
         &self,
         refresh_token: &str,
     ) -> Result<Option<RefreshTokenRecord>, StorageError> {
-        self.inner.take_refresh_token(refresh_token).await
+        let taken = self.inner.take_refresh_token(refresh_token).await?;
+        if taken.is_some() {
+            self.forget_volatile("refresh", refresh_token).await?;
+        }
+        Ok(taken)
     }
 
     async fn revoke_token_family(
@@ -276,7 +519,13 @@ impl Storage for PgStorage {
         family_id: &str,
         window: oauth_as::store::RevocationWindow,
     ) -> Result<u64, StorageError> {
-        self.inner.revoke_token_family(family_id, window).await
+        let count = self.inner.revoke_token_family(family_id, window).await?;
+        self.forget_volatile_where(
+            "DELETE FROM oauth_record WHERE kind IN ('token', 'refresh') AND family_id = $1",
+            &[&family_id],
+        )
+        .await?;
+        Ok(count)
     }
     async fn put_consent(
         &self,
@@ -338,7 +587,22 @@ impl Storage for PgStorage {
         consent_id: &str,
         window: oauth_as::store::RevocationWindow,
     ) -> Result<u64, StorageError> {
+        // The image's cascade needs the record: read it before it goes.
+        let consent = self.inner.get_consent(consent_id).await?;
         let count = self.inner.revoke_consent(consent_id, window).await?;
+        // The cascade removed the client's codes, tokens, refresh chains and
+        // PAR handles of this subject from the image; the same rows go here.
+        if let Some(consent) = consent {
+            self.forget_volatile_where(
+                "DELETE FROM oauth_record WHERE kind = ANY($1) AND client_id = $2 AND subject = $3",
+                &[
+                    &SEALED_KINDS.to_vec(),
+                    &consent.client_id.as_str(),
+                    &consent.subject.to_string(),
+                ],
+            )
+            .await?;
+        }
         self.client()
             .await?
             .execute(
@@ -351,6 +615,15 @@ impl Storage for PgStorage {
     }
 
     async fn sweep_expired(&self, now: std::time::SystemTime) -> Result<u64, StorageError> {
-        self.inner.sweep_expired(now).await
+        let count = self.inner.sweep_expired(now).await?;
+        self.client()
+            .await?
+            .execute(
+                "DELETE FROM oauth_record WHERE kind = ANY($1) AND expires_at IS NOT NULL AND expires_at < $2",
+                &[&SEALED_KINDS.to_vec(), &chrono::DateTime::<chrono::Utc>::from(now)],
+            )
+            .await
+            .map_err(db_err)?;
+        Ok(count)
     }
 }

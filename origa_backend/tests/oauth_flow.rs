@@ -360,7 +360,9 @@ async fn full_flow_and_persistence() {
     // Persistence: a fresh store over the same Postgres sees the client and
     // the remembered consent.
     let db = db::Db::new(db::pool(&url).expect("pool"));
-    let reopened = PgStorage::open(&db).await.expect("reopen storage");
+    let reopened = PgStorage::open(&db, Cipher::new("test-key"))
+        .await
+        .expect("reopen storage");
     use oauth_as::Storage;
     let client = reopened
         .get_client(&oauth_as::ClientId::new(client_id.clone()))
@@ -369,11 +371,92 @@ async fn full_flow_and_persistence() {
         .expect("client persisted");
     assert_eq!(client.client_id.as_str(), client_id);
     let consent = reopened
-        .find_consent(&oauth_as::ClientId::new(client_id), SUB)
+        .find_consent(&oauth_as::ClientId::new(client_id.clone()), SUB)
         .await
         .expect("find consent")
         .expect("consent persisted");
     assert!(consent.scope.to_string().contains("read"));
+
+    // Owner's decision of 2027-01-01: codes, tokens and refresh chains live
+    // in Postgres. A restarted process (a fresh store over the same
+    // database) still answers for the access token and the refresh token
+    // it issued before.
+    let access = tokens["access_token"]
+        .as_str()
+        .expect("access token")
+        .to_string();
+    let refresh = tokens["refresh_token"]
+        .as_str()
+        .expect("refresh token")
+        .to_string();
+    let restarted = PgStorage::open(&db, Cipher::new("test-key"))
+        .await
+        .expect("restart storage");
+    let kept = restarted
+        .get_token(&access)
+        .await
+        .expect("get token")
+        .expect("the access token survives the restart");
+    assert_eq!(kept.subject.as_deref(), Some(SUB));
+    assert!(
+        restarted
+            .get_refresh_token(&refresh)
+            .await
+            .expect("get refresh")
+            .is_some(),
+        "the refresh token survives the restart"
+    );
+    // At rest the token is sealed: the JSON column carries no secret.
+    let row = db
+        .pool()
+        .get()
+        .await
+        .expect("pool")
+        .query_one(
+            "SELECT record, sealed FROM oauth_record WHERE kind = 'token' AND key = $1",
+            &[&access],
+        )
+        .await
+        .expect("token row");
+    let record: serde_json::Value = row.get(0);
+    assert_eq!(record, serde_json::json!({}), "the plain column is empty");
+    let sealed: Vec<u8> = row.get(1);
+    assert!(!sealed.is_empty(), "the sealed column carries the record");
+    assert!(!String::from_utf8_lossy(&sealed).contains(&access));
+
+    // A consent revocation on the restarted process removes the tokens
+    // from the database too, not only from its memory.
+    let consent = restarted
+        .find_consent(&oauth_as::ClientId::new(client_id.clone()), SUB)
+        .await
+        .expect("find consent")
+        .expect("consent");
+    let now = std::time::SystemTime::now();
+    restarted
+        .revoke_consent(
+            &consent.consent_id,
+            oauth_as::RevocationWindow {
+                recorded_at: now,
+                until: now + std::time::Duration::from_secs(60),
+            },
+        )
+        .await
+        .expect("revoke");
+    let after = PgStorage::open(&db, Cipher::new("test-key"))
+        .await
+        .expect("storage after the revocation");
+    assert!(
+        after.get_token(&access).await.expect("get token").is_none(),
+        "the revoked token is gone from the database"
+    );
+    assert!(
+        after
+            .get_refresh_token(&refresh)
+            .await
+            .expect("get refresh")
+            .is_none(),
+        "the revoked refresh chain is gone from the database"
+    );
 }
 
 fn urlencoding(value: &str) -> String {
