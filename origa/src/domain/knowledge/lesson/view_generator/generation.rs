@@ -8,7 +8,9 @@ use crate::domain::{
 };
 use rand::{Rng, prelude::IndexedRandom, seq::SliceRandom};
 
-use crate::dictionary::furigana_dict::get_furigana_dict;
+use std::collections::HashMap;
+
+use crate::dictionary::furigana_dict::{FuriganaEntry, FuriganaStore, get_furigana_dict};
 use crate::dictionary::pitch_audio::get_audio_for_word;
 use crate::dictionary::removed_popular_words::REMOVED_POPULAR_WORDS;
 use crate::domain::hiragana_to_katakana;
@@ -463,11 +465,49 @@ fn reading_parts_from_entry(
     (composed == entry.reading).then_some(parts)
 }
 
-fn convert_script(reading: &str, like: &str) -> String {
+pub(super) fn convert_script(reading: &str, like: &str) -> String {
     if like.chars().any(|c| ('\u{30A1}'..='\u{30FF}').contains(&c)) {
         hiragana_to_katakana(reading)
     } else {
         katakana_to_hiragana(reading)
+    }
+}
+
+/// Segment of a kun reading (uwuwu #3484): the reading body without the
+/// kanji's own okurigana, so splicing it into a word never doubles the
+/// word okurigana. The corpus stores full kun forms with no segment
+/// dot, so the body is the furigana span at position 0 of a word that
+/// starts with the kanji and reads exactly `full_reading` (the
+/// `kun_body_candidates` precedent in `utils`); a dotted reading cuts
+/// at the first dot first. Exactly one distinct body wins; zero or
+/// several distinct bodies drop the candidate.
+pub(super) fn kun_segment(
+    kanji: char,
+    full_reading: &str,
+    entries: &[FuriganaEntry],
+) -> Option<String> {
+    if let Some((body, _)) = full_reading.split_once('.') {
+        return (!body.is_empty()).then(|| body.to_string());
+    }
+    let normalized = katakana_to_hiragana(full_reading);
+    let mut bodies: Vec<String> = Vec::new();
+    for entry in entries {
+        if !entry.text.starts_with(kanji) || katakana_to_hiragana(&entry.reading) != normalized {
+            continue;
+        }
+        for span in &entry.reading_spans {
+            if span.start_index == 0 && !span.text.is_empty() {
+                let body = katakana_to_hiragana(&span.text);
+                if !bodies.contains(&body) {
+                    bodies.push(body);
+                }
+            }
+        }
+    }
+    if bodies.len() == 1 {
+        bodies.pop()
+    } else {
+        None
     }
 }
 
@@ -485,14 +525,23 @@ fn whole_reading(parts: &[ReadingPart], target_index: usize, replacement: &str) 
         .collect()
 }
 
-/// Candidate readings for the target slot: the kanji's other non-rare
+/// Candidate segments for the target slot: the kanji's other non-rare
 /// readings first, then its neighbours', then same-level kanji readings,
-/// each converted to the script of the slot reading.
-fn target_reading_candidates(target: char, info: &KanjiInfo, slot_reading: &str) -> Vec<String> {
+/// each converted to the script of the slot reading. On-readings enter
+/// as they are; kun-readings enter as their segment (uwuwu #3484), the
+/// rarity check running on the full reading before extraction. The
+/// prefixed furigana entries are memoized per kanji for the call.
+fn target_reading_candidates(
+    target: char,
+    info: &KanjiInfo,
+    slot_reading: &str,
+    dict: &FuriganaStore,
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let push_from = |kanji: char, out: &mut Vec<String>| {
+    let mut memo: HashMap<char, Vec<FuriganaEntry>> = HashMap::new();
+    let push_from = |kanji: char, out: &mut Vec<String>, memo: &mut HashMap<_, _>| {
         if let Ok(other) = get_kanji_info(&kanji.to_string()) {
-            for reading in other.on_readings().iter().chain(other.kun_readings()) {
+            for reading in other.on_readings() {
                 if other.is_rare_reading(reading) {
                     continue;
                 }
@@ -501,18 +550,33 @@ fn target_reading_candidates(target: char, info: &KanjiInfo, slot_reading: &str)
                     out.push(converted);
                 }
             }
+            let entries = memo
+                .entry(kanji)
+                .or_insert_with(|| dict.lookup_prefixed(&kanji.to_string()));
+            for reading in other.kun_readings() {
+                if other.is_rare_reading(reading) {
+                    continue;
+                }
+                let Some(segment) = kun_segment(kanji, reading, entries) else {
+                    continue;
+                };
+                let converted = convert_script(&segment, slot_reading);
+                if !out.contains(&converted) {
+                    out.push(converted);
+                }
+            }
         }
     };
-    push_from(target, &mut out);
+    push_from(target, &mut out, &mut memo);
     for neighbour in neighbours(target, 16) {
-        push_from(neighbour, &mut out);
+        push_from(neighbour, &mut out, &mut memo);
     }
     for same_level in get_kanji_list(info.jlpt())
         .iter()
         .map(|i| i.kanji())
         .take(64)
     {
-        push_from(same_level, &mut out);
+        push_from(same_level, &mut out, &mut memo);
     }
     out
 }
@@ -524,6 +588,7 @@ fn word_reading_options(
     info: &KanjiInfo,
     parts: &[ReadingPart],
     target_index: usize,
+    dict: &FuriganaStore,
     rng: &mut impl Rng,
 ) -> Option<Vec<QuizOption>> {
     let slot = &parts[target_index];
@@ -532,7 +597,7 @@ fn word_reading_options(
     }
     let correct = whole_reading(parts, target_index, &slot.reading);
     let mut distractors: Vec<String> = Vec::new();
-    for candidate in target_reading_candidates(target, info, &slot.reading) {
+    for candidate in target_reading_candidates(target, info, &slot.reading, dict) {
         let variant = whole_reading(parts, target_index, &candidate);
         if variant != correct && !distractors.contains(&variant) {
             distractors.push(variant);
@@ -655,7 +720,7 @@ pub(crate) fn generate_kanji_reading_word(
             else {
                 continue;
             };
-            let Some(options) = word_reading_options(target, info, &parts, target_index, rng)
+            let Some(options) = word_reading_options(target, info, &parts, target_index, dict, rng)
             else {
                 continue;
             };
