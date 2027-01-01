@@ -9,6 +9,7 @@ pub mod jft_readiness_card;
 pub mod jlpt_progress_card;
 pub mod recent_study;
 pub(crate) mod stats_section;
+pub(crate) mod studied_today_examples;
 pub mod today_overview;
 pub mod welcome_card;
 

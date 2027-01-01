@@ -17,7 +17,9 @@ use crate::pages::home::{
     JftReadinessCard, JlptProgressCard, JlptSkeleton, StudiedTodayList, TodayOverviewCard,
     WelcomeCard,
 };
-use crate::test_support::{create_wrapper, mount_with_i18n, mount_with_router, provide_i18n};
+use crate::test_support::{
+    create_wrapper, mount_with_i18n, mount_with_router, provide_i18n, shared_cell,
+};
 
 wasm_bindgen_test_configure!(run_in_browser);
 
@@ -650,6 +652,7 @@ async fn recent_study_category_tag_is_default_level() {
                 meaning: "кошка".into(),
                 reading: None,
                 short_description: None,
+                example_sentence_id: None,
             })
             .collect::<Vec<_>>();
         view! {
@@ -681,6 +684,56 @@ async fn recent_study_category_tag_is_default_level() {
             );
         }
     }
+}
+
+/// Карточка примера получает значение после дозагрузки деталей
+/// (uwuwu#3488): тот же элемент списка с новым `meaning` показывает
+/// строку значения, а не держит пустую строку прежней сборки строки.
+#[wasm_bindgen_test]
+async fn studied_today_list_shows_meaning_that_arrives_after_mount() {
+    let (set_items, get_items) = shared_cell::<RwSignal<Vec<RecentlyStudiedItem>>>();
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, move || {
+        let items = RwSignal::new(vec![RecentlyStudiedItem {
+            card_id: "ex-1".into(),
+            card_type: "vocabulary".into(),
+            japanese: "深い".into(),
+            meaning: String::new(),
+            reading: None,
+            short_description: None,
+            example_sentence_id: Some(16766),
+        }]);
+        set_items.set(Some(items));
+        view! {
+            <StudiedTodayList
+                items=Signal::from(items)
+                known_kanji=Signal::derive(HashSet::new)
+                test_id="st-late-meaning"
+            />
+        }
+        .into_any()
+    });
+    let items = get_items.get().expect("signal captured");
+    tick().await;
+
+    let rows = || {
+        wrapper
+            .query_selector_all(
+                "[data-testid=\"st-late-meaning\"] .recent-study-card .line-clamp-2",
+            )
+            .map(|nodes| nodes.length())
+            .unwrap_or(0)
+    };
+    assert_eq!(rows(), 0, "empty meaning keeps the line hidden");
+
+    items.update(|list| list[0].meaning = "Это озеро очень глубокое.".into());
+    tick().await;
+
+    assert_eq!(rows(), 1, "the arrived meaning is rendered");
+    assert!(
+        wrapper.inner_html().contains("Это озеро очень глубокое."),
+        "the row carries the sentence translation"
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -830,6 +883,7 @@ async fn studied_today_list_renders_items_with_count() {
             meaning: "кошка".into(),
             reading: None,
             short_description: None,
+            example_sentence_id: None,
         }];
         view! {
             <StudiedTodayList
