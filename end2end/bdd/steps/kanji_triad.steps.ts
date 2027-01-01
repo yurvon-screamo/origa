@@ -19,6 +19,9 @@ const KANJI = "語";
 const WORD = "言語";
 const LESSON_SEED = 5;
 
+/** The distractor tile of the 語 constructor bank (a neighbour leaf). */
+const DISTRACTOR_TILE = "永";
+
 /** Cards the walk may pass before the kanji review. */
 const WALK_BUDGET = 30;
 
@@ -34,12 +37,25 @@ type StoredCard = {
 
 type StoredStudyCards = Record<string, StoredCard>;
 
-async function studyCards(page: Page): Promise<StoredStudyCards> {
+type StoredUser = {
+  key: string;
+  cards: StoredStudyCards;
+  user: { knowledge_set?: { study_cards?: StoredStudyCards } };
+};
+
+/** The stored user record with its study cards read out. */
+async function storedUser(page: Page): Promise<StoredUser> {
   const stored = await readStoredUser(page);
-  const user = JSON.parse(stored.value) as {
-    knowledge_set?: { study_cards?: StoredStudyCards };
+  const user = JSON.parse(stored.value) as StoredUser["user"];
+  return {
+    key: stored.key,
+    cards: user.knowledge_set?.study_cards ?? {},
+    user,
   };
-  return user.knowledge_set?.study_cards ?? {};
+}
+
+async function studyCards(page: Page): Promise<StoredStudyCards> {
+  return (await storedUser(page)).cards;
 }
 
 Given("у пользователя кандзи «語» ждёт повторения", async ({ page }) => {
@@ -54,11 +70,7 @@ Given("у пользователя кандзи «語» ждёт повторе�
   await kanjiPage.drawerAddBtn.click();
   await expect(kanjiPage.drawer).not.toBeVisible({ timeout: 30_000 });
 
-  const stored = await readStoredUser(page);
-  const user = JSON.parse(stored.value) as {
-    knowledge_set?: { study_cards?: StoredStudyCards };
-  };
-  const cards = user.knowledge_set?.study_cards ?? {};
+  const { key, cards, user } = await storedUser(page);
   const [id, kanjiCard] =
     Object.entries(cards).find(([, card]) => card.card?.Kanji) ?? [];
   if (!id || !kanjiCard)
@@ -86,7 +98,7 @@ Given("у пользователя кандзи «語» ждёт повторе�
       },
     },
   };
-  await writeStoredUser(page, stored.key, JSON.stringify(user));
+  await writeStoredUser(page, key, JSON.stringify(user));
 });
 
 When("пользователь открывает закреплённую руку кандзи", async ({ page }) => {
@@ -98,42 +110,80 @@ When("пользователь открывает закреплённую ру�
 When("доходит до квиза значения кандзи «語»", async ({ page }) => {
   const triad = new LessonTriadPage(page);
   for (let step = 0; step < WALK_BUDGET; step += 1) {
-    if (await triad.kanjiQuizGlyph.isVisible().catch(() => false)) {
-      await expect(triad.kanjiQuizGlyph).toHaveText(KANJI, {
-        timeout: 10_000,
-      });
+    const state = await settleOnCardState(page);
+    if (state === "complete") {
+      throw new Error("the lesson ended before the kanji review");
+    }
+    if (state === "kanji-quiz") {
+      await expect(triad.kanjiQuizGlyph).toHaveText(KANJI);
       return;
     }
-    await passUnrelatedCard(page);
+    await passUnrelatedCard(page, state);
   }
   throw new Error(
     `the meaning quiz of ${KANJI} was not dealt within ${WALK_BUDGET} cards`,
   );
 });
 
-/** Answers whatever non-triad card is on screen and advances past it. */
-async function passUnrelatedCard(page: Page): Promise<void> {
+/** What the current card offers; the lesson content settles before a read. */
+type CardState =
+  | "complete"
+  | "kanji-quiz"
+  | "phrase-answer"
+  | "reveal"
+  | "next"
+  | "rate";
+
+async function settleOnCardState(page: Page): Promise<CardState> {
   const lessonPage = new LessonPage(page);
   const triad = new LessonTriadPage(page);
-  await page.waitForTimeout(700);
-  if (await lessonPage.completeScreen.isVisible().catch(() => false)) {
-    throw new Error("the lesson ended before the kanji review");
+  const read = async (): Promise<CardState | "unsettled"> => {
+    if (await triad.kanjiQuizGlyph.isVisible().catch(() => false))
+      return "kanji-quiz";
+    if (await lessonPage.completeScreen.isVisible().catch(() => false))
+      return "complete";
+    if (await triad.phraseUnderstoodBtn.isVisible().catch(() => false))
+      return "phrase-answer";
+    if (await lessonPage.ratingAgain.isVisible().catch(() => false))
+      return "rate";
+    if (await lessonPage.lessonCardNextBtn.isVisible().catch(() => false))
+      return "next";
+    if (await lessonPage.showAnswerBtn.isVisible().catch(() => false))
+      return "reveal";
+    return "unsettled";
+  };
+  let state = await read();
+  if (state === "unsettled") {
+    // A card transition has no marker of its own: the next control of
+    // the card is the observable end of the transition.
+    await expect
+      .poll(read, { timeout: 30_000, message: "no card control appeared" })
+      .not.toBe("unsettled");
+    state = await read();
   }
-  const phrase = triad.phraseUnderstoodBtn;
-  if (await phrase.isVisible().catch(() => false)) {
-    await phrase.click({ timeout: 5_000 });
-    return;
-  }
-  if (await lessonPage.showAnswerBtn.isVisible().catch(() => false)) {
-    await lessonPage.showAnswer();
-  }
-  const next = lessonPage.lessonCardNextBtn;
-  if (await next.isVisible().catch(() => false)) {
-    await next.click({ timeout: 5_000 });
-  }
-  const again = lessonPage.ratingAgain;
-  if (await again.isVisible().catch(() => false)) {
-    await again.click({ timeout: 5_000 });
+  return state as CardState;
+}
+
+/** Answers the non-triad card on screen and advances past it. */
+async function passUnrelatedCard(page: Page, state: CardState): Promise<void> {
+  const lessonPage = new LessonPage(page);
+  const triad = new LessonTriadPage(page);
+  switch (state) {
+    case "phrase-answer":
+      await triad.phraseUnderstoodBtn.click({ timeout: 5_000 });
+      return;
+    case "reveal":
+      await lessonPage.showAnswer();
+      await lessonPage.rate("again");
+      return;
+    case "next":
+      await lessonPage.clickNextCard();
+      return;
+    case "rate":
+      await lessonPage.rate("again");
+      return;
+    default:
+      throw new Error(`nothing to pass on a card in state ${state}`);
   }
 }
 
@@ -176,8 +226,20 @@ Then(
   async ({ page }) => {
     const triad = new LessonTriadPage(page);
     await expect(triad.kanjiContrast).toBeVisible();
-    await expect(triad.kanjiContrastTarget).toHaveText(KANJI);
-    await expect(triad.kanjiContrastChosen).not.toHaveText(KANJI);
+    // Each side of the pair names its kanji and the components that
+    // tell it apart from the other (US-2).
+    await expect(triad.kanjiContrastTarget).toContainText(KANJI);
+    await expect(triad.kanjiContrastChosen).not.toContainText(KANJI);
+    // The components sit in unmarked rows under each kanji of the
+    // pair; the whole pair is one marked block, so both sides must
+    // carry a component row around the separator.
+    const lines = (await triad.kanjiContrast.innerText())
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    const separator = lines.indexOf("·");
+    expect(separator, "the pair separates the two kanji").toBeGreaterThan(0);
+    expect(lines.length - 1).toBeGreaterThan(separator + 1);
   },
 );
 
@@ -288,6 +350,70 @@ Then("показаны кнопки оценки «Again» и «Good»", async (
   await expect(lessonPage.ratingAgain).toBeVisible();
   await expect(lessonPage.ratingGood).toBeVisible();
 });
+
+Then("кнопка «Далее» скрыта", async ({ page }) => {
+  await expect(new LessonPage(page).lessonCardNextBtn).toBeHidden();
+});
+
+Then(
+  "повторение кандзи оценено как {string}",
+  async ({ page }, rating: string) => {
+    // The rating reaches the stored memory through the sync roundtrip;
+    // the stored record is the observable end of it.
+    await expect
+      .poll(
+        async () => {
+          const kanjiCard = Object.values(await studyCards(page)).find(
+            (card) => card.card?.Kanji,
+          );
+          const memory = kanjiCard?.memory_history as
+            | { last_rating?: string }
+            | undefined;
+          return memory?.last_rating;
+        },
+        {
+          timeout: 30_000,
+          message: `the kanji review was not rated ${rating}`,
+        },
+      )
+      .toBe(rating);
+  },
+);
+
+When(
+  "собирает кандзи в конструкторе: «言» в зону 1 и «永» в зону 2",
+  async ({ page }) => {
+    const triad = new LessonTriadPage(page);
+    const [first, second] = await zoneLocators(triad);
+    await first.click({ timeout: CARD_ACTION_TIMEOUT });
+    await triad.constructorTile("言").click({ timeout: CARD_ACTION_TIMEOUT });
+    await second.click({ timeout: CARD_ACTION_TIMEOUT });
+    await triad
+      .constructorTile(DISTRACTOR_TILE)
+      .click({ timeout: CARD_ACTION_TIMEOUT });
+    expect(await triad.constructorZoneTexts()).toEqual(["言", "永"]);
+  },
+);
+
+Then(
+  "первая зона конструктора сохраняет плитку ученика «言», вторая показывает верный «吾»",
+  async ({ page }) => {
+    const triad = new LessonTriadPage(page);
+    const [first, second] = await zoneLocators(triad);
+    // A correct zone keeps what the learner placed; a wrong zone
+    // reveals the right component (US-4, mixed placement).
+    await expect(first).toHaveText("言");
+    await expect(second).toHaveText("吾");
+  },
+);
+
+Then(
+  "строка ошибки конструктора называет раскладку ученика",
+  async ({ page }) => {
+    const triad = new LessonTriadPage(page);
+    await expect(triad.constructorError).toHaveText("✗ 言 + 永");
+  },
+);
 
 Then("строка ошибки конструктора не показана", async ({ page }) => {
   await expect(new LessonTriadPage(page).constructorError).toBeHidden();
