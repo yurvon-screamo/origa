@@ -27,7 +27,8 @@ pub const SCOPES: [&str; 3] = ["read", "review", "write"];
 pub struct HostState {
     pub service: Service,
     /// Names of the registered clients by id, for the consent page.
-    pub client_names: std::sync::Mutex<std::collections::HashMap<String, String>>,
+    pub client_names:
+        std::sync::Mutex<std::collections::HashMap<String, (std::time::Instant, String)>>,
     /// Dynamic registrations in the last minute, by client IP (abuse bound).
     pub register_hits: std::sync::Mutex<std::collections::HashMap<String, Vec<std::time::Instant>>>,
     pub server: Arc<AuthorizationServer<store::PgStorage, SystemClock>>,

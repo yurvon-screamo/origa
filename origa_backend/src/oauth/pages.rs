@@ -199,11 +199,10 @@ pub fn consent_page(
     let scope_list = scope
         .split_whitespace()
         .map(|token| {
-            let described = ui.text(&format!("scope_{token}"));
-            let shown = if described == format!("scope_{token}") {
-                token
-            } else {
-                &described
+            let key = format!("scope_{token}");
+            let shown = match ui.strings.get(&key).and_then(Value::as_str) {
+                Some(text) if !text.is_empty() => text,
+                _ => token,
             };
             format!("<li>{}</li>", esc(shown))
         })
@@ -411,41 +410,5 @@ mod tests {
         assert_eq!(fill("{{a}}{{a}}", &[("a", "x")], &[]), "xx");
         assert_eq!(fill("{{b}}", &[("a", "x")], &[]), "{{b}}");
         assert_eq!(fill("{{e}}", &[], &[("e", "<p>x</p>")]), "<p>x</p>");
-    }
-}
-
-#[cfg(test)]
-mod render_for_shots {
-    use super::*;
-    /// Writes the two pages of the review to `/tmp/opencode/3165/shots`
-    /// (`cargo test ... render_pages_for_the_screenshots -- --ignored`).
-    #[test]
-    #[ignore]
-    fn render_pages_for_the_screenshots() {
-        let dir = "/tmp/opencode/3165/shots";
-        let _ = std::fs::create_dir_all(dir);
-        std::fs::write(
-            format!("{dir}/consent.html"),
-            consent_page(
-                Lang::En,
-                "client-123",
-                "Origa Study Bot",
-                "read review write",
-                "/authorize",
-                "csrf",
-            ),
-        )
-        .expect("write");
-        let rows = [ConnectionRow {
-            client_name: "Origa Study Bot".to_string(),
-            scope: "read review write".to_string(),
-            consent_id: "c1".to_string(),
-            granted_at: "2027-01-01".to_string(),
-        }];
-        std::fs::write(
-            format!("{dir}/connections.html"),
-            connections_page(Lang::En, &rows, "csrf", None),
-        )
-        .expect("write");
     }
 }

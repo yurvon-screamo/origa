@@ -503,7 +503,11 @@ async fn anonymous_authorize_goes_to_login_then_mints_a_code() {
         .expect("body")
         .to_bytes();
     let page = String::from_utf8_lossy(&bytes).into_owned();
-    assert!(page.contains(&client_id), "consent names the client");
+    assert!(page.contains(&client_id), "consent names the client id");
+    assert!(
+        page.contains("MCP Test Bot"),
+        "consent shows the client's registered name read from the store: {page}"
+    );
     let csrf = page
         .split("name=\"csrf\" value=\"")
         .nth(1)
@@ -614,6 +618,31 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
     assert_eq!(
         body["result"]["structuredContent"]["ok"], true,
         "before revoke: {body}"
+    );
+
+    // The connections page shows when the access was granted (today).
+    let cookie = sign_in(&router).await;
+    let request = Request::builder()
+        .method(Method::GET)
+        .uri("/oauth/connections")
+        .header("cookie", &cookie)
+        .body(Body::empty())
+        .expect("request builds");
+    let response = router
+        .clone()
+        .oneshot(request)
+        .await
+        .expect("service answers");
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    let page = String::from_utf8_lossy(&bytes).into_owned();
+    assert!(
+        page.contains(&chrono::Utc::now().date_naive().to_string()),
+        "the connections page shows the grant date: {page}"
     );
 
     // The user revokes the connection on /oauth/connections.

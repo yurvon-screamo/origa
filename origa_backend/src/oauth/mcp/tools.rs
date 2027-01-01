@@ -385,24 +385,6 @@ async fn execute(
             let wanted: Ulid = id
                 .parse()
                 .map_err(|_| ToolError::new("invalid_argument", "id is not a card ULID", false))?;
-            if store
-                .read(&caller.subject)
-                .await
-                .map_err(map_learning)?
-                .user
-                .knowledge_set()
-                .get_card(wanted)
-                .is_none()
-            {
-                return Err(ToolError::new(
-                    "not_found",
-                    format!("no card with id {id}"),
-                    false,
-                ));
-            }
-            let card_id: Ulid = id
-                .parse()
-                .map_err(|_| ToolError::new("invalid_argument", "id is not a card ULID", false))?;
             let rating = match arguments.get("rating").and_then(Value::as_str) {
                 Some("again") => Rating::Again,
                 Some("good") => Rating::Good,
@@ -414,23 +396,36 @@ async fn execute(
                     ));
                 },
             };
-            store
+            // One read, one write: the row the update loads tells whether
+            // the card exists.
+            let found = store
                 .update(&caller.subject, move |user| {
+                    if user.knowledge_set().get_card(wanted).is_none() {
+                        return Ok(false);
+                    }
                     user.rate_card(
-                        card_id,
+                        wanted,
                         rating,
                         RateMode::StandardLesson,
                         RatingContext::Explicit,
                     )
+                    .map(|_| true)
                 })
                 .await
                 .map_err(map_learning)?;
+            if !found {
+                return Err(ToolError::new(
+                    "not_found",
+                    format!("no card with id {id}"),
+                    false,
+                ));
+            }
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
             let lang = *snapshot.user.native_language();
             let card = snapshot
                 .user
                 .knowledge_set()
-                .get_card(card_id)
+                .get_card(wanted)
                 .map(|card| card_json(card, &lang))
                 .unwrap_or_else(|| json!({ "id": id }));
             Ok(ok(card, &snapshot.snapshot_at))
@@ -620,7 +615,6 @@ fn stats(user: &User, arguments: &Value, limit: usize, offset: usize) -> Value {
     })
 }
 
-/// Cards due at `date` (YYYY-MM-DD; default now), most overdue first.
 /// Cards due at `date` (YYYY-MM-DD; default now), most overdue first, then
 /// the new cards of the day up to the daily budget (the `lesson_builder`
 /// rule: a day with only new cards still has a queue).

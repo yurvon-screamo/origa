@@ -19,6 +19,7 @@ use oauth_as::{ApprovalRequest, Storage};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 pub fn router() -> Router<crate::http::SharedState> {
     Router::new()
@@ -122,6 +123,43 @@ pub(crate) fn percent_encode(value: &str) -> String {
     out
 }
 
+/// How long a client name stays in the memo of the consent page.
+const CLIENT_NAME_TTL: Duration = Duration::from_secs(600);
+
+/// Reads the name of the client an `/authorize` request names from the
+/// store and remembers it for [`CLIENT_NAME_TTL`]; entries past the TTL are
+/// dropped, so the memo follows the clients actually consenting.
+async fn cache_client_name(state: &Arc<HostState>, uri: &axum::http::Uri) {
+    let Some(query) = uri.query() else {
+        return;
+    };
+    let Some(client_id) = query
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(key, _)| *key == "client_id")
+        .map(|(_, value)| value.to_string())
+    else {
+        return;
+    };
+    use oauth_as::Storage;
+    let name = match state
+        .server
+        .store()
+        .get_client(&oauth_as::ClientId::new(client_id.clone()))
+        .await
+    {
+        Ok(Some(client)) => client
+            .name
+            .as_ref()
+            .cloned()
+            .unwrap_or_else(|| client_id.clone()),
+        _ => return,
+    };
+    let mut memo = state.client_names.lock().unwrap_or_else(|e| e.into_inner());
+    memo.retain(|_, (at, _)| at.elapsed() < CLIENT_NAME_TTL);
+    memo.insert(client_id, (std::time::Instant::now(), name));
+}
+
 /// Hands the request to the oauth-as service and converts its response.
 async fn passthrough(
     State(app): State<crate::http::SharedState>,
@@ -154,6 +192,13 @@ async fn passthrough(
         }
         window.push(now);
     }
+    // The consent page names the client by its registered name. The
+    // approval resolver of the library is synchronous, so the name is read
+    // from the store here, on the request that will show the page, and kept
+    // for a few minutes in a bounded memo.
+    if path == "/authorize" {
+        cache_client_name(&state, &parts.uri).await;
+    }
     let bytes = axum::body::to_bytes(body, 1024 * 1024)
         .await
         .unwrap_or_default();
@@ -166,39 +211,7 @@ async fn passthrough(
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
     };
     let response = state.service.handle(request).await;
-    if path == "/register" {
-        return convert_register(&state, response);
-    }
     convert(response)
-}
-
-/// Remembers the name a client registered under, for the consent page (the
-/// approval resolver of the library is synchronous and cannot read the store).
-fn convert_register(
-    state: &Arc<HostState>,
-    response: http::Response<oauth_as::http::Body>,
-) -> Response {
-    let (parts, body) = response.into_parts();
-    let bytes = body.into_bytes();
-    if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
-        if let (Some(client_id), Some(client_name)) = (
-            value.get("client_id").and_then(|v| v.as_str()),
-            value.get("client_name").and_then(|v| v.as_str()),
-        ) {
-            state
-                .client_names
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(client_id.to_string(), client_name.to_string());
-        }
-    }
-    let mut builder = axum::response::Response::builder().status(parts.status);
-    for (name, value) in parts.headers.iter() {
-        builder = builder.header(name, value);
-    }
-    builder
-        .body(axum::body::Body::from(bytes))
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 fn convert(response: http::Response<oauth_as::http::Body>) -> Response {
@@ -399,15 +412,16 @@ pub fn approval_decision(host: &Arc<HostState>, req: &ApprovalRequest<'_>) -> Ap
     }
     let csrf = sessions.csrf(&sid).unwrap_or_default();
     let lang = Lang::from_headers(req.headers);
-    // The client is shown by the name it registered under (remembered at
-    // registration), the id stays for reference.
+    // The client is shown by its registered name (read from the store on
+    // this request), the id stays for reference.
     let client_id = req.client_id.as_str().to_string();
     let client_name = host
         .client_names
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(&client_id)
-        .cloned()
+        .filter(|(at, _)| at.elapsed() < CLIENT_NAME_TTL)
+        .map(|(_, name)| name.clone())
         .unwrap_or_else(|| client_id.clone());
     let page = consent_page(
         lang,

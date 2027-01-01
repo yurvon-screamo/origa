@@ -120,8 +120,12 @@ impl LearningStore {
         let _guard = lock.lock().await;
         let session = self.sessions.load(trailbase_id).await?;
         let records = Records::new(&self.trailbase, &session.auth_token);
-        if fetch(&records, trailbase_id).await.is_ok() {
-            return Ok(());
+        match fetch(&records, trailbase_id).await {
+            Ok(_) => return Ok(()),
+            // Only a missing row is created; a transport or auth failure is
+            // reported as it is.
+            Err(LearningError::NoData) => {},
+            Err(error) => return Err(error),
         }
         let email = session
             .claims

@@ -716,16 +716,16 @@ pub async fn create_mock_test(
         .collect();
     // Cards of the level the user already has but has not learned: the
     // body of a mock test for an account that just imported a set.
+    let level_keys: std::collections::HashSet<String> = levels_up_to(target)
+        .into_iter()
+        .flat_map(level_coverage_words)
+        .collect();
     let mut level_cards: Vec<Value> = user
         .knowledge_set()
         .study_cards()
         .values()
         .filter(|card| {
-            let key = card.card().content_key();
-            levels_up_to(target)
-                .iter()
-                .any(|level| level_coverage_words(*level).iter().any(|word| word == &key))
-                && !card.memory().is_known_card()
+            level_keys.contains(&card.card().content_key()) && !card.memory().is_known_card()
         })
         .map(|card| card_json(card, &lang))
         .collect();
