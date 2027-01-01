@@ -516,6 +516,15 @@ jobs:
               # (gated on its outcome) and BEFORE "Cleanup API key" (needs
               # the decoded key in private_keys/).
               #
+              # OCCUPIED SLOT (uwuwu#3483): when an OLDER version of the
+              # platform is still in review, the script cancels its
+              # submission through the API, renames that version record to
+              # the release, attaches the uploaded build, joins What's New
+              # and resubmits it — no manual step, no red run. A newer
+              # inflight version is never touched (the step reports it and
+              # fails loud). iOS and macOS run this step in independent
+              # jobs: one platform's failure never cancels the other.
+              #
               # STABLE-ONLY: RC uploads go to TestFlight and must not create
               # appStoreVersion drafts (the draft-accumulation complaint of
               # issue #730). The skip_appstore_upload member is redundant

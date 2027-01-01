@@ -23,7 +23,16 @@ Flow:
                          never a silent PATCH.
   5. POST returns 409 (version appeared between GET and POST, or an older
      unsabmitted version occupies the slot) → re-GET: found → PATCH;
-     still empty → fail loud with the 409 body.
+     still empty → step 6.
+  6. Inflight takeover (uwuwu#3483): an OLDER version of the same platform
+     sits in review and occupies the editable slot. Its review submission is
+     cancelled through the API (PATCH /v1/reviewSubmissions/{id}
+     {canceled: true}; Apple: the version becomes DEVELOPER_REJECTED), the
+     same version record is renamed to the new string and given the freshly
+     uploaded build, What's New of both unreleased versions is joined, the
+     release type set, and the version is submitted for review again. The
+     same or a newer inflight version is never touched: same → treated as
+     "exists" (PATCH), newer → fail loud.
 
 Zero external dependencies — Python stdlib + openssl (via the JWT helper).
 
@@ -45,11 +54,13 @@ import argparse
 import enum
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 # Sibling CI script in the same directory: sys.path[0] is this script's
 # directory, so the plain import mirrors how the workflow invokes it.
@@ -75,6 +86,41 @@ VERSION_FETCH_BACKOFF_SECONDS = 15
 # 'AFTER_APPROVAL', 'SCHEDULED'"). AFTER_APPROVAL is the Connect UI option
 # "Automatically release this version after approval".
 RELEASE_TYPE = "AFTER_APPROVAL"
+
+# Inflight states that occupy the editable slot of a platform. A newer
+# release cannot be created while one of them is live (409
+# ENTITY_ERROR.RELATIONSHIP.INVALID, the stable v0.8.2 incident). All four
+# are the states from which Apple lets a submission be withdrawn.
+OCCUPYING_STATES = frozenset(
+    {
+        "WAITING_FOR_REVIEW",
+        "IN_REVIEW",
+        "PENDING_DEVELOPER_RELEASE",
+        "PENDING_APPLE_RELEASE",
+    }
+)
+
+# appStoreState of the version right after its submission was cancelled.
+CANCELLED_STATE = "DEVELOPER_REJECTED"
+
+# States of a review submission Apple's API cancels. READY_FOR_REVIEW is a
+# draft (no queue position yet), the other three are in flight.
+CANCELLABLE_SUBMISSION_STATES = (
+    "READY_FOR_REVIEW",
+    "WAITING_FOR_REVIEW",
+    "IN_REVIEW",
+    "UNRESOLVED_ISSUES",
+)
+
+# Root CHANGELOG.md of the checkout: the What's New of the release when an
+# older inflight version is taken over (set by main() from --changelog).
+CHANGELOG_PATH = ""
+
+SLOT_POLL_ATTEMPTS = 8
+SLOT_POLL_SECONDS = 10
+
+# App Store Connect hard limit for the What's New field.
+WHATS_NEW_MAX_CHARS = 4000
 
 
 class Action(enum.Enum):
@@ -175,6 +221,75 @@ def build_patch_payload(version_id: str) -> dict:
             "type": "appStoreVersions",
             "id": version_id,
             "attributes": {"releaseType": RELEASE_TYPE},
+        }
+    }
+
+
+def version_key(version_string: str) -> tuple[int, ...]:
+    """Numeric key of a version string for comparisons ('0.8.10' > '0.8.9')."""
+    return tuple(int(part) for part in re.findall(r"\d+", version_string))
+
+
+def decide_takeover(
+    new_version: str, inflight_version: str | None, inflight_state: str | None
+) -> str:
+    """Classify the occupant of the editable slot against the release.
+
+    "absent"       — nothing occupies the slot (the 409 has another cause).
+    "same"         — the inflight version IS the release: nothing to take over.
+    "newer"        — the inflight version is newer than the release: never
+                     cancelled, the caller fails loud.
+    "uncancellable"— an older version occupies the slot in a state Apple does
+                     not let a submission be withdrawn from.
+    "takeover"     — an older version in review: cancel, rename, rebuild,
+                     resubmit.
+    """
+    if inflight_version is None or inflight_state is None:
+        return "absent"
+    if inflight_version == new_version:
+        return "same"
+    if version_key(inflight_version) > version_key(new_version):
+        return "newer"
+    if inflight_state not in OCCUPYING_STATES:
+        return "uncancellable"
+    return "takeover"
+
+
+def join_whats_new(old: str | None, new: str | None) -> str:
+    """What's New of two unreleased versions, oldest first, within the limit."""
+    parts = [part.strip() for part in (old, new) if part and part.strip()]
+    joined = "\n\n".join(parts)
+    if len(joined) > WHATS_NEW_MAX_CHARS:
+        joined = joined[: WHATS_NEW_MAX_CHARS - 1].rstrip() + "…"
+    return joined
+
+
+def changelog_section(changelog: str, version_string: str) -> str | None:
+    """The bullets of `## <version>` in the root CHANGELOG.md, or None."""
+    match = re.search(
+        rf"^## {re.escape(version_string)}\s*\n(.*?)(?=^## |\Z)",
+        changelog,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        return None
+    lines = [line for line in match.group(1).splitlines() if line.strip()]
+    return "\n".join(lines) if lines else None
+
+
+def build_takeover_payload(
+    version_id: str, version_string: str, build_id: str, whats_new: str
+) -> dict:
+    return {
+        "data": {
+            "type": "appStoreVersions",
+            "id": version_id,
+            "attributes": {
+                "versionString": version_string,
+                "whatsNew": whats_new,
+                "releaseType": RELEASE_TYPE,
+            },
+            "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
         }
     }
 
@@ -351,12 +466,17 @@ def create_version(
             )
         raise SystemExit(1)
 
-    # Conflict path: re-fetch; found → patch, still empty → fail loud.
+    # Conflict path: re-fetch; found → patch; still empty → an older inflight
+    # version may occupy the slot (uwuwu#3483), take it over; otherwise fail loud.
     print(
         f"POST returned 409 (version already exists or slot occupied), "
         f"re-fetching {version_string}/{platform}…"
     )
     versions = fetch_versions(jwt_token, app_id, version_string, platform)
+    if not versions and take_over_inflight_slot(
+        jwt_token, app_id, version_string, platform, CHANGELOG_PATH
+    ):
+        return
     if not versions:
         print(
             "ERROR: POST appStoreVersions returned 409 but the re-fetch "
@@ -368,6 +488,330 @@ def create_version(
         )
         raise SystemExit(1)
     patch_release_type(jwt_token, versions[0]["id"], version_string, platform)
+
+
+def find_inflight_version(
+    jwt_token: str, app_id: str, platform: str
+) -> tuple[str, str, dict] | None:
+    """The version of `platform` that occupies the editable slot, if any.
+
+    Returns (versionString, appStoreState, version_record). At most one
+    version of a platform is editable or in flight at a time; the query
+    asks ASC for exactly the occupying states.
+    """
+    params = urllib.parse.urlencode(
+        {
+            "filter[platform]": platform,
+            "filter[appStoreState]": ",".join(sorted(OCCUPYING_STATES)),
+            "limit": "200",
+        }
+    )
+    code, body = asc_request(
+        f"{ASC_API_BASE}/apps/{app_id}/appStoreVersions?{params}", jwt_token
+    )
+    if code != 200 or body is None:
+        print(
+            f"ERROR: GET appStoreVersions (inflight) returned HTTP {code}: "
+            f"{json.dumps(body, ensure_ascii=False)}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    versions = body.get("data", [])
+    if not versions:
+        return None
+    if len(versions) > 1:
+        print(
+            f"ERROR: {len(versions)} inflight versions for {platform} — "
+            "App Store Connect allows one; resolve it there. "
+            f"Response: {json.dumps(body, ensure_ascii=False)}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    record = versions[0]
+    attributes = record.get("attributes", {})
+    return attributes.get("versionString"), attributes.get("appStoreState"), record
+
+
+def cancel_version_submission(
+    jwt_token: str, app_id: str, platform: str, version_id: str
+) -> None:
+    """Cancel the review submission that carries `version_id`.
+
+    Apple: PATCH /v1/reviewSubmissions/{id} with `canceled: true`. A version
+    a reviewer already opened (IN_REVIEW) can be refused with 409 — that is
+    reported as is, the caller decides.
+    """
+    params = urllib.parse.urlencode(
+        {
+            "filter[platform]": platform,
+            "filter[state]": ",".join(CANCELLABLE_SUBMISSION_STATES),
+            "include": "items",
+        }
+    )
+    code, body = asc_request(f"{ASC_API_BASE}/reviewSubmissions?{params}", jwt_token)
+    if code != 200 or body is None:
+        print(
+            f"ERROR: GET reviewSubmissions returned HTTP {code}: "
+            f"{json.dumps(body, ensure_ascii=False)}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    submission_id = None
+    for submission in body.get("data", []):
+        for item in (
+            submission.get("relationships", {}).get("items", {}).get("data", [])
+        ):
+            if item.get("type") == "appStoreVersions" and item.get("id") == version_id:
+                submission_id = submission["id"]
+    if submission_id is None:
+        raise SystemExit(
+            f"ERROR: no review submission carries {platform} version {version_id}; "
+            "it cannot be cancelled through the API — remove it from review in "
+            "App Store Connect."
+        )
+    payload = {
+        "data": {
+            "type": "reviewSubmissions",
+            "id": submission_id,
+            "attributes": {"canceled": True},
+        }
+    }
+    code, body = asc_request(
+        f"{ASC_API_BASE}/reviewSubmissions/{submission_id}",
+        jwt_token,
+        method="PATCH",
+        payload=payload,
+    )
+    if code >= 300:
+        print(
+            f"ERROR: cancel reviewSubmissions/{submission_id} returned HTTP {code}: "
+            f"{json.dumps(body, ensure_ascii=False)}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    print(f"{platform}: review submission {submission_id} cancelled")
+
+
+def wait_for_cancelled_version(jwt_token: str, version_id: str, platform: str) -> str:
+    """Poll the version until Apple releases it back to the developer."""
+    editable = {CANCELLED_STATE, "PREPARE_FOR_SUBMISSION", "REJECTED"}
+    state = None
+    for attempt in range(1, SLOT_POLL_ATTEMPTS + 1):
+        code, body = asc_request(
+            f"{ASC_API_BASE}/appStoreVersions/{version_id}", jwt_token
+        )
+        if code != 200 or body is None:
+            print(
+                f"ERROR: GET appStoreVersions/{version_id} returned HTTP {code}: "
+                f"{json.dumps(body, ensure_ascii=False)}",
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+        state = body.get("data", {}).get("attributes", {}).get("appStoreState")
+        if state in editable:
+            return state
+        if attempt < SLOT_POLL_ATTEMPTS:
+            print(
+                f"{platform}: version {version_id} is {state}, waiting for "
+                f"{CANCELLED_STATE} (attempt {attempt}/{SLOT_POLL_ATTEMPTS})…"
+            )
+            time.sleep(SLOT_POLL_SECONDS)
+    raise SystemExit(
+        f"ERROR: {platform}: version {version_id} is still {state} after the "
+        f"submission was cancelled — resolve it in App Store Connect."
+    )
+
+
+def find_uploaded_build(
+    jwt_token: str, app_id: str, version_string: str, platform: str
+) -> str:
+    """The newest VALID uploaded build of `version_string` for `platform`.
+
+    ASC processes a fresh upload for a while; the same bounded wait as the
+    version fetch covers it.
+    """
+    params = urllib.parse.urlencode(
+        {
+            "filter[app]": app_id,
+            "filter[preReleaseVersion.versionString]": version_string,
+            "include": "preReleaseVersion",
+            "sort": "-uploadedDate",
+            "limit": "20",
+        }
+    )
+    for attempt in range(1, SLOT_POLL_ATTEMPTS + 1):
+        code, body = asc_request(f"{ASC_API_BASE}/builds?{params}", jwt_token)
+        if code != 200 or body is None:
+            print(
+                f"ERROR: GET builds returned HTTP {code}: "
+                f"{json.dumps(body, ensure_ascii=False)}",
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+        platforms = {
+            included["id"]: included.get("attributes", {}).get("platform")
+            for included in body.get("included", [])
+            if included.get("type") == "preReleaseVersion"
+        }
+        for build in body.get("data", []):
+            attributes = build.get("attributes", {})
+            pre = (
+                build.get("relationships", {})
+                .get("preReleaseVersion", {})
+                .get("data", {})
+            )
+            if (
+                platforms.get(pre.get("id")) != platform
+                or attributes.get("expired")
+                or attributes.get("processingState") != "VALID"
+            ):
+                continue
+            return build["id"]
+        if attempt < SLOT_POLL_ATTEMPTS:
+            print(
+                f"{platform}: no VALID build {version_string} yet "
+                f"(attempt {attempt}/{SLOT_POLL_ATTEMPTS}), retrying…"
+            )
+            time.sleep(SLOT_POLL_SECONDS)
+    raise SystemExit(
+        f"ERROR: {platform}: no processed build {version_string} found for the "
+        "uploaded release — check the altool upload step."
+    )
+
+
+def submit_for_review(
+    jwt_token: str, app_id: str, platform: str, version_id: str
+) -> None:
+    """Create a review submission with the version and send it to Apple."""
+    payload = {
+        "data": {
+            "type": "reviewSubmissions",
+            "attributes": {"platform": platform},
+            "relationships": {
+                "app": {"data": {"type": "apps", "id": app_id}},
+                "items": {"data": [{"type": "appStoreVersions", "id": version_id}]},
+            },
+        }
+    }
+    code, body = asc_request(
+        f"{ASC_API_BASE}/reviewSubmissions", jwt_token, method="POST", payload=payload
+    )
+    if code >= 300:
+        print(
+            f"ERROR: POST reviewSubmissions returned HTTP {code}: "
+            f"{json.dumps(body, ensure_ascii=False)}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    submission_id = body["data"]["id"]
+    code, body = asc_request(
+        f"{ASC_API_BASE}/reviewSubmissions/{submission_id}",
+        jwt_token,
+        method="PATCH",
+        payload={
+            "data": {
+                "type": "reviewSubmissions",
+                "id": submission_id,
+                "attributes": {"submitted": True},
+            }
+        },
+    )
+    if code >= 300:
+        print(
+            f"ERROR: submit reviewSubmissions/{submission_id} returned HTTP {code}: "
+            f"{json.dumps(body, ensure_ascii=False)}",
+            file=sys.stderr,
+        )
+        print(
+            f"HINT: {platform} version record is already renamed and rebuilt; "
+            "press 'Submit for Review' in App Store Connect.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    print(
+        f"✅ {platform}: version resubmitted for review ({body['data']['attributes'].get('state')})"
+    )
+
+
+def take_over_inflight_slot(
+    jwt_token: str,
+    app_id: str,
+    version_string: str,
+    platform: str,
+    changelog_path: str,
+) -> bool:
+    """Handle an older inflight version that occupies the editable slot.
+
+    Returns True when the slot was taken over (the release now lives in the
+    renamed version record, submitted for review). Raises SystemExit with a
+    named reason when the slot cannot be taken over; returns False when no
+    inflight version explains the conflict.
+    """
+    inflight = find_inflight_version(jwt_token, app_id, platform)
+    inflight_version, inflight_state, record = inflight or (None, None, None)
+    decision = decide_takeover(version_string, inflight_version, inflight_state)
+    print(
+        f"{platform}: inflight slot: "
+        f"{inflight_version or 'empty'} ({inflight_state or '-'} → {decision})"
+    )
+    if decision == "absent":
+        return False
+    if decision == "same":
+        patch_release_type(jwt_token, record["id"], version_string, platform)
+        return True
+    if decision == "newer":
+        print(
+            f"ERROR: {platform}: inflight version {inflight_version} is NEWER than "
+            f"the release {version_string} — it is left in review, the release is "
+            f"not submitted. Remove or release {inflight_version} first.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    if decision == "uncancellable":
+        print(
+            f"ERROR: {platform}: inflight version {inflight_version} is in state "
+            f"{inflight_state}, which Apple does not let a submission be withdrawn "
+            "from — resolve it in App Store Connect.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+    version_id = record["id"]
+    old_whats_new = record.get("attributes", {}).get("whatsNew")
+    cancel_version_submission(jwt_token, app_id, platform, version_id)
+    state = wait_for_cancelled_version(jwt_token, version_id, platform)
+    build_id = find_uploaded_build(jwt_token, app_id, version_string, platform)
+    new_notes = None
+    if changelog_path and os.path.isfile(changelog_path):
+        new_notes = changelog_section(
+            Path(changelog_path).read_text(encoding="utf-8"), version_string
+        )
+    whats_new = join_whats_new(old_whats_new, new_notes) or whats_new_fallback(
+        version_string
+    )
+    code, body = asc_request(
+        f"{ASC_API_BASE}/appStoreVersions/{version_id}",
+        jwt_token,
+        method="PATCH",
+        payload=build_takeover_payload(version_id, version_string, build_id, whats_new),
+    )
+    if code >= 300:
+        print(
+            f"ERROR: rename/rebuild appStoreVersions/{version_id} returned HTTP {code}: "
+            f"{json.dumps(body, ensure_ascii=False)}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    print(
+        f"{platform}: version record {version_id} {inflight_version} → {version_string}, "
+        f"build {build_id}, state {state}; What's New joined"
+    )
+    submit_for_review(jwt_token, app_id, platform, version_id)
+    return True
+
+
+def whats_new_fallback(version_string: str) -> str:
+    return f"Version {version_string}"
 
 
 # ---------------------------------------------------------------------------
@@ -397,7 +841,15 @@ def main() -> int:
         default="net.uwuwu.origa",
         help="Bundle identifier (default: net.uwuwu.origa)",
     )
+    parser.add_argument(
+        "--changelog",
+        default="CHANGELOG.md",
+        help="CHANGELOG.md of the checkout: What's New source for a takeover",
+    )
     args = parser.parse_args()
+
+    global CHANGELOG_PATH
+    CHANGELOG_PATH = args.changelog
 
     key_path = os.environ.get("APPLE_API_KEY_PATH", "")
     key_id = os.environ.get("APPLE_API_KEY", "")
