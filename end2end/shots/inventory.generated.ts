@@ -766,7 +766,8 @@ export const inventory: CoverageRow[] = [
     "screens": [
       "acquaintance-presentation",
       "lesson-complete",
-      "acquaintance-training-answer-*"
+      "acquaintance-training-answer-1",
+      "acquaintance-training-answer-2"
     ],
     "viewports": [
       "desktop",
@@ -985,7 +986,7 @@ export const inventory: CoverageRow[] = [
     "source": "scoring_card_view",
     "scenario": "counter-scoring",
     "screens": [
-      "card-*"
+      "card-after"
     ],
     "viewports": [
       "desktop",
@@ -2117,7 +2118,8 @@ export const states: InventoryState[] = [
     "screens": [
       "acquaintance-presentation",
       "lesson-complete",
-      "acquaintance-training-answer-*"
+      "acquaintance-training-answer-1",
+      "acquaintance-training-answer-2"
     ],
     "viewports": [
       "desktop",
@@ -2364,7 +2366,7 @@ export const states: InventoryState[] = [
     "source": "scoring_card_view",
     "scenario": "counter-scoring",
     "screens": [
-      "card-*"
+      "card-after"
     ],
     "viewports": [
       "desktop",
