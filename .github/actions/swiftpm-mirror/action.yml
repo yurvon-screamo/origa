@@ -114,12 +114,16 @@ runs:
           run: |
               cargo fetch --locked --target "$FETCH_TARGET"
               ALLOWED="https://github.com/Brendonovich/swift-rs"
-              files=$(find "$HOME/.cargo/registry/src" -type f \( -path '*/mobile/*/Package.swift' -o -path '*/ios/Package.swift' \) 2>/dev/null | sort)
+              files=$(find "$HOME/.cargo/registry/src" -type f \( -path '*/mobile/*/Package.swift' -o -path '*/ios/Package.swift' \) 2>/dev/null | sort || true)
               if [ -z "$files" ]; then
                   echo "::error::no Package.swift found under ~/.cargo/registry/src after cargo fetch — scan is broken, not clean"
                   exit 1
               fi
-              urls=$(printf '%s\n' "$files" | while read -r f; do grep -hoE 'url: *"https://[^"]+"' "$f"; done | sed -E 's/.*"(https:[^"]+)".*/\1/' | sort -u)
+              # `|| true` per grep: most Package.swift files carry no
+              # remote URL, and pipefail+errexit would kill the scan
+              # silently on the first matchless file (seed run
+              # 53193852248).
+              urls=$(printf '%s\n' "$files" | while read -r f; do grep -hoE 'url: *"https://[^"]+"' "$f" || true; done | sed -E 's/.*"(https:[^"]+)".*/\1/' | sort -u)
               echo "remote SwiftPM dependencies found: ${urls:-none}"
               unexpected=$(printf '%s\n' "$urls" | grep -vx "$ALLOWED" || true)
               if [ -n "$unexpected" ]; then
