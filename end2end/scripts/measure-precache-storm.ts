@@ -169,9 +169,12 @@ class CdpRecorder {
 }
 
 async function markerPresent(page: Page): Promise<boolean> {
+  // The marker is stored under the absolute CDN URL (cdn_cache_url),
+  // so a relative match never sees it; scan the keys like the BDD steps.
   return page.evaluate(async (marker) => {
     const cache = await caches.open("origa-cdn-v1");
-    return (await cache.match(marker)) !== undefined;
+    const keys = await cache.keys();
+    return keys.some((request) => request.url.endsWith(marker));
   }, PRECACHE_MARKER);
 }
 
