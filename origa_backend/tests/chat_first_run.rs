@@ -705,4 +705,21 @@ async fn plain_sign_in_names_the_unconfirmed_email_too() {
         !shown.contains(&string(EN, "login_failed_401")),
         "the password alone is not blamed: {shown}"
     );
+
+    let mut form = HashMap::new();
+    form.insert("action", "login");
+    form.insert("email", "new@example.org");
+    form.insert("password", "Probe-pass-12345");
+    form.insert("next", "/");
+    let (status, _headers, html) = post_form(&router, "/oauth/login", form, "ru").await;
+    assert_eq!(status, StatusCode::OK, "{html}");
+    let shown = visible_text(&html);
+    assert!(
+        shown.contains(&string(RU, "login_failed_or_unconfirmed")),
+        "the plain form names the unconfirmed email in Russian too: {shown}"
+    );
+    assert!(
+        !shown.contains(&string(RU, "login_failed_401")),
+        "the password alone is not blamed in Russian either: {shown}"
+    );
 }
