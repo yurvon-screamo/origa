@@ -49,6 +49,9 @@ struct MockState {
     confirm_before_login: bool,
     signed_up: bool,
     posts: usize,
+    /// The list endpoint refuses with 503 (a transport failure of the
+    /// upstream, not a missing row).
+    fail_list: bool,
 }
 
 async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
@@ -56,13 +59,11 @@ async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
     let list = move |Query(_query): Query<HashMap<String, String>>| {
         let state = by_trailbase.clone();
         async move {
-            let rows: Vec<Value> = state
-                .lock()
-                .expect("mock lock")
-                .row
-                .iter()
-                .cloned()
-                .collect();
+            let guard = state.lock().expect("mock lock");
+            if guard.fail_list {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
+            let rows: Vec<Value> = guard.row.iter().cloned().collect();
             Json(json!({ "records": rows })).into_response()
         }
     };
@@ -590,4 +591,84 @@ fn tags_off(html: &str) -> String {
         .flat_map(str::split_whitespace)
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// `rate_card` on an id the user does not have answers `not_found`
+/// (appendix A), not a malformed argument.
+#[tokio::test]
+async fn rate_card_answers_not_found_for_an_unknown_card() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row()),
+        ..MockState::default()
+    }));
+    let (router, host) = app(&url, mock_state, lock_key("rate")).await;
+    let client_id = register_client(&router).await;
+    seed_token(&host, &client_id, "rate-token").await;
+
+    let rated = tool(
+        &router,
+        "rate-token",
+        "rate_card",
+        json!({ "id": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "rating": "good" }),
+    )
+    .await;
+    assert_eq!(rated["ok"], json!(false), "{rated}");
+    assert_eq!(rated["error"]["code"], json!("not_found"), "{rated}");
+}
+
+/// A failing upstream read is not a missing row: nothing is created and the
+/// tool reports the upstream, the chat account keeps its state.
+#[tokio::test]
+async fn upstream_read_failure_does_not_create_a_learning_row() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    load_dictionary(&dir).await;
+    let mock_state = Arc::new(Mutex::new(MockState {
+        fail_list: true,
+        ..MockState::default()
+    }));
+    let (router, host) = app(&url, mock_state.clone(), lock_key("upstream")).await;
+    let client_id = register_client(&router).await;
+    seed_token(&host, &client_id, "upstream-token").await;
+
+    let imported = tool(
+        &router,
+        "upstream-token",
+        "import_set",
+        json!({ "set_id": "jlpt_n5" }),
+    )
+    .await;
+    assert_eq!(imported["ok"], json!(false), "{imported}");
+    assert_eq!(
+        imported["error"]["code"],
+        json!("upstream_unavailable"),
+        "{imported}"
+    );
+    let guard = mock_state.lock().expect("mock lock");
+    assert_eq!(guard.posts, 0, "no row is created over a failed read");
+    assert!(guard.row.is_none(), "no row is created over a failed read");
+}
+
+fn stored_row() -> Value {
+    json!({
+        "id": 7,
+        "trailbase_id": SUB,
+        "username": "probe",
+        "email": "probe@example.org",
+        "native_language": 0,
+        "knowledge_set": "{\"study_cards\":{},\"lesson_history\":[]}",
+        "updated_at": "2026-12-31T00:00:00+00:00",
+        "imported_sets": "[]",
+        "daily_load": 2
+    })
 }
