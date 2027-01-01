@@ -90,15 +90,11 @@
   /* Noto Sans KR after JP: JP has no hangul glyphs, so hangul runs pass
        through to KR; CJK ideographs stay on JP. */
   --font-serif:
-    "Cormorant Garamond", "Noto Sans JP", "Noto Sans KR",
-    sans-serif;
-  --font-mono:
-    "IBM Plex Mono", "Noto Sans JP", "Noto Sans KR",
-    monospace;
+    "Cormorant Garamond", "Noto Sans JP", "Noto Sans KR", sans-serif;
+  --font-mono: "IBM Plex Mono", "Noto Sans JP", "Noto Sans KR", monospace;
   /* Body/label voice (uwuwu#2118): variable Noto Sans, CJK fallbacks after.
      Mono role is code/technical data only now. */
-  --font-body:
-    "Noto Sans", "Noto Sans JP", "Noto Sans KR", sans-serif;
+  --font-body: "Noto Sans", "Noto Sans JP", "Noto Sans KR", sans-serif;
 
   /* Rounded */
   --rounded-none: 0px;

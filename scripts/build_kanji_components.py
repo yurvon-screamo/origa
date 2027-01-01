@@ -68,7 +68,9 @@ METADATA_FIELDS = (
 
 def corpus_kanji(cdn_dir: Path) -> list[str]:
     """Kanji of the corpus ``kanji.json``, in file order."""
-    data = json.loads((cdn_dir / "dictionary" / "kanji.json").read_text(encoding="utf-8"))
+    data = json.loads(
+        (cdn_dir / "dictionary" / "kanji.json").read_text(encoding="utf-8")
+    )
     return [entry["kanji"] for entry in data["kanji"]]
 
 
@@ -109,7 +111,9 @@ def cut(root: ET.Element, corpus: set[str]) -> list[ET.Element]:
     for child in groups(root):
         kids = groups(child)
         splittable = kids and not in_corpus(child.get(KANJIVG_NS + "element"), corpus)
-        if splittable and all(in_corpus(kid.get(KANJIVG_NS + "element"), corpus) for kid in kids):
+        if splittable and all(
+            in_corpus(kid.get(KANJIVG_NS + "element"), corpus) for kid in kids
+        ):
             tiles.extend(kids)
         else:
             tiles.append(child)
@@ -198,7 +202,11 @@ def metadata_from_radicals(radicals: dict) -> dict[str, dict]:
     for key, record in radicals.get("radicals", {}).items():
         if len(key) != 1:
             continue
-        elements[key] = {field: record[field] for field in METADATA_FIELDS if record.get(field) not in (None, "")}
+        elements[key] = {
+            field: record[field]
+            for field in METADATA_FIELDS
+            if record.get(field) not in (None, "")
+        }
     return elements
 
 
@@ -211,7 +219,9 @@ def build_dictionary(
         # KanjiVG files no strokes for the simplest signs (一, 人, 日): they
         # have no groups to cut and get no tiles, hence no constructor.
         root = roots.get("%05x" % ord(char))
-        kanji[char] = {"tiles": [] if root is None else [tile_of(t) for t in cut(root, corpus_set)]}
+        kanji[char] = {
+            "tiles": [] if root is None else [tile_of(t) for t in cut(root, corpus_set)]
+        }
     return {"source": SOURCE, "kanji": kanji, "elements": elements}
 
 
@@ -232,13 +242,20 @@ def build(xml_gz: Path | None) -> int:
     else:
         radicals_path = cdn_dir / RADICALS_PATH
         if not radicals_path.exists():
-            raise SystemExit(f"{RADICALS_PATH} is absent: nothing to carry the element metadata from")
-        elements = metadata_from_radicals(json.loads(radicals_path.read_text(encoding="utf-8")))
+            raise SystemExit(
+                f"{RADICALS_PATH} is absent: nothing to carry the element metadata from"
+            )
+        elements = metadata_from_radicals(
+            json.loads(radicals_path.read_text(encoding="utf-8"))
+        )
     dictionary = build_dictionary(kanji_roots(release_bytes(xml_gz)), corpus, elements)
     out_path.write_text(
-        json.dumps(dictionary, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+        json.dumps(dictionary, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
     )
-    used = {tile["e"] for record in dictionary["kanji"].values() for tile in record["tiles"]}
+    used = {
+        tile["e"] for record in dictionary["kanji"].values() for tile in record["tiles"]
+    }
     used.discard(None)
     print(f"kanji: {len(dictionary['kanji'])}/{len(corpus)}")
     print(f"tiles: {tile_distribution(dictionary)}")

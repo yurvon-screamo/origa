@@ -55,7 +55,7 @@ def test_cut_keeps_direct_children_as_tiles() -> None:
 def test_cut_splits_one_level_when_children_are_corpus_signs() -> None:
     # 吾 is outside the corpus and splits into 五 and 口; 言 is inside and stays.
     inside = (
-        '<g kvg:element="五" kvg:position="top">' + LEFT + '</g>'
+        '<g kvg:element="五" kvg:position="top">' + LEFT + "</g>"
         '<g kvg:element="口" kvg:position="bottom">' + RIGHT + "</g>"
     )
     xml = release(
@@ -74,10 +74,7 @@ def test_cut_splits_one_level_when_children_are_corpus_signs() -> None:
 
 def test_cut_does_not_split_when_a_child_is_outside_the_corpus() -> None:
     # 派 = 氵 + 𠂢; 𠂢 splits into strokes that are not corpus signs.
-    kids = (
-        '<g kvg:element="丿">' + LEFT + "</g>"
-        '<g kvg:element="𠂉">' + RIGHT + "</g>"
-    )
+    kids = '<g kvg:element="丿">' + LEFT + '</g><g kvg:element="𠂉">' + RIGHT + "</g>"
     xml = release(
         entry(
             "派",
@@ -97,8 +94,7 @@ def test_cut_keeps_an_unnamed_group_whole() -> None:
     xml = release(
         entry(
             "門",
-            f'<g kvg:position="left">{LEFT}</g>'
-            f'<g kvg:position="right">{RIGHT}</g>',
+            f'<g kvg:position="left">{LEFT}</g><g kvg:position="right">{RIGHT}</g>',
         )
     )
     root = builder.kanji_roots(xml)[key("門")]
@@ -154,7 +150,9 @@ def test_build_dictionary_covers_the_corpus_and_leaves_missing_signs_tileless() 
     )
     roots = builder.kanji_roots(xml)
 
-    dictionary = builder.build_dictionary(roots, ["語", "言", "人"], {"言": {"name": "речь"}})
+    dictionary = builder.build_dictionary(
+        roots, ["語", "言", "人"], {"言": {"name": "речь"}}
+    )
 
     assert dictionary["source"] == builder.SOURCE
     assert [tile["e"] for tile in dictionary["kanji"]["語"]["tiles"]] == ["言"]
@@ -163,7 +161,9 @@ def test_build_dictionary_covers_the_corpus_and_leaves_missing_signs_tileless() 
     assert builder.tile_distribution(dictionary) == [(0, 1), (1, 2)]
 
 
-def test_metadata_from_radicals_keeps_single_char_records_without_the_kanji_list() -> None:
+def test_metadata_from_radicals_keeps_single_char_records_without_the_kanji_list() -> (
+    None
+):
     radicals = {
         "radicals": {
             "言": {
@@ -201,5 +201,7 @@ def test_release_bytes_refuses_a_file_that_differs_from_the_pin(tmp_path) -> Non
 
 
 def test_release_pin_names_the_pinned_release() -> None:
-    assert builder.KANJIVG_URL.endswith(f"{builder.KANJIVG_RELEASE}/{builder.KANJIVG_FILE}")
+    assert builder.KANJIVG_URL.endswith(
+        f"{builder.KANJIVG_RELEASE}/{builder.KANJIVG_FILE}"
+    )
     assert len(builder.KANJIVG_SHA256) == hashlib.sha256().digest_size * 2

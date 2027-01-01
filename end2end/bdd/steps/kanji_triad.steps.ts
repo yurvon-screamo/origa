@@ -395,8 +395,12 @@ Then("показан конструктор кандзи с тремя зона�
       };
     }),
   );
-  expect(frames[0].left + frames[0].width).toBeLessThanOrEqual(frames[1].left + 5);
-  expect(frames[1].top + frames[1].height).toBeLessThanOrEqual(frames[2].top + 5);
+  expect(frames[0].left + frames[0].width).toBeLessThanOrEqual(
+    frames[1].left + 5,
+  );
+  expect(frames[1].top + frames[1].height).toBeLessThanOrEqual(
+    frames[2].top + 5,
+  );
 });
 
 When("пользователь проверяет пустой конструктор", async ({ page }) => {

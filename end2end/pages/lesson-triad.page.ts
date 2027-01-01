@@ -160,8 +160,7 @@ export class LessonTriadPage {
     const zones = new Set(await this.constructorZoneElements());
     const elements = await this.constructorTileElements();
     return (
-      elements.find((element) => element !== "?" && !zones.has(element)) ??
-      null
+      elements.find((element) => element !== "?" && !zones.has(element)) ?? null
     );
   }
 }
