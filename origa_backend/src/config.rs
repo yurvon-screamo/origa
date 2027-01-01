@@ -1,0 +1,132 @@
+//! Process configuration from environment variables. An empty value counts as
+//! unset (ADR-024), the same rule the client build scripts follow.
+
+use std::fmt;
+
+/// Everything the backend needs to start. Secrets are read once and never
+/// logged: the `Debug` impl masks them.
+#[derive(Clone)]
+pub struct Config {
+    pub listen_addr: String,
+    pub database_url: String,
+    pub api_url: String,
+    pub trailbase_url: String,
+    pub cdn_base_url: String,
+    pub cdn_dir: Option<String>,
+    pub secret_key: String,
+    pub token_pepper: String,
+    /// Advisory lock key for the migration session (uwuwu-server pattern).
+    pub migration_lock_key: i64,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("environment variable {0} is required and empty")]
+    Missing(&'static str),
+    #[error("environment variable {0} is not valid UTF-8")]
+    NotUtf8(&'static str),
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("listen_addr", &self.listen_addr)
+            .field("database_url", &"<set>")
+            .field("api_url", &self.api_url)
+            .field("trailbase_url", &self.trailbase_url)
+            .field("cdn_base_url", &self.cdn_base_url)
+            .field("cdn_dir", &self.cdn_dir)
+            .field("secret_key", &secret_state(&self.secret_key))
+            .field("token_pepper", &secret_state(&self.token_pepper))
+            .finish_non_exhaustive()
+    }
+}
+
+fn secret_state(value: &str) -> &'static str {
+    if value.is_empty() { "empty" } else { "set" }
+}
+
+/// Reads one variable; an empty value counts as unset.
+fn read_env(name: &'static str) -> Result<Option<String>, ConfigError> {
+    match std::env::var_os(name) {
+        None => Ok(None),
+        Some(raw) => raw
+            .into_string()
+            .map(|value| (!value.is_empty()).then_some(value))
+            .map_err(|_| ConfigError::NotUtf8(name)),
+    }
+}
+
+fn required(name: &'static str) -> Result<String, ConfigError> {
+    read_env(name)?.ok_or(ConfigError::Missing(name))
+}
+
+impl Config {
+    pub fn listen_addr(&self) -> &str {
+        &self.listen_addr
+    }
+
+    pub fn secret_key(&self) -> &str {
+        &self.secret_key
+    }
+
+    pub fn cdn_base_url(&self) -> &str {
+        &self.cdn_base_url
+    }
+
+    pub fn cdn_dir(&self) -> Option<&str> {
+        self.cdn_dir.as_deref()
+    }
+
+    pub fn api_url(&self) -> &str {
+        &self.api_url
+    }
+
+    /// Canonical MCP resource identifier: tokens are bound to it (RFC 8707).
+    pub fn mcp_resource(&self) -> String {
+        format!("{}/mcp", self.api_url.trim_end_matches('/'))
+    }
+
+    pub fn trailbase_url(&self) -> &str {
+        &self.trailbase_url
+    }
+
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Ok(Self {
+            listen_addr: read_env("ORIGA_LISTEN_ADDR")?
+                .unwrap_or_else(|| "127.0.0.1:8787".to_string()),
+            database_url: required("DATABASE_URL")?,
+            api_url: required("ORIGA_API_URL")?,
+            trailbase_url: required("TRAILBASE_URL")?,
+            cdn_base_url: required("ORIGA_CDN_BASE_URL")?,
+            cdn_dir: read_env("ORIGA_CDN_DIR")?,
+            secret_key: required("SECRET_KEY")?,
+            token_pepper: required("TOKEN_PEPPER")?,
+            migration_lock_key: 7_316_500_001,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_masks_secrets() {
+        let config = Config {
+            listen_addr: String::new(),
+            database_url: String::new(),
+            api_url: String::new(),
+            trailbase_url: String::new(),
+            cdn_base_url: String::new(),
+            cdn_dir: None,
+            secret_key: "super-secret".into(),
+            token_pepper: String::new(),
+            migration_lock_key: 1,
+        };
+        let rendered = format!("{config:?}");
+        assert!(!rendered.contains("super-secret"));
+        assert!(rendered.contains("\"set\""));
+        assert!(rendered.contains("\"empty\""));
+    }
+}

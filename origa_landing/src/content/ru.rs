@@ -274,6 +274,20 @@ pub static CONTENT: Content = Content {
     legal_privacy_link: "Политика конфиденциальности",
     legal_terms_link: "Условия использования",
 
+    assistant_title: "Origa в вашем AI-ассистенте (MCP) | Origa",
+
+    assistant_desc: "Подключите Origa к ChatGPT, Gemini, Claude или другому чатботу с MCP: повторяйте, добавляйте слова и следите за прогрессом в чате.",
+
+    assistant_h2: "Origa в вашем AI-ассистенте",
+
+    assistant_text: "Подключите чатбот к Origa: повторяйте, добавляйте слова и следите за прогрессом, не выходя из чата.",
+
+    assistant_copy: "Скопировать адрес",
+
+    assistant_copied: "Скопировано",
+
+    assistant_more: "Как подключить",
+
     privacy_meta_title: "Политика конфиденциальности | Origa",
     privacy_meta_description: "Какие данные Origa собирает (аккаунт, прогресс обучения, диагностика, аналитика использования), для чего, где хранит и ваши права.",
     privacy_h1: "Политика конфиденциальности",

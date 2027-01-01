@@ -1,0 +1,12 @@
+# Local Postgres for origa_backend development and tests.
+#   docker compose -f origa_backend/compose.yaml up -d
+#   DATABASE_URL=postgres://origa:origa@127.0.0.1:54329/origa
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: origa
+      POSTGRES_PASSWORD: origa
+      POSTGRES_DB: origa
+    ports:
+      - "127.0.0.1:54329:5432"

@@ -1,5 +1,5 @@
 use super::*;
-use origa::domain::{Card, NativeLanguage, PhraseCard, RateMode, Rating, RatingContext, User};
+use crate::domain::{Card, NativeLanguage, PhraseCard, RateMode, Rating, RatingContext, User};
 use rstest::rstest;
 use ulid::Ulid;
 
