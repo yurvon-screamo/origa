@@ -29,6 +29,7 @@
 #   seed-xwin             xwin                   xwin-Linux-x86_64-pc-windows-msvc-v17 _build-tauri.yml windows (same container)
 #   seed-cdn              cdn-data               cdn-data-v15-<hash manifest>          download-cdn (composite)
 #   seed-android-gradle   gradle                 Linux-gradle-v2-<hash gradle files>  ci.yml android-smoke (restore-only), _build-tauri.yml build-android
+#   seed-swiftpm-mirror   swiftpm-mirror         swiftpm-mirror-macOS-swift-rs-v<S>-tauri-v<T>-v1  swiftpm-mirror (composite)
 #
 # When you change a consumer key/path/pin/container in ci.yml /
 # _build-tauri.yml / setup-frontend / setup-rust, change the mirroring seed
@@ -47,6 +48,11 @@
 # Out of scope on purpose: macOS/Windows-keyed caches (no cheap seeding
 # runner; the 1-day TTL caps their window), CodeQL (GitHub-managed),
 # Swatinem/rust-cache entries (no consumer currently saves them).
+# Single exception (origa#3497): seed-swiftpm-mirror on macos-26-intel.
+# The mirror is a pure git object (arch-independent, ~MB); the public
+# repo's macOS minutes are free for the tiny clone-and-assert job, and
+# without a master seed every PR job falls back to cloning from
+# github.com — the network dependency the mirror exists to remove.
 #
 # OPERATIONS (row-id 922 holds the full procedure with live outputs):
 #
@@ -658,3 +664,23 @@ jobs:
                   # key): the build regenerates gradle files, so a
                   # save-time hashFiles would key differently.
                   key: ${{ steps.gradle-key.outputs.key }}
+
+    seed-swiftpm-mirror:
+        name: Seed SwiftPM mirror (swift-rs)
+        # The one macOS exception to the out-of-scope note above: the
+        # composite clones the bare swift-rs mirror and asserts the
+        # pinned tag; on an exact hit it only rewrites the local mirror
+        # config. Public repo — macOS runner minutes are free.
+        runs-on: macos-26-intel
+        timeout-minutes: 10
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            # --- swiftpm-mirror (consumer: the same composite in
+            # ci.yml macos-check/ios-check and _build-tauri-apple.yml;
+            # the composite owns the key/path)
+            - name: Setup SwiftPM mirror
+              uses: ./.github/actions/swiftpm-mirror
+              with:
+                  fetch-target: aarch64-apple-ios
