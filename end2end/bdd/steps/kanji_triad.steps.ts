@@ -40,7 +40,10 @@ type StoredStudyCards = Record<string, StoredCard>;
 type StoredUser = {
   key: string;
   cards: StoredStudyCards;
-  user: { knowledge_set?: { study_cards?: StoredStudyCards } };
+  user: {
+    knowledge_set?: { study_cards?: StoredStudyCards };
+    updated_at?: string;
+  };
 };
 
 /** The stored user record with its study cards read out. */
@@ -58,7 +61,54 @@ async function studyCards(page: Page): Promise<StoredStudyCards> {
   return (await storedUser(page)).cards;
 }
 
-Given("у пользователя кандзи «語» ждёт повторения", async ({ page }) => {
+/** A valid ULID for the seeded vocabulary card of the okurigana scenario. */
+const OKURIGANA_WORD_CARD_ID = "01K0000000000000000000000W";
+const OKURIGANA_WORD = "語る";
+const OKURIGANA_WORD_READING = "かたる";
+
+/** The deck word 語る as a stored vocabulary card (uwuwu #3484). Its
+ * review date sits in the future: the card is in the deck for the
+ * reading-step generator but is not dealt as a lesson card. */
+function okuriganaWordSeed(): Record<string, unknown> {
+  return {
+    card_id: OKURIGANA_WORD_CARD_ID,
+    card: {
+      Vocabulary: {
+        word: { text: OKURIGANA_WORD },
+        reverse_side: null,
+      },
+    },
+    memory_history: {
+      current_state: {
+        stability: { value: 3.0 },
+        difficulty: { value: 5.0 },
+        next_review_date: iso(Date.now() + 60 * day),
+        card_state: "Review",
+      },
+      reps: 1,
+      lapses: 0,
+      easy_count: 0,
+      good_count: 1,
+      last_review_date: iso(Date.now() - 2 * day),
+      last_rating: "Good",
+      consecutive_again: 0,
+      ghost: null,
+      marked_known_at: null,
+    },
+    is_favorite: false,
+    perfect_streak_since_known: 0,
+    favorite_changed_at: null,
+  };
+}
+
+/** Seeds the due kanji review: the kanji card created through the add
+ * drawer with its memory set to a review that fell due yesterday. With
+ * `includeOkuriganaWord` the deck word 語る rides in the same single
+ * storage write, so the mount merge treats the deck as one write. */
+async function seedDueKanji(
+  page: Page,
+  includeOkuriganaWord = false,
+): Promise<void> {
   // The card is created the way a user creates it: through the add
   // drawer. Its memory is then set to a review that fell due yesterday,
   // so the lesson build deals the kanji review.
@@ -97,9 +147,49 @@ Given("у пользователя кандзи «語» ждёт повторе�
         marked_known_at: null,
       },
     },
+    ...(includeOkuriganaWord
+      ? { [OKURIGANA_WORD_CARD_ID]: okuriganaWordSeed() }
+      : {}),
   };
   await writeStoredUser(page, key, JSON.stringify(user));
+}
+
+Given("у пользователя кандзи «語» ждёт повторения", async ({ page }) => {
+  await seedDueKanji(page);
 });
+
+/**
+ * uwuwu #3484: the same due kanji plus the deck word 語る (reading
+ * かたる, okurigana る) as a vocabulary card, so the reading step picks
+ * the deck word.
+ */
+Given(
+  "у пользователя кандзи «語» ждёт повторения и слово «語る» в колоде",
+  async ({ page }) => {
+    await seedDueKanji(page, true);
+  },
+);
+
+Then(
+  "варианты чтения слова «語る» не содержат склеенного кун-чтения",
+  async ({ page }) => {
+    const triad = new LessonTriadPage(page);
+    await expect(await triad.headingText()).toBe(OKURIGANA_WORD);
+    const labels = await triad.quizOptionTexts();
+    expect(labels).toHaveLength(4);
+    expect(new Set(labels).size).toBe(4);
+    expect(labels).toContain(OKURIGANA_WORD_READING);
+    for (const label of labels) {
+      expect(label, `option keeps the okurigana る once: ${label}`).toMatch(/る$/u);
+      expect(label).not.toBe("げんかたる");
+      if (label !== OKURIGANA_WORD_READING) {
+        // The segment before the okurigana is a reading segment, never
+        // the full kun reading かたる glued onto the word (uwuwu #3484).
+        expect(label.slice(0, -1)).not.toBe(OKURIGANA_WORD_READING);
+      }
+    }
+  },
+);
 
 When("пользователь открывает закреплённую руку кандзи", async ({ page }) => {
   await page.goto(`/lesson?seed=${LESSON_SEED}`);
