@@ -11,7 +11,8 @@ request payload shapes. No network, no keys.
 
 from __future__ import annotations
 
-import asc_set_automatic_release as asc
+import asc_slot_rules as rules
+import asc_slot_takeover as flow
 import pytest
 from asc_set_automatic_release import (
     NOOP_STATES,
@@ -193,21 +194,21 @@ def test_patch_payload_carries_automatic_and_id():
     ],
 )
 def test_decide_takeover(new: str, inflight, state, expected: str):
-    assert asc.decide_takeover(new, inflight, state) == expected
+    assert rules.decide_takeover(new, inflight, state) == expected
 
 
 def test_version_key_orders_numerically():
-    assert asc.version_key("0.8.10") > asc.version_key("0.8.9")
-    assert asc.version_key("0.8.2") > asc.version_key("0.7.31")
+    assert rules.version_key("0.8.10") > rules.version_key("0.8.9")
+    assert rules.version_key("0.8.2") > rules.version_key("0.7.31")
 
 
 def test_join_whats_new_keeps_both_and_respects_the_limit():
-    assert asc.join_whats_new("Old notes", "New notes") == "Old notes\n\nNew notes"
-    assert asc.join_whats_new(None, "New notes") == "New notes"
-    assert asc.join_whats_new("", None) == ""
+    assert rules.join_whats_new("Old notes", "New notes") == "Old notes\n\nNew notes"
+    assert rules.join_whats_new(None, "New notes") == "New notes"
+    assert rules.join_whats_new("", None) == ""
     long = "x" * 3000
-    joined = asc.join_whats_new(long, long)
-    assert len(joined) == asc.WHATS_NEW_MAX_CHARS
+    joined = rules.join_whats_new(long, long)
+    assert len(joined) == rules.WHATS_NEW_MAX_CHARS
     assert joined.endswith("…")
 
 
@@ -229,20 +230,20 @@ text
 
 
 def test_changelog_section_reads_the_release_bullets_only():
-    assert asc.changelog_section(CHANGELOG, "0.8.2") == (
+    assert rules.changelog_section(CHANGELOG, "0.8.2") == (
         "- Контент приложения загружается с нового адреса.\n- Сайт переехал."
     )
-    assert asc.changelog_section(CHANGELOG, "0.8.9") is None
+    assert rules.changelog_section(CHANGELOG, "0.8.9") is None
 
 
 def test_takeover_payload_renames_rebuilds_and_sets_release_type():
-    payload = asc.build_takeover_payload("v1", "0.8.2", "b7", "Notes")
+    payload = rules.build_takeover_payload("v1", "0.8.2", "b7", "Notes")
     attributes = payload["data"]["attributes"]
     assert payload["data"]["id"] == "v1"
     assert attributes == {
         "versionString": "0.8.2",
         "whatsNew": "Notes",
-        "releaseType": asc.RELEASE_TYPE,
+        "releaseType": rules.RELEASE_TYPE,
     }
     assert payload["data"]["relationships"]["build"]["data"] == {
         "type": "builds",
@@ -284,7 +285,7 @@ def _inflight(version: str, state: str, whats_new: str = "Old notes"):
 
 
 def test_takeover_cancels_renames_rebuilds_and_resubmits(monkeypatch):
-    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    monkeypatch.setattr(flow.time, "sleep", lambda _: None)
     fake = _FakeAsc(
         [
             (200, _inflight("0.8.1", "WAITING_FOR_REVIEW")),
@@ -350,9 +351,9 @@ def test_takeover_cancels_renames_rebuilds_and_resubmits(monkeypatch):
             ),
         ]
     )
-    monkeypatch.setattr(asc, "asc_request", fake)
+    monkeypatch.setattr(flow, "asc_request", fake)
 
-    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "no-file") is True
+    assert flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "no-file") is True
 
     assert fake.methods() == [
         ("GET", "/apps/app/appStoreVersions"),
@@ -384,8 +385,8 @@ def test_takeover_cancels_renames_rebuilds_and_resubmits(monkeypatch):
 
 def test_takeover_joins_whats_new_with_the_changelog(monkeypatch, tmp_path):
     (tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
-    assert asc.join_whats_new(
-        "Old notes", asc.changelog_section(CHANGELOG, "0.8.2")
+    assert rules.join_whats_new(
+        "Old notes", rules.changelog_section(CHANGELOG, "0.8.2")
     ).startswith("Old notes\n\n- Контент")
 
 
@@ -393,7 +394,7 @@ def test_review_occupant_waits_when_the_submission_is_already_gone(monkeypatch, 
     # Race of the two platform jobs on one submission: job A cancelled it a
     # moment ago, job B's version still read WAITING_FOR_REVIEW. No live
     # submission is left — B waits for the editable state and takes over.
-    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    monkeypatch.setattr(flow.time, "sleep", lambda _: None)
     fake = _FakeAsc(
         [
             (200, _inflight("0.8.1", "WAITING_FOR_REVIEW")),
@@ -449,8 +450,8 @@ def test_review_occupant_waits_when_the_submission_is_already_gone(monkeypatch, 
             ),
         ]
     )
-    monkeypatch.setattr(asc, "asc_request", fake)
-    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
+    monkeypatch.setattr(flow, "asc_request", fake)
+    assert flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
     assert fake.methods() == [
         ("GET", "/apps/app/appStoreVersions"),
         ("GET", "/reviewSubmissions"),
@@ -465,7 +466,7 @@ def test_review_occupant_waits_when_the_submission_is_already_gone(monkeypatch, 
 
 def test_review_occupant_waits_after_a_conflict_on_cancel(monkeypatch, capsys):
     # Both jobs PATCH the same submission: the second gets a 409 and waits.
-    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    monkeypatch.setattr(flow.time, "sleep", lambda _: None)
     fake = _FakeAsc(
         [
             (200, _inflight("0.8.1", "IN_REVIEW")),
@@ -537,48 +538,48 @@ def test_review_occupant_waits_after_a_conflict_on_cancel(monkeypatch, capsys):
             ),
         ]
     )
-    monkeypatch.setattr(asc, "asc_request", fake)
-    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
+    monkeypatch.setattr(flow, "asc_request", fake)
+    assert flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
     assert ("PATCH", "/reviewSubmissions/sub-1") in fake.methods()
     assert "answered 409" in capsys.readouterr().out
 
 
 def test_takeover_fails_loud_when_the_version_never_turns_editable(monkeypatch):
-    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    monkeypatch.setattr(flow.time, "sleep", lambda _: None)
     fake = _FakeAsc(
         [(200, _inflight("0.8.1", "WAITING_FOR_REVIEW")), (200, {"data": []})]
     )
     answers = [
         (200, {"data": {"attributes": {"appStoreState": "WAITING_FOR_REVIEW"}}})
-    ] * asc.SLOT_POLL_ATTEMPTS
+    ] * flow.SLOT_POLL_ATTEMPTS
     fake.answers.extend(answers)
-    monkeypatch.setattr(asc, "asc_request", fake)
+    monkeypatch.setattr(flow, "asc_request", fake)
     with pytest.raises(SystemExit):
-        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+        flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
 
 
 def test_takeover_fails_loud_on_an_unknown_occupant_state(monkeypatch, capsys):
     fake = _FakeAsc([(200, _inflight("0.8.1", "SOME_NEW_APPLE_STATE"))])
-    monkeypatch.setattr(asc, "asc_request", fake)
+    monkeypatch.setattr(flow, "asc_request", fake)
     with pytest.raises(SystemExit):
-        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+        flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
     assert "'SOME_NEW_APPLE_STATE'" in capsys.readouterr().err
     assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
 
 
 def test_takeover_leaves_a_newer_inflight_version_alone(monkeypatch):
     fake = _FakeAsc([(200, _inflight("0.8.3", "WAITING_FOR_REVIEW"))])
-    monkeypatch.setattr(asc, "asc_request", fake)
+    monkeypatch.setattr(flow, "asc_request", fake)
     with pytest.raises(SystemExit):
-        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+        flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
     assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
 
 
 def test_takeover_reports_an_approved_occupant_instead_of_guessing(monkeypatch, capsys):
     fake = _FakeAsc([(200, _inflight("0.8.1", "PENDING_DEVELOPER_RELEASE"))])
-    monkeypatch.setattr(asc, "asc_request", fake)
+    monkeypatch.setattr(flow, "asc_request", fake)
     with pytest.raises(SystemExit):
-        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+        flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
     assert fake.methods() == [("GET", "/apps/app/appStoreVersions")]
     err = capsys.readouterr().err
     assert "is approved and waits for its release (PENDING_DEVELOPER_RELEASE)" in err
@@ -587,8 +588,8 @@ def test_takeover_reports_an_approved_occupant_instead_of_guessing(monkeypatch, 
 
 def test_takeover_absent_slot_returns_false(monkeypatch):
     fake = _FakeAsc([(200, {"data": []})])
-    monkeypatch.setattr(asc, "asc_request", fake)
-    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is False
+    monkeypatch.setattr(flow, "asc_request", fake)
+    assert flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is False
 
 
 def test_takeover_reports_a_non_conflict_refusal_to_cancel(monkeypatch, capsys):
@@ -615,9 +616,9 @@ def test_takeover_reports_a_non_conflict_refusal_to_cancel(monkeypatch, capsys):
             (403, {"error": {"errors": [{"detail": "not allowed"}]}}),
         ]
     )
-    monkeypatch.setattr(asc, "asc_request", fake)
+    monkeypatch.setattr(flow, "asc_request", fake)
     with pytest.raises(SystemExit):
-        asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
+        flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "")
     assert "cancel reviewSubmissions/sub-1 returned HTTP 403" in capsys.readouterr().err
     # nothing was edited after the refusal
     assert all(
@@ -628,7 +629,7 @@ def test_takeover_reports_a_non_conflict_refusal_to_cancel(monkeypatch, capsys):
 def test_takeover_of_an_editable_occupant_skips_the_cancel(monkeypatch, capsys):
     # A developer-rejected or draft version has no submission in flight:
     # the record is renamed and rebuilt in place, nothing is cancelled.
-    monkeypatch.setattr(asc.time, "sleep", lambda _: None)
+    monkeypatch.setattr(flow.time, "sleep", lambda _: None)
     fake = _FakeAsc(
         [
             (200, _inflight("0.8.1", "DEVELOPER_REJECTED", "Draft notes")),
@@ -672,8 +673,8 @@ def test_takeover_of_an_editable_occupant_skips_the_cancel(monkeypatch, capsys):
             ),
         ]
     )
-    monkeypatch.setattr(asc, "asc_request", fake)
-    assert asc.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
+    monkeypatch.setattr(flow, "asc_request", fake)
+    assert flow.take_over_inflight_slot("jwt", "app", "0.8.2", "IOS", "") is True
     assert fake.methods() == [
         ("GET", "/apps/app/appStoreVersions"),
         ("GET", "/builds"),
@@ -710,8 +711,8 @@ def test_cancel_names_the_other_items_of_a_shared_submission(monkeypatch, capsys
             (200, {"data": {"id": "sub-shared", "attributes": {"state": "CANCELING"}}}),
         ]
     )
-    monkeypatch.setattr(asc, "asc_request", fake)
-    asc.cancel_version_submission("jwt", "app", "IOS", "ios-v")
+    monkeypatch.setattr(flow, "asc_request", fake)
+    flow.cancel_version_submission("jwt", "app", "IOS", "ios-v")
     out = capsys.readouterr().out
     assert "review submission sub-shared cancelled" in out
     assert "it also carried appStoreVersions mac-v" in out
