@@ -24,6 +24,47 @@ from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModel, AutoTokenizer
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
+from _train_d1_main_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_8,
+
+    TIER_Q,
+
+    MODEL_ID,
+
+    FAITHFUL_Q,
+)
+from _train_d1_main_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_25,
+
+    EPOCHS,
+
+    BS,
+
+    ACCUM,
+
+    LR,
+
+    WARMUP,
+
+    SEED,
+
+    MAXLEN,
+)
+from _train_d1_main_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_9,
+
+    OUT,
+)
+from _train_d1_main_d import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_3,
+
+    DATA,
+
+    TIER_OF,
+)
+from _train_d1_main_e import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_6,
+)
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
@@ -34,7 +75,6 @@ from _train_d1_a import (  # noqa: E402 — re-exported after split (uwuwu#3493)
 )
 
 
-DATA = Path("/home/yurvon/origa-translator/data/judge/judge_train_v62.jsonl")
 SNAP = Path(snapshot_download("LiquidAI/d1-2B"))
 PKG = Path("/tmp/opencode/lfm-spike/ab/d1pkg")
 PKG.mkdir(parents=True, exist_ok=True)
@@ -43,30 +83,9 @@ for f in SNAP.glob("*.py"):
 sys.path.insert(0, str(PKG.parent))
 from d1pkg.prompt import as_question, render  # noqa: E402
 
-OUT = Path("/home/yurvon/xpu-model-bench/runs/lfm3-ab/d1_2b_judge_v62")
-MODEL_ID = "LiquidAI/d1-2B"
-
-FAITHFUL_Q = {
-    "type": "noul",
-    "instructions": (
-        "Is the translation a faithful rendering of the Japanese text into "
-        "the target locale (correct meaning, no hallucination, no omission, "
-        "no wrong language)?"
-    ),
-    "criteria": {
-        "false": "The translation is NOT faithful: wrong meaning, hallucinated or "
-        "dropped details, meaning inversion, wrong names, or wrong language",
-        "true": "The translation IS faithful: exact meaning preserved, nothing "
-        "invented or dropped, correct names, fully in the target language",
-    },
-}
-TIER_Q = json.loads(
-    Path("/home/yurvon/origa-translator/data/judge/tier_question_v6.json").read_text()
-)
-TIER_OF = {"DEFECT": "0", "PARTIAL": "1", "OK": "2"}
 
 
-EPOCHS, BS, ACCUM, LR, WARMUP, SEED, MAXLEN = 1, 4, 4, 1e-4, 0.03, 42, 448
+
 CKPT_EVERY = 1000
 
 random.seed(SEED)
@@ -86,166 +105,11 @@ def main():
             r = json.loads(line)
             golden_states.add((r["state"], r.get("lang")))
     # golden_tier rows leak-guard by exact (state, translation)
-    tier_holdout = set()
-    p = Path("/home/yurvon/origa-translator/data/judge/golden_tier_v1.jsonl")
-    if p.exists():
-        for line in open(p, encoding="utf-8"):
-            r = json.loads(line)
-            tier_holdout.add((r["state"], r["translation"]))
-
-    rows = []
-    for line in open(DATA, encoding="utf-8"):
-        r = json.loads(line)
-        if r.get("question") == "tier":
-            if (r["state"], r["positive"]) in tier_holdout:
-                continue
-            rows.append(
-                ("tier", r["state"], r["positive"], r["lang"], TIER_OF[r["tier"]])
-            )
-        else:
-            if (r["state"], r["lang"]) in golden_states:
-                continue
-            neg = next((n for n in r["negatives"] if n and n != r["positive"]), None)
-            if neg is None:
-                continue
-            rows.append(("faithful", r["state"], r["positive"], r["lang"], "Yes"))
-            rows.append(("faithful", r["state"], neg, r["lang"], "No"))
-    random.Random(7).shuffle(rows)
-    val_rows = rows[:600]
-    train_rows = rows[600:]
-    print(
-        f"rows: train {len(train_rows)} val {len(val_rows)} "
-        f"(tier rows: {sum(1 for r in rows if r[0] == 'tier')})",
-        flush=True,
-    )
-
-    tok = AutoTokenizer.from_pretrained(MODEL_ID, trust_remote_code=True)
-    tok.truncation_side = "left"
-    q_faithful = as_question(FAITHFUL_Q)
-    q_tier = as_question(TIER_Q)
-    assert len(tok("Yes", add_special_tokens=False)["input_ids"]) == 1
-    for d in "012":
-        assert len(tok(d, add_special_tokens=False)["input_ids"]) == 1
-
-    def encode_row(kind, state, translation, lang, completion):
-        if kind == "tier":
-            q = q_tier
-        else:
-            q = q_faithful
-        prompt = render(
-            tokenizer=tok,
-            state=state_of(state, translation, lang),
-            q=q,
-            bos=tok.bos_token,
-        )
-        ids = tok(prompt, truncation=True, max_length=MAXLEN, add_special_tokens=False)[
-            "input_ids"
-        ]
-        comp = tok(completion, add_special_tokens=False)["input_ids"]
-        return ids + comp, [-100] * len(ids) + comp
-
-    t0 = time.perf_counter()
-    base = AutoModel.from_pretrained(
-        MODEL_ID,
-        trust_remote_code=True,
-        dtype=torch.bfloat16,
-        attn_implementation="sdpa",
-    ).to("xpu")
-    print(f"loaded {time.perf_counter() - t0:.0f}s", flush=True)
-
-    ckpts = sorted(OUT.glob("ckpt_*"), key=lambda p: int(p.name.split("_")[1]))
-    start_step = 0
-    if ckpts:
-        ck = ckpts[-1]
-        model = PeftModel.from_pretrained(base, ck / "adapter", is_trainable=True)
-        meta = json.loads((ck / "meta.json").read_text())
-        start_step = meta["step"]
-        print(f"RESUME {ck.name}: step {start_step}", flush=True)
-    else:
-        targets = [
-            n
-            for n, m in base.named_modules()
-            if n.split(".")[-1]
-            in ("q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3")
-            and type(m).__name__ == "Linear"
-            and getattr(m, "weight", None) is not None
-            and "vision" not in n
-        ]
-        print(f"lora targets: {len(targets)}", flush=True)
-        model = get_peft_model(
-            base,
-            LoraConfig(
-                r=16,
-                lora_alpha=32,
-                lora_dropout=0.05,
-                bias="none",
-                task_type="CAUSAL_LM",
-                target_modules=targets,
-            ),
-        )
-    model.train()
-    model.enable_input_require_grads()
-    model.print_trainable_parameters()
-
-    opt = torch.optim.AdamW(
-        [p for p in model.parameters() if p.requires_grad], lr=LR, weight_decay=0.01
-    )
-    if ckpts:
-        opt.load_state_dict(
-            torch.load(ckpts[-1] / "opt.pt", map_location="xpu", weights_only=True)
-        )
-        torch.xpu.empty_cache()
-
-    def masked_ce(ids, labels, attn):
-        out = model(input_ids=ids, attention_mask=attn, use_cache=False)
-        logits = out.logits if hasattr(out, "logits") else out[0]
-        sl = labels[:, 1:]
-        m = sl != -100
-        return F.cross_entropy(logits[:, :-1, :][m].float(), sl[m])
-
-    encoded = [encode_row(*r) for r in train_rows]
-    print(f"pretokenize done: {len(encoded)}", flush=True)
-    val_encoded = [encode_row(*r) for r in val_rows]
-
-    order = sorted(range(len(encoded)), key=lambda i: len(encoded[i][0]))
-    batch_idx = [order[s : s + BS] for s in range(0, len(order), BS)]
-    random.Random(12345).shuffle(batch_idx)
-    skip_batches = 0
-    if ckpts:
-        skip_batches = json.loads((ckpts[-1] / "meta.json").read_text())["batches"]
-        print(f"RESUME skip {skip_batches} batches", flush=True)
-
-    steps_total = math.ceil(len(batch_idx) / ACCUM) * EPOCHS
-    warm = int(steps_total * WARMUP)
-
-    def lr_at(s):
-        if s < warm:
-            return LR * s / max(1, warm)
-        p = (s - warm) / max(1, steps_total - warm)
-        return LR * 0.5 * (1 + math.cos(math.pi * min(p, 1.0)))
-
-    def run_val():
-        model.eval()
-        tot, n = 0.0, 0
-        with torch.no_grad():
-            for s in range(0, len(val_encoded), BS):
-                enc = val_encoded[s : s + BS]
-                ml = max(len(ids) for ids, _ in enc)
-                ii = [ids + [tok.pad_token_id] * (ml - len(ids)) for ids, _ in enc]
-                ll = [lab + [-100] * (ml - len(lab)) for _, lab in enc]
-                aa = [[1] * len(ids) + [0] * (ml - len(ids)) for ids, _ in enc]
-                loss = masked_ce(
-                    torch.tensor(ii).to("xpu"),
-                    torch.tensor(ll).to("xpu"),
-                    torch.tensor(aa).to("xpu"),
-                )
-                tot += loss.item() * len(ii)
-                n += len(ii)
-        model.train()
-        torch.xpu.empty_cache()
-        return tot / n
-
-    step, t0 = start_step, time.perf_counter()
+    (line, n, p, r, rows) = _main_part_3(golden_states, line, p, r)
+    (encode_row, r, t0, tok, train_rows, val_rows) = _main_part_8(r, rows)
+    (ck, ckpts, model, n, opt, p, start_step) = _main_part_9(n, p, t0)
+    (batch_idx, encoded, masked_ce, r) = _main_part_6(ckpts, encode_row, opt, r, train_rows, val_rows, model)
+    (lr_at, run_val, skip_batches, step, steps_total, t0) = _main_part_25(batch_idx, ckpts, start_step, masked_ce, model, tok, val_encoded)
     opt.zero_grad(set_to_none=True)
     micro = 0
     for bi, idxs in enumerate(batch_idx[skip_batches:], start=skip_batches):

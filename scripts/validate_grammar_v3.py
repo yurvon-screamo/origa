@@ -45,6 +45,24 @@ import _grammar_title
 from _cdn_corpus import corpus_dir as _corpus_dir
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
+from _validate_grammar_v3_rule_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _validate_rule_part_3,
+
+    LEVELS,
+)
+from _validate_grammar_v3_rule_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _validate_rule_part_0,
+)
+from _validate_grammar_v3_rule_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _validate_rule_part_2,
+
+    LANGS,
+)
+from _validate_grammar_v3_corpus_b import _check_rule_titles  # noqa: E402 — extracted helper (uwuwu#3493)
+from _validate_grammar_v3_corpus_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _validate_corpus_part_2,
+)
+from _validate_grammar_v3_rule_main import validate_rule  # noqa: E402 — extracted (uwuwu#3493)
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
@@ -76,20 +94,10 @@ from _validate_grammar_v3_d import (  # noqa: E402 — re-exported after split (
 
 
 
-LEVELS = {"N5", "N4", "N3", "N2", "N1"}
-LANGS = {"English", "Russian", "Korean", "Vietnamese"}
 # v3 mandates all four locales: the client's locale fallback was removed
 # (#503 content pass), so a missing Korean/Vietnamese section would ship
 # an empty terminal to those users instead of the old English projection.
 REQUIRED_LANGS = {"English", "Russian", "Korean", "Vietnamese"}
-REQUIRED_TEXT_FIELDS = (
-    "title",
-    "short_description",
-    "explanation",
-    "how_to_form",
-    "examples",
-    "pro_tip",
-)
 
 # Emoji / slop markers: pictographs, symbols, variation selectors, ZWJ.
 # Deliberately broad; arrows (U+2192 →) and CJK punctuation stay allowed.
@@ -107,92 +115,6 @@ REQUIRED_TEXT_FIELDS = (
 
 
 
-def validate_rule(
-    rule: dict, idx: int, rule_ids: set[str], report: Report, required_langs: set[str]
-) -> None:
-    where = f"rule[{idx}]"
-    rule_id = rule.get("rule_id")
-    if not isinstance(rule_id, str) or not re.fullmatch(
-        r"[0-9A-HJKMNP-TV-Z]{26}", rule_id
-    ):
-        report.error(where, f"invalid ULID rule_id: {rule_id!r}")
-    elif rule_id in rule_ids:
-        report.error(where, f"duplicate rule_id {rule_id}")
-    else:
-        rule_ids.add(rule_id)
-    where = f"{rule_id or where}"
-
-    level = rule.get("level")
-    if level not in LEVELS:
-        report.error(where, f"invalid level {level!r}")
-
-    keywords = rule.get("keywords")
-    if keywords is not None and not (
-        isinstance(keywords, list)
-        and all(
-            isinstance(k, list) and all(isinstance(t, str) for t in k) for k in keywords
-        )
-    ):
-        report.error(where, "keywords must be a list of string lists")
-
-    content = rule.get("content")
-    if not isinstance(content, dict) or not content:
-        report.error(where, f"content must be a non-empty object, got {content!r}")
-        return
-    missing = required_langs - set(content.keys())
-    unknown = set(content.keys()) - LANGS
-    if missing:
-        report.error(where, f"content is missing required {sorted(missing)}")
-    if unknown:
-        report.error(where, f"content has unknown languages {sorted(unknown)}")
-    if missing or unknown:
-        return
-
-    for lang, c in content.items():
-        loc = f"{where}/{lang}"
-        if not isinstance(c, dict):
-            report.error(loc, "content entry must be an object")
-            continue
-        for field in REQUIRED_TEXT_FIELDS:
-            value = c.get(field)
-            if not isinstance(value, str):
-                report.error(loc, f"missing/non-string field {field!r}")
-            elif not value.strip() and field != "pro_tip":
-                report.warn(loc, f"empty field {field!r}")
-            elif not value.strip() and field == "pro_tip":
-                pass  # pro_tip is optional in practice (legacy hollow rules)
-
-        title = c.get("title", "")
-        if isinstance(title, str) and not title.strip():
-            report.error(loc, "empty title")
-
-        if isinstance(title, str) and title.strip():
-            for level_name, message in _grammar_title.title_lint_messages(title, lang):
-                if level_name == "error":
-                    report.error(loc, f"title: {message}")
-                else:
-                    report.warn(loc, f"title: {message}")
-
-        # `pattern` (schema #503 UX): when present it must be the title
-        # with exactly the trailing qualifier groups removed — the two
-        # fields must not drift apart.
-        pattern = c.get("pattern")
-        if isinstance(pattern, str):
-            if not pattern.strip():
-                report.error(loc, "empty pattern")
-            elif isinstance(title, str) and title.strip():
-                expected = _grammar_title.strip_trailing_qualifiers(title)
-                if pattern != expected:
-                    report.error(
-                        loc,
-                        f"pattern {pattern!r} != title minus trailing qualifiers {expected!r}",
-                    )
-
-        validate_nuances(c.get("nuances"), loc, report)
-        validate_warnings(c.get("warnings"), loc, report)
-        validate_bold_leads(c.get("explanation"), loc, report)
-        validate_related_patterns(c.get("related_patterns"), loc, report)
-        lint_text_fields(c, loc, report)
 
 
 
@@ -215,19 +137,7 @@ def validate_corpus(
         report.error("corpus", "grammar must be a non-empty array")
         return
 
-    rule_ids: set[str] = set()
-    for idx, rule in enumerate(rules):
-        if not isinstance(rule, dict):
-            report.error(f"rule[{idx}]", "not an object")
-            continue
-        validate_rule(rule, idx, rule_ids, report, required_langs)
-        if check_anchors:
-            _format_map_check.check_rule_format_map(rule, report)
-
-    # Referential integrity for related_patterns (needs the full id set),
-    # per-language title uniqueness and short_description distinctness.
-    seen_titles: dict[str, dict[str, str]] = {lang: {} for lang in LANGS}
-    seen_shorts: dict[tuple[str, str, str], list[str]] = {}
+    (lang, rule, rule_ids, seen_shorts, seen_titles) = _validate_corpus_part_2(check_anchors, report, required_langs, rules)
     for rule in rules:
         if not isinstance(rule, dict):
             continue
@@ -244,29 +154,7 @@ def validate_corpus(
                     )
             if entry_self_reference(rid, c.get("related_patterns")):
                 report.error(f"{rid}/{lang}", "related_patterns references itself")
-            title = c.get("title")
-            if isinstance(title, str) and title:
-                # EN and RU titles of the same rule legitimately coincide;
-                # only same-language collisions across different rules count.
-                key = _grammar_title.dup_key(title)
-                first_rid = seen_titles[lang].get(key)
-                if first_rid is not None and first_rid != rid:
-                    report.error(
-                        f"{rid}/{lang}",
-                        f"duplicate title {title!r} (same as rule {first_rid})",
-                    )
-                elif first_rid is None:
-                    seen_titles[lang][key] = rid
-
-            short = c.get("short_description")
-            if isinstance(short, str) and short.strip():
-                pattern_key = _grammar_title.normalize_pattern(
-                    _grammar_title.split_title(title if isinstance(title, str) else "")[
-                        0
-                    ]
-                )
-                short_key = (lang, pattern_key, " ".join(short.split()).casefold())
-                seen_shorts.setdefault(short_key, []).append(rid)
+            _check_rule_titles(rid, lang, c, seen_titles, seen_shorts, report)
 
     for (lang, pattern_key, _), rids in seen_shorts.items():
         unique_rids = sorted(set(rids))

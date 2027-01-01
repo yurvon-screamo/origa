@@ -28,6 +28,23 @@ import torch.nn.functional as F
 from _cdn_corpus import corpus_dir
 import sys as _sys_3493
 from pathlib import Path as _Path_3493
+from _translate_examples_main_a import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_0,
+
+    WORK,
+
+    DATA,
+)
+from _translate_examples_main_b import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_10,
+
+    LOCALES,
+)
+from _translate_examples_main_c import (  # noqa: E402 — extracted helper (uwuwu#3493)
+    _main_part_1,
+
+    HEADS,
+)
 
 if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
     _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
@@ -60,10 +77,6 @@ from _translate_examples_c import (  # noqa: E402 — re-exported after split (u
 
 
 REPO = Path(__file__).resolve().parent.parent
-DATA = corpus_dir() / "examples" / "data"
-WORK = Path("/tmp/opencode/examples_tr")
-HEADS = Path("/home/yurvon/origa-translator/model/judge_heads_v3.pt")
-LOCALES = ("ru", "vi", "ko")
 BLOCK = 48
 CONC = 15
 
@@ -79,39 +92,8 @@ CONC = 15
 
 
 def main() -> int:
-    WORK.mkdir(parents=True, exist_ok=True)
-    files = sorted(DATA.glob("s*.json"))
-    rows: list[dict] = []
-    for f in files:
-        rows += json.loads(f.read_text(encoding="utf-8"))
-    print(f"sentences: {len(rows)}", flush=True)
-
-    done_f = WORK / "translations.jsonl"
-    done: dict[tuple[int, str], dict] = {}
-    if done_f.exists():
-        for line in done_f.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                d = json.loads(line)
-                done[(d["i"], d["lang"])] = d
-    print(f"resume: {len(done)} translations already present", flush=True)
-
-    judge_ok = False
-    judge_retry_at = 0
-    JUDGE_RETRY_BLOCKS = 20  # probe the embeddings server every N blocks
-    heads = None
-    try:
-        ck = torch.load(HEADS, map_location="cpu")
-        heads = Heads(ck["dim"])
-        heads.load_state_dict(ck["heads"])
-        heads.eval()
-        judge_ok = True
-        print("judge v3 heads loaded", flush=True)
-    except Exception as e:  # judge is optional: embeddings server may be down
-        print(f"judge unavailable ({e}); running generation-only", flush=True)
-
-    pending = [(r, L) for r in rows for L in LOCALES if (r["i"], L) not in done]
-    print(f"to translate: {len(pending)}", flush=True)
-    t0 = time.perf_counter()
+    (done, done_f, f, files, judge_ok, judge_retry_at, rows) = _main_part_0()
+    (JUDGE_RETRY_BLOCKS, L, ck, heads, judge_ok, pending, r, t0) = _main_part_1(done, rows)
     n_done = n_retry = n_langfail = n_flag = 0
 
     out_f = open(done_f, "a", encoding="utf-8")
@@ -212,28 +194,7 @@ def main() -> int:
         out_f.close()
 
     # merge into data files
-    by_file: dict[Path, list[dict]] = {
-        f: json.loads(f.read_text(encoding="utf-8")) for f in files
-    }
-    for f, part in by_file.items():
-        changed = False
-        for r in part:
-            for L in LOCALES:
-                rec = done.get((r["i"], L))
-                if rec and rec["gen"] and not rec["flags"]:
-                    r[L] = rec["gen"]
-                    changed = True
-        if changed:
-            f.write_text(
-                json.dumps(part, ensure_ascii=False, separators=(",", ":")),
-                encoding="utf-8",
-            )
-    filled = sum(
-        1 for part in by_file.values() for r in part if all(r.get(L) for L in LOCALES)
-    )
-    print(
-        f"merged; sentences with all 3 translations: {filled}/{len(rows)}", flush=True
-    )
+    (L, r, rec) = _main_part_10(L, done, f, files, r, rec, rows)
     print(
         f"stats: retried={n_retry} langfail={n_langfail} flagged={n_flag}", flush=True
     )
