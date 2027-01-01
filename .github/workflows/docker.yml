@@ -134,7 +134,8 @@ jobs:
             # (`--project` / `--environment`; verified in the same image
             # 2027-01-01: `railway status --project … --environment …`
             # resolves the context with no link). Each service names its
-            # own pair: landing and UI live in different Railway projects.
+            # own pair of secrets; the two pairs hold the same values today
+            # because both services sit in one project and environment.
             - name: Deploy landing
               run: railway redeploy -y --json
                 --service ${{ secrets.RAILWAY_SERVICE_ID_LANDING }}
