@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { descriptors } from "../inventory.generated.ts";
 import { quizOptionLabel } from "../quiz-option-label.ts";
+import { wrongReadingIndex, wordReadings } from "../reading-option.ts";
 import { LOCAL_CDN_PORT } from "../config.ts";
 import {
   expectPinnedGoals,
@@ -121,7 +122,10 @@ async function walkStep(walk: TriadWalk): Promise<boolean> {
     } else if (!captured.has("kanji-reading-question")) {
       await sink.shot("kanji-reading-question", { marker: "quiz-option-0" });
       captured.add("kanji-reading-question");
-      await page.getByTestId("quiz-option-0").click({ timeout: 4_000 });
+      const wrongReading = await wrongReadingOption(page);
+      await page
+        .getByTestId(`quiz-option-${wrongReading}`)
+        .click({ timeout: 4_000 });
       await page.waitForTimeout(600);
       const marker = (await visible(page, "kanji-reading-error"))
         ? "kanji-reading-error"
@@ -164,6 +168,83 @@ interface KanjiDictEntry {
 }
 
 let kanjiDict: KanjiDictEntry[] | null = null;
+/**
+ * The furigana dictionary lines of one word, `word|reading|segments`, from
+ * the CDN the page reads. Only those lines leave the page: the whole file
+ * is twelve megabytes, and shipping it through the driver stalled the
+ * capture.
+ */
+async function loadFuriganaLines(page: Page, word: string): Promise<string> {
+  const prefix = `${word}|`;
+  for (const base of [
+    `http://localhost:${LOCAL_CDN_PORT}`,
+    "https://s3.origa.jp",
+  ]) {
+    const lines = await page.evaluate(
+      async ({ url, prefix }) => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const text = (await res.text()).replace(/^\uFEFF/, "");
+          return text
+            .split("\n")
+            .filter((line) => line.startsWith(prefix))
+            .join("\n");
+        } catch {
+          return null;
+        }
+      },
+      { url: `${base}/dictionaries/JmdictFurigana.txt`, prefix },
+    );
+    if (lines !== null) return lines;
+  }
+  throw new Error("the furigana dictionary is not reachable from the page");
+}
+
+/**
+ * The word of the reading card on screen: the text of its heading without
+ * the ruby annotations. A single DOM read — the reading card carries no
+ * marker of its own, and a locator wait on a missing element never ends
+ * under the capture config (no action timeout).
+ */
+async function quizzedWord(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const card = document.querySelector('[data-testid="lesson-card-root"]');
+    const heading = card?.querySelector("h1, h2");
+    if (!heading) return null;
+    const parts: string[] = [];
+    const walk = (node: Node): void => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        parts.push(node.textContent ?? "");
+        return;
+      }
+      if (node instanceof HTMLElement) {
+        if (node.tagName === "RT" || node.tagName === "RP") return;
+        node.childNodes.forEach(walk);
+      }
+    };
+    heading.childNodes.forEach(walk);
+    return parts.join("").replace(/\s+/g, " ").trim() || null;
+  });
+}
+
+/**
+ * Index of a wrong reading option for the word on screen: the first tile
+ * that is not a reading of the word in the furigana dictionary. The last
+ * tile when the dictionary does not resolve it (three of four tiles are
+ * wrong, and the walk needs a miss to frame the reading error).
+ */
+async function wrongReadingOption(page: Page): Promise<number> {
+  const options = await page
+    .locator('[data-testid^="quiz-option-"]')
+    .allTextContents()
+    .catch(() => [] as string[]);
+  const word = await quizzedWord(page);
+  if (!word || options.length === 0) return 0;
+  const lines = await loadFuriganaLines(page, word.trim());
+  const readings = wordReadings(lines, word.trim());
+  return wrongReadingIndex(options, readings) ?? options.length - 1;
+}
 
 async function loadKanjiDict(page: Page): Promise<KanjiDictEntry[]> {
   if (kanjiDict) return kanjiDict;
