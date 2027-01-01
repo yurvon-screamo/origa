@@ -2,6 +2,8 @@ import { expect } from "@playwright/test";
 
 import { test, Then, When } from "../fixtures";
 import { captureEvidence } from "../../helpers/evidence";
+import "./kbd_hints.steps-part-a.ts";
+
 
 interface HintMeasure {
   buttonTestId: string | null;
@@ -260,16 +262,7 @@ Then(
   },
 );
 
-When("эмулируется coarse-указатель как primary", async ({ page }) => {
-  const session = await page.context().newCDPSession(page);
-  await session.send("Emulation.setEmulatedMedia", {
-    features: [{ name: "pointer", value: "coarse" }],
-  });
-  await session.send("Emulation.setTouchEmulationEnabled", {
-    enabled: true,
-    maxTouchPoints: 1,
-  });
-});
+
 
 Then("видимых подсказок хоткеев на экране нет", async ({ page }) => {
   const rows = await measureHints(page);
