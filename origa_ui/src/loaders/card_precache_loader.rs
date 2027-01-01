@@ -159,20 +159,25 @@ pub struct PrecacheResourcePlan {
     pub svg_tier: Vec<String>,
 }
 
-fn push_unique(target: &mut Vec<String>, path: String) {
-    if !target.contains(&path) {
+fn push_unique(
+    target: &mut Vec<String>,
+    seen: &mut std::collections::HashSet<String>,
+    path: String,
+) {
+    if seen.insert(path.clone()) {
         target.push(path);
     }
 }
 
 pub fn precache_resource_plan(cards: &[StudyCard]) -> PrecacheResourcePlan {
     let mut plan = PrecacheResourcePlan::default();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for card in cards {
         for path in get_card_cdn_resources(card) {
             if path.starts_with("kanji_") {
-                push_unique(&mut plan.svg_tier, path);
+                push_unique(&mut plan.svg_tier, &mut seen, path);
             } else {
-                push_unique(&mut plan.audio_tier, path);
+                push_unique(&mut plan.audio_tier, &mut seen, path);
             }
         }
     }
@@ -499,6 +504,28 @@ fn precache_plan_puts_audio_before_every_svg() {
         plan.svg_tier
     );
     crate::loaders::kanji_art_manifest::reset_kanji_art_state();
+}
+
+/// The plan deduplicates repeated cards: the same card twice yields each
+/// resource once, order preserved (the old `sort(); dedup()` contract,
+/// minus the sort).
+#[test]
+fn precache_plan_deduplicates_repeated_cards() {
+    use origa::domain::PhraseCard;
+    use ulid::Ulid;
+
+    let id = Ulid::new();
+    let cards = vec![
+        StudyCard::new(Card::Phrase(PhraseCard::new(id))),
+        StudyCard::new(Card::Phrase(PhraseCard::new(id))),
+    ];
+    let plan = precache_resource_plan(&cards);
+    assert_eq!(
+        plan.audio_tier,
+        vec![format!("phrases/audio/{id}.opus")],
+        "one entry per unique path"
+    );
+    assert!(plan.svg_tier.is_empty());
 }
 
 /// The cache-state transitions pinned live (uwuwu#1454 review round 2):

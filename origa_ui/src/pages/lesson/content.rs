@@ -88,17 +88,16 @@ pub fn LessonContent() -> impl IntoView {
     provide_context(is_disposed);
 
     // uwuwu#3486: while a lesson is open the card pre-cache queue runs one
-    // background request at a time instead of two.
-    let offline_store = expect_context::<crate::store::offline_bundle_store::OfflineBundleStore>();
-    offline_store.lesson_active.set(true);
-    on_cleanup(move || offline_store.lesson_active.set(false));
-    Effect::new(move |_| {
-        let active = offline_store.lesson_active.get();
-        crate::loaders::card_precache_queue::set_global_permits(if active {
-            crate::loaders::card_precache_queue::PERMITS_IN_LESSON
-        } else {
-            crate::loaders::card_precache_queue::PERMITS_DEFAULT
-        });
+    // background request at a time instead of two. Direct calls, not an
+    // Effect on a signal: an effect scheduled from `on_cleanup` is dropped
+    // with its owner before it can restore the default (review round 1).
+    crate::loaders::card_precache_queue::set_global_permits(
+        crate::loaders::card_precache_queue::PERMITS_IN_LESSON,
+    );
+    on_cleanup(|| {
+        crate::loaders::card_precache_queue::set_global_permits(
+            crate::loaders::card_precache_queue::PERMITS_DEFAULT,
+        )
     });
 
     Effect::new(move |_| {

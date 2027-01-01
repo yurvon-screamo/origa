@@ -181,6 +181,46 @@ async fn prioritize_before_enqueue_runs_the_path_once_and_first() {
     assert_eq!(stats.result(), (1, 1));
 }
 
+/// Review round 1 (Common): the lesson raises the limit back to the
+/// default from `on_cleanup` — a direct call, because an effect scheduled
+/// from cleanup is dropped with its owner. Pinned with a real owner:
+/// cleanup runs the callback, a second request starts while the first is
+/// still in flight.
+#[wasm_bindgen_test]
+async fn owner_cleanup_raises_the_limit_back_to_two() {
+    use leptos::prelude::Owner;
+    let (runner, queue) = setup(PERMITS_IN_LESSON);
+    queue.enqueue_with_progress(vec!["a".into(), "b".into(), "c".into()], Tier::Audio, None);
+    settle().await;
+    assert_eq!(runner.started(), ["a"], "one permit in the lesson");
+
+    // `Owner::with`/`on_cleanup` take `Send` closures; the queue is
+    // `Rc`-based (single-threaded wasm), so the cleanup reaches it through
+    // a test thread-local instead of a capture.
+    thread_local! {
+        static QUEUE_FOR_CLEANUP: RefCell<Option<CardPrecacheQueue<MockRunner>>> =
+            const { RefCell::new(None) };
+    }
+    QUEUE_FOR_CLEANUP.with(|slot| *slot.borrow_mut() = Some(queue.clone()));
+    let owner = Owner::new();
+    owner.with(|| {
+        on_cleanup(|| {
+            QUEUE_FOR_CLEANUP.with(|slot| {
+                if let Some(queue) = &*slot.borrow() {
+                    queue.set_background_permits(PERMITS_DEFAULT);
+                }
+            })
+        })
+    });
+    owner.cleanup();
+    settle().await;
+    assert_eq!(
+        runner.started(),
+        ["a", "b"],
+        "cleanup restored two permits: the second request starts"
+    );
+}
+
 #[wasm_bindgen_test]
 async fn lowering_the_limit_to_one_waits_for_the_running_pair() {
     let (runner, queue) = setup(2);
