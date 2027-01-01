@@ -143,3 +143,58 @@ async fn login_read_update_against_real_trailbase() {
         "a fresh stamp"
     );
 }
+
+/// The account that never opened the app (MCP-3165-1): the store creates the
+/// learning row on the first call, against the real TrailBase.
+#[tokio::test]
+async fn chat_account_gets_its_learning_row_from_the_store() {
+    let (Some(base), Some(admin_password), Some(database_url)) = (
+        env("ORIGA_TEST_TRAILBASE_URL"),
+        env("ORIGA_TEST_TRAILBASE_ADMIN_PASSWORD"),
+        test_database_url(),
+    ) else {
+        eprintln!("[skip] live TrailBase variables are not set");
+        return;
+    };
+    let trailbase = TrailBase::new(&base);
+    let admin = admin_login(&trailbase, &admin_password).await;
+    let email = format!("chat-{}@example.org", std::process::id());
+    create_user(&trailbase, &admin, &email).await;
+    let session = trailbase
+        .login_password(&email, "Probe-pass-12345")
+        .await
+        .expect("password login");
+
+    db::migrations::migrate(&database_url, 7_316_500_004)
+        .await
+        .expect("migrations");
+    let db = db::Db::new(db::pool(&database_url).expect("pool"));
+    let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
+    sessions.save(&session).await.expect("session saved");
+    let store = LearningStore::new(trailbase.clone(), sessions);
+    let records = trailbase.records(&session.auth_token);
+    assert!(
+        records
+            .fetch(&session.claims.sub)
+            .await
+            .expect("fetch")
+            .is_none(),
+        "a chat account starts without a learning row"
+    );
+
+    store
+        .ensure(&session.claims.sub, origa::domain::NativeLanguage::Russian)
+        .await
+        .expect("the first call creates the row");
+    // The second call is a no-op, the row stays one.
+    store
+        .ensure(&session.claims.sub, origa::domain::NativeLanguage::Russian)
+        .await
+        .expect("ensure is idempotent");
+    let snapshot = store.read(&session.claims.sub).await.expect("read");
+    assert_eq!(snapshot.user.email(), email);
+    assert_eq!(
+        *snapshot.user.native_language(),
+        origa::domain::NativeLanguage::Russian
+    );
+}

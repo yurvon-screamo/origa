@@ -131,7 +131,7 @@ async fn passthrough(
     let (parts, body) = request.into_parts();
     // The library answers an anonymous /authorize with 403; the host sends
     // the browser to its login page first and returns it to the same URI.
-    let path = parts.uri.path();
+    let path = parts.uri.path().to_string();
     if path == "/authorize" && session_subject(&state, &parts.headers).is_none() {
         let next = percent_encode(&parts.uri.to_string());
         return redirect(&format!("/oauth/login?next={next}"));
@@ -166,7 +166,39 @@ async fn passthrough(
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
     };
     let response = state.service.handle(request).await;
+    if path == "/register" {
+        return convert_register(&state, response);
+    }
     convert(response)
+}
+
+/// Remembers the name a client registered under, for the consent page (the
+/// approval resolver of the library is synchronous and cannot read the store).
+fn convert_register(
+    state: &Arc<HostState>,
+    response: http::Response<oauth_as::http::Body>,
+) -> Response {
+    let (parts, body) = response.into_parts();
+    let bytes = body.into_bytes();
+    if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+        if let (Some(client_id), Some(client_name)) = (
+            value.get("client_id").and_then(|v| v.as_str()),
+            value.get("client_name").and_then(|v| v.as_str()),
+        ) {
+            state
+                .client_names
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(client_id.to_string(), client_name.to_string());
+        }
+    }
+    let mut builder = axum::response::Response::builder().status(parts.status);
+    for (name, value) in parts.headers.iter() {
+        builder = builder.header(name, value);
+    }
+    builder
+        .body(axum::body::Body::from(bytes))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 fn convert(response: http::Response<oauth_as::http::Body>) -> Response {
@@ -208,12 +240,14 @@ async fn login_submit(
     let next = sanitize_next(form.get("next").map(String::as_str));
     let email = form.get("email").cloned().unwrap_or_default();
     let password = form.get("password").cloned().unwrap_or_default();
+    let mut registered = false;
     if form.get("action").map(String::as_str) == Some("register") {
         // Password sign-up, proxied into TrailBase; the account is created
         // here, inside the connection (MCP-3165-1).
         if let Err(e) = state.trailbase.register_password(&email, &password).await {
             return html(login_page(lang, &next, Some(register_failed_key(&e))));
         }
+        registered = true;
     }
     match state.trailbase.login_password(&email, &password).await {
         Ok(session) => {
@@ -230,7 +264,14 @@ async fn login_submit(
             response
         },
         Err(TrailBaseError::Status { status: 401, .. }) => {
-            html(login_page(lang, &next, Some("login_failed_401")))
+            // A fresh sign-up that cannot log in yet: the upstream wants the
+            // email confirmed first, the password is not to blame.
+            let key = if registered {
+                "register_confirm_email"
+            } else {
+                "login_failed_401"
+            };
+            html(login_page(lang, &next, Some(key)))
         },
         Err(e) => {
             tracing::warn!(error = %e, "TrailBase password login failed");
@@ -334,7 +375,8 @@ fn pkce_challenge(verifier: &str) -> String {
 /// The consent decision: a one-shot approval recorded by the consent page
 /// wins; a remembered consent that already covers the request approves;
 /// anything else renders the consent page.
-pub fn approval_decision(sessions: &Sessions, req: &ApprovalRequest<'_>) -> ApprovalDecision {
+pub fn approval_decision(host: &Arc<HostState>, req: &ApprovalRequest<'_>) -> ApprovalDecision {
+    let sessions: &Sessions = &host.sessions;
     let key = approval_key(req.client_id.as_str(), &req.scope.to_string());
     let Some(sid) = cookie(req.headers, SESSION_COOKIE) else {
         return ApprovalDecision::Deny;
@@ -357,9 +399,20 @@ pub fn approval_decision(sessions: &Sessions, req: &ApprovalRequest<'_>) -> Appr
     }
     let csrf = sessions.csrf(&sid).unwrap_or_default();
     let lang = Lang::from_headers(req.headers);
+    // The client is shown by the name it registered under (remembered at
+    // registration), the id stays for reference.
+    let client_id = req.client_id.as_str().to_string();
+    let client_name = host
+        .client_names
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&client_id)
+        .cloned()
+        .unwrap_or_else(|| client_id.clone());
     let page = consent_page(
         lang,
         req.client_id.as_str(),
+        &client_name,
         &req.scope.to_string(),
         &req.uri.to_string(),
         &csrf,
@@ -431,6 +484,9 @@ async fn connections(State(app): State<crate::http::SharedState>, headers: Heade
             client_name: name,
             scope: consent.scope.to_string(),
             consent_id: consent.consent_id.to_string(),
+            granted_at: chrono::DateTime::<chrono::Utc>::from(consent.granted_at)
+                .date_naive()
+                .to_string(),
         });
     }
     html(connections_page(lang, &rows, &csrf, None))

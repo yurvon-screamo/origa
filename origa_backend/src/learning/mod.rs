@@ -106,6 +106,39 @@ impl LearningStore {
         self.fetch(trailbase_id).await
     }
 
+    /// Makes sure the user has a learning row. An account born inside the
+    /// chat connection (MCP-3165-1) has none until the first call: it is
+    /// created here the way the app creates it on its first sync, with the
+    /// language of the request as the native language.
+    pub async fn ensure(
+        &self,
+        trailbase_id: &str,
+        native_language: origa::domain::NativeLanguage,
+    ) -> Result<(), LearningError> {
+        self.locks.prune();
+        let lock = self.locks.lock_for(trailbase_id);
+        let _guard = lock.lock().await;
+        let session = self.sessions.load(trailbase_id).await?;
+        let records = Records::new(&self.trailbase, &session.auth_token);
+        if fetch(&records, trailbase_id).await.is_ok() {
+            return Ok(());
+        }
+        let email = session
+            .claims
+            .email
+            .clone()
+            .unwrap_or_else(|| format!("{trailbase_id}@origa.invalid"));
+        let user = User::new(email, native_language, None);
+        tracing::info!(
+            event = "learning.row_created",
+            "first learning row of a chat account"
+        );
+        records
+            .create(&user, trailbase_id)
+            .await
+            .map_err(LearningError::Record)
+    }
+
     /// Applies one change to the user's learning data and writes it back.
     pub async fn update<T, F>(&self, trailbase_id: &str, change: F) -> Result<T, LearningError>
     where

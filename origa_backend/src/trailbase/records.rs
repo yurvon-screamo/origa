@@ -71,6 +71,24 @@ impl<'a> Records<'a> {
             .transpose()
     }
 
+    /// Creates the learning row of a user who has none yet (an account born
+    /// inside the chat connection); TrailBase assigns the id.
+    pub async fn create(&self, user: &User, trailbase_id: &str) -> Result<(), RecordError> {
+        let body = user_to_json(user, trailbase_id).map_err(row_error)?;
+        self.send(
+            self.trailbase
+                .http()
+                .post(format!(
+                    "{}/api/records/v1/{TABLE}",
+                    self.trailbase.base_url()
+                ))
+                .bearer_auth(self.auth_token)
+                .json(&body),
+        )
+        .await?;
+        Ok(())
+    }
+
     /// Partial update of the stored columns; `updated_at` gets a fresh stamp.
     pub async fn update(
         &self,

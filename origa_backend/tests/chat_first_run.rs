@@ -415,8 +415,13 @@ async fn day_queue_offers_the_new_cards_after_an_import() {
         count > 0,
         "a day with only new cards still has a queue: {queue}"
     );
-    assert!(
-        count <= 2,
+    // `daily_load: 2` is the Medium load: 21 new cards a day in the domain
+    // (`DailyBudget::new_cards_per_day`), the same budget the app's lesson
+    // builder spends. The queue never offers more new cards than that.
+    let budget =
+        origa::domain::DailyBudget::from_load(origa::domain::DailyLoad::Medium).new_cards_per_day();
+    assert_eq!(
+        count as usize, budget,
         "the queue of the day follows the daily load: {queue}"
     );
 }

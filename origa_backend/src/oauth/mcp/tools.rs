@@ -262,6 +262,16 @@ pub async fn call(
     let Some((_, scope, _, _)) = schemas.iter().find(|(tool, ..)| *tool == name) else {
         return Err(ToolError::protocol(format!("unknown tool: {name}")));
     };
+    // A chat-only account has no learning row until its first call.
+    if let Err(error) = app
+        .learning
+        .ensure(&caller.subject, native_language(caller.lang))
+        .await
+        .map_err(map_learning)
+    {
+        audit(app, caller, name, Some(error.code)).await;
+        return Ok(ToolOutcome(tool_error(&error), Some(error.code)));
+    }
     if !caller.has_scope(scope) {
         audit(app, caller, name, Some("forbidden_scope")).await;
         return Ok(ToolOutcome(
@@ -372,6 +382,24 @@ async fn execute(
                 .get("id")
                 .and_then(Value::as_str)
                 .ok_or_else(|| ToolError::new("invalid_argument", "id is required", false))?;
+            let wanted: Ulid = id
+                .parse()
+                .map_err(|_| ToolError::new("invalid_argument", "id is not a card ULID", false))?;
+            if store
+                .read(&caller.subject)
+                .await
+                .map_err(map_learning)?
+                .user
+                .knowledge_set()
+                .get_card(wanted)
+                .is_none()
+            {
+                return Err(ToolError::new(
+                    "not_found",
+                    format!("no card with id {id}"),
+                    false,
+                ));
+            }
             let card_id: Ulid = id
                 .parse()
                 .map_err(|_| ToolError::new("invalid_argument", "id is not a card ULID", false))?;
@@ -482,6 +510,18 @@ async fn execute(
     }
 }
 
+/// The native language of a learning row created for a chat account.
+fn native_language(lang: crate::oauth::pages::Lang) -> origa::domain::NativeLanguage {
+    use crate::oauth::pages::Lang;
+    use origa::domain::NativeLanguage;
+    match lang {
+        Lang::Ru => NativeLanguage::Russian,
+        Lang::Ko => NativeLanguage::Korean,
+        Lang::Vi => NativeLanguage::Vietnamese,
+        Lang::En | Lang::Ja => NativeLanguage::English,
+    }
+}
+
 fn load_for_minutes(minutes: u64) -> DailyLoad {
     match minutes {
         0..=10 => DailyLoad::Minimal,
@@ -581,6 +621,9 @@ fn stats(user: &User, arguments: &Value, limit: usize, offset: usize) -> Value {
 }
 
 /// Cards due at `date` (YYYY-MM-DD; default now), most overdue first.
+/// Cards due at `date` (YYYY-MM-DD; default now), most overdue first, then
+/// the new cards of the day up to the daily budget (the `lesson_builder`
+/// rule: a day with only new cards still has a queue).
 fn due_cards<'a>(user: &'a User, arguments: &Value) -> Vec<&'a StudyCard> {
     let until = arguments
         .get("date")
@@ -601,12 +644,21 @@ fn due_cards<'a>(user: &'a User, arguments: &Value) -> Vec<&'a StudyCard> {
                 .unwrap_or(true)
         })
         .collect();
+    let mut fresh: Vec<&StudyCard> = user
+        .knowledge_set()
+        .study_cards()
+        .values()
+        .filter(|card| card.is_new())
+        .take(user.daily_new_remaining())
+        .collect();
+    fresh.sort_by_key(|card| card.card_id().to_string());
     due.sort_by_key(|card| {
         card.memory()
             .next_review_date()
             .copied()
             .unwrap_or_default()
     });
+    due.extend(fresh);
     due
 }
 

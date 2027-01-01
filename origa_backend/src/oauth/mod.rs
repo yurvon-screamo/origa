@@ -12,6 +12,7 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::sessions::SessionStore;
 use crate::trailbase::TrailBase;
+use oauth_as::http::ApprovalDecision;
 use oauth_as::http::AuthorizationService;
 use oauth_as::server::SystemClock;
 use oauth_as::{AuthorizationServer, GrantType, RegistrationConfig, ScopeSet, ServerConfig};
@@ -25,6 +26,8 @@ pub const SCOPES: [&str; 3] = ["read", "review", "write"];
 /// Host state of the OAuth routes.
 pub struct HostState {
     pub service: Service,
+    /// Names of the registered clients by id, for the consent page.
+    pub client_names: std::sync::Mutex<std::collections::HashMap<String, String>>,
     /// Dynamic registrations in the last minute, by client IP (abuse bound).
     pub register_hits: std::sync::Mutex<std::collections::HashMap<String, Vec<std::time::Instant>>>,
     pub server: Arc<AuthorizationServer<store::PgStorage, SystemClock>>,
@@ -61,14 +64,18 @@ pub async fn build(
     );
     let sessions = Arc::new(sessions::Sessions::new());
     let host_for_subject = sessions.clone();
-    let host_for_approval = sessions.clone();
+    // The host is built after the service that refers to it: the resolver
+    // reads it through this slot.
+    let host_slot: Arc<std::sync::OnceLock<Arc<HostState>>> = Arc::default();
+    let slot_for_approval = Arc::clone(&host_slot);
     let service = oauth_as::http::ServiceBuilder::new(server.clone())
         .with_subject_resolver(move |headers| {
             let sid = sessions::cookie(headers, sessions::SESSION_COOKIE)?;
             host_for_subject.subject(&sid)
         })
-        .with_approval_resolver(move |request| {
-            routes::approval_decision(&host_for_approval, request)
+        .with_approval_resolver(move |request| match slot_for_approval.get() {
+            Some(host) => routes::approval_decision(host, request),
+            None => ApprovalDecision::Deny,
         })
         .build()
         .map_err(|e| format!("oauth service: {e:?}"))?;
@@ -76,12 +83,14 @@ pub async fn build(
     let host = Arc::new(HostState {
         service,
         register_hits: std::sync::Mutex::new(std::collections::HashMap::new()),
+        client_names: std::sync::Mutex::new(std::collections::HashMap::new()),
         server: server.clone(),
         sessions,
         trailbase,
         session_store,
         issuer,
     });
+    let _ = host_slot.set(Arc::clone(&host));
     Ok(host)
 }
 

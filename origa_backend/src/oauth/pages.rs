@@ -147,8 +147,15 @@ fn page(lang: Lang, title: &str, body: &str) -> String {
          button.primary{{background:#1a1a1a;color:#fff}}\
          input{{font:inherit;padding:.5rem;border:2px solid #1a1a1a;width:100%;box-sizing:border-box;margin:.3rem 0 1rem}}\
          .row{{display:flex;gap:.75rem;flex-wrap:wrap}} a{{color:#1a1a1a}}\
-         ul{{padding-left:1.4rem}}\
-         </style></head><body>{body}</body></html>",
+         ul{{padding-left:1.4rem}} ul.scopes li{{margin-bottom:.35rem}}\
+         .card,code,strong{{overflow-wrap:anywhere;word-break:break-word}}\
+         .client-id{{display:block;font-size:.85em;color:#6b665a;margin-top:.25rem}}\
+         .granted{{font-size:.85em;color:#6b665a}}\
+         </style></head><body>{body}<script>\
+         document.addEventListener('submit',function(event){{\
+         var form=event.target; var question=form.getAttribute('data-confirm');\
+         if(question && !window.confirm(question)){{event.preventDefault();}}\
+         }});</script></body></html>",
         esc(title)
     )
 }
@@ -180,22 +187,39 @@ pub fn login_page(lang: Lang, next: &str, error: Option<&str>) -> String {
 pub fn consent_page(
     lang: Lang,
     client_id: &str,
+    client_name: &str,
     scope: &str,
     return_to: &str,
     csrf: &str,
 ) -> String {
     let ui = lang.ui();
     let title = ui.text("consent_title");
+    // Every scope with its words for a person; a scope without a
+    // description in the canon is shown by its name.
+    let scope_list = scope
+        .split_whitespace()
+        .map(|token| {
+            let described = ui.text(&format!("scope_{token}"));
+            let shown = if described == format!("scope_{token}") {
+                token
+            } else {
+                &described
+            };
+            format!("<li>{}</li>", esc(shown))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     let body = fill(
         ui.consent,
         &[
             ("consent_title", &title),
             ("client_id", client_id),
+            ("client_name", client_name),
             ("scope", scope),
             ("return_to", return_to),
             ("csrf", csrf),
         ],
-        &[],
+        &[("scope_list", &scope_list)],
     );
     page(lang, &title, &body)
 }
@@ -204,6 +228,8 @@ pub struct ConnectionRow {
     pub client_name: String,
     pub scope: String,
     pub consent_id: String,
+    /// When the user granted the access (YYYY-MM-DD).
+    pub granted_at: String,
 }
 
 pub fn connections_page(
@@ -226,6 +252,8 @@ pub fn connections_page(
                     ("scope", &row.scope),
                     ("csrf", csrf),
                     ("consent_id", &row.consent_id),
+                    ("granted_at", &row.granted_at),
+                    ("revoke_confirm", &ui.text("revoke_confirm")),
                 ],
                 &[],
             ));
@@ -252,7 +280,19 @@ mod tests {
             let login = login_page(lang, "/x?a=1", Some("login_failed_401"));
             assert!(login.contains("role=\"alert\""), "{lang:?}: {login}");
             assert!(!login.contains("{{"), "{lang:?}: {login}");
-            let consent = consent_page(lang, "client", "read", "/authorize?x=1", "csrf");
+            let consent = consent_page(
+                lang,
+                "client",
+                "Bot",
+                "read review",
+                "/authorize?x=1",
+                "csrf",
+            );
+            assert!(
+                consent.contains("<strong>Bot</strong>"),
+                "the client is named"
+            );
+            assert!(!consent.contains("scope_"), "no raw key: {consent}");
             assert!(consent.contains("value=\"client\""), "{lang:?}");
             assert!(!consent.contains("{{"), "{lang:?}: {consent}");
             let empty = connections_page(lang, &[], "csrf", None);
@@ -261,6 +301,7 @@ mod tests {
                 client_name: "Bot <b>".to_string(),
                 scope: "read".to_string(),
                 consent_id: "c1".to_string(),
+                granted_at: "2027-01-01".to_string(),
             }];
             let full = connections_page(lang, &rows, "csrf", None);
             assert!(full.contains("Bot &lt;b&gt;"), "dynamic text is escaped");
@@ -370,5 +411,34 @@ mod tests {
         assert_eq!(fill("{{a}}{{a}}", &[("a", "x")], &[]), "xx");
         assert_eq!(fill("{{b}}", &[("a", "x")], &[]), "{{b}}");
         assert_eq!(fill("{{e}}", &[], &[("e", "<p>x</p>")]), "<p>x</p>");
+    }
+}
+
+#[cfg(test)]
+mod render_for_shots {
+    use super::*;
+    /// Writes the two pages of the review to `/tmp/opencode/3165/shots`
+    /// (`cargo test ... render_pages_for_the_screenshots -- --ignored`).
+    #[test]
+    #[ignore]
+    fn render_pages_for_the_screenshots() {
+        let dir = "/tmp/opencode/3165/shots";
+        let _ = std::fs::create_dir_all(dir);
+        std::fs::write(
+            format!("{dir}/consent.html"),
+            consent_page(Lang::En, "client-123", "Origa Study Bot", "read review write", "/authorize", "csrf"),
+        )
+        .expect("write");
+        let rows = [ConnectionRow {
+            client_name: "Origa Study Bot".to_string(),
+            scope: "read review write".to_string(),
+            consent_id: "c1".to_string(),
+            granted_at: "2027-01-01".to_string(),
+        }];
+        std::fs::write(
+            format!("{dir}/connections.html"),
+            connections_page(Lang::En, &rows, "csrf", None),
+        )
+        .expect("write");
     }
 }

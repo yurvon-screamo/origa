@@ -172,6 +172,69 @@ pub async fn fetch_verified(source: &Source, path: &str) -> Result<Vec<u8>, Dict
     Ok(bytes)
 }
 
+/// The SudachiDict tokenizer dictionary, the same nine files the client
+/// loads (`origa_ui` `loaders/dictionary.rs`): eight deflated on the CDN
+/// (raw deflate) and `metadata.json` as is. Without it every text tool
+/// fails with "Dictionary not loaded".
+async fn init_tokenizer_dictionary(
+    source: &Source,
+    manifest: &Manifest,
+    pinned: &HashMap<String, String>,
+) -> Result<(), DictionaryError> {
+    use origa::domain::SUDACHIDICT_DIR;
+    let mut by_name: HashMap<String, Vec<u8>> = HashMap::new();
+    for file in [
+        "dict.words",
+        "matrix.mtx",
+        "dict.trie",
+        "dict.vals",
+        "dict.valsidx",
+        "dict.wordsidx",
+        "unk.bin",
+        "char_def.bin",
+        "metadata.json",
+    ] {
+        let path = format!("dictionaries/{SUDACHIDICT_DIR}/{file}");
+        let bytes = source.bytes(&path).await?;
+        // The hash is of the stored bytes, so it is checked before inflate.
+        verify_bytes(&path, &bytes, pinned, manifest)?;
+        let raw = if file == "metadata.json" {
+            bytes
+        } else {
+            inflate(&bytes).map_err(|e| DictionaryError::Parse(format!("{path}: {e}")))?
+        };
+        by_name.insert(file.to_string(), raw);
+    }
+    let mut take = |file: &str| -> Result<Vec<u8>, DictionaryError> {
+        by_name.remove(file).ok_or_else(|| {
+            DictionaryError::Parse(format!("tokenizer dictionary file missing: {file}"))
+        })
+    };
+    origa::domain::init_dictionary(origa::domain::DictionaryData {
+        char_def: take("char_def.bin")?,
+        matrix: take("matrix.mtx")?,
+        dict_trie: take("dict.trie")?,
+        dict_vals_idx: take("dict.valsidx")?,
+        dict_vals: take("dict.vals")?,
+        unk: take("unk.bin")?,
+        words_idx: take("dict.wordsidx")?,
+        words: take("dict.words")?,
+        metadata: take("metadata.json")?,
+    })
+    .map_err(|e| DictionaryError::Parse(format!("tokenizer dictionary: {e}")))
+}
+
+/// Raw-deflate decompression (no zlib header), the scheme of the CDN deploy.
+fn inflate(data: &[u8]) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut decoder = flate2::read::DeflateDecoder::new(data);
+    let mut out = Vec::with_capacity(data.len() * 8);
+    decoder
+        .read_to_end(&mut out)
+        .map_err(|e| format!("failed to inflate a dictionary file: {e}"))?;
+    Ok(out)
+}
+
 #[derive(Deserialize)]
 struct Manifest {
     files: HashMap<String, String>,
@@ -298,6 +361,7 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
         radicals_json: text("dictionary/radicals.json")?,
     })
     .map_err(|e| DictionaryError::Parse(e.to_string()))?;
+    init_tokenizer_dictionary(source, &manifest, &pinned).await?;
     init_counters(&text("counters/counters.json")?).map_err(DictionaryError::Parse)?;
 
     // JLPT content mirrors the client loader: index what is installed,

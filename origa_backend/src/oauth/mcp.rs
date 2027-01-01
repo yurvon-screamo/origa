@@ -49,6 +49,9 @@ pub struct Caller {
     pub subject: String,
     pub client_id: String,
     pub scopes: Vec<String>,
+    /// The language of the request: the native language of a learning row
+    /// created for a chat account.
+    pub lang: super::pages::Lang,
 }
 
 impl Caller {
@@ -121,6 +124,7 @@ pub async fn authenticate(host: &Arc<HostState>, headers: &HeaderMap) -> Result<
             .split_whitespace()
             .map(str::to_string)
             .collect(),
+        lang: super::pages::Lang::from_headers(headers),
     })
 }
 
