@@ -239,11 +239,14 @@ async function wrongReadingOption(page: Page): Promise<number> {
     .locator('[data-testid^="quiz-option-"]')
     .allTextContents()
     .catch(() => [] as string[]);
+  // The last tile whenever the word is not resolved: three of four tiles
+  // are wrong, and the first is the tile the walk used to click blind.
+  const lastTile = options.length - 1;
   const word = await quizzedWord(page);
-  if (!word || options.length === 0) return 0;
+  if (!word || lastTile < 0) return Math.max(lastTile, 0);
   const lines = await loadFuriganaLines(page, word.trim());
   const readings = wordReadings(lines, word.trim());
-  return wrongReadingIndex(options, readings) ?? options.length - 1;
+  return wrongReadingIndex(options, readings) ?? lastTile;
 }
 
 async function loadKanjiDict(page: Page): Promise<KanjiDictEntry[]> {
@@ -274,7 +277,7 @@ async function loadKanjiDict(page: Page): Promise<KanjiDictEntry[]> {
  * whose label differs from the dictionary meaning of the glyph. A tile
  * carries its keyboard digit after the label, so the label is read without
  * it — otherwise the right answer dealt first passes for a wrong one.
- * (0 on drift: no glyph, no options or no dictionary entry.)
+ * (The last tile on drift: no glyph or no dictionary entry.)
  */
 async function wrongMeaningOption(page: Page): Promise<number> {
   const glyph = await page
@@ -285,13 +288,17 @@ async function wrongMeaningOption(page: Page): Promise<number> {
     .locator('[data-testid^="quiz-option-"]')
     .allTextContents()
     .catch(() => [] as string[]);
-  if (!glyph || options.length === 0) return 0;
+  // The last tile whenever the glyph or its meaning is not resolved:
+  // three of four tiles are wrong, and the first is the tile the walk used
+  // to click blind.
+  const lastTile = options.length - 1;
+  if (!glyph || lastTile < 0) return Math.max(lastTile, 0);
   const dict = await loadKanjiDict(page);
   const entry = dict.find((e) => e.kanji === glyph.trim());
   const correct = entry?.description_ru?.join(", ");
-  if (correct === undefined) return 0;
+  if (correct === undefined) return lastTile;
   const wrongIndex = options.findIndex(
     (text) => quizOptionLabel(text) !== correct,
   );
-  return wrongIndex >= 0 ? wrongIndex : options.length - 1;
+  return wrongIndex >= 0 ? wrongIndex : lastTile;
 }
