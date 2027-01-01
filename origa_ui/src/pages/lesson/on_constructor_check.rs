@@ -86,6 +86,7 @@ mod tests {
                 ConstructorZone::new(1, tile('吾', "M1,1")),
             ],
             vec![tile('言', "M0,0"), tile('吾', "M1,1")],
+            Vec::new(),
         );
         LessonCard::new(Ulid::new(), LessonCardView::KanjiWriting(writing), false)
     }

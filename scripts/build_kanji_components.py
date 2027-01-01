@@ -7,8 +7,12 @@ and it copies stroke paths and positions verbatim.
 
 A tile is a subtree of the kanji's KanjiVG group tree (rule R2, uwuwu #3481):
 
-1. Tiles start as the direct children of the root. Direct ``path`` strokes of
-   the root stay out of the tiles (none exist for a composed kanji).
+1. Tiles start as the direct children of the root. Strokes the root holds
+   itself (its direct ``path`` children) belong to no component: they are
+   kept apart as the kanji's ``rest``, so that tiles plus ``rest`` are every
+   stroke of the glyph. Measured on the corpus of 2135: 114 kanji carry such
+   strokes, 47 of them in the 27 kanji that have a constructor (五 loses
+   two of its four strokes to ``rest``).
 2. A child is cut into its own direct children (one level, no recursion) when
    its ``element`` is one character absent from the corpus and every direct
    child's ``element`` is one character present in the corpus.
@@ -185,6 +189,11 @@ def bbox(strokes: list[str]) -> list[float]:
     return [round(x0, 1), round(y0, 1), round(x1 - x0, 1), round(y1 - y0, 1)]
 
 
+def rest_of(root: ET.Element) -> list[str]:
+    """Stroke paths the root holds itself: part of no tile."""
+    return [path.get("d", "") for path in root if path.tag == "path"]
+
+
 def tile_of(node: ET.Element) -> dict:
     strokes = [path.get("d", "") for path in node.iter() if path.tag == "path"]
     element = node.get(KANJIVG_NS + "element")
@@ -216,11 +225,13 @@ def build_dictionary(
     corpus_set = set(corpus)
     kanji: dict[str, dict] = {}
     for char in corpus:
-        # KanjiVG files no strokes for the simplest signs (一, 人, 日): they
-        # have no groups to cut and get no tiles, hence no constructor.
+        # A kanji absent from the release has neither tiles nor strokes. The
+        # simplest signs (一, 人, 日) are strokes only: no groups to cut, so
+        # no tiles and no constructor, and every stroke in ``rest``.
         root = roots.get("%05x" % ord(char))
         kanji[char] = {
-            "tiles": [] if root is None else [tile_of(t) for t in cut(root, corpus_set)]
+            "tiles": [] if root is None else [tile_of(t) for t in cut(root, corpus_set)],
+            "rest": [] if root is None else rest_of(root),
         }
     return {"source": SOURCE, "kanji": kanji, "elements": elements}
 
@@ -260,6 +271,9 @@ def build(xml_gz: Path | None) -> int:
     print(f"kanji: {len(dictionary['kanji'])}/{len(corpus)}")
     print(f"tiles: {tile_distribution(dictionary)}")
     print(f"elements: {len(used)} on tiles, {len(used & set(elements))} with metadata")
+    with_rest = [ch for ch, rec in dictionary["kanji"].items() if rec["rest"]]
+    rest = sum(len(dictionary["kanji"][ch]["rest"]) for ch in with_rest)
+    print(f"rest strokes: {rest} in {len(with_rest)} kanji")
     print(f"size: {out_path.stat().st_size} bytes")
     return 0
 

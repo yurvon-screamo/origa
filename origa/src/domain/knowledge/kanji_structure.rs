@@ -50,9 +50,13 @@ pub fn similarity_of(a: &[(ComponentKey, f32)], b: &[(ComponentKey, f32)]) -> f3
 /// Share of the lighter kanji's components present in the other one, in
 /// `0.0..=1.0`. The acquaintance hand reads it as «too alike» (NFT-2).
 pub fn shared_ratio(a: char, b: char) -> f32 {
-    let a = weighted_components(a);
-    let b = weighted_components(b);
-    let right: HashSet<&ComponentKey> = b.iter().map(|(k, _)| k).collect();
+    shared_ratio_of(&weighted_components(a), &weighted_components(b))
+}
+
+/// [`shared_ratio`] over component lists: the shared weight divided by the
+/// weight of the lighter list; 0.0 when either list is empty.
+pub fn shared_ratio_of(a: &[(ComponentKey, f32)], b: &[(ComponentKey, f32)]) -> f32 {
+    let right: HashSet<&ComponentKey> = b.iter().map(|(key, _)| key).collect();
     let shared: f32 = a
         .iter()
         .filter(|(key, _)| right.contains(key))
@@ -182,5 +186,36 @@ mod tests {
         #[case] expected: f32,
     ) {
         assert!((similarity_of(&a, &b) - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn shared_ratio_is_the_share_of_the_lighter_kanji() {
+        let mochi = parts(&[("扌", 3.0), ("寺", 6.0)]);
+        let tai = parts(&[("彳", 3.0), ("寺", 6.0)]);
+        let big = parts(&[("彳", 3.0), ("寺", 6.0), ("日", 4.0)]);
+
+        assert!((shared_ratio_of(&mochi, &tai) - 2.0 / 3.0).abs() < 1e-6);
+        assert!((shared_ratio_of(&mochi, &big) - 2.0 / 3.0).abs() < 1e-6);
+        assert_eq!(shared_ratio_of(&mochi, &[]), 0.0);
+        assert_eq!(shared_ratio_of(&[], &tai), 0.0);
+    }
+
+    #[test]
+    fn an_unnamed_component_matches_by_its_strokes_only() {
+        // A door of two unnamed leaves against a kanji holding the same
+        // left leaf, one holding the same right leaf, and one holding a
+        // leaf of other strokes.
+        let door = parts(&[("#M0,0", 2.0), ("#M9,9", 3.0)]);
+        let same_left = parts(&[("日", 4.0), ("#M0,0", 2.0)]);
+        let same_right = parts(&[("#M1,1", 2.0), ("#M9,9", 3.0)]);
+        let stranger = parts(&[("#M1,1", 2.0), ("#M5,5", 3.0)]);
+
+        // The ratio is symmetric: it is measured against the lighter list.
+        assert!((shared_ratio_of(&door, &same_left) - 2.0 / 5.0).abs() < 1e-6);
+        assert!((shared_ratio_of(&same_left, &door) - 2.0 / 5.0).abs() < 1e-6);
+        assert!((shared_ratio_of(&door, &same_right) - 3.0 / 5.0).abs() < 1e-6);
+        assert_eq!(shared_ratio_of(&door, &stranger), 0.0);
+        assert_eq!(similarity_of(&door, &stranger), 0.0);
+        assert!((similarity_of(&door, &same_right) - 3.0 / 7.0).abs() < 1e-6);
     }
 }

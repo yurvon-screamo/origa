@@ -156,9 +156,31 @@ def test_build_dictionary_covers_the_corpus_and_leaves_missing_signs_tileless() 
 
     assert dictionary["source"] == builder.SOURCE
     assert [tile["e"] for tile in dictionary["kanji"]["語"]["tiles"]] == ["言"]
-    assert dictionary["kanji"]["人"] == {"tiles": []}
+    assert dictionary["kanji"]["人"] == {"tiles": [], "rest": []}
     assert dictionary["elements"] == {"言": {"name": "речь"}}
     assert builder.tile_distribution(dictionary) == [(0, 1), (1, 2)]
+
+
+def test_rest_keeps_the_strokes_the_root_holds_itself() -> None:
+    # A stroke of the kanji that belongs to no group is no tile; it is kept
+    # as `rest`, so tiles plus rest are every stroke of the glyph (五 loses
+    # two of its four strokes this way in the corpus).
+    xml = release(
+        entry("五", LEFT + '<g kvg:element="二" kvg:position="top">' + RIGHT + "</g>"),
+    )
+    roots = builder.kanji_roots(xml)
+    root = roots[key("五")]
+
+    tiles = builder.cut(root, {"五", "二"})
+    assert [tile.get(builder.KANJIVG_NS + "element") for tile in tiles] == ["二"]
+    assert builder.rest_of(root) == ["M10,10 C10,20 12,30 14,40"]
+    every = [path.get("d", "") for path in root.iter() if path.tag == "path"]
+    kept = [d for tile in tiles for d in builder.tile_of(tile)["s"]] + builder.rest_of(root)
+    assert sorted(kept) == sorted(every)
+
+    dictionary = builder.build_dictionary(roots, ["五"], {})
+    assert dictionary["kanji"]["五"]["rest"] == ["M10,10 C10,20 12,30 14,40"]
+    assert len(dictionary["kanji"]["五"]["tiles"]) == 1
 
 
 def test_metadata_from_radicals_keeps_single_char_records_without_the_kanji_list() -> (

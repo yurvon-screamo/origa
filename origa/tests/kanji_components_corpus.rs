@@ -1,19 +1,21 @@
 //! Pin gate for the kanji components corpus `dictionary/kanji_components.json`
 //! (uwuwu #3481), the same contract as the grammar pin keeps for
 //! `grammar_v3.json`: locally a drift prints `[skip]`, in CI it fails with
-//! the seen and the expected hash. On the pinned data the gate checks the
+//! the seen and the expected hash. On the pinned data the gates check the
 //! facts the kanji mechanics rely on: full coverage, the tile distribution
-//! of the design, the cut examples of the task and the look-alike pair
-//! 持 待.
+//! of the design, the cut examples of the task, the look-alike pair 持 待
+//! and the introduction order.
 
 use std::{fs, path::PathBuf};
 
 use origa::corpus::{cdn_dir, corpus_available, corpus_pin_matches};
-use origa::dictionary::kanji::{KanjiData, get_all_kanji, init_kanji, is_kanji_loaded};
-use origa::dictionary::kanji_components::{
-    COMPONENT_CANVAS, init_kanji_components, is_kanji_components_loaded, kanji_tiles,
+use origa::dictionary::kanji::{
+    KanjiData, get_all_kanji, get_kanji_info, init_kanji, is_kanji_loaded, kanji_difficulty_cmp,
 };
-use origa::domain::{distinguishing, neighbours, shared_ratio};
+use origa::dictionary::kanji_components::{
+    COMPONENT_CANVAS, init_kanji_components, is_kanji_components_loaded, kanji_rest, kanji_tiles,
+};
+use origa::domain::{distinguishing, neighbours, shared_ratio, similarity, weighted_components};
 
 const REL_PATH: &str = "dictionary/kanji_components.json";
 const PIN: &str = include_str!("fixtures/cdn_kanji_components.sha256");
@@ -50,20 +52,16 @@ fn load_or_skip() -> Option<PathBuf> {
     Some(components_path)
 }
 
-fn elements_of(kanji: char) -> Vec<Option<char>> {
-    kanji_tiles(kanji).iter().map(|tile| tile.element).collect()
-}
-
-#[test]
-fn kanji_components_corpus_matches_the_pin_and_carries_the_task_facts() {
+/// The pin gate: loads the corpus and compares its hash with the pin.
+/// `false` when the corpus is absent or drifted — a drift is a deploy
+/// window, not a regression, so the marker is printed and the facts of
+/// the pin are not checked.
+fn load_pinned() -> bool {
     let Some(path) = load_or_skip() else {
-        return;
+        return false;
     };
-
-    // The pin gate runs before the facts — a drifted corpus is a deploy
-    // window, not a regression.
     let Ok(bytes) = fs::read(&path) else {
-        return;
+        return false;
     };
     let seen = sha256_hex(&bytes);
     let pinned = PIN.split_whitespace().next().unwrap_or("");
@@ -71,6 +69,28 @@ fn kanji_components_corpus_matches_the_pin_and_carries_the_task_facts() {
         eprintln!(
             "[skip] corpus drift: seen {seen}, expected {pinned}; bump the pin in the fixtures PR"
         );
+        return false;
+    }
+    true
+}
+
+fn elements_of(kanji: char) -> Vec<Option<char>> {
+    kanji_tiles(kanji).iter().map(|tile| tile.element).collect()
+}
+
+/// Number of strokes of the named tile `element` of `kanji`.
+fn strokes_of(kanji: char, element: char) -> f32 {
+    kanji_tiles(kanji)
+        .iter()
+        .find(|tile| tile.element == Some(element))
+        .unwrap_or_else(|| panic!("{kanji} has the tile {element}"))
+        .strokes
+        .len() as f32
+}
+
+#[test]
+fn kanji_components_corpus_matches_the_pin_and_carries_the_task_facts() {
+    if !load_pinned() {
         return;
     }
 
@@ -102,6 +122,25 @@ fn kanji_components_corpus_matches_the_pin_and_carries_the_task_facts() {
         "not split: a child is outside the corpus"
     );
     assert!(kanji_tiles('長').is_empty(), "長 is atomic: no constructor");
+
+    // No stroke is lost: the tiles of a kanji plus its `rest` are every
+    // stroke of the glyph. 五 holds two strokes itself next to two tiles,
+    // 言 four next to one; the total is a ratchet against a cut that drops
+    // strokes (22168 = 21811 in tiles + 357 in rest, measured on the pin).
+    assert_eq!(kanji_rest('五').len(), 2);
+    assert_eq!(kanji_tiles('五').len(), 2);
+    assert_eq!(kanji_rest('言').len(), 4);
+    let strokes: usize = all
+        .iter()
+        .map(|kanji| {
+            kanji_tiles(*kanji)
+                .iter()
+                .map(|tile| tile.strokes.len())
+                .sum::<usize>()
+                + kanji_rest(*kanji).len()
+        })
+        .sum();
+    assert_eq!(strokes, 22168, "every stroke of every kanji is kept");
 
     // Every tile has strokes and a frame inside the canvas.
     for kanji in &all {
@@ -136,4 +175,143 @@ fn kanji_components_corpus_matches_the_pin_and_carries_the_task_facts() {
         "too alike for one acquaintance hand"
     );
     assert!(is_kanji_components_loaded());
+}
+
+/// The learning rules on the pinned data (UC-4): a component is a tile, its
+/// weight is its number of strokes, and two kanji are alike through the
+/// tiles they share. The expected values come from the stroke counts of
+/// the tiles, not from the functions under test.
+#[test]
+fn component_rules_hold_on_the_corpus() {
+    if !load_pinned() {
+        return;
+    }
+
+    // 持 = 扌 + 寺, 待 = 彳 + 寺: 寺 alone is shared.
+    let (tera, te, gyou) = (
+        strokes_of('持', '寺'),
+        strokes_of('持', '扌'),
+        strokes_of('待', '彳'),
+    );
+    assert!(
+        (similarity('持', '待') - tera / (tera + te + gyou)).abs() < 1e-6,
+        "similarity is the weighted Jaccard index"
+    );
+    assert!(
+        (shared_ratio('持', '待') - tera / (tera + te)).abs() < 1e-6,
+        "shared_ratio is the share of the lighter kanji"
+    );
+    assert_eq!(similarity('持', '持'), 1.0);
+    assert_eq!(
+        distinguishing('持', '時'),
+        Some((vec!["扌".to_string()], vec!["日".to_string()]))
+    );
+
+    // 国: two 囗 tiles are one component, counted once.
+    let kuni = weighted_components('国');
+    let kuni_keys: Vec<&str> = kuni.iter().map(|(key, _)| key.as_str()).collect();
+    assert_eq!(kuni_keys, ["囗", "玉"]);
+    assert_eq!(
+        kuni[0].1,
+        strokes_of('国', '囗'),
+        "the weight is the stroke count of the first tile with that key"
+    );
+
+    // 門: two unnamed tiles are two components keyed by their strokes.
+    let mon = weighted_components('門');
+    assert_eq!(mon.len(), 2);
+    assert!(mon.iter().all(|(key, _)| key.starts_with('#')), "{mon:?}");
+    // Without a shared component every tile of each kanji tells them
+    // apart; an unnamed tile is named `?` in that line.
+    assert_eq!(
+        distinguishing('門', '国'),
+        Some((
+            vec!["?".to_string(), "?".to_string()],
+            vec!["囗".to_string(), "玉".to_string()]
+        ))
+    );
+    assert_eq!(similarity('門', '国'), 0.0);
+
+    // An atomic kanji has no components: alike with nothing, not a neighbour.
+    assert!(weighted_components('長').is_empty());
+    assert!(neighbours('長', 4).is_empty());
+    assert_eq!(shared_ratio('長', '持'), 0.0);
+    assert_eq!(distinguishing('長', '持'), None);
+
+    // Every neighbour shares a component with its kanji.
+    for kanji in "語持時駅題".chars() {
+        let own: Vec<String> = weighted_components(kanji)
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
+        assert!(!own.is_empty(), "{kanji} has components");
+        for other in neighbours(kanji, 6) {
+            let shared = weighted_components(other)
+                .iter()
+                .any(|(key, _)| own.contains(key));
+            assert!(
+                shared,
+                "{other} is a neighbour of {kanji} through a shared component"
+            );
+        }
+    }
+}
+
+/// The introduction order (UC-3): `kanji_difficulty_cmp` sorts by the
+/// number of tiles (0 and 1 both count as 1), then by `used_in`.
+#[test]
+fn kanji_difficulty_cmp_orders_by_tiles_then_used_in_on_the_corpus() {
+    if !load_pinned() {
+        return;
+    }
+    let tile_key = |kanji: char| kanji_tiles(kanji).len().max(1);
+    let info = |kanji: char| {
+        get_kanji_info(&kanji.to_string())
+            .unwrap_or_else(|_| panic!("{kanji} is in the dictionary"))
+    };
+
+    let mut all = get_all_kanji();
+    all.sort_by(|a, b| kanji_difficulty_cmp(info(*a), info(*b)));
+    for pair in all.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        assert!(
+            tile_key(a) <= tile_key(b),
+            "{a} ({}) before {b} ({})",
+            tile_key(a),
+            tile_key(b)
+        );
+        if tile_key(a) == tile_key(b) {
+            assert!(
+                info(a).used_in() >= info(b).used_in(),
+                "{a} and {b} have {} tiles: the more used comes first",
+                tile_key(a)
+            );
+        }
+    }
+
+    // The tile count wins over frequency: the most used single-tile kanji
+    // still comes after the least used kanji with two tiles or more.
+    let one = all
+        .iter()
+        .copied()
+        .find(|kanji| tile_key(*kanji) == 1)
+        .unwrap();
+    let many = all
+        .iter()
+        .copied()
+        .rev()
+        .find(|kanji| tile_key(*kanji) >= 2)
+        .unwrap();
+    assert!(
+        info(one).used_in() > info(many).used_in(),
+        "fixture: {one} is used more than {many}"
+    );
+    assert_eq!(
+        kanji_difficulty_cmp(info(many), info(one)),
+        std::cmp::Ordering::Greater
+    );
+    assert_eq!(
+        kanji_difficulty_cmp(info(one), info(one)),
+        std::cmp::Ordering::Equal
+    );
 }

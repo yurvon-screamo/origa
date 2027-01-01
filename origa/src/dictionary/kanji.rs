@@ -912,7 +912,7 @@ mod tests {
     }
 
     #[test]
-    fn kanji_difficulty_cmp_fewer_tiles_first() {
+    fn difficulty_cmp_fewer_tiles_first() {
         let one_tile = make_kanji('一', 100);
         let three_tiles = make_kanji('年', 100);
 
@@ -923,7 +923,7 @@ mod tests {
     }
 
     #[test]
-    fn kanji_difficulty_cmp_same_tiles_higher_used_in_first() {
+    fn difficulty_cmp_same_tiles_higher_used_in_first() {
         let rare = make_kanji('甲', 10);
         let frequent = make_kanji('乙', 1000);
 
@@ -934,7 +934,7 @@ mod tests {
     }
 
     #[test]
-    fn kanji_difficulty_cmp_same_tiles_same_used_in_equal() {
+    fn difficulty_cmp_same_tiles_same_used_in_equal() {
         let a = make_kanji('甲', 500);
         let b = make_kanji('乙', 500);
 
@@ -942,7 +942,7 @@ mod tests {
     }
 
     #[test]
-    fn kanji_difficulty_cmp_tiles_take_priority_over_used_in() {
+    fn difficulty_cmp_tiles_take_priority_over_used_in() {
         let few = make_kanji('一', 10);
         let many = make_kanji('森', 9999);
 

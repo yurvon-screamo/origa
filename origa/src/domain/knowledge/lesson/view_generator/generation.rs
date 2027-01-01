@@ -11,7 +11,7 @@ use rand::{Rng, prelude::IndexedRandom, seq::SliceRandom};
 use std::collections::HashMap;
 
 use crate::dictionary::furigana_dict::{FuriganaEntry, FuriganaStore, get_furigana_dict};
-use crate::dictionary::kanji_components::{StrokeTile, kanji_tiles};
+use crate::dictionary::kanji_components::{StrokeTile, kanji_rest, kanji_tiles};
 use crate::dictionary::pitch_audio::get_audio_for_word;
 use crate::dictionary::removed_popular_words::REMOVED_POPULAR_WORDS;
 use crate::domain::hiragana_to_katakana;
@@ -812,6 +812,7 @@ pub(crate) fn generate_kanji_writing(
         readings.join(" · "),
         zones,
         tiles,
+        kanji_rest(target).to_vec(),
     )))
 }
 

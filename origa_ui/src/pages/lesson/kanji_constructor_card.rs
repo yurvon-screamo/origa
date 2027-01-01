@@ -36,15 +36,17 @@ fn zone_border(selected: bool, state: Option<bool>) -> &'static str {
     }
 }
 
-/// Strokes of the canvas: the tiles the learner placed; after a failed
-/// check every zone shows its right tile (uwuwu #3447, decision 6) — the
-/// error line below keeps what the learner placed.
+/// Strokes of the canvas: the tiles the learner placed; after the check
+/// every zone shows its right tile (uwuwu #3447, decision 6) together with
+/// the strokes no tile holds, so the answer is the whole glyph — the error
+/// line below keeps what the learner placed.
 fn canvas_tiles(writing: &KanjiWritingCard, placed: &[Option<usize>], result: bool) -> Vec<String> {
     if result {
         return writing
             .zones()
             .iter()
             .flat_map(|zone| zone.strokes().iter().cloned())
+            .chain(writing.rest_strokes().iter().cloned())
             .collect();
     }
     placed

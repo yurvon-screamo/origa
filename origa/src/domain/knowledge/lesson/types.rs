@@ -304,6 +304,9 @@ pub struct KanjiWritingCard {
     readings: String,
     zones: Vec<ConstructorZone>,
     tiles: Vec<StrokeTile>,
+    /// Strokes of the kanji that no tile holds; drawn with the answer.
+    #[serde(default)]
+    rest: Vec<String>,
 }
 
 impl KanjiWritingCard {
@@ -313,6 +316,7 @@ impl KanjiWritingCard {
         readings: String,
         zones: Vec<ConstructorZone>,
         tiles: Vec<StrokeTile>,
+        rest: Vec<String>,
     ) -> Self {
         Self {
             card,
@@ -320,6 +324,7 @@ impl KanjiWritingCard {
             readings,
             zones,
             tiles,
+            rest,
         }
     }
 
@@ -342,6 +347,13 @@ impl KanjiWritingCard {
     /// The bank: tile `i` is placed by the index `i`.
     pub fn tiles(&self) -> &[StrokeTile] {
         &self.tiles
+    }
+
+    /// Strokes of the kanji that no zone asks for (a stroke of the kanji
+    /// itself, not of a component): with the right tile in every zone
+    /// they complete the glyph.
+    pub fn rest_strokes(&self) -> &[String] {
+        &self.rest
     }
 
     /// Labels of the learner's placement, zone by zone: the element of the

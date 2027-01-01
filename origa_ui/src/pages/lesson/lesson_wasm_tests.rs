@@ -491,6 +491,8 @@ fn language_writing_card() -> origa::domain::KanjiWritingCard {
         "ゴ".to_string(),
         zones,
         vec![left, top, bottom, distractor],
+        // Two strokes of 語 that no tile holds (invented for the fixture).
+        vec!["M20,96".to_string(), "M80,96".to_string()],
     )
 }
 
@@ -627,7 +629,10 @@ async fn kanji_constructor_answer_reveals_tiles_and_offer_rating() {
         .query_selector_all("[data-testid='kanji-constructor-strokes'] path")
         .unwrap()
         .length();
-    assert_eq!(strokes, 3, "every zone shows its right tile");
+    assert_eq!(
+        strokes, 5,
+        "every zone shows its right tile, plus the two strokes no tile holds"
+    );
 
     // A correct run: 言 back from zone 1, placed into zone 0, then 五
     // into zone 1 — green frames, the rating pair carries the exit.

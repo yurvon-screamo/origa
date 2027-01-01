@@ -363,6 +363,7 @@ mod tests {
                 String::new(),
                 Vec::new(),
                 Vec::new(),
+                Vec::new(),
             )),
             false,
         );

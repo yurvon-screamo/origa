@@ -371,6 +371,16 @@ fn legacy_cleanup_pairs() -> Vec<(String, String)> {
         "dictionary/kanji_components.json".to_string(),
         "dictionary/kanji_components.rkyv".to_string(),
     ));
+    // Retired dictionaries (uwuwu #3481): a client that loaded the radicals
+    // or the IDS structures keeps their JSON in its cache; it goes once
+    // the successor blob is cached. The retired blobs stay — a blob is
+    // never a cleanup target.
+    for retired in ["dictionary/radicals.json", "dictionary/kanji_ids.json"] {
+        pairs.push((
+            retired.to_string(),
+            "dictionary/kanji_components.rkyv".to_string(),
+        ));
+    }
     pairs.push((
         "grammar/grammar_v3.json".to_string(),
         "grammar/grammar_v3.rkyv".to_string(),
@@ -511,6 +521,12 @@ mod tests {
             "dictionary/kanji_components.json".to_string(),
             "dictionary/kanji_components.rkyv".to_string(),
         ));
+        for retired in ["dictionary/radicals.json", "dictionary/kanji_ids.json"] {
+            expected.push((
+                retired.to_string(),
+                "dictionary/kanji_components.rkyv".to_string(),
+            ));
+        }
         expected.push((
             "grammar/grammar_v3.json".to_string(),
             "grammar/grammar_v3.rkyv".to_string(),

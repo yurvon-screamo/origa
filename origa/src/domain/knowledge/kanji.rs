@@ -127,14 +127,6 @@ impl KanjiCard {
             .collect()
     }
 
-    /// Number of tiles the kanji is cut into; 0 before the components
-    /// dictionary is loaded.
-    pub fn tile_count(&self) -> usize {
-        get_kanji_info(self.kanji.text())
-            .map(|info| kanji_tiles(info.kanji()).len())
-            .unwrap_or(0)
-    }
-
     pub fn on_readings(&self) -> Vec<String> {
         get_kanji_info(self.kanji.text())
             .map(|info| info.on_readings().to_vec())
@@ -307,7 +299,6 @@ mod tests {
         let kanji = KanjiCard::new_test("𛀀".to_string());
 
         assert!(kanji.components(&NativeLanguage::Russian).is_empty());
-        assert_eq!(kanji.tile_count(), 0);
     }
 
     #[test]

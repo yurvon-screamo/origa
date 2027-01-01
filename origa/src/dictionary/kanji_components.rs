@@ -11,7 +11,7 @@ use std::{collections::HashMap, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::{JapaneseLevel, NativeLanguage, OrigaError};
+use crate::domain::{NativeLanguage, OrigaError};
 
 static COMPONENTS: OnceLock<ComponentDatabase> = OnceLock::new();
 
@@ -63,15 +63,20 @@ pub fn component_key(element: Option<char>, strokes: &[String]) -> String {
     }
 }
 
-/// Metadata of an element: the former radical record, localized.
+/// Metadata of an element: the former radical record, localized. Every
+/// stored field is optional: the generator omits the empty ones, and a
+/// record missing a field must not reject the dictionary — it is a
+/// critical resource, and a rejected load is the error screen instead of
+/// the app (review round 1, Low). An absent name or description reads as
+/// empty, which the card hides. `strokeCount` and `jlpt` stay in the file
+/// and are read by no one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComponentInfo {
     #[serde(skip)]
     element: char,
-    #[serde(rename = "strokeCount")]
-    stroke_count: u32,
-    jlpt: String,
+    #[serde(default)]
     name: String,
+    #[serde(default)]
     description: String,
     #[serde(default)]
     name_en: Option<String>,
@@ -91,14 +96,6 @@ impl ComponentInfo {
     /// The character the metadata belongs to.
     pub fn element(&self) -> char {
         self.element
-    }
-
-    pub fn stroke_count(&self) -> u32 {
-        self.stroke_count
-    }
-
-    pub fn jlpt(&self) -> JapaneseLevel {
-        JapaneseLevel::from_str_or_default(&self.jlpt)
     }
 
     /// Localized name. An empty string means "no translation for this
@@ -143,6 +140,10 @@ impl ComponentInfo {
 struct StoredKanji {
     #[serde(default)]
     tiles: Vec<StrokeTile>,
+    /// Strokes of the kanji that belong to no tile (the root's own
+    /// strokes in KanjiVG); a blob built before the field has none.
+    #[serde(default)]
+    rest: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -152,8 +153,15 @@ struct StoredFile {
     elements: HashMap<String, ComponentInfo>,
 }
 
+/// Strokes of one kanji: its tiles and the strokes no tile holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KanjiStrokes {
+    tiles: Vec<StrokeTile>,
+    rest: Vec<String>,
+}
+
 struct ComponentDatabase {
-    kanji: HashMap<char, Vec<StrokeTile>>,
+    kanji: HashMap<char, KanjiStrokes>,
     elements: HashMap<char, ComponentInfo>,
 }
 
@@ -172,7 +180,17 @@ fn parse(json: &str) -> Result<ComponentDatabase, OrigaError> {
     let kanji = stored
         .kanji
         .into_iter()
-        .filter_map(|(key, record)| single_char(&key).map(|ch| (ch, record.tiles)))
+        .filter_map(|(key, record)| {
+            single_char(&key).map(|ch| {
+                (
+                    ch,
+                    KanjiStrokes {
+                        tiles: record.tiles,
+                        rest: record.rest,
+                    },
+                )
+            })
+        })
         .collect();
     let elements = stored
         .elements
@@ -201,11 +219,26 @@ pub fn is_kanji_components_loaded() -> bool {
 /// Tiles of a kanji in cutting order. Empty for a kanji without tiles and
 /// until the dictionary is loaded.
 pub fn kanji_tiles(kanji: char) -> &'static [StrokeTile] {
-    static EMPTY: OnceLock<Vec<StrokeTile>> = OnceLock::new();
+    kanji_strokes(kanji).tiles.as_slice()
+}
+
+/// Strokes of a kanji that no tile holds: the tiles of every zone plus
+/// these are the whole glyph. Empty until the dictionary is loaded.
+pub fn kanji_rest(kanji: char) -> &'static [String] {
+    kanji_strokes(kanji).rest.as_slice()
+}
+
+fn kanji_strokes(kanji: char) -> &'static KanjiStrokes {
+    static EMPTY: OnceLock<KanjiStrokes> = OnceLock::new();
     COMPONENTS
         .get()
         .and_then(|db| db.kanji.get(&kanji))
-        .map_or_else(|| EMPTY.get_or_init(Vec::new), Vec::as_slice)
+        .unwrap_or_else(|| {
+            EMPTY.get_or_init(|| KanjiStrokes {
+                tiles: Vec::new(),
+                rest: Vec::new(),
+            })
+        })
 }
 
 /// Metadata of an element; `Err` until the dictionary is loaded or when the
@@ -237,7 +270,7 @@ mod tests {
             "持": {"tiles": [
                 {"e": "扌", "p": "left", "s": ["M1,1"], "b": [1.0, 1.0, 2.0, 3.0]},
                 {"e": "寺", "p": "right", "s": ["M5,5", "M6,6"], "b": [5.0, 5.0, 4.0, 4.0]}
-            ]},
+            ], "rest": ["M7,7"]},
             "門": {"tiles": [
                 {"e": null, "p": "left", "s": ["M0,0"], "b": [0.0, 0.0, 1.0, 1.0]},
                 {"e": null, "p": "right", "s": ["M9,9"], "b": [9.0, 9.0, 1.0, 1.0]}
@@ -254,7 +287,7 @@ mod tests {
     fn tiles_of_a_kanji_keep_element_position_and_strokes() {
         let db = parse(JSON).unwrap();
 
-        let tiles = &db.kanji[&'持'];
+        let tiles = &db.kanji[&'持'].tiles;
         assert_eq!(tiles.len(), 2);
         assert_eq!(tiles[0].element, Some('扌'));
         assert_eq!(tiles[0].position.as_deref(), Some("left"));
@@ -264,20 +297,24 @@ mod tests {
         );
         assert_eq!(tiles[1].frame, [5.0, 5.0, 4.0, 4.0]);
         assert!(
-            db.kanji[&'人'].is_empty(),
+            db.kanji[&'人'].tiles.is_empty(),
             "a kanji without tiles is present"
         );
+        // Strokes no tile holds stay with the kanji; a record without the
+        // field (an older blob) has none.
+        assert_eq!(db.kanji[&'持'].rest, ["M7,7"]);
+        assert!(db.kanji[&'門'].rest.is_empty());
     }
 
     #[test]
     fn tile_key_is_the_element_or_the_strokes_of_an_unnamed_tile() {
         let db = parse(JSON).unwrap();
 
-        assert_eq!(db.kanji[&'持'][0].key(), "扌");
-        assert_eq!(db.kanji[&'門'][0].key(), "#M0,0");
-        assert_eq!(db.kanji[&'門'][1].key(), "#M9,9");
-        assert_eq!(db.kanji[&'門'][0].label(), "?");
-        assert_eq!(db.kanji[&'持'][1].label(), "寺");
+        assert_eq!(db.kanji[&'持'].tiles[0].key(), "扌");
+        assert_eq!(db.kanji[&'門'].tiles[0].key(), "#M0,0");
+        assert_eq!(db.kanji[&'門'].tiles[1].key(), "#M9,9");
+        assert_eq!(db.kanji[&'門'].tiles[0].label(), "?");
+        assert_eq!(db.kanji[&'持'].tiles[1].label(), "寺");
         let sip = StrokeTile {
             element: Some('\u{200A2}'),
             position: None,
@@ -298,8 +335,6 @@ mod tests {
         let info = &db.elements[&'言'];
 
         assert_eq!(info.element(), '言');
-        assert_eq!(info.stroke_count(), 7);
-        assert_eq!(info.jlpt(), JapaneseLevel::N5);
         assert_eq!(info.name(&NativeLanguage::Russian), "Речь");
         assert_eq!(info.description(&NativeLanguage::English), "Words");
         assert_eq!(
@@ -308,6 +343,21 @@ mod tests {
             "no KO field: English"
         );
         assert_eq!(info.description(&NativeLanguage::Vietnamese), "Words");
+    }
+
+    #[test]
+    fn an_element_record_without_fields_loads_with_empty_copy() {
+        // The generator omits empty metadata; the dictionary is a critical
+        // resource, so one sparse record must not reject the whole file.
+        let db = parse(
+            r#"{"kanji": {"一": {"tiles": []}}, "elements": {"一": {}, "言": {"name": "Речь"}}}"#,
+        )
+        .expect("a sparse element record parses");
+
+        let bare = &db.elements[&'一'];
+        assert_eq!(bare.name(&NativeLanguage::Russian), "");
+        assert_eq!(bare.description(&NativeLanguage::English), "");
+        assert_eq!(db.elements[&'言'].name(&NativeLanguage::Russian), "Речь");
     }
 
     #[test]
