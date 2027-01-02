@@ -1,7 +1,7 @@
-use leptos::prelude::*;
 use super::startup_pipeline::{FailureSeverity, tracked};
 use crate::core::log_capture;
 use crate::core::tauri_mock::OnlineOverride;
+use leptos::prelude::*;
 use origa::domain::OrigaError;
 use wasm_bindgen_test::*;
 

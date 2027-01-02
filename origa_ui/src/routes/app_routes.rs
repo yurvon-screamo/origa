@@ -3,10 +3,10 @@
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::traits::UserRepository;
 use leptos_router::components::*;
 use leptos_router::hooks::use_location;
 use leptos_router::path;
+use origa::traits::UserRepository;
 
 use crate::pages::{
     Counters, CountersDetail, Examples, Grammar, GrammarDetail, Home, Kanji, KanjiDetail, Lesson,

@@ -1,9 +1,9 @@
-use leptos::prelude::*;
 use super::app_routes::main_bottom_pad_for;
 use super::startup_pipeline::{
-    FailureSeverity, load_failure_verdict, recovery_plan, retry_plan,
-    should_retry_after_error, tracked,
+    FailureSeverity, load_failure_verdict, recovery_plan, retry_plan, should_retry_after_error,
+    tracked,
 };
+use leptos::prelude::*;
 use origa::domain::OrigaError;
 
 #[test]
