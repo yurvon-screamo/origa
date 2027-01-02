@@ -5,7 +5,6 @@
     "end2end/bdd/steps/home.steps.ts": 50,
     "end2end/bdd/steps/kbd_hints.steps.ts": 94,
     "end2end/bdd/steps/lesson.steps.ts": 59,
-    "end2end/helpers/lesson.ts": 56,
     "end2end/scripts/measure-precache-storm.ts": 58,
     "end2end/shots/bundle.ts": 51,
     "end2end/shots/inventory-toml-values.ts": 70,
