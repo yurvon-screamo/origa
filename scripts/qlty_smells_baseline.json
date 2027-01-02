@@ -19,8 +19,7 @@
     "origa/src/use_cases/seed_ready_phrases.rs": 95,
     "scripts/_format_map_check.py": 54,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
-    "tauri/scripts/check_release_dex.py": 50,
-    "utils/src/commands/generate_grammar.rs": 51
+    "tauri/scripts/check_release_dex.py": 50
   },
   "qlty_version": "0.668.0",
   "rule": "file-complexity"
