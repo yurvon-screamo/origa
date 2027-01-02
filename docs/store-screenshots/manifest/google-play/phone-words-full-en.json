@@ -2,7 +2,7 @@
   "id": "google-play/phone-words-full-en",
   "store": "google-play",
   "file": "google-play/phone-words-full--en.png",
-  "sha256": "ffef1ac9457f1b3aea199bb1a51d08349abd6bc0be051b9b2f88970c8094f8e7",
+  "sha256": "d70a01fd5550f56ee176d1c3ac0897186deab106930b4110c6d386f97a59d792",
   "bytes": 163389,
   "width": 390,
   "height": 879,
@@ -11,6 +11,6 @@
   "locale": "en-US",
   "channel": "play",
   "proof": "stamped",
-  "capturedAt": "2027-01-02T02:39:12.519Z",
-  "commit": "fa5f2717eabf66e0e677d8591cf0020f53311f40"
+  "capturedAt": "2027-01-02T02:47:40.314Z",
+  "commit": "346bfc9bee0ee606c98876e3034cc90888c3a84f"
 }

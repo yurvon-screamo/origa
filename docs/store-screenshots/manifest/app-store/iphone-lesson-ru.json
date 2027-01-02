@@ -2,7 +2,7 @@
   "id": "app-store/iphone-lesson-ru",
   "store": "app-store",
   "file": "app-store/iphone-lesson--ru.png",
-  "sha256": "e498c9805bdb0eeed296d259d878ee3f438bcfab5d29c7dc21c9756517ad85e1",
+  "sha256": "ab9378e052b4074dfe16c220cd543c26235dcde3b3d0dfa2a320c759e749dfad",
   "bytes": 120777,
   "width": 390,
   "height": 844,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "app-store-iphone-ru",
   "proof": "stamped",
-  "capturedAt": "2027-01-02T02:38:53.603Z",
-  "commit": "fa5f2717eabf66e0e677d8591cf0020f53311f40"
+  "capturedAt": "2027-01-02T02:46:43.333Z",
+  "commit": "346bfc9bee0ee606c98876e3034cc90888c3a84f"
 }
