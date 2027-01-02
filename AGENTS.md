@@ -15,7 +15,7 @@ Read this file first. Each crate directory adds its own rules in its `AGENTS.md`
 | Desktop and mobile | `tauri/`: Tauri v2 (Windows, Linux, macOS, Android, iOS) |
 | E2E and screenshots | `end2end/`: Playwright, TypeScript |
 | Client storage | IndexedDB and OPFS (`idb`); `rusqlite` for the Anki import |
-| CDN | Tigris (S3-compatible), bucket `origa-content` on its custom domain `s3.origa.jp`; the old bucket `origa` behind CloudFront for `s3.origa.uwuwu.net` |
+| CDN | Tigris (S3-compatible): production bucket `origa-content` on `s3.origa.jp`, dev bucket `dev-origa-content` at its default Tigris address (agents + CI); the old bucket `origa` behind CloudFront for `s3.origa.uwuwu.net` |
 
 Key dependencies: `rs-fsrs`, `lindera` with SudachiDict, `ort` with NDLOCR-Lite (OCR) and Whisper (STT), `serde`/`bincode`/`rkyv`, `leptos_router`, `leptos-use`, `leptos_i18n`, `sha2`/`hmac` (TrailBase auth), `tracing`.
 
@@ -43,15 +43,15 @@ trailbase-fixture/      TrailBase app fixture for the local backend
 The CDN content (dictionaries, grammar, kanji art, the OCR model, phrases, pitch accents, the well-known set, fonts) is machine-local state outside the repository.
 
 - **Resolution**, one contract in `origa/src/corpus.rs`: `$ORIGA_CDN_DIR`, else `~/origa-cdn`. `origa_ui/build.rs`, the `utils` CLI, `scripts/deploy_cdn.py` and the e2e harness repeat the rule: keep them in sync.
-- **Seed once per machine.** Move the corpus from an old checkout (`mv <checkout>/cdn ~/origa-cdn`) or seed it from production with the materializer: `python scripts/materialize_cdn_corpus.py --dry-run` prints the drift against the production manifest and verifies every versioned file by sha256; without `--dry-run` the same command fetches what is missing or different. Every checkout and worktree on the machine shares the corpus.
-- **Drift check.** The materializer is the drift tool. `deploy_cdn.py --dry-run` does not download the production manifest, so its plan lists every versioned file as changed; that count is the corpus size, not a drift.
+- **Seed once per machine.** Move the corpus from an old checkout (`mv <checkout>/cdn ~/origa-cdn`) or seed it with the materializer: `python scripts/materialize_cdn_corpus.py --dry-run` prints the drift against the **dev** manifest (the default target since uwuwu #3578; a production snapshot is `ORIGA_CDN_TARGET=prod python scripts/materialize_cdn_corpus.py`) and verifies every versioned file by sha256; without `--dry-run` the same command fetches what is missing or different. Every checkout and worktree on the machine shares the corpus.
+- **Drift check.** The materializer is the drift tool (against the dev manifest by default). `deploy_cdn.py --dry-run` does not download the target manifest, so its plan lists every versioned file as changed; that count is the corpus size, not a drift.
 - **Without the corpus** the tests that need it exit early with `[skip] ... local corpus not found at <path>` (one line per process, visible with `--nocapture`). A present but unreadable file panics.
 - **In CI** the corpus is the `cdn-download` artifact, resolved through the workflow env `ORIGA_CDN_DIR`. A missing corpus or a drifted pin fails the build (`origa::corpus::corpus_available`, `corpus_pin_matches`): green means checked. An empty `CI` variable counts as unset (ADR-024).
 - `origa_ui/build.rs` builds without the fonts: an empty font registry and a `cargo:warning`.
 
 ## Local dev
 
-The local contour never talks to the production TrailBase (`app.origa.uwuwu.net`). The production CDN (`s3.origa.jp`; `s3.origa.uwuwu.net` is the soft fallback for older releases) is read-only and is the default local content source.
+The local contour never talks to the production TrailBase (`app.origa.uwuwu.net`). The production CDN (`s3.origa.jp`; `s3.origa.uwuwu.net` is the soft fallback for older releases) is read-only and remains the runtime content source baked into local builds; the corpus materializer and all deploy scripts default to the **dev** bucket (see CDN / S3).
 
 Set before any build:
 
@@ -151,6 +151,9 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 | `ORIGA_APP_BASE_URL` | `origa_landing` | Links to the app. Required: `build.rs` panics without it. |
 | `ORIGA_LANDING_BASE_URL` | `origa_landing`, `tauri` | Landing origin. Default `https://origa.jp`. |
 | `ORIGA_CDN_DIR` | `origa`, `origa_ui` | Local corpus root, see Local corpus. |
+| `ORIGA_CDN_TARGET` | scripts | `dev` (default) or `prod` target bucket for the CDN scripts; `prod` reads are explicit, `prod` writes also need `ORIGA_CDN_PROD_OK=1`. |
+| `ORIGA_CDN_BUCKET` | scripts | Explicit bucket override; wins over `ORIGA_CDN_TARGET`. `origa` is the old-account bucket. |
+| `ORIGA_CDN_PROFILE` | scripts, shots | AWS profile fallback (owner laptop); no profile is assumed when unset. |
 | `ORIGA_VERSION`, `ORIGA_COMMIT`, `ORIGA_BUILD_DATE` | `origa_ui`, `origa_landing`, `tauri` | Version stamp. |
 | `ORIGA_CDN_REGION`, `ORIGA_PUBLIC_BASE_URL` | `origa_ui` | Optional overrides. |
 | `ORIGA_APP_STORE` | `tauri` | `1` for a store build: the updater is compiled out. |
@@ -160,9 +163,11 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 
 ## CDN / S3
 
-Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`). The main bucket `origa-content` is served at `https://s3.origa.jp` through its own Tigris custom domain and certificate (2026-12-30; no CloudFront, no ACM). The bucket `origa` of the lost Tigris account keeps the old name `https://s3.origa.uwuwu.net` behind CloudFront (ADR-058) for older releases; `deploy_cdn.py` and the other CDN scripts target `origa-content` by default, `ORIGA_CDN_BUCKET=origa` selects the old one. `build.rs` bakes the URL, the main name is `s3.origa.jp`. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
+Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`) across two buckets (uwuwu #3578). **Production** `origa-content` is served at `https://s3.origa.jp` through its own Tigris custom domain and certificate (2026-12-30; no CloudFront, no ACM) and is written **only** by the CI promotion job (`scripts/promote_cdn.py` via `.github/workflows/_promote-cdn.yml`) on stable/prerelease tags. **Dev** `dev-origa-content` is served at its default Tigris address `https://dev-origa-content.t3.tigrisbucket.io` (no custom DNS, no Bunny geo-split) and is the default target of every agent-facing script (`deploy_cdn.py`, `publish_media.py`, `refresh_cache_control.py`, `tts/deploy_counter_audio.py`, the corpus materializer, the shots upload): `ORIGA_CDN_TARGET=dev|prod` selects, `ORIGA_CDN_BUCKET` overrides, and a production *write* additionally refuses to run without `ORIGA_CDN_TARGET=prod` plus `ORIGA_CDN_PROD_OK=1`. CI (PR runs, seeding, weekly quality) reads the dev bucket via `vars.ORIGA_CDN_DEV_BASE_URL`; release builds keep baking production via `vars.ORIGA_CDN_BASE_URL`. The bucket `origa` of the lost Tigris account keeps the old name `https://s3.origa.uwuwu.net` behind CloudFront (ADR-058) for older releases and stays reachable only through the explicit `ORIGA_CDN_BUCKET=origa`. Dev bucket CORS + public-read configuration lives in `infra/tigris-dev/` (apply/probe: `scripts/apply_dev_bucket_config.py`). `build.rs` bakes the URL, the main name is `s3.origa.jp`. Trait: `origa/src/traits/cdn_provider.rs`. Implementation: `origa_ui/src/repository/cdn_provider.rs`.
 
-**Credentials.** AWS profile `origa-t3` in `~/.aws/credentials`, used by `deploy_cdn.py`, `refresh_cache_control.py` and `publish_media.py`. `AWS_ACCESS_KEY_ID` in the environment wins over the profile (CI passes scoped keys this way). The `origa` profile belongs to the retired Railway bucket: do not use it.
+**Promotion and rollback.** On a tag, before any artifact build, the promotion job verifies the tag's three lists against dev (client manifest keys+hashes, the `sync-manifest.json` a full deploy wrote to dev, the media registry), copies what production lacks, archives the client manifest as `manifests/<tag>.json` and writes `manifest.json` last; a mismatch reddens the release before artifacts and leaves production untouched. An **rc tag promotes content to production for all users**, not only testers. Rollback: dispatch `_promote-cdn.yml` with `rollback_tag` (an archive tag, `pre-cutover` for the first release).
+
+**Credentials.** Agents authenticate with the dev key from the uwuwu secrets (project `origa`: `export AWS_ACCESS_KEY_ID=$TIGRIS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY=$TIGRIS_SECRET_ACCESS_KEY` for one deploy); `ORIGA_CDN_PROFILE=<profile>` in `~/.aws/credentials` is the owner-laptop fallback, and with neither route the scripts fail loud (there is no default profile). Production keys exist only as the GitHub secrets `CDN_PROD_ACCESS_KEY_ID` / `CDN_PROD_SECRET_ACCESS_KEY`, used solely by the promotion job. The `origa` profile belongs to the retired Railway bucket: do not use it.
 
 **Cache policy** (`scripts/_cdn_cache.py`, applied by `deploy_cdn.py`):
 
@@ -170,13 +175,13 @@ Content is deployed to Tigris (S3-compatible, endpoint `https://t3.storage.dev`)
 | --- | --- | --- |
 | Truly static | `public, max-age=31536000, immutable` | ML models, kanji art, recorded audio, the lindera dictionary, fonts |
 | Release-updated | `public, max-age=300, must-revalidate` | Content JSON: grammar, phrases, dictionary chunks, pitch accents, the well-known set |
-| Always fresh | `no-cache` | `manifest.json` |
+| Always fresh | `no-cache` | `manifest.json`, `sync-manifest.json` |
 
 `immutable` is for truly static files only. Content JSON changes every release; a year-long edge cache on it keeps the old data until someone flushes the cache by hand (the PR #182 class). A path that matches no rule gets release-updated.
 
 **Pre-parsed blobs.** `dictionaries/JmdictFurigana.rkyv` and `dictionary/vocabulary.rkyv` are built by `cargo run -p utils -- build-cdn-rkyv`. `deploy_cdn.py` regenerates them (step 0.5) and fails when a blob is older than its source. `manifest.json` carries the SHA-256 hashes of the versioned files; the client uses it to detect updates.
 
-**Release order: deploy the CDN before the app is merged or released.** E2E downloads the blobs from production (`end2end/cdn-manifest.txt`); the clients tolerate a short mismatch in either direction.
+**Release order: deploy to dev from a master checkout before tagging (owner control), then the tag's promotion job carries the content to production before the artifacts.** E2E in CI downloads the blobs from dev (`end2end/cdn-manifest.txt`); the clients tolerate a short mismatch in either direction. Price of the dev corpus: a branch deploy to dev reddens other PRs on the corpus pins until that branch merges (rerun after the merge).
 
 ### Corpus tests and the deploy window
 
@@ -205,8 +210,12 @@ python scripts/deploy_cdn.py --dry-run      # plan: the uploads and the Cache-Co
 python scripts/deploy_cdn.py                # manifest and incremental deploy
 python scripts/deploy_cdn.py --paths <prefix-or-key>   # upload a subset with its Cache-Control class, no manifest publish
 python scripts/deploy_cdn.py --expect-only <prefixes>  # refuse when the changed set escapes the listed prefixes
-python scripts/refresh_cache_control.py --dry-run
+python scripts/refresh_cache_control.py --dry-run   # dev bucket by default; ORIGA_CDN_TARGET=prod for production
 python scripts/refresh_cache_control.py     # rewrites Cache-Control on existing objects; idempotent
+python scripts/promote_cdn.py                 # verify dev against the tag lists (read-only)
+python scripts/promote_cdn.py --apply --tag vX.Y.Z   # promote (CI promotion job; needs CDN_PROD_* secrets)
+python scripts/promote_cdn.py --rollback <tag>       # republish manifests/<tag>.json (dispatch in CI)
+python scripts/apply_dev_bucket_config.py --probe    # anonymous CORS/read probe of the dev bucket
 ```
 
 Runbooks in the uwuwu wiki: «Ранбуки/CDN S3∕Tigris Operations», «Ранбуки/CDN Deploy from Non-Origin Machine». DNS and the RF delivery branch: «Деплоймент», ADR-046, ADR-061, ADR-072.
