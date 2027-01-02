@@ -37,10 +37,14 @@ pub(crate) fn apply_cached_example_meanings(
         let Some(sentence_id) = item.example_sentence_id else {
             continue;
         };
-        if let Some(meaning) = origa::dictionary::example::get_cached_example_detail(sentence_id)
-            .and_then(|detail| detail.translation(lang).map(str::to_string))
-        {
-            item.meaning = meaning;
+        // Заголовок карточки примера — предложение (uwuwu#3573): он
+        // заполняется из того же кэша, что и значение.
+        if let Some(detail) = origa::dictionary::example::get_cached_example_detail(sentence_id) {
+            let meaning = detail.translation(lang).map(str::to_string);
+            item.japanese = detail.text;
+            if let Some(meaning) = meaning {
+                item.meaning = meaning;
+            }
         }
     }
 }

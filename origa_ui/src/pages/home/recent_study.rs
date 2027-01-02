@@ -1,7 +1,8 @@
 use super::dashboard_stats::RecentlyStudiedItem;
 use crate::i18n::{t, td_string, use_i18n};
 use crate::ui_components::{
-    Card, MarkdownText, MarkdownVariant, Tag, TagVariant, Text, TextSize, TypographyVariant,
+    Card, ExampleRubyText, MarkdownText, MarkdownVariant, Tag, TagVariant, Text, TextSize,
+    TypographyVariant,
 };
 use leptos::prelude::*;
 use std::collections::HashSet;
@@ -47,13 +48,15 @@ pub fn StudiedTodayList(
                         // The key carries the meaning: the list is patched in
                         // place when example details land (uwuwu#3488), and
                         // a row keyed by id alone would keep its empty line.
-                        key=|item| (item.card_id.clone(), item.meaning.clone())
+                        key=|item| (item.card_id.clone(), item.japanese.clone(), item.meaning.clone())
                         children=move |item| {
                             let card_type = item.card_type.clone();
                             let japanese = item.japanese.clone();
                             let meaning = item.meaning.clone();
                             let reading = item.reading.clone();
                             let short_description = item.short_description.clone();
+                            let example = (item.card_type.as_str() == "example")
+                                .then(|| (item.example_sentence_id, item.example_word.clone()));
 
                             // Non-interactive status tag: one light level
                             // for every category (#2647 slice 5) — color
@@ -70,6 +73,7 @@ pub fn StudiedTodayList(
                                     "kanji" => td_string!(locale, home.badge_kanji).to_string(),
                                     "vocabulary" => td_string!(locale, home.badge_words).to_string(),
                                     "grammar" => td_string!(locale, home.badge_grammar).to_string(),
+                                    "example" => td_string!(locale, home.badge_examples).to_string(),
                                     _ => td_string!(locale, home.badge_kanji).to_string(),
                                 }
                             });
@@ -93,13 +97,54 @@ pub fn StudiedTodayList(
                                 <Card class=Signal::derive(|| "recent-study-card p-3 h-full flex flex-col".to_string()) test_id=Signal::derive(String::new)>
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="flex-1 min-w-0">
-                                            <MarkdownText
-                                                content=japanese_signal
-                                                known_kanji=known_kanji_val
-                                                furigana=is_furigana
-                                                variant=Signal::derive(|| MarkdownVariant::Large)
-                                                test_id=Signal::derive(String::new)
-                                            />
+                                            {match example {
+                                                // Карточка примера (uwuwu#3573): предложение
+                                                // с фуриганой из руби-пар куска и подсветкой
+                                                // целевого слова — тот же канон, что карточка
+                                                // примера в уроке. Предложение переносится
+                                                // строками целиком, без обрезки.
+                                                Some((Some(sentence_id), Some(word))) => {
+                                                    let cached = move || {
+                                                        origa::dictionary::example::get_cached_example_detail(sentence_id)
+                                                    };
+                                                    let known = known_kanji_val.clone();
+                                                    view! {
+                                                        <div class="min-w-0 break-words" data-testid="recent-study-example">
+                                                            {move || {
+                                                                let detail = cached();
+                                                                let text = detail.as_ref().map(|d| d.text.clone()).unwrap_or_default();
+                                                                let ruby = detail.as_ref().map(|d| d.ruby.clone()).unwrap_or_default();
+                                                                let highlight = match detail.as_ref().and_then(|d| d.text.find(&word)) {
+                                                                    Some(b) => {
+                                                                        let ci = d_text_prefix(&text, b);
+                                                                        (ci as i32, (ci + word.chars().count()) as i32)
+                                                                    },
+                                                                    None => (-1, -1),
+                                                                };
+                                                                view! {
+                                                                    <ExampleRubyText
+                                                                        text=text
+                                                                        ruby=ruby
+                                                                        known_kanji=known.clone()
+                                                                        highlight=highlight
+                                                                    />
+                                                                }
+                                                            }}
+                                                        </div>
+                                                    }
+                                                        .into_any()
+                                                },
+                                                _ => view! {
+                                                    <MarkdownText
+                                                        content=japanese_signal
+                                                        known_kanji=known_kanji_val
+                                                        furigana=is_furigana
+                                                        variant=Signal::derive(|| MarkdownVariant::Large)
+                                                        test_id=Signal::derive(String::new)
+                                                    />
+                                                }
+                                                .into_any(),
+                                            }}
                                             <Show when=move || has_reading>
                                                 <div class="font-body text-[11px] text-[var(--fg-muted)] mt-0.5">
                                                     {move || reading_signal.get()}
@@ -129,4 +174,9 @@ pub fn StudiedTodayList(
             </Show>
         </div>
     }
+}
+
+/// Число символов перед байтовой позицией `byte_pos` в `text`.
+fn d_text_prefix(text: &str, byte_pos: usize) -> usize {
+    text[..byte_pos].chars().count()
 }

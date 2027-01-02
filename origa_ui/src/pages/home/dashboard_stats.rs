@@ -23,6 +23,8 @@ pub struct RecentlyStudiedItem {
     pub reading: Option<String>,
     pub short_description: Option<String>,
     pub example_sentence_id: Option<u32>,
+    /// Целевое слово карточки примера: подсветка в предложении (uwuwu#3573).
+    pub example_word: Option<String>,
 }
 
 /// Один день графика активности (30-дневный MultiLineChart на home).
@@ -82,26 +84,37 @@ pub fn compute_studied_today(
         .map(|sc| {
             let card = sc.card();
 
-            let japanese = card
-                .question(lang)
-                .map(|q| q.text().to_string())
-                .unwrap_or_else(|_| match card {
-                    Card::Vocabulary(v) => v.word().text().to_string(),
-                    Card::Kanji(k) => k.kanji().text().to_string(),
-                    Card::Grammar(g) => g.rule_id().to_string(),
-                    Card::Phrase(p) => p.phrase_id().to_string(),
-                    Card::Counter(c) => c.suffix().to_string(),
-                    Card::Example(e) => e.word().to_string(),
-                });
+            let japanese = match card {
+                // Карточка примера (uwuwu#3573): заголовок — само
+                // предложение из кэша деталей, как на странице «Примеры»;
+                // слово заголовком не пишется. До загрузки куска — пусто,
+                // список дополняется после дозагрузки.
+                Card::Example(e) => {
+                    origa::dictionary::example::get_cached_example_detail(e.sentence_id())
+                        .map(|detail| detail.text)
+                        .unwrap_or_default()
+                },
+                _ => card
+                    .question(lang)
+                    .map(|q| q.text().to_string())
+                    .unwrap_or_else(|_| match card {
+                        Card::Vocabulary(v) => v.word().text().to_string(),
+                        Card::Kanji(k) => k.kanji().text().to_string(),
+                        Card::Grammar(g) => g.rule_id().to_string(),
+                        Card::Phrase(p) => p.phrase_id().to_string(),
+                        Card::Counter(c) => c.suffix().to_string(),
+                        Card::Example(e) => e.word().to_string(),
+                    }),
+            };
 
             // Карточка примера (uwuwu#3488): доменный ответ урока для
             // примера — поверхность слова, она не значение. Значение —
             // перевод предложения из кэша деталей примеров (тот же
             // источник, что страница «Примеры»); без деталей — пусто, и
             // строка значения скрыта. Дозагрузка — `studied_today_examples`.
-            let example_sentence_id = match card {
-                Card::Example(e) => Some(e.sentence_id()),
-                _ => None,
+            let (example_sentence_id, example_word) = match card {
+                Card::Example(e) => (Some(e.sentence_id()), Some(e.word().to_string())),
+                _ => (None, None),
             };
             let meaning = match example_sentence_id {
                 Some(sentence_id) => {
@@ -118,9 +131,10 @@ pub fn compute_studied_today(
                 CardType::Grammar => "grammar",
                 CardType::Phrase => "vocabulary",
                 CardType::Counter => "counter",
-                // Пример (#528 v3) сворачивается в категорию слов —
-                // как фразы (владелец слова не различается на дашборде).
-                CardType::Example => "vocabulary",
+                // Пример — своя плашка «Примеры» (uwuwu#3573): раньше
+                // сворачивался в «Слова», и карточка примера читалась как
+                // карточка слова.
+                CardType::Example => "example",
             };
 
             let (reading, short_description) = match card {
@@ -153,6 +167,7 @@ pub fn compute_studied_today(
                 reading,
                 short_description,
                 example_sentence_id,
+                example_word,
             }
         })
         .collect()
@@ -359,18 +374,27 @@ mod tests {
         let studied = compute_studied_today(user.knowledge_set(), &NativeLanguage::Russian);
 
         // Assert
-        let meaning_of = |word: &str| {
+        let item_of = |word: &str| {
             studied
                 .iter()
-                .find(|item| item.japanese == word)
-                .map(|item| item.meaning.clone())
-                .unwrap_or_default()
+                .find(|item| item.example_word.as_deref() == Some(word))
+                .cloned()
+                .unwrap_or_else(|| panic!("no studied-today item for {word}"))
         };
-        assert_eq!(meaning_of("深い"), "Море глубокое.");
+        let deep = item_of("深い");
+        assert_eq!(deep.meaning, "Море глубокое.");
+        // uwuwu#3573: the title is the example sentence itself, with the
+        // word kept only for the highlight, and the badge is «Примеры».
+        assert_eq!(deep.japanese, "海が深い。");
+        assert_eq!(deep.card_type, "example");
+        let prime = item_of("首相");
         assert_eq!(
-            meaning_of("首相"),
-            "",
+            prime.meaning, "",
             "no cached details → empty meaning, never the word"
+        );
+        assert_eq!(
+            prime.japanese, "",
+            "no cached details → empty title, never the word"
         );
         assert_eq!(
             studied
