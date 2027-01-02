@@ -223,10 +223,21 @@ pub fn run_guard(
         let _ = fs::remove_file(&report_tmp);
         return Err(e);
     }
-    fs::rename(&report_tmp, report_path)
-        .map_err(|e| err(format!("cannot install {}: {e}", report_path.display())))?;
-    fs::rename(&accepted_tmp, accepted_path)
-        .map_err(|e| err(format!("cannot install {}: {e}", accepted_path.display())))?;
+    if let Err(e) = fs::rename(&report_tmp, report_path) {
+        let _ = fs::remove_file(&report_tmp);
+        let _ = fs::remove_file(&accepted_tmp);
+        return Err(err(format!(
+            "cannot install {}: {e}",
+            report_path.display()
+        )));
+    }
+    if let Err(e) = fs::rename(&accepted_tmp, accepted_path) {
+        let _ = fs::remove_file(&accepted_tmp);
+        return Err(err(format!(
+            "cannot install {}: {e}",
+            accepted_path.display()
+        )));
+    }
     Ok(summary)
 }
 
