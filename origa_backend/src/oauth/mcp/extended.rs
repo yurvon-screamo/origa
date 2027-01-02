@@ -541,6 +541,63 @@ fn question_type(card: &Card) -> &'static str {
     }
 }
 
+/// Grammar rule search over the loaded corpus (task #3582 slice 9): a
+/// case-insensitive substring over the rule pattern and its keywords,
+/// an optional JLPT level, paged like the other lists.
+pub async fn search_grammar_rules(
+    store: &LearningStore,
+    subject: &str,
+    arguments: &Value,
+) -> ToolResult {
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let lang = *snapshot.user.native_language();
+    let query = arguments
+        .get("query")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_lowercase();
+    let level_filter = match arguments.get("level").and_then(Value::as_str) {
+        Some(raw) => Some(
+            raw.parse::<JapaneseLevel>()
+                .map_err(|_| invalid("level must be N5..N1"))?,
+        ),
+        None => None,
+    };
+    let matched: Vec<Value> = origa::dictionary::grammar::iter_grammar_rules()
+        .filter(|rule| level_filter.is_none_or(|level| *rule.level() == level))
+        .filter(|rule| {
+            query.is_empty()
+                || rule
+                    .content(&lang)
+                    .pattern()
+                    .to_lowercase()
+                    .contains(&query)
+                || rule
+                    .keywords()
+                    .iter()
+                    .flatten()
+                    .any(|k| k.to_lowercase().contains(&query))
+        })
+        .map(|rule| {
+            let content = rule.content(&lang);
+            json!({
+                "rule_id": rule.rule_id().to_string(),
+                "pattern": content.pattern(),
+                "level": format!("{:?}", rule.level()),
+                "short_description": content.short_description(),
+            })
+        })
+        .collect();
+    let (limit, offset) = super::tools::page(arguments);
+    let total = matched.len();
+    let next = super::tools::next_cursor(offset + limit, total);
+    let items: Vec<Value> = matched.into_iter().skip(offset).take(limit).collect();
+    Ok(ok(
+        json!({ "items": items, "total": total, "next_cursor": next }),
+        &snapshot.snapshot_at,
+    ))
+}
+
 fn weak_cards(user: &User) -> Vec<&StudyCard> {
     let mut cards: Vec<&StudyCard> = user
         .knowledge_set()

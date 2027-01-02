@@ -2253,3 +2253,128 @@ async fn mock_test_hides_answers_and_needs_write_scope() {
         "submit still lands after hiding answers: {submitted}"
     );
 }
+/// Slice 9 (items 20, 21): grammar search by pattern/keywords/level, and
+/// the material total after filters.
+#[tokio::test]
+async fn grammar_search_and_material_total() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let lang = origa::domain::NativeLanguage::English;
+    let (ks, _) = knowledge_set_json(
+        lang,
+        vec![
+            origa::domain::Card::Vocabulary(
+                origa::domain::VocabularyCard::from_known_word("猫", &lang).expect("word"),
+            ),
+            origa::domain::Card::Vocabulary(
+                origa::domain::VocabularyCard::from_known_word("犬", &lang).expect("word"),
+            ),
+            origa::domain::Card::Vocabulary(
+                origa::domain::VocabularyCard::from_known_word("鳥", &lang).expect("word"),
+            ),
+        ],
+    );
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks, 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "rw-token",
+        "read review write",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let rule = origa::dictionary::grammar::iter_grammar_rules()
+        .find(|r| !r.content(&lang).pattern().is_empty())
+        .expect("a rule with a pattern")
+        .clone();
+    let pattern: String = rule.content(&lang).pattern().chars().take(2).collect();
+    let found = mcp_tool(
+        &router,
+        "rw-token",
+        "search_grammar_rules",
+        json!({ "query": pattern }),
+    )
+    .await;
+    assert_eq!(found["ok"], true, "{found}");
+    let items = found["data"]["items"].as_array().expect("items");
+    assert!(
+        items
+            .iter()
+            .any(|i| i["rule_id"] == rule.rule_id().to_string()),
+        "the searched rule is found: {found}"
+    );
+    assert!(
+        found["data"]["total"].as_u64().expect("total") >= items.len() as u64,
+        "{found}"
+    );
+    for item in items {
+        assert!(!item["pattern"].as_str().unwrap_or("").is_empty(), "{item}");
+        assert!(item["level"].as_str().is_some(), "{item}");
+        assert!(item["short_description"].as_str().is_some(), "{item}");
+    }
+
+    let level_name = format!("{:?}", rule.level());
+    let by_level = mcp_tool(
+        &router,
+        "rw-token",
+        "search_grammar_rules",
+        json!({ "level": level_name, "limit": 1 }),
+    )
+    .await;
+    assert_eq!(
+        by_level["data"]["items"][0]["level"], level_name,
+        "{by_level}"
+    );
+    let second = mcp_tool(
+        &router,
+        "rw-token",
+        "search_grammar_rules",
+        json!({ "level": level_name, "limit": 1, "cursor": "1" }),
+    )
+    .await;
+    assert_ne!(
+        second["data"]["items"][0]["rule_id"], by_level["data"]["items"][0]["rule_id"],
+        "cursor pages: {by_level} vs {second}"
+    );
+
+    let added = mcp_tool(
+        &router,
+        "rw-token",
+        "add_material",
+        json!({ "items": [{ "kind": "grammar", "grammar_rule_id": rule.rule_id().to_string() }] }),
+    )
+    .await;
+    assert_eq!(
+        added["data"]["created"].as_array().expect("created").len(),
+        1,
+        "searched id adds: {added}"
+    );
+
+    let material = mcp_tool(
+        &router,
+        "rw-token",
+        "get_user_material",
+        json!({ "kind": "vocabulary", "limit": 1 }),
+    )
+    .await;
+    assert_eq!(material["data"]["total"], 3, "{material}");
+    assert_eq!(
+        material["data"]["cards"].as_array().expect("cards").len(),
+        1,
+        "{material}"
+    );
+    assert!(!material["data"]["next_cursor"].is_null(), "{material}");
+}

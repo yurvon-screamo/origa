@@ -145,6 +145,12 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
             json!({"type":"object","properties":{"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"status":{"type":"string","enum":["all","new","learning","learned","hard","leech"],"default":"all"},"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
+            "search_grammar_rules",
+            "read",
+            "Grammar rules by pattern or keyword substring and an optional JLPT level; returns rule ids to pass to add_material; pages by `cursor`.",
+            json!({"type":"object","properties":{"query":{"type":"string"},"level":level,"limit":page["limit"],"cursor":page["cursor"]}}),
+        ),
+        (
             "rate_card",
             "review",
             "Rate one card again or good in FSRS (the app's two-button rating).",
@@ -537,6 +543,9 @@ async fn execute(
             super::extended::save_school_lesson(app, &caller.subject, arguments).await
         },
         "list_sets" => super::extended::list_sets(app, &caller.subject, arguments).await,
+        "search_grammar_rules" => {
+            super::extended::search_grammar_rules(store, &caller.subject, arguments).await
+        },
         "get_insights" => {
             super::extended::insights(store, &app.dictionary_source, &caller.subject, arguments)
                 .await
