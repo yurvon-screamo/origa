@@ -8,6 +8,8 @@
     "end2end/shots/png-decode.ts": 51,
     "origa/src/domain/knowledge/lesson_builder/tests.rs": 145,
     "origa/src/domain/knowledge/tests.rs": 92,
+    "origa_backend/src/dictionary.rs": 64,
+    "origa_backend/src/oauth/mcp/tools.rs": 92,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
     "tauri/scripts/check_release_dex.py": 50
   },
