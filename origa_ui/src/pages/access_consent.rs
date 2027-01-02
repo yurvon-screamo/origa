@@ -172,11 +172,12 @@ pub fn AccessConsent() -> impl IntoView {
                             />
                         </Show>
 
-                        <div class="flex flex-wrap gap-3">
+                        <div class="flex flex-col gap-3">
                             <Button
                                 variant=Signal::derive(|| ButtonVariant::Default)
                                 disabled=busy
                                 test_id=Signal::derive(|| "access-consent-deny".to_string())
+                                class=Signal::derive(|| "w-full".to_string())
                                 on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
                                     submit_deny.run(consent_decision_word(true, false));
                                 })
@@ -187,6 +188,7 @@ pub fn AccessConsent() -> impl IntoView {
                                 variant=Signal::derive(|| ButtonVariant::Filled)
                                 disabled=busy
                                 test_id=Signal::derive(|| "access-consent-once".to_string())
+                                class=Signal::derive(|| "w-full".to_string())
                                 on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
                                     submit_once.run(consent_decision_word(false, false));
                                 })
@@ -197,6 +199,7 @@ pub fn AccessConsent() -> impl IntoView {
                                 variant=Signal::derive(|| ButtonVariant::Olive)
                                 disabled=busy
                                 test_id=Signal::derive(|| "access-consent-remember".to_string())
+                                class=Signal::derive(|| "w-full".to_string())
                                 on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
                                     submit_remember.run(consent_decision_word(false, true));
                                 })
