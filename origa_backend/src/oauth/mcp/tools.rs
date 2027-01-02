@@ -109,6 +109,38 @@ pub fn list() -> Value {
     json!({ "tools": tools })
 }
 
+/// The tool names, pinned against `schemas()` by a unit test below:
+/// the analytics wrapper checks membership per call and must not
+/// rebuild every JSON schema to do it.
+const TOOL_NAMES: [&str; 22] = [
+    "get_profile",
+    "get_stats",
+    "get_due_queue",
+    "get_user_material",
+    "search_grammar_rules",
+    "rate_card",
+    "set_goal",
+    "get_insights",
+    "get_error_breakdown",
+    "get_readiness_forecast",
+    "check_text_coverage",
+    "mine_text",
+    "check_writing",
+    "get_situation_set",
+    "get_load_plan",
+    "create_mock_test",
+    "submit_mock_test",
+    "add_material",
+    "commit_cards",
+    "import_set",
+    "save_school_lesson",
+    "list_sets",
+];
+
+fn known_tool(name: &str) -> bool {
+    TOOL_NAMES.contains(&name)
+}
+
 fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
     let period =
         json!({"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"}}});
@@ -256,7 +288,40 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
 }
 
 /// Runs one tool call; the outcome carries the error code for the audit.
+/// Every exit writes one analytics event (task origa#3593) beside the
+/// audit row; the raw name of an unknown tool never enters the event.
 pub async fn call(
+    app: &crate::http::AppState,
+    caller: &Caller,
+    params: &Value,
+) -> Result<ToolOutcome, (i32, String)> {
+    let mut event = crate::analytics::Event::new("mcp_tool_call", "/mcp");
+    let result = call_inner(app, caller, params).await;
+    let known_name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|name| known_tool(name));
+    match &result {
+        Ok(outcome) => {
+            if let Some(code) = outcome.1 {
+                event.outcome = crate::analytics::Outcome::Error;
+                event.error_code = Some(code.to_string());
+            }
+        },
+        Err(_) => {
+            event.outcome = crate::analytics::Outcome::Error;
+            event.error_code = Some("invalid_argument".to_string());
+        },
+    }
+    event.subject = Some(caller.subject.clone());
+    event.client_id = Some(caller.client_id.clone());
+    event.language = Some(caller.lang.code().to_string());
+    event.data = crate::analytics::EventData::tool(known_name.unwrap_or("unknown"));
+    app.oauth.analytics.emit(&app.oauth, event).await;
+    result
+}
+
+async fn call_inner(
     app: &crate::http::AppState,
     caller: &Caller,
     params: &Value,
@@ -1018,6 +1083,12 @@ pub fn is_playable_card(value: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tool_names_pin_matches_the_schemas() {
+        let schema_names: Vec<&str> = schemas().iter().map(|(name, ..)| *name).collect();
+        assert_eq!(schema_names, TOOL_NAMES);
+    }
 
     #[test]
     fn page_reads_limit_and_decimal_cursor() {

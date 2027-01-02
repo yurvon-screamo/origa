@@ -195,6 +195,9 @@ async fn app(
         secret_key: "test-key".into(),
         token_pepper: "test-pepper".into(),
         migration_lock_key: lock,
+        mcp_umami_website_id: None,
+        mcp_umami_base_url: "https://umami.origa.jp".into(),
+        mcp_umami_probe: false,
     };
     let host = oauth::build(&config, &db, trailbase.clone())
         .await

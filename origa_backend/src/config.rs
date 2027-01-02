@@ -23,6 +23,15 @@ pub struct Config {
     pub cdn_dir: Option<String>,
     pub secret_key: String,
     pub token_pepper: String,
+    /// Umami website id of the MCP surface (task origa#3593). Empty or
+    /// unset disables server-side analytics sending; the log line is
+    /// still written. The id is public, not a secret.
+    pub mcp_umami_website_id: Option<String>,
+    /// Umami origin the backend posts events to.
+    pub mcp_umami_base_url: String,
+    /// Marks every emitted event `data.probe=true` (local live runs
+    /// against the production Umami, task origa#3593). Never set in prod.
+    pub mcp_umami_probe: bool,
     /// Advisory lock key for the migration session (uwuwu-server pattern).
     pub migration_lock_key: i64,
 }
@@ -57,6 +66,9 @@ impl fmt::Debug for Config {
             .field("cdn_dir", &self.cdn_dir)
             .field("secret_key", &secret_state(&self.secret_key))
             .field("token_pepper", &secret_state(&self.token_pepper))
+            .field("mcp_umami_website_id", &self.mcp_umami_website_id)
+            .field("mcp_umami_base_url", &self.mcp_umami_base_url)
+            .field("mcp_umami_probe", &self.mcp_umami_probe)
             .finish_non_exhaustive()
     }
 }
@@ -146,6 +158,12 @@ impl Config {
             cdn_dir: read_env("ORIGA_CDN_DIR")?,
             secret_key: required("SECRET_KEY")?,
             token_pepper: required("TOKEN_PEPPER")?,
+            mcp_umami_website_id: read_env("MCP_UMAMI_WEBSITE_ID")?,
+            mcp_umami_base_url: read_env("MCP_UMAMI_BASE_URL")?
+                .unwrap_or_else(|| "https://umami.origa.jp".to_string())
+                .trim_end_matches('/')
+                .to_string(),
+            mcp_umami_probe: read_env("MCP_UMAMI_PROBE")?.is_some(),
             migration_lock_key: 7_316_500_001,
         })
     }
@@ -169,6 +187,9 @@ mod tests {
             cdn_dir: None,
             secret_key: "super-secret".into(),
             token_pepper: String::new(),
+            mcp_umami_website_id: Some("site".into()),
+            mcp_umami_base_url: "https://umami.origa.jp".into(),
+            mcp_umami_probe: false,
             migration_lock_key: 1,
         };
         let rendered = format!("{config:?}");

@@ -143,6 +143,7 @@ async fn handle(
         return StatusCode::ACCEPTED.into_response();
     }
     let id = id.unwrap_or(Value::Null);
+    let started = std::time::Instant::now();
     let method = message
         .get("method")
         .and_then(Value::as_str)
@@ -163,6 +164,17 @@ async fn handle(
         },
         _ => Err((-32601, format!("method not found: {method}"))),
     };
+    if method == "initialize" {
+        let mut event = crate::analytics::Event::with_start("mcp_initialize", "/mcp", started);
+        if let Err((code, _)) = &result {
+            event.outcome = crate::analytics::Outcome::Error;
+            event.error_code = Some(format!("rpc_{code}"));
+        }
+        event.subject = Some(caller.subject.clone());
+        event.client_id = Some(caller.client_id.clone());
+        event.language = Some(caller.lang.code().to_string());
+        app.oauth.analytics.emit(&app.oauth, event).await;
+    }
     match result {
         Ok(value) => Json(json!({ "jsonrpc": "2.0", "id": id, "result": value })).into_response(),
         Err((code, text)) => {

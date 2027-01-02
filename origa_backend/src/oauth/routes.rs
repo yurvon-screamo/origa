@@ -8,6 +8,7 @@ use super::HostState;
 use super::sessions::{
     Decision, SESSION_COOKIE, SESSION_MAX_AGE_SECS, Sessions, approval_key, cookie,
 };
+use crate::analytics::{Event, Outcome};
 use crate::trailbase::jwt::JwtClaims;
 use axum::Json;
 use axum::Router;
@@ -18,7 +19,7 @@ use axum::routing::{any, get, post};
 use oauth_as::http::ApprovalDecision;
 use oauth_as::{ApprovalRequest, Storage};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -165,75 +166,300 @@ fn bridge_next(issuer: &str, app_url: &str, next: Option<&str>) -> String {
     }
 }
 
-/// Hands the request to the oauth-as service and converts its response.
+/// The analytics event of a passthrough path, if the path gets one
+/// (discovery does not, task origa#3593).
+fn passthrough_event(path: &str) -> Option<(&'static str, &'static str)> {
+    match path {
+        "/register" => Some(("mcp_oauth_register", "/register")),
+        "/authorize" => Some(("mcp_oauth_authorize", "/authorize")),
+        "/token" => Some(("mcp_oauth_token", "/token")),
+        "/revoke" => Some(("mcp_oauth_revoke", "/revoke")),
+        _ => None,
+    }
+}
+
+/// Hands the request to the oauth-as service, converts its response and
+/// emits the path's analytics event (task origa#3593). The response is
+/// parsed once here (status, `Location`, JSON `error`/`client_id`) and
+/// the same bytes build the answer.
 async fn passthrough(
     State(app): State<crate::http::SharedState>,
     request: axum::http::Request<axum::body::Body>,
 ) -> Response {
     let state = app.oauth.clone();
+    let started = std::time::Instant::now();
     let (parts, body) = request.into_parts();
+    let path = parts.uri.path().to_string();
+    let language = super::lang::Lang::from_headers(&parts.headers)
+        .code()
+        .to_string();
+    let event_of = passthrough_event(&path);
+    let query_client = parts
+        .uri
+        .query()
+        .and_then(|query| form_field(query, "client_id"));
     // The library answers an anonymous /authorize with 403; the host sends
     // the browser to the application login first and returns it to the
     // same authorize URI afterwards (the bridge plants the session).
-    let path = parts.uri.path().to_string();
     if path == "/authorize" && session_subject(&state, &parts.headers).is_none() {
+        if let Some((name, event_path)) = event_of {
+            let mut event = Event::with_start(name, event_path, started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("login_required".to_string());
+            event.client_id = query_client.clone();
+            event.language = Some(language.clone());
+            state.analytics.emit(&state, event).await;
+        }
         let next = percent_encode(&format!("{}{}", state.issuer, parts.uri));
         return redirect(&format!("{}/login?next={next}", state.app_url));
     }
     if path == "/register" {
         let ip = client_ip(&parts.headers);
-        let mut hits = state
-            .register_hits
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        let now = std::time::Instant::now();
-        // Entries older than a minute go, together with their empty keys.
-        hits.retain(|_, window| {
-            window.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
-            !window.is_empty()
-        });
-        let window = hits.entry(ip).or_default();
-        if window.len() >= 30 {
+        if register_limited(&state, &ip) {
+            if let Some((name, event_path)) = event_of {
+                let mut event = Event::with_start(name, event_path, started);
+                event.outcome = Outcome::Error;
+                event.error_code = Some("rate_limited".to_string());
+                event.language = Some(language.clone());
+                state.analytics.emit(&state, event).await;
+            }
             return StatusCode::TOO_MANY_REQUESTS.into_response();
         }
-        window.push(now);
     }
     // The consent screen names the client by its registered name. The
     // approval resolver of the library is synchronous, so the name is read
     // from the store here, on the request that will show the screen, and kept
     // for a few minutes in a bounded memo.
-    if path == "/authorize" {
+    let authorize_subject = if path == "/authorize" {
         cache_client_name(&state, &parts.uri).await;
-    }
+        session_subject(&state, &parts.headers)
+    } else {
+        None
+    };
     let bytes = axum::body::to_bytes(body, 1024 * 1024)
         .await
         .unwrap_or_default();
+    // Only the two named fields leave a token/revoke body (see
+    // `form_field`); the rest is handed to the service and dropped here.
+    let form_text = String::from_utf8_lossy(&bytes).into_owned();
+    let form_client = form_field(&form_text, "client_id");
+    let grant_type = form_field(&form_text, "grant_type");
     let mut builder = http::Request::builder().method(parts.method).uri(parts.uri);
     for (name, value) in parts.headers.iter() {
         builder = builder.header(name, value);
     }
     let request = match builder.body(oauth_as::http::Body::from(bytes)) {
         Ok(request) => request,
-        Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+        Err(_) => {
+            if let Some((name, event_path)) = event_of {
+                let mut event = Event::with_start(name, event_path, started);
+                event.outcome = Outcome::Error;
+                event.error_code = Some("http_400".to_string());
+                event.language = Some(language.clone());
+                state.analytics.emit(&state, event).await;
+            }
+            return StatusCode::BAD_REQUEST.into_response();
+        },
     };
     let response = state.service.handle(request).await;
-    convert(response)
+    let (response_parts, response_body) = response.into_parts();
+    let status = response_parts.status;
+    let response_headers: Vec<_> = response_parts
+        .headers
+        .iter()
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let response_bytes = response_body.into_bytes();
+    if let Some((name, event_path)) = event_of {
+        emit_passthrough_event(
+            &state,
+            &path,
+            name,
+            event_path,
+            started,
+            &language,
+            &authorize_subject,
+            &query_client,
+            &form_client,
+            &grant_type,
+            status,
+            &response_headers,
+            &response_bytes,
+        )
+        .await;
+    }
+    convert(status, &response_headers, response_bytes)
 }
 
-fn convert(response: http::Response<oauth_as::http::Body>) -> Response {
-    let (parts, body) = response.into_parts();
-    let mut builder = axum::response::Response::builder().status(parts.status);
-    for (name, value) in parts.headers.iter() {
+/// Builds and emits the passthrough step event from the parsed
+/// response (status, `Location`, JSON `error`/`client_id`) - the
+/// branchy part of `passthrough`, kept out of the handler body.
+#[allow(clippy::too_many_arguments)]
+async fn emit_passthrough_event(
+    state: &Arc<HostState>,
+    path: &str,
+    name: &'static str,
+    event_path: &'static str,
+    started: std::time::Instant,
+    language: &str,
+    authorize_subject: &Option<String>,
+    query_client: &Option<String>,
+    form_client: &Option<String>,
+    grant_type: &Option<String>,
+    status: StatusCode,
+    response_headers: &[(axum::http::HeaderName, axum::http::HeaderValue)],
+    response_bytes: &[u8],
+) {
+    let document =
+        serde_json::from_slice::<serde_json::Value>(response_bytes).unwrap_or(Value::Null);
+    let json_error = document
+        .get("error")
+        .and_then(|value| value.as_str())
+        .map(str::to_string);
+    let location = response_headers
+        .iter()
+        .find(|(header, _)| *header == axum::http::header::LOCATION)
+        .and_then(|(_, value)| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    let mut event = Event::with_start(name, event_path, started);
+    event.language = Some(language.to_string());
+    event.subject = authorize_subject.clone();
+    event.client_id = match path {
+        "/register" => document
+            .get("client_id")
+            .and_then(|value| value.as_str())
+            .map(str::to_string)
+            .or(form_client.clone()),
+        "/authorize" => query_client.clone(),
+        _ => form_client.clone(),
+    };
+    if path == "/token" {
+        event.data.grant_type = wire_grant_type(grant_type.clone());
+    }
+    if path == "/revoke" {
+        event.data.kind = Some("token".to_string());
+    }
+    let login_redirect =
+        path == "/authorize" && location.starts_with(&format!("{}/login", state.app_url));
+    if login_redirect
+        || json_error.is_some()
+        || status.is_client_error()
+        || status.is_server_error()
+    {
+        event.outcome = Outcome::Error;
+        event.error_code = Some(if login_redirect {
+            "login_required".to_string()
+        } else {
+            json_error.unwrap_or_else(|| format!("http_{}", status.as_u16()))
+        });
+    }
+    state.analytics.emit(state, event).await;
+}
+
+fn convert(
+    status: axum::http::StatusCode,
+    headers: &[(axum::http::HeaderName, axum::http::HeaderValue)],
+    body: axum::body::Bytes,
+) -> Response {
+    let mut builder = axum::response::Response::builder().status(status);
+    for (name, value) in headers {
         builder = builder.header(name, value);
     }
-    match builder.body(axum::body::Body::from(body.into_bytes())) {
+    match builder.body(axum::body::Body::from(body)) {
         Ok(response) => response,
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
 /// How long a client name stays in the memo of the consent screen.
-const CLIENT_NAME_TTL: Duration = Duration::from_secs(600);
+pub(crate) const CLIENT_NAME_TTL: Duration = Duration::from_secs(600);
+
+/// Percent-decodes one urlencoded component (`+` is a space in form
+/// bodies). Invalid sequences pass through unchanged.
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            },
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                match u8::from_str_radix(hex, 16) {
+                    Ok(byte) => {
+                        out.push(byte);
+                        i += 3;
+                    },
+                    Err(_) => {
+                        out.push(bytes[i]);
+                        i += 1;
+                    },
+                }
+            },
+            byte => {
+                out.push(byte);
+                i += 1;
+            },
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Reads one field of a urlencoded form body or query string. Only the
+/// caller-named field is ever taken out of a body (task origa#3593):
+/// token-endpoint events read `client_id` and `grant_type` this way and
+/// the rest of the body is dropped unread.
+fn form_field(encoded: &str, field: &str) -> Option<String> {
+    encoded
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(key, _)| percent_decode(key) == field)
+        .map(|(_, value)| percent_decode(value))
+        .filter(|value| !value.is_empty())
+}
+
+fn wire_decision(value: &str) -> Option<String> {
+    matches!(value, "deny" | "once" | "remember").then(|| value.to_string())
+}
+
+/// The token endpoint answers unauthenticated callers, so its
+/// `grant_type` is attacker text: only the two grant classes this
+/// server issues reach the log and Umami by name, anything else is
+/// the class `other` (task origa#3593, review C2).
+fn wire_grant_type(value: Option<String>) -> Option<String> {
+    match value.as_deref() {
+        Some("authorization_code" | "refresh_token") => value,
+        Some(_) => Some("other".to_string()),
+        None => None,
+    }
+}
+
+/// One minute-window registration hit recorded; `true` when the caller
+/// is already at the bound. The guard never leaves this function, so
+/// no `.await` ever holds it.
+fn register_limited(state: &Arc<HostState>, ip: &str) -> bool {
+    let mut hits = state
+        .register_hits
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let now = std::time::Instant::now();
+    // Entries older than a minute go, together with their empty keys.
+    hits.retain(|_, window| {
+        window.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
+        !window.is_empty()
+    });
+    let window = hits.entry(ip.to_string()).or_default();
+    if window.len() >= 30 {
+        true
+    } else {
+        window.push(now);
+        false
+    }
+}
 
 /// Reads the name of the client an `/authorize` request names from the
 /// store and remembers it for [`CLIENT_NAME_TTL`]; entries past the TTL are
@@ -323,6 +549,8 @@ async fn bridge(
     axum::extract::Form(form): axum::extract::Form<HashMap<String, String>>,
 ) -> Response {
     let state = app.oauth.clone();
+    let started = std::time::Instant::now();
+    let language = super::lang::Lang::from_headers(&headers).code().to_string();
     // Login CSRF guard: browsers always send Origin on a cross-origin
     // POST, and only the two web application origins may plant a
     // session in this browser. A missing Origin is a deliberate pass
@@ -333,6 +561,12 @@ async fn bridge(
         .and_then(|v| v.to_str().ok())
     {
         if origin != state.app_url && origin != LEGACY_APP_ORIGIN {
+            let mut event =
+                Event::with_start("mcp_oauth_session_bridge", "/oauth/session", started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("forbidden_origin".to_string());
+            event.language = Some(language.clone());
+            state.analytics.emit(&state, event).await;
             return StatusCode::FORBIDDEN.into_response();
         }
     }
@@ -343,11 +577,24 @@ async fn bridge(
         form.get("next").map(String::as_str),
     );
     let Some(auth_token) = form.get("auth_token").cloned() else {
+        let mut event = Event::with_start("mcp_oauth_session_bridge", "/oauth/session", started);
+        event.outcome = Outcome::Error;
+        event.error_code = Some("token_refused".to_string());
+        event.language = Some(language.clone());
+        state.analytics.emit(&state, event).await;
         return redirect(&login_url);
     };
     let claims = match JwtClaims::decode(&auth_token) {
         Ok(claims) => claims,
-        Err(_) => return redirect(&login_url),
+        Err(_) => {
+            let mut event =
+                Event::with_start("mcp_oauth_session_bridge", "/oauth/session", started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("token_refused".to_string());
+            event.language = Some(language.clone());
+            state.analytics.emit(&state, event).await;
+            return redirect(&login_url);
+        },
     };
     if state
         .trailbase
@@ -357,6 +604,11 @@ async fn bridge(
         .is_err()
     {
         tracing::warn!("bridge access token validation refused");
+        let mut event = Event::with_start("mcp_oauth_session_bridge", "/oauth/session", started);
+        event.outcome = Outcome::Error;
+        event.error_code = Some("token_refused".to_string());
+        event.language = Some(language.clone());
+        state.analytics.emit(&state, event).await;
         return redirect(&login_url);
     }
     // The supplied pair is validated and dropped: storing the
@@ -364,6 +616,10 @@ async fn bridge(
     // owner of a rotating chain (review high, round 2). The backend's
     // learning tools act through its own service session instead.
     let sid = state.sessions.create(claims.sub.clone());
+    let mut event = Event::with_start("mcp_oauth_session_bridge", "/oauth/session", started);
+    event.subject = Some(claims.sub.clone());
+    event.language = Some(language.clone());
+    state.analytics.emit(&state, event).await;
     let mut response = redirect(&next);
     response.headers_mut().insert(
         axum::http::header::SET_COOKIE,
@@ -441,9 +697,20 @@ async fn consent_submit(
     Json(body): Json<ConsentBody>,
 ) -> Response {
     let state = app.oauth.clone();
+    let started = std::time::Instant::now();
+    let language = super::lang::Lang::from_headers(&headers).code().to_string();
     let subject = match validate_subject(&state, &headers).await {
         Ok(subject) => subject,
-        Err(response) => return response,
+        Err(response) => {
+            let mut event = Event::with_start("mcp_oauth_consent", "/oauth/consent", started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("unauthorized".to_string());
+            event.client_id = Some(body.client_id.clone());
+            event.data.decision = wire_decision(&body.decision);
+            event.language = Some(language);
+            state.analytics.emit(&state, event).await;
+            return response;
+        },
     };
     // The approval is read back under the cookie session's subject at
     // /authorize. A different signed-in account (the app session changed
@@ -451,6 +718,14 @@ async fn consent_submit(
     // authorize -> consent forever, so the mismatch is refused here.
     if let Some(cookie_subject) = session_subject(&state, &headers) {
         if cookie_subject != subject {
+            let mut event = Event::with_start("mcp_oauth_consent", "/oauth/consent", started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("subject_mismatch".to_string());
+            event.subject = Some(subject.clone());
+            event.client_id = Some(body.client_id.clone());
+            event.data.decision = wire_decision(&body.decision);
+            event.language = Some(language);
+            state.analytics.emit(&state, event).await;
             return (
                 StatusCode::CONFLICT,
                 Json(json!({ "error": "subject_mismatch" })),
@@ -463,6 +738,13 @@ async fn consent_submit(
         "once" => Decision::Approve,
         "remember" => Decision::Remember,
         _ => {
+            let mut event = Event::with_start("mcp_oauth_consent", "/oauth/consent", started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("invalid_decision".to_string());
+            event.subject = Some(subject.clone());
+            event.client_id = Some(body.client_id.clone());
+            event.language = Some(language);
+            state.analytics.emit(&state, event).await;
             return (
                 StatusCode::BAD_REQUEST,
                 Json(json!({ "error": "invalid decision" })),
@@ -472,6 +754,12 @@ async fn consent_submit(
     };
     let key = approval_key(&body.client_id, &body.scope);
     state.sessions.record_approval(&subject, key, decision);
+    let mut event = Event::with_start("mcp_oauth_consent", "/oauth/consent", started);
+    event.subject = Some(subject);
+    event.client_id = Some(body.client_id.clone());
+    event.data.decision = Some(body.decision.clone());
+    event.language = Some(language);
+    state.analytics.emit(&state, event).await;
     Json(json!({ "ok": true })).into_response()
 }
 
@@ -525,28 +813,54 @@ async fn revoke_connection(
     Json(body): Json<RevokeBody>,
 ) -> Response {
     let state = app.oauth.clone();
+    let started = std::time::Instant::now();
+    let language = super::lang::Lang::from_headers(&headers).code().to_string();
     let subject = match validate_subject(&state, &headers).await {
         Ok(subject) => subject,
-        Err(response) => return response,
+        Err(response) => {
+            let mut event =
+                Event::with_start("mcp_oauth_revoke", "/oauth/connections/revoke", started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("unauthorized".to_string());
+            event.data.kind = Some("connection".to_string());
+            event.language = Some(language);
+            state.analytics.emit(&state, event).await;
+            return response;
+        },
     };
     // Ownership: a consent id from somebody else's list is not revoked.
-    match state.server.store().consents_for_subject(&subject).await {
-        Ok(consents)
-            if consents
-                .iter()
-                .any(|c| *c.consent_id.as_ref() == body.consent_id) => {},
-        Ok(_) => {
-            return (StatusCode::NOT_FOUND, Json(json!({ "error": "not_found" }))).into_response();
-        },
+    let found_client = match state.server.store().consents_for_subject(&subject).await {
+        Ok(consents) => consents
+            .iter()
+            .find(|c| *c.consent_id.as_ref() == body.consent_id)
+            .map(|c| c.client_id.as_str().to_string()),
         Err(e) => {
             tracing::warn!(error = %e, "checking consent ownership failed");
+            let mut event =
+                Event::with_start("mcp_oauth_revoke", "/oauth/connections/revoke", started);
+            event.outcome = Outcome::Error;
+            event.error_code = Some("revoke_failed".to_string());
+            event.subject = Some(subject.clone());
+            event.data.kind = Some("connection".to_string());
+            event.language = Some(language);
+            state.analytics.emit(&state, event).await;
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": "revoke failed" })),
             )
                 .into_response();
         },
-    }
+    };
+    let Some(found_client) = found_client else {
+        let mut event = Event::with_start("mcp_oauth_revoke", "/oauth/connections/revoke", started);
+        event.outcome = Outcome::Error;
+        event.error_code = Some("not_found".to_string());
+        event.subject = Some(subject.clone());
+        event.data.kind = Some("connection".to_string());
+        event.language = Some(language);
+        state.analytics.emit(&state, event).await;
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": "not_found" }))).into_response();
+    };
     let now = std::time::SystemTime::now();
     let window = oauth_as::RevocationWindow {
         recorded_at: now,
@@ -559,12 +873,26 @@ async fn revoke_connection(
         .await
     {
         tracing::warn!(error = %e, "revoking a consent failed");
+        let mut event = Event::with_start("mcp_oauth_revoke", "/oauth/connections/revoke", started);
+        event.outcome = Outcome::Error;
+        event.error_code = Some("revoke_failed".to_string());
+        event.subject = Some(subject);
+        event.client_id = Some(found_client);
+        event.data.kind = Some("connection".to_string());
+        event.language = Some(language);
+        state.analytics.emit(&state, event).await;
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "error": "revoke failed" })),
         )
             .into_response();
     }
+    let mut event = Event::with_start("mcp_oauth_revoke", "/oauth/connections/revoke", started);
+    event.subject = Some(subject);
+    event.client_id = Some(found_client);
+    event.data.kind = Some("connection".to_string());
+    event.language = Some(language);
+    state.analytics.emit(&state, event).await;
     Json(json!({ "ok": true })).into_response()
 }
 
