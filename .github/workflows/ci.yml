@@ -663,7 +663,7 @@ jobs:
         runs-on: macos-26-intel
         timeout-minutes: 30
         env:
-            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_DEV_BASE_URL }}"
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -709,7 +709,7 @@ jobs:
         runs-on: macos-26-intel
         timeout-minutes: 30
         env:
-            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_DEV_BASE_URL }}"
             # Mirror the release build context (tauri.conf.json bundle/iOS
             # minimumSystemVersion = 26.0, xcodeproj IPHONEOS_DEPLOYMENT_TARGET
             # = 26.0). tauri-utils link_swift_library falls back to iOS 13.0
@@ -897,7 +897,7 @@ jobs:
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         env:
-            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_DEV_BASE_URL }}"
             ORIGA_LANDING_BASE_URL: "https://${{ vars.ORIGA_BASE_URI }}"
             ORIGA_APP_BASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
             TRAILBASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
@@ -1169,7 +1169,8 @@ jobs:
               id: cdn
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cache-key: ${{ needs.cdn-download.outputs.cache_key }}
                   restore-only: true
 
             - name: Download CDN artifact (cache miss)
@@ -1332,6 +1333,10 @@ jobs:
         if: needs.changes.outputs.run_cdn_download == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 20
+        # One manifest snapshot per run (uwuwu #3578/#3571): the resolved key
+        # goes to every consumer, none re-derives it from the live manifest.
+        outputs:
+            cache_key: ${{ steps.cdn.outputs.cache_key }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -1340,7 +1345,7 @@ jobs:
               uses: ./.github/actions/download-cdn
               id: cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
 
             # Only on a miss: on a hit every consumer restores the same entry
             # and never reads the artifact, while the 563 MB upload costs
@@ -1363,7 +1368,7 @@ jobs:
         runs-on: ubuntu-24.04
         timeout-minutes: 60
         env:
-            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_BASE_URL }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_DEV_BASE_URL }}"
             ORIGA_LANDING_BASE_URL: "https://${{ vars.ORIGA_BASE_URI }}"
             ORIGA_APP_BASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
             TRAILBASE_URL: "${{ vars.ORIGA_API_BASE_URL }}"
@@ -1419,7 +1424,8 @@ jobs:
               id: cdn
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cache-key: ${{ needs.cdn-download.outputs.cache_key }}
                   restore-only: true
 
             - name: Download CDN artifact (cache miss)
@@ -1636,7 +1642,8 @@ jobs:
               id: cdn
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cache-key: ${{ needs.cdn-download.outputs.cache_key }}
                   restore-only: true
 
             - name: Download CDN artifact (cache miss)
@@ -1822,7 +1829,8 @@ jobs:
               id: cdn
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cache-key: ${{ needs.cdn-download.outputs.cache_key }}
                   restore-only: true
 
             - name: Download CDN artifact (cache miss)
@@ -1943,7 +1951,8 @@ jobs:
               id: cdn
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cache-key: ${{ needs.cdn-download.outputs.cache_key }}
                   restore-only: true
 
             - name: Download CDN artifact (cache miss)
@@ -2004,7 +2013,7 @@ jobs:
         runs-on: ubuntu-24.04
         timeout-minutes: 45
         env:
-            ORIGA_CDN_BASE_URL: ${{ vars.ORIGA_CDN_BASE_URL }}
+            ORIGA_CDN_BASE_URL: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
             # NDK r26 exact version — single source of truth, same as
             # _build-tauri.yml build-android.
             NDK_VERSION: '26.1.10909125'
@@ -2151,7 +2160,8 @@ jobs:
               id: cdn
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cache-key: ${{ needs.cdn-download.outputs.cache_key }}
                   restore-only: true
 
             - name: Download CDN artifact (cache miss)
@@ -2346,7 +2356,8 @@ jobs:
               id: cdn
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cache-key: ${{ needs.cdn-download.outputs.cache_key }}
                   restore-only: true
 
             - name: Download CDN artifact (cache miss)
@@ -2833,7 +2844,7 @@ jobs:
                       sccache_key_id=${{ secrets.SCCACHE_S3_ACCESS_KEY_ID }}
                       sccache_secret=${{ secrets.SCCACHE_S3_SECRET_KEY }}
                   build-args: |
-                      ORIGA_CDN_BASE_URL=${{ vars.ORIGA_CDN_BASE_URL }}
+                      ORIGA_CDN_BASE_URL=${{ vars.ORIGA_CDN_DEV_BASE_URL }}
                       ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
                       TRAILBASE_URL=${{ vars.ORIGA_API_BASE_URL }}
 

@@ -446,7 +446,7 @@ jobs:
             - name: Download CDN data
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
 
     seed-android-gradle:
         name: Seed Gradle cache (Android build)
@@ -464,7 +464,7 @@ jobs:
             # (uwuwu#2730); the delete step passes the token via GH_TOKEN.
             actions: write
         env:
-            ORIGA_CDN_BASE_URL: ${{ vars.ORIGA_CDN_BASE_URL }}
+            ORIGA_CDN_BASE_URL: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
             # Mirror of ci.yml android-smoke NDK_VERSION — keep in sync.
             NDK_VERSION: "26.1.10909125"
             # sccache S3 backend, same as ci.yml top-level env: the
