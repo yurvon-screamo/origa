@@ -5,8 +5,11 @@
  */
 import { derivedPortTrioNote, type E2ePorts } from "./config.ts";
 
-import { readServedBundleChunks } from "./bundle-scan.ts";
-
+import {
+  CHUNK_BYTES,
+  CHUNK_OVERLAP,
+  readServedBundleChunks,
+} from "./bundle-scan.ts";
 
 /** Endpoints the harness declares through its port trio. */
 export interface ExpectedEndpoints {
@@ -19,7 +22,6 @@ export interface BakedEndpoints {
   trailbaseUrl: string;
   cdnBaseUrl: string;
 }
-
 
 function endpointVariants(target: string): string[] {
   let url: URL;

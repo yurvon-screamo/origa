@@ -6,12 +6,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-
 /** Bundle assets of the Leptos build, as referenced from index.html. */
 const ASSET_PATTERN = /origa_ui-[^"'\s]+\.(?:js|wasm)/g;
-const CHUNK_BYTES = 64 * 1024;
-const CHUNK_OVERLAP = 512;
-
+export const CHUNK_BYTES = 64 * 1024;
+export const CHUNK_OVERLAP = 512;
 
 /**
  * Bounded latin1 chunks of the bundle. A debug WASM can be hundreds of
@@ -93,7 +91,3 @@ export async function readServedBundleChunks(
     isComplete,
   );
 }
-
-/**
- * `trunk serve` gets `localhost` from the harness and `127.0.0.1` from the
- * runbook: both are the same endpoint, and the port carries the decision.
