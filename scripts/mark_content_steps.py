@@ -31,7 +31,6 @@ import sys
 from pathlib import Path
 
 import _cdn_corpus
-import _step_marking
 from _step_marking import (
     GRAMMAR_FILE,
     KANJI_FILE,
