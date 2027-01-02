@@ -100,7 +100,8 @@ permissions:
 #    files matching a class filter. Equality means every file is in
 #    the class — never use "some file is a test" (incident #791).
 #    Only run_* flags carry the class exclusion. docs_only covers
-#    component-tree markdown and root-level markdown alike. Lint and
+#    component-tree markdown and root-level markdown except the root
+#    READMEs (the landing SSR tests pin them). Lint and
 #    e2e-matrix-guard always run; Download CDN, Test, WASM-test and
 #    Python tests stop on docs_only.
 #    `e2e-matrix-guard` reads agent docs through env-docs-contract,
@@ -371,11 +372,15 @@ jobs:
                           - 'end2end/**/*.test.ts'
                       # Agent docs under component trees: not bundled, not
                       # spec input. origa_landing/** is excluded — the
-                      # landing SSR tests pin those files. Root-level
-                      # markdown (AGENTS.md, README.md, ...) counts as
-                      # docs too (uwuwu#3083): it changes no component.
+                      # landing SSR tests pin those files. Root READMEs
+                      # are excluded for the same reason: privacy_declarations
+                      # and blog_audio_claims read them (uwuwu#3083). The
+                      # other root-level markdown (AGENTS.md, DESIGN.md,
+                      # CHANGELOG.md) is docs: it changes no component.
                       docs_md:
-                          - '*.md'
+                          - AGENTS.md
+                          - DESIGN.md
+                          - CHANGELOG.md
                           - 'origa/*.md'
                           - 'origa/**/*.md'
                           - 'origa_ui/*.md'
@@ -1823,17 +1828,6 @@ jobs:
 
             - name: Build WASM
               run: cd origa_ui && trunk build --release
-
-            - name: Check staged fonts in dist
-              run: |
-                  set -euo pipefail
-                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$')
-                  staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
-                  if [ "$staged" -lt "$expected" ]; then
-                    echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
-                    exit 1
-                  fi
-                  echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
               env:
                   ORIGA_CDN_BASE_URL: http://localhost:8080
                   TRAILBASE_URL: http://localhost:4000
@@ -1841,6 +1835,21 @@ jobs:
                   # this dist feeds e2e runs AND the wasm-dist artifact reused
                   # by CI-validated build-tauri/build-macos (ADR-054).
                   UMAMI_DISABLED: "1"
+
+            - name: Check staged fonts in dist
+              run: |
+                  set -euo pipefail
+                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$' || true)
+                  if [ "$expected" = "0" ]; then
+                    echo "::error::no .woff2 entries between # FONTS-START and # FONTS-END in end2end/cdn-manifest.txt"
+                    exit 1
+                  fi
+                  staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
+                  if [ "$staged" -lt "$expected" ]; then
+                    echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
+                    exit 1
+                  fi
+                  echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
 
             - name: Upload WASM artifact
               uses: actions/upload-artifact@v7
@@ -1940,17 +1949,6 @@ jobs:
 
             - name: Build WASM
               run: cd origa_ui && trunk build --release
-
-            - name: Check staged fonts in dist
-              run: |
-                  set -euo pipefail
-                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$')
-                  staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
-                  if [ "$staged" -lt "$expected" ]; then
-                    echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
-                    exit 1
-                  fi
-                  echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
               env:
                   ORIGA_CDN_BASE_URL: http://localhost:8080
                   TRAILBASE_URL: http://localhost:4000
@@ -1960,6 +1958,21 @@ jobs:
                   # what keeps CI data out of production analytics
                   # (ADR-054 amendment). No UMAMI_DISABLED here.
                   UMAMI_WEBSITE_ID: ${{ steps.umami-dev-id.outputs.id }}
+
+            - name: Check staged fonts in dist
+              run: |
+                  set -euo pipefail
+                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$' || true)
+                  if [ "$expected" = "0" ]; then
+                    echo "::error::no .woff2 entries between # FONTS-START and # FONTS-END in end2end/cdn-manifest.txt"
+                    exit 1
+                  fi
+                  staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
+                  if [ "$staged" -lt "$expected" ]; then
+                    echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
+                    exit 1
+                  fi
+                  echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
 
             - name: Upload WASM artifact
               uses: actions/upload-artifact@v7
@@ -2167,22 +2180,26 @@ jobs:
             # e2e-build / production artifact.
             - name: Build WASM frontend
               run: cd origa_ui && trunk build --release
+              env:
+                  # Mute Umami analytics: this dist runs inside the
+                  # android-smoke emulator and must not pollute production
+                  # analytics with tauri.localhost traffic (ADR-054).
+                  UMAMI_DISABLED: "1"
 
             - name: Check staged fonts in dist
               run: |
                   set -euo pipefail
-                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$')
+                  expected=$(sed -n '/# FONTS-START/,/# FONTS-END/p' end2end/cdn-manifest.txt | grep -c '\.woff2$' || true)
+                  if [ "$expected" = "0" ]; then
+                    echo "::error::no .woff2 entries between # FONTS-START and # FONTS-END in end2end/cdn-manifest.txt"
+                    exit 1
+                  fi
                   staged=$(find origa_ui/dist/public/fonts -name '*.woff2' 2>/dev/null | wc -l || true)
                   if [ "$staged" -lt "$expected" ]; then
                     echo "::error::expected >= ${expected} woff2 in dist/public/fonts, found ${staged}"
                     exit 1
                   fi
                   echo "Fonts in dist/public/fonts: ${staged}/${expected}+"
-              env:
-                  # Mute Umami analytics: this dist runs inside the
-                  # android-smoke emulator and must not pollute production
-                  # analytics with tauri.localhost traffic (ADR-054).
-                  UMAMI_DISABLED: "1"
 
             - name: Build debug APK (x86_64)
               working-directory: tauri

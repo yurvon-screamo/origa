@@ -278,12 +278,15 @@ def is_test_like(path: str) -> bool:
 
 
 def is_doc_like(path: str) -> bool:
-    # Component-tree markdown, plus root-level markdown (uwuwu#3083):
-    # a lone root .md changed no component and is docs-only.
+    # Component-tree markdown, plus root-level markdown other than the
+    # root READMEs (uwuwu#3083): the landing SSR tests pin README*.md,
+    # so those keep the full matrix. A lone root .md changes no component.
     parts = PurePosixPath(path).parts
     if not parts or not parts[-1].endswith(".md"):
         return False
-    return len(parts) == 1 or parts[0] in COMPONENT_ROOTS
+    if len(parts) == 1:
+        return not parts[0].startswith("README")
+    return parts[0] in COMPONENT_ROOTS
 
 
 def check_census(all_filters: dict[str, list[str]]) -> None:
@@ -803,8 +806,10 @@ def main() -> None:
             plain_class,
             expect_components={"e2e", "store_shots"},
         ),
-        Case("root README", ("README.md",), docs_class),
+        Case("root README", ("README.md",), plain_class),
+        Case("root localized README", ("README.ko.md",), plain_class),
         Case("root AGENTS", ("AGENTS.md",), docs_class),
+        Case("root DESIGN", ("DESIGN.md",), docs_class),
         Case("root non-markdown", ("notes.txt",), plain_class),
         Case(
             "changelog only",
