@@ -1,4 +1,4 @@
-"""Unit tests for ``subset_fonts.sync_preload_links``.
+"""Unit tests for ``font_subset_manifest.sync_preload_links``.
 
 The function keeps ``origa_ui/index.html`` font links aligned with freshly
 produced subset filenames — the drift source behind the font-404 incidents
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from subset_fonts import sync_preload_links
+from font_subset_manifest import sync_preload_links
 
 SAMPLE_HTML = """<!doctype html>
 <html>

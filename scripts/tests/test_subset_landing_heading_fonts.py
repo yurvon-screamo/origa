@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 import subset_landing_heading_fonts as subject
-from subset_fonts import SOURCES
+from font_sources import SOURCES
 
 
 @pytest.mark.parametrize(("logical", "member"), subject.LIGHT_FACES)

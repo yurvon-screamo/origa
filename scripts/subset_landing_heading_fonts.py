@@ -4,7 +4,7 @@ The JA and KO headings of the landing are set at weight 300, like the Cormorant
 headings of the other locales, but only weight 400 of Noto Sans JP / KR was
 self-hosted, so those headings rendered heavier than everywhere else
 (uwuwu#3454). This script derives the 300 faces from the same pinned noto-cjk
-archives the app generator uses (``subset_fonts.SOURCES``) and subsets them to
+archives the app generator uses (``font_sources.SOURCES``) and subsets them to
 the glyph set of the landing's own 400 file of the same family: the light face
 covers exactly what the regular one covers.
 
@@ -31,7 +31,7 @@ from shutil import move
 
 from fontTools.ttLib import TTFont
 
-from subset_fonts import SOURCES, Source, ensure_source, sha256_file
+from font_sources import SOURCES, Source, ensure_source, sha256_file
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 LANDING_FONTS = PROJECT_ROOT / "origa_landing" / "public" / "fonts" / "landing"
