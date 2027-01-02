@@ -471,14 +471,14 @@ fn error_event_captures_but_warn_is_not_captured() {
     // (tracing_console.rs on_event) — the only non-ignored pin of this
     // locator besides the live probe's title (Common-7 code review).
     assert!(
-        captured.contains(&format!("[origa_ui/src/sentry.rs:{err_line}]")),
+        captured.contains(&format!("[origa_ui/src/sentry/wasm_tests.rs:{err_line}]")),
         "layer-owned source locator is present: {captured}"
     );
     // The locator names the file of the class; the line number stays
     // out of the fingerprint (uwuwu#3216).
     assert_eq!(
         bridge_str("window.__bridgeLastFingerprint"),
-        r#"["ui","src/sentry.rs","uwuwu1454 routed error"]"#,
+        r#"["ui","src/sentry/wasm_tests.rs","uwuwu1454 routed error"]"#,
         "a routed error is fingerprinted by its file and message head"
     );
 }
@@ -509,7 +509,7 @@ fn error_event_with_structural_field_is_fingerprinted_by_it() {
     );
     assert_eq!(
         bridge_str("window.__bridgeLastFingerprint"),
-        r#"["ui","src/sentry.rs","feature=native_picker"]"#,
+        r#"["ui","src/sentry/wasm_tests.rs","feature=native_picker"]"#,
         "the class is the structural token of the event's own file"
     );
 }
