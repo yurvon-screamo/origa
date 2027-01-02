@@ -15,7 +15,6 @@ import sys
 from datetime import timezone
 
 import _cdn_cache
-import _cdn_s3
 import _cdn_s3_sync
 
 

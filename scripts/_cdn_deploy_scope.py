@@ -12,7 +12,6 @@ from typing import Final
 from pathlib import Path
 import sys
 
-import _cdn_s3
 import _cdn_s3_sync
 
 from _cdn_manifest import collect_versioned_files

@@ -25,7 +25,6 @@ import pytest
 import _cdn_cache
 import _cdn_corpus
 import _cdn_manifest
-import _cdn_s3
 import _cdn_s3_sync
 import _cdn_s3_objects
 import _cdn_verify

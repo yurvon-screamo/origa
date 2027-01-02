@@ -12,7 +12,6 @@ from typing import NamedTuple
 from pathlib import Path
 
 import _cdn_cache
-import _cdn_s3
 import _cdn_s3_sync
 import _cdn_s3_objects
 

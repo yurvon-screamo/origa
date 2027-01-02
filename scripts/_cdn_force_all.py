@@ -15,7 +15,6 @@ import sys
 from _cdn_deploy_scope import SYNC_DIRS
 import _cdn_cache
 import _cdn_corpus
-import _cdn_s3
 import _cdn_s3_sync
 from _cdn_deploy_scope import _child_sync_dir_prefixes
 from _cdn_blob_freshness import assert_rkyv_blobs_fresh

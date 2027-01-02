@@ -23,7 +23,6 @@ single-PUT limit are inherited from the existing CDN tooling.
 
 from __future__ import annotations
 
-import _cdn_s3_sync
 import argparse
 import datetime as dt
 import hashlib
