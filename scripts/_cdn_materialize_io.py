@@ -97,9 +97,7 @@ def sha256_file(path: Path) -> str:
     return hasher.hexdigest()
 
 
-def download_to_temp(
-    store: TargetStore, corpus: Path, key: str
-) -> tuple[Path, str]:
+def download_to_temp(store: TargetStore, corpus: Path, key: str) -> tuple[Path, str]:
     """Return a fresh temp file and its digest; the caller owns the file."""
     directory = staging_dir(corpus)
     directory.mkdir(parents=True, exist_ok=True)

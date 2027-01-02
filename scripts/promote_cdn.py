@@ -168,11 +168,7 @@ def _merge(items: dict[str, Item], incoming: Iterable[Item]) -> None:
         if held is None:
             items[item.key] = item
             continue
-        if (
-            held.size is not None
-            and item.size is not None
-            and held.size != item.size
-        ):
+        if held.size is not None and item.size is not None and held.size != item.size:
             raise PromotionError(
                 f"{item.key}: size disagreement between promotion lists "
                 f"({held.size} vs {item.size})"
@@ -195,10 +191,7 @@ def build_items(
     items: dict[str, Item] = {}
     _merge(
         items,
-        (
-            Item(key, None, client_files[key], "client")
-            for key in sorted(client_files)
-        ),
+        (Item(key, None, client_files[key], "client") for key in sorted(client_files)),
     )
     _merge(items, _sync_list(sync_manifest))
     _merge(
@@ -287,7 +280,11 @@ def apply_promotion(
         archive_key, payload, _cdn_cache.cache_control_for(archive_key)
     )
     transport.prod_put_bytes("manifest.json", payload, _cdn_cache.NO_CACHE)
-    return {"verified": len(items), "copied": len(copies), "manifest_keys": len(client_files)}
+    return {
+        "verified": len(items),
+        "copied": len(copies),
+        "manifest_keys": len(client_files),
+    }
 
 
 def apply_rollback(transport: Transport, tag: str, dry_run: bool) -> int:
@@ -471,21 +468,36 @@ def _load_json(raw: bytes, origin: str) -> object:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--apply", action="store_true",
-                       help="verify, copy to prod, archive, publish manifest last")
-    group.add_argument("--rollback", metavar="TAG",
-                       help="republish manifests/<TAG>.json as manifest.json")
+    group.add_argument(
+        "--apply",
+        action="store_true",
+        help="verify, copy to prod, archive, publish manifest last",
+    )
+    group.add_argument(
+        "--rollback",
+        metavar="TAG",
+        help="republish manifests/<TAG>.json as manifest.json",
+    )
     parser.add_argument("--tag", help="release tag (required with --apply)")
-    parser.add_argument("--dry-run", action="store_true",
-                        help="rollback only: verify without writing")
-    parser.add_argument("--dev-base-url", default=_env("ORIGA_CDN_DEV_BASE_URL") or DEV_BASE_URL)
-    parser.add_argument("--prod-base-url", default=_env("ORIGA_CDN_BASE_URL") or PROD_BASE_URL)
-    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument(
+        "--dry-run", action="store_true", help="rollback only: verify without writing"
+    )
+    parser.add_argument(
+        "--dev-base-url", default=_env("ORIGA_CDN_DEV_BASE_URL") or DEV_BASE_URL
+    )
+    parser.add_argument(
+        "--prod-base-url", default=_env("ORIGA_CDN_BASE_URL") or PROD_BASE_URL
+    )
+    parser.add_argument(
+        "--repo-root", type=Path, default=Path(__file__).resolve().parent.parent
+    )
     args = parser.parse_args(argv)
 
     try:
         if args.rollback:
-            transport = LiveTransport(args.dev_base_url, args.prod_base_url, make_prod_client())
+            transport = LiveTransport(
+                args.dev_base_url, args.prod_base_url, make_prod_client()
+            )
             count = apply_rollback(transport, args.rollback, args.dry_run)
             verb = "would restore" if args.dry_run else "restored"
             print(f"rollback {args.rollback}: {verb} manifest.json ({count} keys)")

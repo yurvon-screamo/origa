@@ -41,7 +41,10 @@ def load_configs(config_dir: Path = CONFIG_DIR) -> tuple[dict, dict]:
 def apply_config(client: object, bucket: str, cors: dict, policy: dict) -> None:
     """Put CORS + public-read policy; translate the admin refusal."""
     calls = (
-        ("PutBucketCors", lambda: client.put_bucket_cors(Bucket=bucket, CORSConfiguration=cors)),  # type: ignore[attr-defined]
+        (
+            "PutBucketCors",
+            lambda: client.put_bucket_cors(Bucket=bucket, CORSConfiguration=cors),
+        ),  # type: ignore[attr-defined]
         (
             "PutBucketPolicy",
             lambda: client.put_bucket_policy(  # type: ignore[attr-defined]
@@ -78,7 +81,9 @@ def probe(base_url: str) -> int:
             problems.append(f"{method} {url}: {exc}")
             return None
 
-    response = request(f"{base}/manifest.json", "GET", {"Origin": "https://example.com"})
+    response = request(
+        f"{base}/manifest.json", "GET", {"Origin": "https://example.com"}
+    )
     if response is not None:
         headers = response.headers
         if headers.get("Access-Control-Allow-Origin") != "*":
@@ -114,9 +119,15 @@ def probe(base_url: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--bucket", default=DEV_BUCKET)
-    parser.add_argument("--dry-run", action="store_true", help="print the payloads, call nothing")
-    parser.add_argument("--probe", action="store_true", help="credential-free live probe only")
-    parser.add_argument("--base-url", default=_env("ORIGA_CDN_DEV_BASE_URL") or DEV_BASE_URL)
+    parser.add_argument(
+        "--dry-run", action="store_true", help="print the payloads, call nothing"
+    )
+    parser.add_argument(
+        "--probe", action="store_true", help="credential-free live probe only"
+    )
+    parser.add_argument(
+        "--base-url", default=_env("ORIGA_CDN_DEV_BASE_URL") or DEV_BASE_URL
+    )
     args = parser.parse_args(argv)
 
     if args.probe:

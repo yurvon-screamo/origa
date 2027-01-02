@@ -39,8 +39,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--opus-dir", required=True, type=Path)
-    parser.add_argument("--profile", default=None,
-                        help="AWS profile (default: ORIGA_CDN_PROFILE env)")
+    parser.add_argument(
+        "--profile", default=None, help="AWS profile (default: ORIGA_CDN_PROFILE env)"
+    )
     parser.add_argument("--endpoint", default=ENDPOINT)
     parser.add_argument(
         "--bucket",

@@ -93,9 +93,7 @@ def test_lists_reject_dev_manifest_keys_outside_the_tag_list():
     files = dict(client_manifest["files"])  # type: ignore[arg-type]
     files["stray/branch-only.json"] = _hash(b"x")
     with pytest.raises(PromotionError, match="outside the tag"):
-        promote_cdn.build_items(
-            {"files": files}, sync_manifest, []
-        )
+        promote_cdn.build_items({"files": files}, sync_manifest, [])
 
 
 def test_lists_accept_the_dynamic_families():
@@ -104,9 +102,7 @@ def test_lists_accept_the_dynamic_families():
     for key in ("examples/data/s0042.json", "well_known_set/duolingo/n5.json"):
         transport.dev[key] = b"dyn"
         files[key] = _hash(b"dyn")
-    items, client_files = promote_cdn.build_items(
-        {"files": files}, sync_manifest, []
-    )
+    items, client_files = promote_cdn.build_items({"files": files}, sync_manifest, [])
     assert set(client_files) >= {"examples/data/s0042.json"}
     assert "well_known_set/duolingo/n5.json" in items
 
@@ -151,9 +147,7 @@ def test_apply_copies_missing_archives_then_publishes_manifest_last():
 
 def test_apply_is_idempotent():
     transport, client_manifest, sync_manifest = _world()
-    items, client_files = promote_cdn.build_items(
-        client_manifest, sync_manifest, []
-    )
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
     promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
     transport.writes.clear()
 
@@ -165,9 +159,7 @@ def test_apply_is_idempotent():
 def test_failed_verification_writes_nothing():
     transport, client_manifest, sync_manifest = _world()
     transport.dev["phrases/data/chunk.json"] = b"tampered!"
-    items, client_files = promote_cdn.build_items(
-        client_manifest, sync_manifest, []
-    )
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
     before = dict(transport.prod)
 
     with pytest.raises(PromotionError, match="verification failed"):
@@ -190,9 +182,12 @@ def test_size_only_item_with_same_size_is_not_re_copied():
 def test_rollback_republishes_the_archive_byte_identical():
     transport, client_manifest, _ = _world()
     client_files = dict(client_manifest["files"])  # type: ignore[arg-type]
-    payload = json.dumps(
-        {"version": 1, "generated_at": "t0", "files": client_files}, indent=2
-    ).encode() + b"\n"
+    payload = (
+        json.dumps(
+            {"version": 1, "generated_at": "t0", "files": client_files}, indent=2
+        ).encode()
+        + b"\n"
+    )
     transport.prod["manifests/pre-cutover.json"] = payload
     for key in client_files:
         transport.prod[key] = transport.dev[key]

@@ -55,7 +55,7 @@ jobs:
             # override CI would look at ~/origa-cdn and fail every
             # corpus-dependent test as an unseeded machine.
             ORIGA_CDN_DIR: ${{ github.workspace }}/cdn
-            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_DEV_BASE_URL }}"
+            ORIGA_CDN_BASE_URL: "${{ vars.ORIGA_CDN_DEV_BASE_URL || 'https://dev-origa-content.t3.tigrisbucket.io' }}"
             # Read by the Qlty publish step below. Empty (no secret
             # configured) = publishing stays off and the trend lives in
             # the uploaded artifact.
@@ -87,7 +87,7 @@ jobs:
             - name: Download CDN data
               uses: ./.github/actions/download-cdn
               with:
-                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+                  cdn-base-url: ${{ vars.ORIGA_CDN_DEV_BASE_URL || 'https://dev-origa-content.t3.tigrisbucket.io' }}
 
             - name: Collect coverage
               run: cargo llvm-cov -p origa --lcov --output-path lcov.info --summary-only

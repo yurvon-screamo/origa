@@ -419,7 +419,9 @@ export async function runPreflight(
     cdnBaseUrl: cdnSource.baseUrl,
     cdnCacheDir: cdnSource.cacheDir,
     repoRoot: options.repoRoot,
-    uploadCredentialsPresent: options.upload ? resolveUploadCredentials() !== null : null,
+    uploadCredentialsPresent: options.upload
+      ? resolveUploadCredentials() !== null
+      : null,
     adminPasswordConfigured: Boolean(process.env.ORIGA_ADMIN_PASSWORD),
     outDirInsideRepo: isInside(options.outDir, options.repoRoot),
     examinerEnabled: options.examine,

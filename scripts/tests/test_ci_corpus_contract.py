@@ -289,8 +289,7 @@ def test_non_release_workflows_read_the_dev_corpus(workflow_name: str):
         encoding="utf-8"
     )
     assert "vars.ORIGA_CDN_DEV_BASE_URL" in text, (
-        f"{workflow_name}: the corpus must come from the dev bucket "
-        "(uwuwu #3578 R-3)"
+        f"{workflow_name}: the corpus must come from the dev bucket (uwuwu #3578 R-3)"
     )
     assert "vars.ORIGA_CDN_BASE_URL" not in text, (
         f"{workflow_name}: the production CDN var must not appear outside "

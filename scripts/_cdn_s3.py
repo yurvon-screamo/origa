@@ -61,9 +61,7 @@ def resolve_bucket(default_target: str = "dev") -> str:
     target = _env("ORIGA_CDN_TARGET")
     if target:
         if target not in TARGET_BUCKETS:
-            raise ValueError(
-                f"ORIGA_CDN_TARGET={target!r} is neither 'dev' nor 'prod'"
-            )
+            raise ValueError(f"ORIGA_CDN_TARGET={target!r} is neither 'dev' nor 'prod'")
         return TARGET_BUCKETS[target]
     if default_target not in TARGET_BUCKETS:
         raise ValueError(f"unknown CDN target {default_target!r}")
@@ -120,6 +118,8 @@ def _guard_prod_write(operation: str) -> None:
         file=sys.stderr,
     )
     sys.exit(1)
+
+
 S3_ENDPOINT = "https://t3.storage.dev"
 DOWNLOAD_CHUNK_SIZE = 64 * 1024
 

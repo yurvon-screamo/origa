@@ -826,9 +826,7 @@ def test_unknown_target_fails_loud(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ORIGA_CDN_TARGET", raising=False)
 
 
-def test_prod_write_refused_without_both_envs(
-    tmp_path, monkeypatch, capsys
-) -> None:
+def test_prod_write_refused_without_both_envs(tmp_path, monkeypatch, capsys) -> None:
     """A prod-bucket upload without TARGET=prod + PROD_OK=1 never reaches
     the client (uwuwu #3578 slice 1)."""
     local = tmp_path / "x.json"

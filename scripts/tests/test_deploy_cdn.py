@@ -2310,9 +2310,10 @@ def test_sync_manifest_entries_hash_mutable_families_only(tmp_path):
     corpus = _sync_corpus(tmp_path)
     entries = sync_manifest_entries(corpus, {})
 
-    assert entries["phrases/data/chunk.json"]["sha256"] == hashlib.sha256(
-        b"mutable"
-    ).hexdigest()
+    assert (
+        entries["phrases/data/chunk.json"]["sha256"]
+        == hashlib.sha256(b"mutable").hexdigest()
+    )
     assert entries["phrases/data/chunk.json"]["size"] == 7
     assert "sha256" not in entries["pitch/audio/abc.opus"]
     assert entries["pitch/audio/abc.opus"]["size"] == 5
@@ -2320,9 +2321,10 @@ def test_sync_manifest_entries_hash_mutable_families_only(tmp_path):
     assert "sha256" not in entries["examples/audio/a.opus"]
     # The child family is listed once, under its own dir — not via examples/.
     assert "examples/index.json" in entries
-    assert entries["examples/data/s0001.json"]["sha256"] == hashlib.sha256(
-        b"[]"
-    ).hexdigest()
+    assert (
+        entries["examples/data/s0001.json"]["sha256"]
+        == hashlib.sha256(b"[]").hexdigest()
+    )
     assert "examples/README.md" not in entries
 
 
