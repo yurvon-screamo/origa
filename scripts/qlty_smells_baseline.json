@@ -28,7 +28,6 @@
     "origa_backend/src/oauth/mcp/extended.rs": 78,
     "origa_backend/src/oauth/routes.rs": 50,
     "origa_landing/build.rs": 61,
-    "origa_ui/src/loaders/precache_loader.rs": 56,
     "origa_ui/src/pages/home/content.rs": 55,
     "origa_ui/src/pages/lesson/acquaintance_view.rs": 76,
     "origa_ui/src/pages/lesson/content.rs": 74,
