@@ -35,7 +35,8 @@ import sys
 from pathlib import Path
 
 import android_build_retry as wrapper
-from android_build_retry import SummaryTransient
+import android_build_retry_log_classifier as classifier
+from android_build_retry_summary import SummaryTransient
 
 COORD = "org.codehaus.groovy:groovy:3.0.22"
 COORD_PATH = "org/codehaus/groovy/groovy/3.0.22/groovy-3.0.22.pom"
@@ -56,7 +57,7 @@ _REAL_PREFIX_LINES = [
 
 
 def test_real_log_lines_with_timestamp_prefix_classify_as_summary():
-    got = wrapper.classify_lines(_REAL_PREFIX_LINES)
+    got = classifier.classify_lines(_REAL_PREFIX_LINES)
     assert got == SummaryTransient("dl.google.com", COORD), got
 
 
@@ -69,7 +70,7 @@ def test_summary_matches_allowed_url_after_disallowed_host():
         "     Required by:",
         "         project > x",
     ]
-    got = wrapper.classify_lines(lines)
+    got = classifier.classify_lines(lines)
     assert got == SummaryTransient("repo.maven.apache.org", COORD), got
 
 
@@ -81,7 +82,7 @@ def test_summary_version_segment_must_match_exactly():
         "     Required by:",
         "         project > x",
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_summary_block_terminates_on_blank_line():
@@ -91,7 +92,7 @@ def test_summary_block_terminates_on_blank_line():
         "",
         f"       - {MAVEN2}/{COORD_PATH}",
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_summary_block_resets_on_next_could_not_find():
@@ -103,7 +104,7 @@ def test_summary_block_resets_on_next_could_not_find():
         "     Required by:",
         "         project > x",
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_summary_url_before_header_is_ignored():
@@ -114,7 +115,7 @@ def test_summary_url_before_header_is_ignored():
         "     Required by:",
         "         project > x",
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_artifact_file_form_is_outside_the_contract():
@@ -123,7 +124,7 @@ def test_artifact_file_form_is_outside_the_contract():
         "     Searched in the following locations:",
         f"       - {MAVEN2}/{COORD_PATH}",
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_permanent_pair_before_summary_still_retries_on_summary():
@@ -132,7 +133,7 @@ def test_permanent_pair_before_summary_still_retries_on_summary():
         "Received status code 404 from server: Not Found",
         *_REAL_PREFIX_LINES,
     ]
-    got = wrapper.classify_lines(lines)
+    got = classifier.classify_lines(lines)
     assert got == SummaryTransient("dl.google.com", COORD), got
 
 
@@ -142,7 +143,7 @@ def test_pair_form_return_stays_literal_before_summary_fragment():
         "Received status code 429 from server: Too Many Requests",
         *_REAL_PREFIX_LINES,
     ]
-    got = wrapper.classify_lines(lines)
+    got = classifier.classify_lines(lines)
     assert got == (429, "repo.maven.apache.org"), got
 
 
