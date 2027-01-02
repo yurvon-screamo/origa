@@ -25,7 +25,6 @@
     "origa_landing/build.rs": 61,
     "origa_ui/src/pages/onboarding/progress/parsers.rs": 61,
     "scripts/_format_map_check.py": 54,
-    "scripts/store_screenshots.py": 78,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
     "tauri/scripts/check_release_dex.py": 50,
     "translator/scripts/judge_calibration.py": 63,
