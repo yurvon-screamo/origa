@@ -62,7 +62,9 @@ def _mark_band(items: list[str], band: str) -> dict[str, str]:
     return marked
 
 
-def mark_kanji(kanji: list[dict], overrides: dict[str, str] | None = None) -> dict[str, str]:
+def mark_kanji(
+    kanji: list[dict], overrides: dict[str, str] | None = None
+) -> dict[str, str]:
     """Step per kanji character: JLPT band, tiers by ``used_in`` descending."""
     overrides = overrides or {}
     by_band: dict[str, list[tuple[int, str]]] = {}
@@ -86,7 +88,9 @@ def mark_kanji(kanji: list[dict], overrides: dict[str, str] | None = None) -> di
     return marked
 
 
-def mark_grammar(rules: list[dict], overrides: dict[str, str] | None = None) -> dict[str, str]:
+def mark_grammar(
+    rules: list[dict], overrides: dict[str, str] | None = None
+) -> dict[str, str]:
     """Step per rule id: JLPT band, tiers by the order of rules in the file."""
     overrides = overrides or {}
     by_band: dict[str, list[str]] = {}
@@ -148,7 +152,9 @@ def boundary_report(
                     f"  {step}: {len(members)} kanji, used_in {max(used)}..{min(used)}, "
                     f"{members[0]['kanji']} … {members[-1]['kanji']}"
                 )
-            rule_members = [r for r in band_rules if marked_rules.get(r.get("rule_id")) == step]
+            rule_members = [
+                r for r in band_rules if marked_rules.get(r.get("rule_id")) == step
+            ]
             if rule_members:
                 lines.append(
                     f"  {step}: {len(rule_members)} rules (file order), "

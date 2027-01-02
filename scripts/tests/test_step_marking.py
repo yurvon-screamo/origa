@@ -20,13 +20,20 @@ from _step_marking import (
 
 def kanji(count: int, jlpt: str = "N5", first: int = 0x4E00) -> list[dict]:
     # used_in descending, then reversed input to prove the sort
-    entries = [{"kanji": chr(first + index), "jlpt": jlpt, "used_in": count - index} for index in range(count)]
+    entries = [
+        {"kanji": chr(first + index), "jlpt": jlpt, "used_in": count - index}
+        for index in range(count)
+    ]
     return list(reversed(entries))
 
 
 def rules(levels: list[str]) -> list[dict]:
     return [
-        {"rule_id": f"r{index}", "level": level, "content": {"Russian": {"title": f"правило {index}"}}}
+        {
+            "rule_id": f"r{index}",
+            "level": level,
+            "content": {"Russian": {"title": f"правило {index}"}},
+        }
         for index, level in enumerate(levels)
     ]
 
@@ -57,14 +64,24 @@ def test_step_name_and_validation() -> None:
 def test_kanji_tiers_follow_used_in_descending_within_the_jlpt_band() -> None:
     marked = mark_kanji(kanji(6, "N3") + kanji(4, "N1", first=0x4E10))
     # N3 -> B1: the most frequent third first.
-    assert [marked[chr(0x4E00 + index)] for index in range(6)] == ["B1-1"] * 2 + ["B1-2"] * 2 + ["B1-3"] * 2
+    assert [marked[chr(0x4E00 + index)] for index in range(6)] == ["B1-1"] * 2 + [
+        "B1-2"
+    ] * 2 + ["B1-3"] * 2
     # N1 -> C1, remainder to the first tiers: 2, 1, 1.
-    assert [marked[chr(0x4E10 + index)] for index in range(4)] == ["C1-1", "C1-1", "C1-2", "C1-3"]
+    assert [marked[chr(0x4E10 + index)] for index in range(4)] == [
+        "C1-1",
+        "C1-1",
+        "C1-2",
+        "C1-3",
+    ]
     assert not any(step.startswith("C2") for step in marked.values())
 
 
 def test_kanji_ties_break_by_code_point() -> None:
-    tied = [{"kanji": character, "jlpt": "N5", "used_in": 5} for character in ("乙", "甲", "丁")]
+    tied = [
+        {"kanji": character, "jlpt": "N5", "used_in": 5}
+        for character in ("乙", "甲", "丁")
+    ]
     marked = mark_kanji(tied)
     # 丁 U+4E01 < 乙 U+4E59 < 甲 U+7532
     assert marked == {"丁": "A1-1", "乙": "A1-2", "甲": "A1-3"}
@@ -72,7 +89,13 @@ def test_kanji_ties_break_by_code_point() -> None:
 
 def test_grammar_tiers_follow_file_order_within_the_jlpt_band() -> None:
     marked = mark_grammar(rules(["N5", "N4", "N5", "N5", "N4"]))
-    assert marked == {"r0": "A1-1", "r2": "A1-2", "r3": "A1-3", "r1": "A2-1", "r4": "A2-2"}
+    assert marked == {
+        "r0": "A1-1",
+        "r2": "A1-2",
+        "r3": "A1-3",
+        "r1": "A2-1",
+        "r4": "A2-2",
+    }
 
 
 def test_overrides_replace_a_step_and_reject_unknown_items() -> None:
@@ -96,7 +119,12 @@ def test_unknown_jlpt_and_malformed_entries_are_refused() -> None:
 
 
 def test_boundary_report_names_tiers_and_says_grammar_is_file_order() -> None:
-    report = boundary_report(kanji(4), rules(["N5", "N5", "N5", "N5"]), mark_kanji(kanji(4)), mark_grammar(rules(["N5"] * 4)))
+    report = boundary_report(
+        kanji(4),
+        rules(["N5", "N5", "N5", "N5"]),
+        mark_kanji(kanji(4)),
+        mark_grammar(rules(["N5"] * 4)),
+    )
     text = "\n".join(report)
     assert "A1: kanji 4, rules 4" in text
     assert "A1-1: 2 kanji, used_in 4..3" in text
@@ -106,7 +134,11 @@ def test_boundary_report_names_tiers_and_says_grammar_is_file_order() -> None:
 
 def test_shipped_overrides_file_is_well_formed() -> None:
     repo_root = Path(__file__).resolve().parents[2]
-    data = json.loads((repo_root / "scripts/data/step_marking_overrides.json").read_text(encoding="utf-8"))
+    data = json.loads(
+        (repo_root / "scripts/data/step_marking_overrides.json").read_text(
+            encoding="utf-8"
+        )
+    )
     assert set(data) == {"kanji", "grammar"}
     for step in [*data["kanji"].values(), *data["grammar"].values()]:
         validate_step(step)

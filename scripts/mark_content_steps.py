@@ -56,9 +56,16 @@ def dump(data: object, trailing_newline: bool) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--cdn-dir", type=Path, default=None, help="corpus root (default: $ORIGA_CDN_DIR or ~/origa-cdn)")
+    parser.add_argument(
+        "--cdn-dir",
+        type=Path,
+        default=None,
+        help="corpus root (default: $ORIGA_CDN_DIR or ~/origa-cdn)",
+    )
     parser.add_argument("--only", choices=("kanji", "grammar", "all"), default="all")
-    parser.add_argument("--dry-run", action="store_true", help="print the boundaries, write nothing")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="print the boundaries, write nothing"
+    )
     parser.add_argument(
         "--grammar-by-file-order-approved",
         action="store_true",
@@ -78,7 +85,9 @@ def main(argv: list[str] | None = None) -> int:
 
     marked_kanji = mark_kanji(kanji_doc["kanji"], kanji_overrides)
     marked_rules = mark_grammar(grammar_doc["grammar"], grammar_overrides)
-    for line in boundary_report(kanji_doc["kanji"], grammar_doc["grammar"], marked_kanji, marked_rules):
+    for line in boundary_report(
+        kanji_doc["kanji"], grammar_doc["grammar"], marked_kanji, marked_rules
+    ):
         print(line)
 
     wants_grammar = args.only in ("grammar", "all")
@@ -96,12 +105,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.only in ("kanji", "all"):
         for entry in kanji_doc["kanji"]:
             entry["step"] = marked_kanji[entry["kanji"]]
-        kanji_path.write_text(dump(kanji_doc, kanji_raw.endswith("\n")), encoding="utf-8")
+        kanji_path.write_text(
+            dump(kanji_doc, kanji_raw.endswith("\n")), encoding="utf-8"
+        )
         print(f"written {kanji_path}")
     if wants_grammar:
         for rule in grammar_doc["grammar"]:
             rule["step"] = marked_rules[rule["rule_id"]]
-        grammar_path.write_text(dump(grammar_doc, grammar_raw.endswith("\n")), encoding="utf-8")
+        grammar_path.write_text(
+            dump(grammar_doc, grammar_raw.endswith("\n")), encoding="utf-8"
+        )
         print(f"written {grammar_path}")
     return 0
 
