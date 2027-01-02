@@ -314,7 +314,7 @@ def test_composite_exposes_and_honours_the_snapshot_key():
     assert "cache_key:" in action and "steps.resolve.outputs.key" in action, (
         "the composite must output the resolved cache key"
     )
-    assert "SNAPSHOT_KEY" in action and "--hash-manifest cdn/manifest.json" in action, (
+    assert "SNAPSHOT_KEY" in action and "--snapshot" in action, (
         "with a pinned cache-key the verify step must judge freshness "
         "against the snapshot manifest inside the corpus, not the live one"
     )

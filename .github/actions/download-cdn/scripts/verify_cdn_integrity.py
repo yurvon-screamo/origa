@@ -13,6 +13,10 @@ Contract used by the ``download-cdn`` composite action (issue #544):
   reported as ``SKIP`` and are NOT errors: the prod manifest covers
   app-visible content the CI mirror intentionally does not download
   (kanji animations/frames, phrase data bundles).
+- Snapshot mode (``--snapshot``, uwuwu #3578): the hash manifest is the
+  ``manifest.json`` inside the restored corpus itself — the manifest the
+  run's cache key was computed from — so a dev deploy mid-run cannot
+  invalidate a consumer of this run.
 
 Output goes to stdout so it is visible in the CI log; callers act only on the
 exit code (0 = clean, 1 = at least one problem).
@@ -55,7 +59,16 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="manifest.json with a 'files' map of path -> SHA256.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--snapshot",
+        action="store_true",
+        help="use <cdn-dir>/manifest.json as the hash manifest (the run's "
+        "snapshot, uwuwu #3578); mutually exclusive with --hash-manifest.",
+    )
+    args = parser.parse_args()
+    if args.snapshot and args.hash_manifest is not None:
+        parser.error("--snapshot and --hash-manifest are mutually exclusive")
+    return args
 
 
 def read_file_list(path: Path) -> set[str]:
@@ -135,15 +148,18 @@ def main() -> int:
         return 1
 
     problems, missing_entries = check_presence(args.cdn_dir, entries)
-    if args.hash_manifest is not None:
+    hash_manifest = args.hash_manifest
+    if args.snapshot:
+        hash_manifest = args.cdn_dir / "manifest.json"
+    if hash_manifest is not None:
         problems.extend(
-            check_hashes(args.cdn_dir, args.hash_manifest, entries, missing_entries)
+            check_hashes(args.cdn_dir, hash_manifest, entries, missing_entries)
         )
 
     for problem in problems:
         print(problem)
 
-    mode = "presence + SHA256" if args.hash_manifest else "presence only"
+    mode = "presence + SHA256" if hash_manifest is not None else "presence only"
     if problems:
         print(
             f"FAILED: {len(problems)} problem(s) across {len(entries)} files ({mode})"

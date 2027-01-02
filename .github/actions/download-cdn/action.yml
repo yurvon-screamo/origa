@@ -131,7 +131,7 @@ runs:
         # restored corpus is the manifest the snapshot key was computed from,
         # so a dev deploy mid-run cannot invalidate this consumer.
         if [ -n "$SNAPSHOT_KEY" ]; then
-          if ! python3 "$VERIFY" --cdn-dir cdn --file-list end2end/cdn-manifest.txt --hash-manifest cdn/manifest.json; then
+          if ! python3 "$VERIFY" --cdn-dir cdn --file-list end2end/cdn-manifest.txt --snapshot; then
             echo "Cache stale vs snapshot manifest — discarding"
             rm -rf cdn
             echo "cache_miss=true" >> "$GITHUB_OUTPUT"
