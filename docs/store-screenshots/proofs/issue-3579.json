@@ -1,47 +1,47 @@
 {
   "schema": 2,
   "scope": "full",
-  "capturedAt": "2027-01-02T17:18:27.181Z",
+  "capturedAt": "2027-01-02T17:45:21.077Z",
   "frames": {
     "feedback-form--feedback-modal-filled--mobile-short--ru-RU": {
       "changed": true,
       "pixelDigest": "d82f77d12cde3b1a9027d4c4d3c109e3c09e0ab2c5f0ed80787b6517b1318c75",
       "basePixelDigest": "d82f77d12cde3b1a9027d4c4d3c109e3c09e0ab2c5f0ed80787b6517b1318c75",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:07:57.779Z"
+      "capturedAt": "2027-01-02T17:38:35.870Z"
     },
     "feedback-form--feedback-modal-focus--mobile-short--ru-RU": {
       "changed": true,
       "pixelDigest": "c548021a8c53dff098d5e252caa31c92d0413eae69ced72222ad6539ef5ef7b3",
       "basePixelDigest": "c548021a8c53dff098d5e252caa31c92d0413eae69ced72222ad6539ef5ef7b3",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:07:57.779Z"
+      "capturedAt": "2027-01-02T17:38:35.870Z"
     },
     "feedback-form--feedback-modal-reasons--mobile-short--ru-RU": {
       "changed": true,
       "pixelDigest": "c03b49b3e5dfcb5417aab76bb5fe4272ef803233302254979263c96513433c2e",
       "basePixelDigest": "c03b49b3e5dfcb5417aab76bb5fe4272ef803233302254979263c96513433c2e",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:07:57.779Z"
+      "capturedAt": "2027-01-02T17:38:35.870Z"
     },
     "feedback-form--feedback-modal-subject--mobile-short--ru-RU": {
       "changed": true,
       "pixelDigest": "364dbb00cb71d7991f10569be05e31611ad6c048b0b1733acab52d780c9f2167",
       "basePixelDigest": "364dbb00cb71d7991f10569be05e31611ad6c048b0b1733acab52d780c9f2167",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:07:57.779Z"
+      "capturedAt": "2027-01-02T17:38:35.870Z"
     },
     "feedback-form--lesson-header-report-disabled--mobile-short--ru-RU": {
       "changed": true,
       "pixelDigest": "40a9ecd789bc696ed9e6d1a257f67ef48aa2ee837b7d28bf812c8210d7a25bc8",
       "basePixelDigest": "40a9ecd789bc696ed9e6d1a257f67ef48aa2ee837b7d28bf812c8210d7a25bc8",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:07:57.779Z"
+      "capturedAt": "2027-01-02T17:38:35.870Z"
     },
     "grammar-page--grid-full--desktop--ru-RU": {
       "changed": false,
@@ -147,101 +147,133 @@
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
       "capturedAt": "2027-01-02T17:18:27.181Z"
     },
-    "onboarding-steps--step-apps--desktop--ru-RU": {
+    "lesson-phrase-listen--phrase-listen-answer--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "318ad7caf7b7eee4459935bd5f22528b1bb391e2c2c9e305607a441d8fe2a8df",
-      "basePixelDigest": "d7dca7b6475a2db4816df73f8e87fdb61df844d878df1ecb3b3fe7402d8340e1",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "pixelDigest": "52f6d9a6a2f939e4ede4cd864cf0d1d0a6b0d49679d7257b1f6d78fefcbd7c29",
+      "basePixelDigest": "54eb9c7df30d4c8e2432c39b85b919d27e19f315dd58b00219a7c3dd3a8b9d08",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
+    },
+    "lesson-phrase-listen--phrase-listen-answer--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "94c11ee5be39f7178e1a6e046761f72428dde3a3cd782c49708002b4254bda1a",
+      "basePixelDigest": "9df38787a9f2ba9b742d45c43feaa65fc343f5507325d3dcfa0e4fe09518edf5",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
+      "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
+      "capturedAt": "2027-01-02T17:45:21.077Z"
+    },
+    "lesson-phrase-listen--phrase-listen-question--desktop--ru-RU": {
+      "changed": true,
+      "pixelDigest": "79dbf164aecd737693e9419bd220d58d6404f1cc9c713152b89d3fea99aaf872",
+      "basePixelDigest": "c00e681b750ec97880f91317e9134c8f42c70517e63fdb191c5b768e3761a7fc",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
+      "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
+      "capturedAt": "2027-01-02T17:45:21.077Z"
+    },
+    "lesson-phrase-listen--phrase-listen-question--mobile--ru-RU": {
+      "changed": true,
+      "pixelDigest": "eb1aa3f38b145ebb50736385b8a50b39c84941ae204be7c682a9a166ba57b714",
+      "basePixelDigest": "a70684ccb622ebbedb0ed8ac0b1f313c42e98754be568c1c5cab6473183867fb",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
+      "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
+      "capturedAt": "2027-01-02T17:45:21.077Z"
+    },
+    "onboarding-steps--step-apps--desktop--ru-RU": {
+      "changed": false,
+      "pixelDigest": "d7dca7b6475a2db4816df73f8e87fdb61df844d878df1ecb3b3fe7402d8340e1",
+      "basePixelDigest": "d7dca7b6475a2db4816df73f8e87fdb61df844d878df1ecb3b3fe7402d8340e1",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
+      "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-apps--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "1da3259f64b7cd1ae0650b7ea885042e2b9bc26886f9d6e27b80aa9347dd4b0b",
+      "changed": false,
+      "pixelDigest": "b11ed745e16e47112699d15cd667d0c787ce8f14cdf72913e0702407a32db3ac",
       "basePixelDigest": "b11ed745e16e47112699d15cd667d0c787ce8f14cdf72913e0702407a32db3ac",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-intro--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "a8beae63ec822b3ce6751b74183daaf96007f74d5b30fd3a0a2be9c25337d72b",
       "basePixelDigest": "a8beae63ec822b3ce6751b74183daaf96007f74d5b30fd3a0a2be9c25337d72b",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-intro--mobile--ru-RU": {
       "changed": false,
       "pixelDigest": "9903fab829bcbb5d119cac3c4cc843920da7c4aa47c91d97aeaf14b93ba993c0",
       "basePixelDigest": "9903fab829bcbb5d119cac3c4cc843920da7c4aa47c91d97aeaf14b93ba993c0",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-jlpt--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "dd92eb449835241a28f8377c323c23da7966a93c43b9235486b4bb594977921d",
       "basePixelDigest": "dd92eb449835241a28f8377c323c23da7966a93c43b9235486b4bb594977921d",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-jlpt--mobile--ru-RU": {
       "changed": false,
       "pixelDigest": "59e40189c27e477cc10681bfc96f8f5dc7816148a96fd63ed3d73661caba742b",
       "basePixelDigest": "59e40189c27e477cc10681bfc96f8f5dc7816148a96fd63ed3d73661caba742b",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-load--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "5ccea7c91ff9ecdcfb0f6b9d775f2a8582f4972c6a0351d58fb3fab279324c10",
       "basePixelDigest": "5ccea7c91ff9ecdcfb0f6b9d775f2a8582f4972c6a0351d58fb3fab279324c10",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-load--mobile--ru-RU": {
       "changed": false,
       "pixelDigest": "22739911271e8fb5cfc69c443e6d0cac6c6a4d1db3a19d18488cbd0a1266d832",
       "basePixelDigest": "22739911271e8fb5cfc69c443e6d0cac6c6a4d1db3a19d18488cbd0a1266d832",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-progress--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "a0144fbaa7c4dce36d63053884115f4dcbdcc83713835b7fc53d895fe8cda924",
       "basePixelDigest": "a0144fbaa7c4dce36d63053884115f4dcbdcc83713835b7fc53d895fe8cda924",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-progress--mobile--ru-RU": {
       "changed": false,
       "pixelDigest": "020fa44beb578658603b60727b7aefe35152f650cab441f30f0697665c25bbac",
       "basePixelDigest": "020fa44beb578658603b60727b7aefe35152f650cab441f30f0697665c25bbac",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-summary--desktop--ru-RU": {
       "changed": false,
       "pixelDigest": "75fb49ad0e529537aa4d62f4f1b8e8177b29d6dff90783e93fd8c6046b594558",
       "basePixelDigest": "75fb49ad0e529537aa4d62f4f1b8e8177b29d6dff90783e93fd8c6046b594558",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "onboarding-steps--step-summary--mobile--ru-RU": {
       "changed": false,
       "pixelDigest": "6902e6516adb92c89dc38a5ca84d2f9504a8808cc431e1b3825e0af5617ed469",
       "basePixelDigest": "6902e6516adb92c89dc38a5ca84d2f9504a8808cc431e1b3825e0af5617ed469",
-      "captureCommit": "63b02f32ab63fe94928fcfb4fd0ce9461acdf703",
+      "captureCommit": "faf2a40b583f984feccb73bb93a1f65f627f927a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:17:19.008Z"
+      "capturedAt": "2027-01-02T17:45:21.077Z"
     },
     "sets--sets-filters--desktop--ru-RU": {
       "changed": true,
