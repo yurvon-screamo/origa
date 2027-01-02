@@ -221,6 +221,7 @@ FROM nginx:1.27-alpine AS static
 
 COPY --from=builder /app/origa_ui/dist /usr/share/nginx/html
 
+# hadolint ignore=SC2016
 RUN printf '%s\n' \
       'server {' \
       '  listen 8080;' \
@@ -232,7 +233,7 @@ RUN printf '%s\n' \
 
 EXPOSE 8080
 
-CMD ["sh", "-c", "sed -i \"s/listen 8080/listen ${PORT:-8080}/\" /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
+CMD ["sh", "-c", "sed -i \"s/listen 8080/listen ${PORT:-8080}/\" /etc/nginx/conf.d/default.conf && exec nginx -g \"daemon off;\""]
 
 # Runtime: official TrailBase release artifacts + SPA static files.
 # TrailBase publishes no official Docker image, so the runtime stage

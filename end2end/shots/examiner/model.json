@@ -5,151 +5,67 @@
   },
   "screens": {
     "counter-scoring:card-after": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "counters-lesson:home-before": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "counters-lesson:home-after": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "counters-lesson:lesson-complete": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "counters-detail:detail-full": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "counters-detail:detail-viewport": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "feedback-form:feedback-modal-filled": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "feedback-form:feedback-modal-subject": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "feedback-form:feedback-modal-focus": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "feedback-form:feedback-modal-reasons": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "feedback-form:lesson-header-report-disabled": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-page:grid-full": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-page:grid-viewport": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home-accuracy-chart:accuracy-chart": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home-new-cards:new-cards-deep-debt": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home-new-cards:new-cards-next-lesson": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home-studied-examples:studied-examples": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home:home": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "home-jlpt-details:home-jlpt-details": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "jft-card:home-jft": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "jft-card:sets-jft-badge": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-grammar:grammar-answer": {
       "questions": [
@@ -160,122 +76,56 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-revealed"]
       }
     },
     "lesson-acquaintance-kanji:kanji-presentation": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-word:word-presentation": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-word-reading:word-presentation": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-long-translations:word-presentation-long": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-word:word-training-audio-front": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-counter-pack:pack-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-counter-pack:pack-answer-table": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-counter-pack:pack-front": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-card-reversed:card-reversed-front": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-card-reversed:card-reversed-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-grammar-mutated:grammar-mutated-front": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-grammar-mutated:grammar-mutated-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-grammar-quiz:grammar-quiz-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-grammar-quiz:grammar-quiz-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-review-body:review-body-example-*": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-review-body:review-body-grammar-quiz-*": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-example-recall:example-answer": {
       "questions": [
@@ -286,9 +136,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-revealed"]
       }
     },
     "lesson-example-recall:example-question": {
@@ -300,9 +148,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-question"
-        ]
+        "lesson-stage": ["training-question"]
       }
     },
     "lesson-example:acquaintance-example": {
@@ -314,9 +160,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "presentation"
-        ]
+        "lesson-stage": ["presentation"]
       }
     },
     "lesson-review-body:review-body-quiz-*": {
@@ -327,18 +171,11 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "quiz-answer",
-          "quiz-question"
-        ]
+        "lesson-stage": ["quiz-answer", "quiz-question"]
       }
     },
     "lesson-word-quiz:word-quiz-*": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-review-body:review-body-yesno-*": {
       "questions": [
@@ -348,9 +185,7 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-question"
-        ]
+        "lesson-stage": ["training-question"]
       }
     },
     "lesson-review-body:review-body-audio-recall-*": {
@@ -361,10 +196,7 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-question",
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-question", "training-revealed"]
       }
     },
     "lesson-review-body:review-body-counter-bindings-*": {
@@ -375,10 +207,7 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-question",
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-question", "training-revealed"]
       }
     },
     "lesson-review-body:review-body-normal-*": {
@@ -389,10 +218,7 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-question",
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-question", "training-revealed"]
       }
     },
     "lesson-review-body:review-body-writing-*": {
@@ -403,10 +229,7 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-question",
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-question", "training-revealed"]
       }
     },
     "lesson-unification:acquaintance-presentation": {
@@ -418,9 +241,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "presentation"
-        ]
+        "lesson-stage": ["presentation"]
       }
     },
     "lesson-unification:acquaintance-training-answer-1": {
@@ -432,9 +253,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-revealed"]
       }
     },
     "lesson-unification:acquaintance-training-answer-2": {
@@ -446,9 +265,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-revealed"]
       }
     },
     "lesson-unification:lesson-complete": {
@@ -459,9 +276,7 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "complete"
-        ]
+        "lesson-stage": ["complete"]
       }
     },
     "lesson-yesno-result:quiz-result": {
@@ -474,9 +289,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "quiz-answer"
-        ]
+        "lesson-stage": ["quiz-answer"]
       }
     },
     "lesson-yesno-result:quiz-result-expanded": {
@@ -488,9 +301,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "quiz-answer"
-        ]
+        "lesson-stage": ["quiz-answer"]
       }
     },
     "lesson-yesno-result:yesno-result": {
@@ -502,9 +313,7 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "quiz-answer"
-        ]
+        "lesson-stage": ["quiz-answer"]
       }
     },
     "lesson-yesno-result:yesno-result-expanded": {
@@ -516,405 +325,179 @@
         "card-has-japanese"
       ],
       "expect": {
-        "lesson-stage": [
-          "quiz-answer"
-        ]
+        "lesson-stage": ["quiz-answer"]
       }
     },
     "onboarding-import-progress:progress": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-import-progress:scoring": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "phrase-dash-run:lesson-phrase-question-clean": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "phrase-dash-run:phrases-list-clean": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "token-popup:token-popup-report": {
-      "questions": [
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "recovery-banner:recovery-banner-waiting": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "token-popup-add:token-popup-add-hidden": {
-      "questions": [
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "token-popup-add:token-popup-add-visible": {
-      "questions": [
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "token-popup-add:token-popup-add-after": {
-      "questions": [
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["tofu-glyphs", "broken-state"]
     },
     "word-examples:detail-full": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "word-examples:detail-viewport": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words-grid:grid-full": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words-grid:grid-viewport": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words:words": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words:words-full": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "profile:profile-form": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "profile:profile-settings": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-detail:grammar-detail-overview": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-detail:grammar-practice-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-detail:grammar-practice-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-detail:grammar-practice-answer-correct": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-detail:grammar-practice-complete": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "grammar-detail:grammar-delete-modal": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words-add:words-add-input": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words-add:words-add-preview": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words-add:words-add-anki": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words-add:words-add-image": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "words-add:words-add-audio": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "login:login": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "login-oauth-error:login-oauth-error": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "consent:consent-screen": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "examples:examples-list": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "counters:counters-list": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "counters:counters-add-drawer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "kanji:kanji-list": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "kanji:kanji-add-drawer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "sets:sets-list": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "sets:sets-filters": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "sets:sets-import-found": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-empty:lesson-empty": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lists-empty:words-empty": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-grammar:grammar-presentation": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-grammar:grammar-details": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-word:word-training-front": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-word:word-training-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "kanji:kanji-detail-overview": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-steps:step-intro": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-steps:step-load": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-steps:step-jlpt": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-steps:step-apps": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-steps:step-progress": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "onboarding-steps:step-summary": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "acquaintance-counter-slide:counter-presentation": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "acquaintance-counter-slide:counter-training-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-example-audio:example-audio-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-phrase-listen:phrase-listen-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-phrase-listen:phrase-listen-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-audio-recall:audio-recall-question": {
       "questions": [
@@ -924,9 +507,7 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-question"
-        ]
+        "lesson-stage": ["training-question"]
       }
     },
     "lesson-audio-recall:audio-recall-answer": {
@@ -937,94 +518,44 @@
         "lesson-stage"
       ],
       "expect": {
-        "lesson-stage": [
-          "training-revealed"
-        ]
+        "lesson-stage": ["training-revealed"]
       }
     },
     "lesson-kanji-triad:kanji-meaning-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-kanji-triad:kanji-meaning-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-kanji-triad:kanji-reading-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-kanji-triad:kanji-reading-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-kanji-triad:kanji-constructor-question": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-kanji-triad:kanji-constructor-answer": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "kanji-detail:kanji-detail": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "access-consent:access-consent": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "access-consent-error:access-consent-error": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "access-connections:access-connections": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "access-connections-empty:access-connections-empty": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "access-connections-error:access-connections-error": {
-      "questions": [
-        "text-overlap",
-        "tofu-glyphs",
-        "broken-state"
-      ]
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     }
   }
 }
