@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { When, Then, Given } from "../fixtures";
 import { getAppBaseUrl } from "../../config";
-import { awaitHandVisible } from "../../helpers/lesson";
+import { awaitHandVisible } from "../../helpers/lesson-acquaintance";
 import {
   countReviewedCounterBindings,
   readPersistedUser,
