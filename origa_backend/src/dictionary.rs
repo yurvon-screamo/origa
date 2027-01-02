@@ -14,13 +14,14 @@ use origa::dictionary::kanji::{KanjiData, init_kanji};
 use origa::dictionary::kanji_components::init_kanji_components;
 use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 use origa::domain::{
-    JapaneseLevel, JlptContent, jlpt_set_id, jlpt_set_level, loaded_jlpt_content, resolve_set_path,
-    set_jlpt_content,
+    JapaneseLevel, JlptContent, StudyCard, jlpt_set_id, jlpt_set_level, loaded_jlpt_content,
+    resolve_set_path, set_jlpt_content,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
+use std::sync::{OnceLock, RwLock};
 use std::time::Duration;
 
 /// Words of a loaded well-known set, when the id is known. Derived from
@@ -172,12 +173,140 @@ fn verify_bytes(
     Ok(())
 }
 
+/// Process-wide manifest cache, keyed by the source base (`dir:<path>` or
+/// `http:<base>`), so a directory corpus and an HTTP base never share an
+/// entry. `fetch_verified` used to re-download the manifest (about 100 KB)
+/// on every call; lazy chunk loading would multiply that per chunk.
+static MANIFEST_CACHE: OnceLock<RwLock<HashMap<String, (std::time::Instant, Manifest)>>> =
+    OnceLock::new();
+
+/// A cached manifest older than this is refetched on next use, so a
+/// corpus redeploy reaches lazy chunk verification without a restart.
+const MANIFEST_TTL: Duration = Duration::from_secs(600);
+
+fn source_key(source: &Source) -> String {
+    match source {
+        Source::Dir(root) => format!("dir:{}", root.display()),
+        Source::Http { base, .. } => format!("http:{base}"),
+    }
+}
+
+async fn manifest_for(source: &Source) -> Result<Manifest, DictionaryError> {
+    let key = source_key(source);
+    let cache = MANIFEST_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+    if let Ok(guard) = cache.read() {
+        if let Some((fetched_at, manifest)) = guard.get(&key) {
+            if fetched_at.elapsed() < MANIFEST_TTL {
+                return Ok(manifest.clone());
+            }
+        }
+    }
+    let manifest: Manifest = serde_json::from_slice(&source.fetch_bytes("manifest.json").await?)
+        .map_err(|e| DictionaryError::Parse(format!("manifest.json: {e}")))?;
+    if let Ok(mut guard) = cache.write() {
+        guard.insert(key, (std::time::Instant::now(), manifest.clone()));
+    }
+    Ok(manifest)
+}
+
+fn seed_manifest_cache(source: &Source, manifest: &Manifest) {
+    let cache = MANIFEST_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+    if let Ok(mut guard) = cache.write() {
+        guard.insert(
+            source_key(source),
+            (std::time::Instant::now(), manifest.clone()),
+        );
+    }
+}
+
+/// Loads the missing phrase/example detail chunks for `cards` into the
+/// domain caches (task #3582 slice 2). Phrase chunks live outside the CDN
+/// manifest (`phrases/data` is a SYNC_DIR in the deploy), so they are read
+/// without a hash check; example chunks are in the manifest and go through
+/// `fetch_verified`. A failed chunk only leaves its cards unplayable: the
+/// caller decides, this function never fails. Distinct missing chunks
+/// only; already-loaded chunks are not refetched.
+pub async fn ensure_chunks(source: &Source, cards: &[&StudyCard]) {
+    let mut phrase_chunks = BTreeSet::new();
+    let mut example_chunks = BTreeSet::new();
+    for card in cards {
+        match card.card() {
+            origa::domain::Card::Phrase(phrase) => {
+                if let Some(chunk) = origa::dictionary::phrase::get_chunk_id(phrase.phrase_id()) {
+                    if !origa::dictionary::phrase::is_chunk_loaded(chunk) {
+                        phrase_chunks.insert(chunk);
+                    }
+                }
+            },
+            origa::domain::Card::Example(example) => {
+                let chunk =
+                    origa::dictionary::example::chunk_id_for_sentence(example.sentence_id());
+                if !origa::dictionary::example::is_example_chunk_loaded(chunk) {
+                    example_chunks.insert(chunk);
+                }
+            },
+            _ => {},
+        }
+    }
+    // Bounded-parallel fetch: a first page of 50 phrase cards is up to 50
+    // chunk downloads; sequentially that stretches one tool call over
+    // minutes on a slow CDN. Batches of 8 in flight, deduped above.
+    #[derive(Clone, Copy)]
+    enum ChunkJob {
+        Phrase(u32),
+        Example(u32),
+    }
+    let jobs: Vec<ChunkJob> = phrase_chunks
+        .into_iter()
+        .map(ChunkJob::Phrase)
+        .chain(example_chunks.into_iter().map(ChunkJob::Example))
+        .collect();
+    for batch in jobs.chunks(8) {
+        let mut tasks = tokio::task::JoinSet::new();
+        for job in batch.iter().copied() {
+            let source = source.clone();
+            tasks.spawn(async move {
+                match job {
+                    ChunkJob::Phrase(chunk) => {
+                        let path = format!("phrases/data/p{chunk:04}.json");
+                        let bytes = source.bytes(&path).await.map_err(|e| e.to_string())?;
+                        let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+                        origa::dictionary::phrase::cache_phrase_details(chunk, &text)
+                            .map_err(|e| e.to_string())?;
+                        Ok::<(), String>(())
+                    },
+                    ChunkJob::Example(chunk) => {
+                        let path = format!("examples/data/s{chunk:04}.json");
+                        let bytes = fetch_verified(&source, &path)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+                        origa::dictionary::example::cache_example_details(&text)
+                            .map_err(|e| e.to_string())?;
+                        Ok::<(), String>(())
+                    },
+                }
+            });
+        }
+        while let Some(joined) = tasks.join_next().await {
+            match joined {
+                Ok(Ok(())) => {},
+                Ok(Err(e)) => {
+                    tracing::warn!(error = %e, "chunk not loaded; its cards stay unplayable")
+                },
+                Err(e) => {
+                    tracing::warn!(error = %e, "chunk load task failed; its cards stay unplayable")
+                },
+            }
+        }
+    }
+}
+
 /// Reads one corpus file at call time through the same gate as startup:
 /// the manifest entry (and the client pin when the path is pinned) must
 /// match the bytes, otherwise the file is refused.
 pub async fn fetch_verified(source: &Source, path: &str) -> Result<Vec<u8>, DictionaryError> {
-    let manifest: Manifest = serde_json::from_slice(&source.fetch_bytes("manifest.json").await?)
-        .map_err(|e| DictionaryError::Parse(format!("manifest.json: {e}")))?;
+    let manifest = manifest_for(source).await?;
     let bytes = source.fetch_bytes(path).await?;
     verify_bytes(path, &bytes, &pins(), &manifest)?;
     Ok(bytes)
@@ -246,7 +375,7 @@ fn inflate(data: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Manifest {
     files: HashMap<String, String>,
 }
@@ -278,6 +407,111 @@ fn pins() -> HashMap<String, String> {
 fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Installs the phrase index, mirroring the client loader chain (task
+/// #3582 slice 2): v3 blob (deflated, guard-checked against the manifest
+/// hash of `phrases/phrase_index.json`), then the v2 blob (same guard),
+/// then the JSON source. Best-effort: the caller logs and continues, so a
+/// phrase-index failure degrades phrase cards instead of refusing the
+/// whole dictionary.
+async fn install_phrase_index(
+    source: &Source,
+    manifest: &Manifest,
+    pinned: &HashMap<String, String>,
+) -> Result<(), String> {
+    use origa::dictionary::cdn_blob::guard_expectation;
+    use origa::dictionary::phrase::{init_phrase_index, is_phrases_loaded};
+    if is_phrases_loaded() {
+        return Ok(());
+    }
+    let expectation = guard_expectation(Some(&[manifest
+        .files
+        .get("phrases/phrase_index.json")
+        .cloned()]));
+    // Each layer reports why it rejected the blob before the fallthrough,
+    // so a stale or torn CDN file is diagnosable from the log.
+    if let Err(e) = install_phrase_blob_v3(source, manifest, pinned, &expectation).await {
+        tracing::warn!(error = %e, "phrase index v3 blob rejected, falling back");
+    } else {
+        return Ok(());
+    }
+    if let Err(e) = install_phrase_blob_v2(source, manifest, pinned, &expectation).await {
+        tracing::warn!(error = %e, "phrase index v2 blob rejected, falling back to JSON");
+    }
+    let bytes = source
+        .bytes("phrases/phrase_index.json")
+        .await
+        .map_err(|e| e.to_string())?;
+    verify_bytes("phrases/phrase_index.json", &bytes, pinned, manifest)
+        .map_err(|e| e.to_string())?;
+    let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+    init_phrase_index(&text).map_err(|e| e.to_string())
+}
+
+/// The v3 layer: deflated blob, hash-verified, inflated, guard-checked
+/// against the manifest, then installed as the archived view.
+async fn install_phrase_blob_v3(
+    source: &Source,
+    manifest: &Manifest,
+    pinned: &HashMap<String, String>,
+    expectation: &origa::dictionary::cdn_blob::GuardExpectation,
+) -> Result<(), String> {
+    use origa::dictionary::cdn_blob::{guard_matches, split_blob};
+    let deflated = source
+        .bytes("phrases/phrase_index.v3.rkyv")
+        .await
+        .map_err(|e| e.to_string())?;
+    verify_bytes("phrases/phrase_index.v3.rkyv", &deflated, pinned, manifest)
+        .map_err(|e| e.to_string())?;
+    let inflated = inflate(&deflated)?;
+    let (header, payload) = split_blob(&inflated).map_err(|e| e.to_string())?;
+    if !guard_matches(&header, expectation) {
+        return Err("manifest guard mismatch".to_string());
+    }
+    let view =
+        origa::dictionary::phrase::access_phrase_blob_v3(payload).map_err(|e| e.to_string())?;
+    origa::dictionary::phrase::install_archived_phrase_index_v3(view).map_err(|e| e.to_string())
+}
+
+/// The v2 layer: raw blob (the client does not inflate it), same gate.
+async fn install_phrase_blob_v2(
+    source: &Source,
+    manifest: &Manifest,
+    pinned: &HashMap<String, String>,
+    expectation: &origa::dictionary::cdn_blob::GuardExpectation,
+) -> Result<(), String> {
+    use origa::dictionary::cdn_blob::{guard_matches, split_blob};
+    let blob = source
+        .bytes("phrases/phrase_index.rkyv")
+        .await
+        .map_err(|e| e.to_string())?;
+    verify_bytes("phrases/phrase_index.rkyv", &blob, pinned, manifest)
+        .map_err(|e| e.to_string())?;
+    let (header, payload) = split_blob(&blob).map_err(|e| e.to_string())?;
+    if !guard_matches(&header, expectation) {
+        return Err("manifest guard mismatch".to_string());
+    }
+    let view = origa::dictionary::phrase::access_phrase_blob(payload).map_err(|e| e.to_string())?;
+    origa::dictionary::phrase::install_archived_phrase_index(view).map_err(|e| e.to_string())
+}
+
+/// Installs the example index (`examples/index.json`, manifest-verified).
+async fn install_example_index(
+    source: &Source,
+    manifest: &Manifest,
+    pinned: &HashMap<String, String>,
+) -> Result<(), String> {
+    if origa::dictionary::example::is_examples_loaded() {
+        return Ok(());
+    }
+    let bytes = source
+        .bytes("examples/index.json")
+        .await
+        .map_err(|e| e.to_string())?;
+    verify_bytes("examples/index.json", &bytes, pinned, manifest).map_err(|e| e.to_string())?;
+    let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+    origa::dictionary::example::init_example_index(&text).map_err(|e| e.to_string())
 }
 
 /// Furigana from the CDN rkyv blob when the corpus carries one (the
@@ -326,6 +560,7 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     let started = std::time::Instant::now();
     let manifest: Manifest = serde_json::from_slice(&source.bytes("manifest.json").await?)
         .map_err(|e| DictionaryError::Parse(format!("manifest.json: {e}")))?;
+    seed_manifest_cache(source, &manifest);
     let pinned = pins();
 
     // Manifest against pins: cheap, and catches a corpus built from a
@@ -439,6 +674,16 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     }
     content.index_counters();
     set_jlpt_content(content);
+
+    // Phrase and example indexes (task #3582 slice 2): best-effort, the
+    // pinned dictionaries above are the hard gate. Detail chunks load
+    // lazily per emitted card (`ensure_chunks`).
+    if let Err(e) = install_phrase_index(source, &manifest, &pinned).await {
+        tracing::warn!(error = %e, "phrase index not installed; phrase cards degrade to unplayable");
+    }
+    if let Err(e) = install_example_index(source, &manifest, &pinned).await {
+        tracing::warn!(error = %e, "example index not installed; example cards degrade");
+    }
 
     tracing::info!(
         elapsed_secs = started.elapsed().as_secs_f64(),
