@@ -48,19 +48,11 @@ pub async fn login_pair(
 /// expected subject. The real TrailBase verifies the signature itself
 /// on this records call; the mock enforces the same shape so a forged
 /// bearer is refused in hermetic tests too.
-#[expect(
-    dead_code,
-    reason = "shared by the hermetic suites; the live suite does not call it"
-)]
 pub fn mock_issued(token: &str) -> bool {
     origa_backend::trailbase::jwt::JwtClaims::decode(token).is_ok() && token.ends_with(".c2ln")
 }
 
 /// The bearer of a request, for mock auth checks.
-#[expect(
-    dead_code,
-    reason = "shared by the hermetic suites; the live suite does not call it"
-)]
 pub fn bearer_of(headers: &axum::http::HeaderMap) -> Option<String> {
     headers
         .get(axum::http::header::AUTHORIZATION)?
