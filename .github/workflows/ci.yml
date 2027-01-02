@@ -2307,7 +2307,7 @@ jobs:
         name: E2E ${{ matrix.group }}
         permissions:
             contents: read
-        needs: [changes, e2e-build, e2e-build-analytics, e2e-matrix-guard]
+        needs: [changes, cdn-download, e2e-build, e2e-build-analytics, e2e-matrix-guard]
         if: needs.changes.outputs.run_e2e == 'true'
         runs-on: ubuntu-24.04
         timeout-minutes: 30

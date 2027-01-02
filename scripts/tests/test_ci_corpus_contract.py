@@ -262,6 +262,13 @@ def test_cdn_download_publishes_the_snapshot_cache_key():
 
 def test_every_consumer_passes_the_snapshot_cache_key():
     for job_name in RESTORE_ONLY_JOBS:
+        needs = _workflow()["jobs"][job_name].get("needs") or []
+        assert "cdn-download" in needs, (
+            f"{job_name}: must need cdn-download directly — its cache-key "
+            "input reads needs.cdn-download.outputs (actionlint pins the "
+            "reference; the e2e job historically reached the corpus "
+            "transitively through e2e-build)"
+        )
         steps = _steps_of(job_name)
         restore = steps[_step_index(job_name, RESTORE_STEP)]
         assert (
