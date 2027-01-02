@@ -121,6 +121,13 @@ permissions:
 #    everything outside the mask (uwuwu#2868 — e2e ran on every PR).
 #    check_lightweight_delta.py asserts the pairing and refuses `every`.
 #
+# E2E flake evidence (uwuwu#3579): before `gh run rerun --failed` on a red
+# run of the «flake outside the delta» class, save the failed job's log
+# into the task — GitHub serves job logs for a limited time and a 410
+# leaves nothing to analyse. The blob report of a failed leg survives the
+# rerun by itself as `e2e-failed-attempt-<attempt>-<group>` (30 days);
+# the job log does not, hence the order: log first, rerun second.
+#
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
 # the job to check.needs AND a gate() assertion line. Always-on guards
 # (docs-hygiene) skip the run_*/if — check.needs plus a success-only
@@ -389,6 +396,7 @@ jobs:
                           - 'end2end/**/*.md'
                       core:
                           - origa/**
+                          - origa_backend/**
                           - Cargo.toml
                           - Cargo.lock
                           - build_defaults.rs
@@ -2568,6 +2576,20 @@ jobs:
                   name: blob-report-${{ matrix.group }}
                   path: end2end/blob-report/
                   retention-days: 7
+
+            # Evidence of a failed attempt (uwuwu#3579): `gh run rerun
+            # --failed` overwrites `blob-report-<group>` with the reports
+            # of the next attempt, and the old attempt is gone from the
+            # API. A failed leg keeps its blob report under a name that
+            # the `blob-report-*` download pattern of e2e-report does not
+            # match, so the merge never picks up a stale attempt.
+            - name: Keep the failed attempt's blob report
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: e2e-failed-attempt-${{ github.run_attempt }}-${{ matrix.group }}
+                  path: end2end/blob-report/
+                  retention-days: 30
 
     e2e-report:
         name: E2E Report

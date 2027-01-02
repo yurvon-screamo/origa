@@ -654,6 +654,7 @@ async fn recent_study_category_tag_is_default_level() {
                 reading: None,
                 short_description: None,
                 example_sentence_id: None,
+                example_word: None,
             })
             .collect::<Vec<_>>();
         view! {
@@ -703,6 +704,7 @@ async fn studied_today_list_shows_meaning_that_arrives_after_mount() {
             reading: None,
             short_description: None,
             example_sentence_id: Some(16766),
+            example_word: None,
         }]);
         set_items.set(Some(items));
         view! {
@@ -764,6 +766,7 @@ async fn publish_studied_today_backfills_example_meaning_from_cdn() {
                 reading: None,
                 short_description: None,
                 example_sentence_id: Some(0),
+                example_word: None,
             }],
             origa::domain::NativeLanguage::Russian,
             StoredValue::new(()),
@@ -946,6 +949,7 @@ async fn studied_today_list_renders_items_with_count() {
             reading: None,
             short_description: None,
             example_sentence_id: None,
+            example_word: None,
         }];
         view! {
             <StudiedTodayList
