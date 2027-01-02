@@ -23,7 +23,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from _cdn_s3 import sync_directory  # noqa: E402
-from deploy_cdn import _child_sync_dir_prefixes  # noqa: E402
+from _cdn_deploy_scope import _child_sync_dir_prefixes  # noqa: E402
 
 
 def test_child_prefixes_examples():
