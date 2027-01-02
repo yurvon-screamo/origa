@@ -1,7 +1,10 @@
 import { expect } from "@playwright/test";
 
 import { test, Then } from "../fixtures";
-import { brokenKinsokuLines, measureWordLines } from "../../helpers/kinsoku.ts";
+import {
+  brokenKinsokuLines,
+  measureWordLines,
+} from "../../helpers/kinsoku_lines.ts";
 import { captureEvidence } from "../../helpers/evidence.ts";
 import { walkLessonGrammarTables } from "../../helpers/lesson_grammar_tables.ts";
 

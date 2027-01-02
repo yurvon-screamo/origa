@@ -5,7 +5,7 @@
 
 import type { Locator } from "@playwright/test";
 
-import { measureRubySegments } from "./kinsoku_ruby.ts";
+import { measureRubySegments } from "./kinsoku_segments.ts";
 
 /**
  * Allowed average pitch (em) of a word's base glyphs under the uwuwu#2258

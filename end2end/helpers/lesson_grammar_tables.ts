@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { brokenKinsokuLines, measureCellLines } from "./kinsoku_lines.ts";
-import { countSplitWords } from "./kinsoku_ruby.ts";
+import { countSplitWords } from "./kinsoku_segments.ts";
 
 export interface LessonTable {
   scope: string;

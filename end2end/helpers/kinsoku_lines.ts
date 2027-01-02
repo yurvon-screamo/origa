@@ -10,7 +10,6 @@
 
 import type { Locator } from "@playwright/test";
 
-
 export const SMALL_KANA =
   /^[ぁぃぅぇぉっゃゅょゎゐゑーァィゥェォッャュョヮー]$/u;
 

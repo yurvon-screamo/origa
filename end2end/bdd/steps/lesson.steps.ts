@@ -11,7 +11,7 @@ import {
   runAcquaintancePresentation,
 } from "../../helpers/lesson";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
-import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
+import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku_lines.ts";
 import { expectCenteredInLessonCard } from "../../helpers/lesson-centering.ts";
 
 When(

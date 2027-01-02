@@ -2,12 +2,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { When, Then } from "../fixtures";
 import { PhrasesPage, WordsPage } from "../../pages";
 import { waitForFontsReady, waitUntilStable } from "../../helpers/wait";
-import {
-  measureRubyGap,
-  measureRubyOverlap,
-  measureRubySegments,
-  measureWordPitch,
-} from "../../helpers/kinsoku.ts";
+import { measureRubyOverlap } from "../../helpers/kinsoku_cells.ts";
+import { measureWordPitch } from "../../helpers/kinsoku_pitch.ts";
+import { measureRubyGap } from "../../helpers/kinsoku_ruby.ts";
+import { measureRubySegments } from "../../helpers/kinsoku_segments.ts";
 
 When("пользователь открывает страницу фраз", async ({ page }) => {
   const phrasesPage = new PhrasesPage(page);
