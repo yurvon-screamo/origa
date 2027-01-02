@@ -182,9 +182,9 @@ jobs:
                     echo "app service secrets not set — skipping app deploy"
                     exit 0
                   fi
-                  railway redeploy -y --json --from-source
-                    --service "$RAILWAY_SERVICE_ID_APP"
-                    --project "$RAILWAY_PROJECT_ID_APP"
+                  railway redeploy -y --json --from-source \
+                    --service "$RAILWAY_SERVICE_ID_APP" \
+                    --project "$RAILWAY_PROJECT_ID_APP" \
                     --environment "$RAILWAY_ENVIRONMENT_ID_APP"
               env:
                   RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
