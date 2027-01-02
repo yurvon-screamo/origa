@@ -21,21 +21,22 @@ pub use provider::{
     cdn, delete_from_cache, is_cached, prefetch_blob_url, prefetch_to_cache, purge_entry,
     resolve_audio_url, store_text_in_cache,
 };
-pub use unreachable::{
-    CdnUnreachableError, clear_cdn_unreachable, is_cdn_unreachable, mark_cdn_unreachable,
-};
+#[cfg(any(target_arch = "wasm32", test))]
+pub use unreachable::mark_cdn_unreachable;
+pub use unreachable::{CdnUnreachableError, clear_cdn_unreachable, is_cdn_unreachable};
 #[cfg(test)]
 pub(crate) use unreachable::{FetchDecision, fetch_decision};
 pub use verified_fetch::fetch_text_verified;
 #[cfg(test)]
 pub(crate) use verified_fetch::{TextFreshness, text_freshness};
 
+#[cfg(target_arch = "wasm32")]
 pub(crate) use cache::cdn_cache_url;
 pub(crate) use cache::store_cache_marker;
 
 pub const CDN_CACHE_NAME: &str = "origa-cdn-v1";
 
-#[cfg(all(target_arch = "wasm32", test))]
+#[cfg(target_arch = "wasm32")]
 #[path = "cdn_offline_wasm_tests.rs"]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts

@@ -38,5 +38,5 @@ pub(super) fn text_argument(arguments: &Value) -> Result<String, ToolError> {
 pub use analytics::{error_breakdown, insights, load_plan, readiness_forecast};
 pub use material::{add_material, check_text_coverage, check_writing, commit_cards, mine_text};
 pub use mock_test::{create_mock_test, submit_mock_test};
-pub use sets::{import_set, list_sets, save_school_lesson};
+pub use sets::{import_set, list_sets, save_school_lesson, search_grammar_rules};
 pub use situation::situation_set;

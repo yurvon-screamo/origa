@@ -201,7 +201,7 @@ async fn repeat_mark_known_on_known_card_refreshes_stamp_and_keeps_memory_intact
         .memory()
         .clone();
     assert!(
-        after.marked_known_today(chrono::Utc::now()),
+        after.marked_known_today(&crate::domain::local_day::DayClock::ambient()),
         "repeat press must refresh the stamp through the use case"
     );
     assert_eq!(after.reps(), before.reps(), "no extra review on repeat");

@@ -4,10 +4,9 @@
 
 mod app_routes;
 mod protected_route;
-mod startup_pipeline;
+pub(crate) mod startup_pipeline;
 
 pub use app_routes::AppRoutes;
-pub(crate) use startup_pipeline::{PipelineOutcome, restart_load, run_startup_pipeline};
 
 #[cfg(test)]
 mod tests;

@@ -1,5 +1,4 @@
-use chrono::{DateTime, Duration, Utc};
-
+use super::local_day::{DayClock, StudyDay};
 use super::{CardType, DailyHistoryItem, KnowledgeSet};
 
 #[derive(Clone, Default)]
@@ -30,7 +29,7 @@ pub struct RatingRatio {
 pub fn compute_today_overview(
     knowledge_set: &KnowledgeSet,
     history: &[DailyHistoryItem],
-    today_start: DateTime<Utc>,
+    clock: &DayClock,
 ) -> TodayOverview {
     let mut overview = TodayOverview::default();
 
@@ -51,16 +50,17 @@ pub fn compute_today_overview(
         }
     }
 
-    // Дельта — «сегодня против календарного вчера» (uwuwu#3135, R1):
-    // по последней записи каждого дня; без записи вчера дельты нет.
-    let latest_in = |from: DateTime<Utc>, to: Option<DateTime<Utc>>| {
+    // Дельта — «сегодня против вчера» по учебному дню (uwuwu#3135, R1;
+    // граница дня — uwuwu#3568): по последней записи каждого дня; без
+    // записи вчера дельты нет.
+    let latest_of = |day: StudyDay| {
         history
             .iter()
-            .filter(|item| item.timestamp() >= from && to.is_none_or(|to| item.timestamp() < to))
+            .filter(|item| clock.day_of(item.timestamp()) == day)
             .max_by_key(|item| item.timestamp())
     };
-    let yesterday = latest_in(today_start - Duration::days(1), Some(today_start));
-    let today = latest_in(today_start, None);
+    let yesterday = latest_of(clock.day().previous());
+    let today = latest_of(clock.day());
     if let Some((today, yesterday)) = today.zip(yesterday) {
         overview.new_delta = Some((today.new_words() as i64 - yesterday.new_words() as i64) as i32);
         overview.learned_delta =
@@ -107,6 +107,7 @@ mod tests {
         Card, DailyHistoryItem, KnowledgeSet, RateMode, Rating, RatingContext, VocabularyCard,
         value_objects::Question,
     };
+    use chrono::{DateTime, FixedOffset, TimeZone, Utc};
 
     fn create_vocab_card(word: &str) -> Card {
         Card::Vocabulary(VocabularyCard::new(
@@ -119,7 +120,7 @@ mod tests {
         let ks = KnowledgeSet::new();
         let history: Vec<DailyHistoryItem> = vec![];
 
-        let overview = compute_today_overview(&ks, &history, Utc::now());
+        let overview = compute_today_overview(&ks, &history, &DayClock::ambient());
 
         assert_eq!(overview.new_count, 0);
         assert_eq!(overview.learned_count, 0);
@@ -142,7 +143,7 @@ mod tests {
 
         ks.mark_card_as_known(*card3.card_id()).unwrap();
 
-        let overview = compute_today_overview(&ks, ks.lesson_history(), Utc::now());
+        let overview = compute_today_overview(&ks, ks.lesson_history(), &DayClock::ambient());
 
         assert_eq!(overview.new_count, 2);
         assert_eq!(overview.learned_count, 1);
@@ -180,56 +181,144 @@ mod tests {
         ]
     }
 
+    /// «Сейчас» тестов дельт: Москва, 01:00 3 января.
+    fn moscow_night_clock() -> DayClock {
+        let offset = FixedOffset::east_opt(3 * 3600).unwrap();
+        DayClock::local(
+            offset,
+            offset.with_ymd_and_hms(2027, 1, 3, 1, 0, 0).unwrap(),
+        )
+    }
+
+    /// Инстант `hour`:00 локальной даты по Москве как UTC.
+    fn moscow(local_date: &str, hour: u32) -> DateTime<Utc> {
+        let parts: (i32, u32, u32) = (
+            local_date[0..4].parse().unwrap(),
+            local_date[5..7].parse().unwrap(),
+            local_date[8..10].parse().unwrap(),
+        );
+        FixedOffset::east_opt(3 * 3600)
+            .unwrap()
+            .with_ymd_and_hms(parts.0, parts.1, parts.2, hour, 0, 0)
+            .unwrap()
+            .with_timezone(&Utc)
+    }
+
     /// Между вчера и сегодня нет записи (пропущенный день): дельта
     /// «сегодня против вчера» не считается, а не против последней
     /// записи (uwuwu#3135, R1).
     #[test]
     fn overview_delta_is_none_without_yesterday_record() {
         let ks = KnowledgeSet::new();
-        let today_start = Utc::now();
         let history = [
-            item(today_start - Duration::days(2), 10, 5),
-            item(today_start + Duration::hours(1), 7, 14),
+            item(moscow("2026-12-31", 12), 10, 5),
+            item(moscow("2027-01-02", 23), 7, 14),
         ];
 
         assert_eq!(
-            deltas(&compute_today_overview(&ks, &history, today_start)),
+            deltas(&compute_today_overview(
+                &ks,
+                &history,
+                &moscow_night_clock()
+            )),
             [None; 4]
+        );
+    }
+
+    /// Сессия в 01:00 3 января — учебный день 2 января: «вчера» это
+    /// день 1 января, вечер 2 января и ночь 3 января — одна запись дня
+    /// (uwuwu#3568).
+    #[test]
+    fn overview_delta_treats_one_am_as_the_previous_study_day() {
+        let ks = KnowledgeSet::new();
+        let history = [
+            item(moscow("2026-12-31", 12), 1, 1),
+            item(moscow("2027-01-01", 12), 10, 5),
+            item(moscow("2027-01-02", 22), 12, 3),
+            item(moscow("2027-01-03", 1), 7, 14),
+        ];
+
+        assert_eq!(
+            deltas(&compute_today_overview(
+                &ks,
+                &history,
+                &moscow_night_clock()
+            )),
+            [Some(-3), Some(9), Some(0), Some(0)]
         );
     }
 
     #[test]
     fn overview_delta_compares_today_with_yesterday() {
         let ks = KnowledgeSet::new();
-        let today_start = Utc::now();
         let history = [
-            item(today_start - Duration::days(2), 1, 1),
-            item(today_start - Duration::hours(3), 10, 5),
-            item(today_start + Duration::hours(1), 7, 14),
+            item(moscow("2026-12-31", 12), 1, 1),
+            item(moscow("2027-01-01", 12), 10, 5),
+            item(moscow("2027-01-02", 23), 7, 14),
         ];
 
         assert_eq!(
-            deltas(&compute_today_overview(&ks, &history, today_start)),
+            deltas(&compute_today_overview(
+                &ks,
+                &history,
+                &moscow_night_clock()
+            )),
             [Some(-3), Some(9), Some(0), Some(0)]
         );
     }
 
     /// Из нескольких записей каждого дня берётся последняя (вчера —
-    /// запись 20 часов назад, а не 22; сегодня — запись 2 часа спустя).
+    /// запись в 23:00 (10, 5), а не в 21:00 (12, 3); сегодня — в 01:00
+    /// (8, 9), а не в 22:00 (7, 14)).
     #[test]
     fn overview_delta_takes_the_latest_record_of_each_day() {
         let ks = KnowledgeSet::new();
-        let today_start = Utc::now();
         let history = [
-            item(today_start - Duration::hours(20), 12, 3),
-            item(today_start + Duration::hours(1), 8, 9),
-            item(today_start - Duration::hours(22), 10, 5),
-            item(today_start + Duration::hours(2), 7, 14),
+            item(moscow("2027-01-01", 21), 12, 3),
+            item(moscow("2027-01-03", 1), 8, 9),
+            item(moscow("2027-01-01", 23), 10, 5),
+            item(moscow("2027-01-02", 22), 7, 14),
         ];
 
         assert_eq!(
-            deltas(&compute_today_overview(&ks, &history, today_start)),
-            [Some(-5), Some(11), Some(0), Some(0)]
+            deltas(&compute_today_overview(
+                &ks,
+                &history,
+                &moscow_night_clock()
+            )),
+            [Some(-2), Some(4), Some(0), Some(0)]
+        );
+    }
+
+    /// В 04:00 день переключается везде сразу: та же история, «сейчас»
+    /// 04:00 3 января — «сегодня» ещё без записи, дельты нет.
+    #[test]
+    fn overview_delta_switches_at_four_am() {
+        let ks = KnowledgeSet::new();
+        let history = [
+            item(moscow("2027-01-01", 12), 10, 5),
+            item(moscow("2027-01-02", 22), 7, 14),
+        ];
+        let offset = FixedOffset::east_opt(3 * 3600).unwrap();
+
+        let at = |local_hour: u32, minute: u32| {
+            DayClock::local(
+                offset,
+                offset
+                    .with_ymd_and_hms(2027, 1, 3, local_hour, minute, 0)
+                    .unwrap(),
+            )
+        };
+
+        assert_eq!(
+            deltas(&compute_today_overview(&ks, &history, &at(3, 59))),
+            [Some(-3), Some(9), Some(0), Some(0)],
+            "03:59 is still the study day of 2 January"
+        );
+        assert_eq!(
+            deltas(&compute_today_overview(&ks, &history, &at(4, 0))),
+            [None; 4],
+            "04:00 opens 3 January, it has no record yet"
         );
     }
 

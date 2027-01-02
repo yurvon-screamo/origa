@@ -6,10 +6,9 @@
 
 use std::collections::HashSet;
 
-use chrono::Utc;
 use leptos::prelude::*;
 use origa::domain::insights::{AccuracySeries, compute_daily_accuracy};
-use origa::domain::local_day;
+use origa::domain::local_day::DayClock;
 use origa::domain::{JlptProgress, NativeLanguage, NewCardsHorizon, User};
 
 use super::home_sync_state::StatsPainter;
@@ -42,27 +41,25 @@ pub(super) fn paint_stats(
     stats_painter: StoredValue<StatsPainter>,
 ) {
     let ks = user.knowledge_set();
+    let clock = DayClock::ambient();
     signals.jlpt_progress.set(user.jlpt_progress().clone());
     signals.known_kanji.set(ks.get_known_kanji());
-    signals.accuracy_series.set(compute_daily_accuracy(
-        ks.lesson_history(),
-        local_day::local_offset(),
-        Utc::now(),
-    ));
+    signals
+        .accuracy_series
+        .set(compute_daily_accuracy(ks.lesson_history(), &clock));
     signals.native_language.set(*user.native_language());
     signals.activity_data.set(compute_30day_chart_data(
         ks.lesson_history(),
         user.native_language(),
+        &clock,
     ));
-    signals.today_overview.set(compute_today_overview(
-        ks,
-        ks.lesson_history(),
-        local_day::today_start(),
-    ));
+    signals
+        .today_overview
+        .set(compute_today_overview(ks, ks.lesson_history(), &clock));
     signals.new_cards.set(compute_new_cards_horizon(user));
     publish_studied_today(
         signals.recent_studied,
-        compute_studied_today(ks, user.native_language()),
+        compute_studied_today(ks, user.native_language(), &clock),
         *user.native_language(),
         disposed,
     );

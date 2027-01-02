@@ -20,9 +20,18 @@ import {
  * local debug-WASM run of the same scenario needed 31 s for the marker.
  * 30 s / 60 s give 4.3–5.1× / 4.7× headroom in CI and 1.9× locally —
  * a hung pre-cache fails in about a minute instead of the old 90 s.
+ *
+ * The marker budget is sized by the queue, not by those measurements:
+ * since uwuwu#3486 the pre-cache runs at most 2 background requests at a
+ * time (the old run held 20 in flight), and the marker is written only
+ * after every file of the plan — about 8.5k files for the onboarding
+ * user of this scenario — has settled. Run 53289095903 (CI mirror) had
+ * all 1886 kanji art requests done well inside the old 60 s and still
+ * no marker: the audio tail was draining. 240 s is about four times the
+ * measured art stage, so a hung run still fails inside the job budget.
  */
 const KANJI_ART_REQUEST_TIMEOUT_MS = 30_000;
-const KANJI_PRECACHE_TIMEOUT_MS = 60_000;
+const KANJI_PRECACHE_TIMEOUT_MS = 240_000;
 
 async function precacheMarkerPresent(page: Page): Promise<boolean> {
   return page.evaluate(

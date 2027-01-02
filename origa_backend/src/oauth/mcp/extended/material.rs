@@ -13,6 +13,7 @@ use ulid::Ulid;
 use super::{MAX_ITEMS, invalid, text_argument};
 
 /// One material item: what the bot asked to add.
+/// One material item: what the bot asked to add.
 pub(super) struct MaterialItem {
     pub(super) kind: String,
     pub(super) surface: String,
@@ -128,18 +129,27 @@ pub(super) fn add_items(
 fn coverage(user: &User, text: &str) -> ToolResult {
     let scored = score_content(text, user.knowledge_set().study_cards())
         .map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
-    let known = scored.known_words().len() + scored.known_kanji().len();
-    let unknown = scored.unknown_words().len() + scored.unknown_kanji().len();
-    let pct = if known + unknown == 0 {
-        100.0
-    } else {
-        known as f64 * 100.0 / (known + unknown) as f64
+    // Words and kanji never share a percentage (task #3582 slice 6): the
+    // word coverage counts distinct word forms, the kanji coverage the
+    // distinct kanji characters, each with its named denominator.
+    let word_total = scored.known_words().len() + scored.unknown_words().len();
+    let kanji_total = scored.known_kanji().len() + scored.unknown_kanji().len();
+    let pct = |known: usize, total: usize| {
+        let value = if total == 0 {
+            100.0
+        } else {
+            known as f64 * 100.0 / total as f64
+        };
+        (value * 10.0).round() / 10.0
     };
     let tokens_total = tokenize_text(text).map(|tokens| tokens.len()).unwrap_or(0);
     Ok(json!({
-        "coverage_pct": (pct * 10.0).round() / 10.0,
+        "coverage_pct": pct(scored.known_words().len(), word_total),
+        "word_tokens_total": word_total,
         "known_words": scored.known_words(),
         "unknown_words": scored.unknown_words(),
+        "kanji_coverage_pct": pct(scored.known_kanji().len(), kanji_total),
+        "distinct_kanji_total": kanji_total,
         "known_kanji": scored.known_kanji(),
         "unknown_kanji": scored.unknown_kanji(),
         "tokens_total": tokens_total,
@@ -162,28 +172,85 @@ pub async fn mine_text(store: &LearningStore, subject: &str, arguments: &Value) 
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let scored = score_content(&text, snapshot.user.knowledge_set().study_cards())
         .map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
+    let tokens =
+        tokenize_text(&text).map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
     let lang = *snapshot.user.native_language();
+    let include_proper = arguments
+        .get("include_proper_nouns")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    // Occurrences and parts of speech per base form, from the same
+    // tokenization `score_content` classified (task #3582 slice 6).
+    let mut stats: std::collections::BTreeMap<String, (usize, bool)> = Default::default();
+    for token in &tokens {
+        if !token.part_of_speech().is_vocabulary_word() {
+            continue;
+        }
+        let entry = stats
+            .entry(token.orthographic_base_form().to_string())
+            .or_default();
+        entry.0 += 1;
+        // Any proper-noun occurrence marks the base form proper: a
+        // homograph tokenized both ways is excluded conservatively.
+        entry.1 |= *token.part_of_speech() == origa::domain::PartOfSpeech::ProperNoun;
+    }
+    let unknown: std::collections::HashSet<&str> =
+        scored.unknown_words().iter().map(String::as_str).collect();
+    let mut proposals: Vec<Value> = Vec::new();
+    for (word, (occurrences, proper)) in &stats {
+        if !unknown.contains(word.as_str()) {
+            continue;
+        }
+        if *proper && !include_proper {
+            continue;
+        }
+        let in_dictionary = VocabularyCard::from_known_word(word, &lang).is_ok();
+        let mut proposal = json!({
+            "surface": word,
+            "kind": "vocabulary",
+            "occurrences": occurrences,
+            "in_dictionary": in_dictionary,
+            "card_proposal": { "kind": "vocabulary", "surface": word },
+        });
+        if let Some(reading) = super::super::tools::word_reading(word) {
+            proposal["reading"] = json!(reading);
+        }
+        if in_dictionary {
+            if let Some(translations) = origa::dictionary::vocabulary::get_translations(word, &lang)
+            {
+                proposal["translations"] = json!(translations);
+            }
+        }
+        proposals.push(proposal);
+    }
+    for kanji in scored.unknown_kanji() {
+        let in_dictionary = KanjiCard::new(kanji.clone()).is_ok();
+        let mut proposal = json!({
+            "surface": kanji,
+            "kind": "kanji",
+            "occurrences": text.matches(kanji.as_str()).count(),
+            "in_dictionary": in_dictionary,
+            "card_proposal": { "kind": "kanji", "surface": kanji },
+        });
+        if let Ok(info) = origa::dictionary::kanji::get_kanji_info(kanji) {
+            proposal["on_readings"] = json!(info.on_readings());
+            proposal["kun_readings"] = json!(info.kun_readings());
+        }
+        proposals.push(proposal);
+    }
+    proposals.sort_by(|a, b| {
+        b["occurrences"]
+            .as_u64()
+            .unwrap_or(0)
+            .cmp(&a["occurrences"].as_u64().unwrap_or(0))
+            .then_with(|| {
+                a["surface"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .cmp(b["surface"].as_str().unwrap_or_default())
+            })
+    });
     let (limit, offset) = super::super::tools::page(arguments);
-    let proposals: Vec<Value> = scored
-        .unknown_words()
-        .iter()
-        .map(|word| {
-            json!({
-                "surface": word,
-                "kind": "vocabulary",
-                "in_dictionary": VocabularyCard::from_known_word(word, &lang).is_ok(),
-                "card_proposal": { "kind": "vocabulary", "surface": word },
-            })
-        })
-        .chain(scored.unknown_kanji().iter().map(|kanji| {
-            json!({
-                "surface": kanji,
-                "kind": "kanji",
-                "in_dictionary": KanjiCard::new(kanji.clone()).is_ok(),
-                "card_proposal": { "kind": "kanji", "surface": kanji },
-            })
-        }))
-        .collect();
     let total = proposals.len();
     let next = super::super::tools::next_cursor(offset + limit, total);
     let proposals: Vec<Value> = proposals.into_iter().skip(offset).take(limit).collect();
@@ -210,11 +277,28 @@ pub async fn check_writing(store: &LearningStore, subject: &str, arguments: &Val
             })
         })
         .collect();
+    // Honest scope (task #3582 slice 6): only unknown words are checked,
+    // never grammar; the note speaks the user's native language.
+    let level_note = match snapshot.user.native_language() {
+        NativeLanguage::Russian => {
+            "Проверяются только незнакомые слова: каждое предлагается как карточка, отправьте их через commit_cards. Грамматика не проверяется."
+        },
+        NativeLanguage::Korean => {
+            "모르는 단어만 검사합니다. 각 단어는 카드로 제안되며 commit_cards로 확정합니다. 문법은 검사하지 않습니다."
+        },
+        NativeLanguage::Vietnamese => {
+            "Chỉ kiểm tra những từ chưa biết: mỗi từ được đề xuất thành thẻ, gửi qua commit_cards. Ngữ pháp không được kiểm tra."
+        },
+        NativeLanguage::English => {
+            "Unknown words only: each is proposed as a card; commit them with commit_cards. Grammar is not checked."
+        },
+    };
     Ok(ok(
         json!({
             "corrections": corrections,
             "coverage_pct": data["coverage_pct"],
-            "level_note": "Unknown words are proposed as cards; commit them with commit_cards.",
+            "scope": "unknown_words_only",
+            "level_note": level_note,
         }),
         &snapshot.snapshot_at,
     ))
