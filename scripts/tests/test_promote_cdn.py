@@ -252,9 +252,7 @@ def test_apply_copies_stale_client_object_from_previous_release():
     transport, client_manifest, sync_manifest = _world()
     key = "grammar/grammar_v3.json"
     transport.prod[key] = b"old-release-bytes"
-    items, client_files = promote_cdn.build_items(
-        client_manifest, sync_manifest, []
-    )
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
 
     promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
 
@@ -267,9 +265,7 @@ def test_apply_copies_same_size_client_object_with_wrong_bytes():
     key = "grammar/grammar_v3.json"
     good = transport.dev[key]
     transport.prod[key] = b"X" * len(good)
-    items, client_files = promote_cdn.build_items(
-        client_manifest, sync_manifest, []
-    )
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
 
     promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
 
@@ -280,9 +276,7 @@ def test_second_promotion_of_same_tag_is_a_noop():
     """The twin release workflow finds archive+manifest already published
     and must not redo downloads or rewrites (Low 7)."""
     transport, client_manifest, sync_manifest = _world()
-    items, client_files = promote_cdn.build_items(
-        client_manifest, sync_manifest, []
-    )
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
     promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
     transport.writes.clear()
     manifest_before = transport.prod["manifest.json"]
@@ -297,9 +291,7 @@ def test_second_promotion_of_same_tag_is_a_noop():
 
 def test_unsafe_tag_is_refused():
     transport, client_manifest, sync_manifest = _world()
-    items, client_files = promote_cdn.build_items(
-        client_manifest, sync_manifest, []
-    )
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
     with pytest.raises(PromotionError, match="unsafe tag"):
         promote_cdn.apply_promotion(transport, items, client_files, "../manifest")
     with pytest.raises(PromotionError, match="unsafe tag"):

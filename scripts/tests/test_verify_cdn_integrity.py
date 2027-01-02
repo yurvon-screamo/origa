@@ -371,7 +371,9 @@ def test_snapshot_mode_judges_against_the_corpus_manifest(tmp_path: Path) -> Non
     cdn_dir = tmp_path / "cdn"
     files = {"a.txt": ALPHA, "sub/b.txt": BETA, "manifest.json": b"{}"}
     write_cdn(cdn_dir, files)
-    snapshot = {name: sha256(data) for name, data in files.items() if name != "manifest.json"}
+    snapshot = {
+        name: sha256(data) for name, data in files.items() if name != "manifest.json"
+    }
     write_hash_manifest(cdn_dir / "manifest.json", snapshot)
     file_list = write_file_list(tmp_path / "list.txt", ["a.txt", "sub/b.txt"])
 
