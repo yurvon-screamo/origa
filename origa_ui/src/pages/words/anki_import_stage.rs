@@ -6,18 +6,21 @@ use crate::ui_components::{
     Alert, AlertType, Button, ButtonVariant, Dropdown, DropdownItem, Spinner, Text, TextSize,
     TypographyVariant,
 };
-use crate::utils::file::read_file_as_bytes;
 use crate::utils::use_drag_and_drop;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::use_cases::{
-    AnkiCard, AnkiFieldInfo, ImportAnkiPackUseCase, extract_anki_db_bytes, extract_cards,
-    read_anki_database,
-};
+use origa::use_cases::{AnkiCard, AnkiFieldInfo};
 use std::sync::Arc;
-use tracing::error;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
+
+mod card_extraction;
+mod deck_loading;
+mod import_run;
+
+use card_extraction::{ExtractUi, extract_selected};
+use deck_loading::load_deck;
+use import_run::{ImportUi, run_import};
 
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
 enum Stage {
@@ -53,90 +56,15 @@ pub fn AnkiImportStage(
         Arc::new(move |file: web_sys::File| {
             stage.set(Stage::Loading);
 
-            spawn_local(async move {
-                let bytes = match read_file_as_bytes(&file).await {
-                    Ok(b) => b,
-                    Err(e) => {
-                        error!(error = %e, "Anki import file read failed");
-                        if disposed.is_disposed() {
-                            return;
-                        }
-                        stage.set(Stage::Error);
-                        error_message.set(
-                            i18n.get_keys()
-                                .words()
-                                .anki_import()
-                                .file_read_error()
-                                .inner()
-                                .to_string()
-                                .replacen("{}", &e.to_string(), 1),
-                        );
-                        return;
-                    },
-                };
-                if disposed.is_disposed() {
-                    return;
-                }
-                file_bytes.set_value(bytes.clone());
-
-                let db_bytes = match extract_anki_db_bytes(&bytes) {
-                    Ok(b) => b,
-                    Err(e) => {
-                        error!(error = %e, "Anki deck bytes extraction failed");
-                        if disposed.is_disposed() {
-                            return;
-                        }
-                        stage.set(Stage::Error);
-                        error_message.set(
-                            i18n.get_keys()
-                                .words()
-                                .anki_import()
-                                .deck_read_error()
-                                .inner()
-                                .to_string()
-                                .replacen("{}", &e.to_string(), 1),
-                        );
-                        return;
-                    },
-                };
-                match read_anki_database(&db_bytes) {
-                    Ok(deck_info) => {
-                        if disposed.is_disposed() {
-                            return;
-                        }
-                        if deck_info.detected_fields.is_empty() {
-                            stage.set(Stage::Error);
-                            error_message.set(
-                                i18n.get_keys()
-                                    .words()
-                                    .anki_import()
-                                    .fields_not_found()
-                                    .inner()
-                                    .to_string(),
-                            );
-                            return;
-                        }
-                        detected_fields.set(deck_info.detected_fields);
-                        stage.set(Stage::FieldSelect);
-                    },
-                    Err(e) => {
-                        error!(error = %e, "Anki deck database parse failed");
-                        if disposed.is_disposed() {
-                            return;
-                        }
-                        stage.set(Stage::Error);
-                        error_message.set(
-                            i18n.get_keys()
-                                .words()
-                                .anki_import()
-                                .deck_read_error()
-                                .inner()
-                                .to_string()
-                                .replacen("{}", &e.to_string(), 1),
-                        );
-                    },
-                }
-            });
+            spawn_local(load_deck(
+                file,
+                i18n,
+                disposed,
+                stage,
+                error_message,
+                file_bytes,
+                detected_fields,
+            ));
         });
     let dd = use_drag_and_drop(on_drop_file.clone());
     let is_drag_over = dd.is_drag_over();
@@ -208,47 +136,19 @@ pub fn AnkiImportStage(
         let bytes = file_bytes.get_value();
 
         stage.set(Stage::Loading);
-        let i18n = i18n;
 
-        spawn_local(async move {
-            gloo_timers::future::sleep(std::time::Duration::from_millis(50)).await;
-
-            if disposed.is_disposed() {
-                return;
-            }
-
-            match extract_cards(&bytes, &word_field, trans_opt.as_deref()) {
-                Ok((cards, _)) => {
-                    if cards.is_empty() {
-                        stage.set(Stage::Error);
-                        error_message.set(
-                            i18n.get_keys()
-                                .words()
-                                .anki_import()
-                                .cards_not_found()
-                                .inner()
-                                .to_string(),
-                        );
-                        return;
-                    }
-                    extracted_cards.set(cards);
-                    stage.set(Stage::Preview);
-                },
-                Err(e) => {
-                    error!(error = %e, "Anki card extraction failed");
-                    stage.set(Stage::Error);
-                    error_message.set(
-                        i18n.get_keys()
-                            .words()
-                            .anki_import()
-                            .extraction_error()
-                            .inner()
-                            .to_string()
-                            .replacen("{}", &e.to_string(), 1),
-                    );
-                },
-            }
-        });
+        spawn_local(extract_selected(
+            bytes,
+            word_field,
+            trans_opt,
+            i18n,
+            disposed,
+            ExtractUi {
+                stage,
+                error_message,
+                extracted_cards,
+            },
+        ));
     });
 
     let on_back = Callback::new(move |_: leptos::ev::MouseEvent| {
@@ -267,50 +167,21 @@ pub fn AnkiImportStage(
             let refresh = refresh_trigger;
             let is_open_sig = is_open;
             let disposed = disposed;
-            let i18n = i18n;
             let error_message = error_message;
 
-            spawn_local(async move {
-                // Anki import tokenizes the extracted questions (#521).
-                if let Err(e) = crate::loaders::dictionary::ensure_tokenizer_loaded().await {
-                    tracing::warn!("tokenizer unavailable for Anki import: {e:?}");
-                    if !disposed.is_disposed() {
-                        error_message.set(e.to_string());
-                        stage.set(Stage::Done);
-                        is_open_sig.set(false);
-                    }
-                    return;
-                }
-
-                let use_case = ImportAnkiPackUseCase::new(&repo);
-                match use_case.execute(cards).await {
-                    Ok(result) => {
-                        if disposed.is_disposed() {
-                            return;
-                        }
-                        imported_count.set(result.total_created_count);
-                        stage.set(Stage::Done);
-                        refresh.update(|v| *v += 1);
-                        is_open_sig.set(false);
-                    },
-                    Err(e) => {
-                        error!(error = %e, "Anki pack import failed");
-                        if disposed.is_disposed() {
-                            return;
-                        }
-                        stage.set(Stage::Error);
-                        error_message.set(
-                            i18n.get_keys()
-                                .words()
-                                .anki_import()
-                                .import_error()
-                                .inner()
-                                .to_string()
-                                .replacen("{}", &e.to_string(), 1),
-                        );
-                    },
-                }
-            });
+            spawn_local(run_import(
+                repo,
+                cards,
+                i18n,
+                disposed,
+                ImportUi {
+                    stage,
+                    error_message,
+                    imported_count,
+                    refresh_trigger: refresh,
+                    is_open: is_open_sig,
+                },
+            ));
         })
     };
 
