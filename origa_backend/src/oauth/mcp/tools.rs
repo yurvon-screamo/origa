@@ -135,8 +135,8 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_due_queue",
             "read",
-            "Cards due at `date` (default: now; YYYY-MM-DD), most overdue first; pages by `cursor`.",
-            json!({"type":"object","properties":{"date":{"type":"string"},"limit":page["limit"],"cursor":page["cursor"]}}),
+            "Cards due at `date` (default: today, UTC; YYYY-MM-DD) in buckets: due_today first, then overdue backlog, then new cards only with `include_new=true` (default false). Optional `kind` filter. Counts per bucket ride along; pages by `cursor`.",
+            json!({"type":"object","properties":{"date":{"type":"string"},"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"include_new":{"type":"boolean","default":false},"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
             "get_user_material",
@@ -340,17 +340,61 @@ async fn execute(
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
             let (limit, offset) = page(arguments);
             let lang = *snapshot.user.native_language();
-            let due = due_cards(&snapshot.user, arguments);
-            let count = due.len();
-            let next = next_cursor(offset + limit, count);
-            let page_cards: Vec<&StudyCard> = due.into_iter().skip(offset).take(limit).collect();
-            crate::dictionary::ensure_chunks(&app.dictionary_source, &page_cards).await;
-            let cards: Vec<Value> = page_cards
+            let include_new = arguments
+                .get("include_new")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let (day, due_today, backlog, fresh) = queue_buckets(&snapshot.user, arguments);
+            let new_count = fresh.len();
+            let mut issuable: Vec<(&StudyCard, &'static str)> = due_today
                 .iter()
-                .map(|card| card_json(card, &lang))
+                .map(|card| (*card, "due_today"))
+                .chain(backlog.iter().map(|card| (*card, "backlog")))
                 .collect();
+            if include_new {
+                issuable.extend(fresh.iter().map(|card| (*card, "new")));
+            }
+            let raw_total = issuable.len();
+            // Scan forward from the cursor, loading detail chunks only for
+            // cards the scan reaches, until the page is full (task #3582
+            // slice 3). Unplayable cards are skipped and counted, never
+            // emitted with an empty side.
+            let mut cards: Vec<Value> = Vec::new();
+            let mut unplayable_skipped = 0usize;
+            let mut skipped_today = 0usize;
+            let mut skipped_backlog = 0usize;
+            let mut idx = offset;
+            while idx < issuable.len() && cards.len() < limit {
+                let (card, bucket) = issuable[idx];
+                crate::dictionary::ensure_chunks(&app.dictionary_source, &[card]).await;
+                let value = card_json(card, &lang);
+                if is_playable_card(&value) {
+                    let mut value = value;
+                    value["queue_bucket"] = json!(bucket);
+                    cards.push(value);
+                } else {
+                    unplayable_skipped += 1;
+                    match bucket {
+                        "due_today" => skipped_today += 1,
+                        "backlog" => skipped_backlog += 1,
+                        _ => {},
+                    }
+                }
+                idx += 1;
+            }
+            let next = next_cursor(idx, raw_total);
             Ok(ok(
-                json!({ "cards": cards, "count": count, "date": arguments.get("date").cloned().unwrap_or(Value::Null), "next_cursor": next }),
+                json!({
+                    "cards": cards,
+                    "count": raw_total,
+                    "date": day.to_string(),
+                    "day_boundary": "utc",
+                    "due_today_count": due_today.len() - skipped_today,
+                    "backlog_count": backlog.len() - skipped_backlog,
+                    "new_count": new_count,
+                    "unplayable_skipped": unplayable_skipped,
+                    "next_cursor": next,
+                }),
                 &snapshot.snapshot_at,
             ))
         },
@@ -633,45 +677,65 @@ fn stats(user: &User, arguments: &Value, limit: usize, offset: usize) -> Value {
     })
 }
 
-/// Cards due at `date` (YYYY-MM-DD; default now), most overdue first, then
-/// the new cards of the day up to the daily budget (the `lesson_builder`
-/// rule: a day with only new cards still has a queue).
-fn due_cards<'a>(user: &'a User, arguments: &Value) -> Vec<&'a StudyCard> {
-    let until = arguments
+/// The day queue in three buckets for `date` (YYYY-MM-DD, UTC; default
+/// today): due that day first, then overdue backlog, then today's new
+/// cards up to the daily budget (task #3582 slice 3). The `kind` argument
+/// filters every bucket; `new` is the exact set `include_new=true` adds,
+/// capped by `daily_new_remaining`. Sorting is total (due time, then card
+/// id) so cursor paging is stable across calls.
+fn queue_buckets<'a>(
+    user: &'a User,
+    arguments: &Value,
+) -> (
+    chrono::NaiveDate,
+    Vec<&'a StudyCard>,
+    Vec<&'a StudyCard>,
+    Vec<&'a StudyCard>,
+) {
+    let day = arguments
         .get("date")
         .and_then(Value::as_str)
-        .and_then(|day| chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok())
-        .and_then(|day| day.and_hms_opt(23, 59, 59))
+        .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+        .unwrap_or_else(|| chrono::Utc::now().date_naive());
+    let until = day
+        .and_hms_opt(23, 59, 59)
         .map(|end| chrono::DateTime::from_naive_utc_and_offset(end, chrono::Utc))
         .unwrap_or_else(chrono::Utc::now);
-    let mut due: Vec<&StudyCard> = user
-        .knowledge_set()
-        .study_cards()
-        .values()
-        .filter(|card| card.memory().is_due())
-        .filter(|card| {
-            card.memory()
-                .next_review_date()
-                .map(|due_at| *due_at <= until)
-                .unwrap_or(true)
-        })
-        .collect();
+    let kind = arguments.get("kind").and_then(Value::as_str);
+    let by_kind = |card: &&StudyCard| kind.is_none() || kind == Some(card_kind(card.card()));
+    let mut due_today: Vec<&StudyCard> = Vec::new();
+    let mut backlog: Vec<&StudyCard> = Vec::new();
+    for card in user.knowledge_set().study_cards().values().filter(by_kind) {
+        if !card.memory().is_due() {
+            continue;
+        }
+        let due_at = card.memory().next_review_date().copied();
+        if due_at.is_some_and(|due_at| due_at > until) {
+            continue;
+        }
+        match due_at {
+            Some(due_at) if due_at.date_naive() < day => backlog.push(card),
+            _ => due_today.push(card),
+        }
+    }
+    let by_due = |a: &&StudyCard, b: &&StudyCard| {
+        a.memory()
+            .next_review_date()
+            .cmp(&b.memory().next_review_date())
+            .then_with(|| a.card_id().to_string().cmp(&b.card_id().to_string()))
+    };
+    due_today.sort_by(by_due);
+    backlog.sort_by(by_due);
     let mut fresh: Vec<&StudyCard> = user
         .knowledge_set()
         .study_cards()
         .values()
         .filter(|card| card.is_new())
+        .filter(by_kind)
         .take(user.daily_new_remaining())
         .collect();
     fresh.sort_by_key(|card| card.card_id().to_string());
-    due.sort_by_key(|card| {
-        card.memory()
-            .next_review_date()
-            .copied()
-            .unwrap_or_default()
-    });
-    due.extend(fresh);
-    due
+    (day, due_today, backlog, fresh)
 }
 
 fn all_cards(user: &User) -> impl Iterator<Item = &StudyCard> {

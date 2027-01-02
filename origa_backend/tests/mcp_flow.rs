@@ -1382,3 +1382,140 @@ async fn phrase_and_example_cards_render_sentence_text() {
     );
     assert_ne!(example["front"], example["back"], "{example}");
 }
+/// Slice 3 (items 1, 4, 5): the due queue buckets due-today, backlog and
+/// new cards; new cards are out unless explicitly requested.
+#[tokio::test]
+async fn due_queue_buckets_and_excludes_new_by_default() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let lang = origa::domain::NativeLanguage::English;
+    let mut user = origa::domain::User::new("probe@example.org".to_string(), lang, None);
+    let today_card = user
+        .create_card(origa::domain::Card::Vocabulary(
+            origa::domain::VocabularyCard::from_known_word("食べる", &lang).expect("word"),
+        ))
+        .expect("today card");
+    let backlog_card = user
+        .create_card(origa::domain::Card::Vocabulary(
+            origa::domain::VocabularyCard::from_known_word("行く", &lang).expect("word"),
+        ))
+        .expect("backlog card");
+    let _new_card = user
+        .create_card(origa::domain::Card::Vocabulary(
+            origa::domain::VocabularyCard::from_known_word("猫", &lang).expect("word"),
+        ))
+        .expect("new card");
+    for id in [today_card.card_id(), backlog_card.card_id()] {
+        user.rate_card(
+            *id,
+            origa::domain::Rating::Again,
+            origa::domain::RateMode::StandardLesson,
+            origa::domain::RatingContext::Explicit,
+        )
+        .expect("rates again");
+    }
+    let mut ks = serde_json::to_string(user.knowledge_set()).expect("ks");
+    let today = chrono::Utc::now().date_naive();
+    let yesterday = today - chrono::Duration::days(1);
+    ks = set_due_date(&ks, "食べる", &format!("{today}T01:00:00+00:00"));
+    ks = set_due_date(&ks, "行く", &format!("{yesterday}T01:00:00+00:00"));
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks, 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let queue = mcp_tool(&router, "r-token", "get_due_queue", json!({})).await;
+    assert_eq!(queue["ok"], true, "{queue}");
+    let data = &queue["data"];
+    let fronts: Vec<&str> = data["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .map(|c| c["front"].as_str().expect("front"))
+        .collect();
+    assert_eq!(
+        fronts,
+        ["食べる", "行く"],
+        "due today before backlog, no new: {queue}"
+    );
+    assert_eq!(data["cards"][0]["queue_bucket"], "due_today", "{queue}");
+    assert_eq!(data["cards"][1]["queue_bucket"], "backlog", "{queue}");
+    assert_eq!(data["due_today_count"], 1, "{queue}");
+    assert_eq!(data["backlog_count"], 1, "{queue}");
+    assert_eq!(data["new_count"], 1, "{queue}");
+    assert_eq!(data["unplayable_skipped"], 0, "{queue}");
+    assert_eq!(data["day_boundary"], "utc", "{queue}");
+
+    let with_new = mcp_tool(
+        &router,
+        "r-token",
+        "get_due_queue",
+        json!({ "include_new": true }),
+    )
+    .await;
+    let fronts: Vec<&str> = with_new["data"]["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .map(|c| c["front"].as_str().expect("front"))
+        .collect();
+    assert_eq!(fronts, ["食べる", "行く", "猫"], "{with_new}");
+    assert_eq!(
+        with_new["data"]["cards"][2]["queue_bucket"], "new",
+        "{with_new}"
+    );
+
+    let kanji_only = mcp_tool(
+        &router,
+        "r-token",
+        "get_due_queue",
+        json!({ "kind": "kanji", "include_new": true }),
+    )
+    .await;
+    assert_eq!(
+        kanji_only["data"]["cards"].as_array().expect("cards").len(),
+        0,
+        "{kanji_only}"
+    );
+    assert_eq!(kanji_only["data"]["new_count"], 0, "{kanji_only}");
+
+    let yesterday_q = mcp_tool(
+        &router,
+        "r-token",
+        "get_due_queue",
+        json!({ "date": yesterday.to_string() }),
+    )
+    .await;
+    let fronts: Vec<&str> = yesterday_q["data"]["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .map(|c| c["front"].as_str().expect("front"))
+        .collect();
+    assert_eq!(
+        fronts,
+        ["行く"],
+        "the requested day scopes the queue: {yesterday_q}"
+    );
+    assert_eq!(
+        yesterday_q["data"]["cards"][0]["queue_bucket"], "due_today",
+        "{yesterday_q}"
+    );
+}
