@@ -9,7 +9,6 @@
     "end2end/scripts/check-ci-matrix.mjs": 69,
     "end2end/scripts/measure-precache-storm.ts": 58,
     "end2end/shots/bundle.ts": 51,
-    "end2end/shots/capture-selective.ts": 75,
     "end2end/shots/coverage-report.ts": 65,
     "end2end/shots/examiner/model.ts": 82,
     "end2end/shots/examiner/static.ts": 67,
