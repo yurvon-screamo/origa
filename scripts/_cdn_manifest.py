@@ -16,6 +16,7 @@ from datetime import timezone
 
 import _cdn_cache
 import _cdn_s3
+import _cdn_s3_sync
 
 
 CHUNK_SIZE = 8192
@@ -319,11 +320,11 @@ def upload_versioned_files(
         local_path = cdn_dir / relative_path
         cache_control = _cdn_cache.cache_control_for(relative_path)
         print(f"  {relative_path}  [{cache_control}]")
-        _cdn_s3.upload_file(local_path, relative_path, cache_control, dry_run)
+        _cdn_s3_sync.upload_file(local_path, relative_path, cache_control, dry_run)
 
 
 def upload_manifest(cdn_dir: Path, dry_run: bool) -> None:
     manifest_path = cdn_dir / "manifest.json"
     cache_control = _cdn_cache.cache_control_for("manifest.json")
     print(f"\nUploading manifest.json (Cache-Control: {cache_control})")
-    _cdn_s3.upload_file(manifest_path, "manifest.json", cache_control, dry_run)
+    _cdn_s3_sync.upload_file(manifest_path, "manifest.json", cache_control, dry_run)

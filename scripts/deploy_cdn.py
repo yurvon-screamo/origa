@@ -17,6 +17,7 @@ from pathlib import Path
 
 import _cdn_corpus
 import _cdn_s3
+import _cdn_s3_objects
 import _cdn_verify
 from _cdn_blob_freshness import assert_rkyv_blobs_fresh
 from _cdn_blob_rebuild import regenerate_precompute_blobs, regenerate_rkyv_blobs
@@ -308,7 +309,7 @@ def run_full_deploy(
     print(f"  {len(manifest['files'])} files hashed -> cdn/manifest.json")
 
     print("\nStep 2: Fetching remote manifest...")
-    remote_manifest = _cdn_s3.download_remote_manifest(args.dry_run)
+    remote_manifest = _cdn_s3_objects.download_remote_manifest(args.dry_run)
 
     print("\nStep 3: Comparing manifests...")
     if args.force:

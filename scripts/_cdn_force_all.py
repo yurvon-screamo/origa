@@ -16,6 +16,7 @@ from _cdn_deploy_scope import SYNC_DIRS
 import _cdn_cache
 import _cdn_corpus
 import _cdn_s3
+import _cdn_s3_sync
 from _cdn_deploy_scope import _child_sync_dir_prefixes
 from _cdn_blob_freshness import assert_rkyv_blobs_fresh
 from _cdn_manifest import collect_versioned_files
@@ -33,7 +34,7 @@ def upload_every_versioned(cdn_dir: Path, dry_run: bool) -> int:
             print(f"  SKIP {relative_path} (not found)", flush=True)
             continue
         cache_control = _cdn_cache.cache_control_for(relative_path)
-        _cdn_s3.upload_file(local_path, relative_path, cache_control, dry_run)
+        _cdn_s3_sync.upload_file(local_path, relative_path, cache_control, dry_run)
     print(f"  {len(versioned)} versioned files done", flush=True)
     return len(versioned)
 
@@ -78,7 +79,7 @@ def upload_whole_family(
 
     for i, local_path in enumerate(all_files, 1):
         key = base_prefix + local_path.relative_to(local_dir).as_posix()
-        _cdn_s3.upload_file(local_path, key, cache_control, dry_run)
+        _cdn_s3_sync.upload_file(local_path, key, cache_control, dry_run)
 
         if i % 200 == 0 or i == total:
             elapsed = clock() - start
@@ -122,7 +123,7 @@ def _force_all_deploy(dry_run: bool) -> None:
         encoding="utf-8",
     )
     cc = _cdn_cache.cache_control_for("manifest.json")
-    _cdn_s3.upload_file(manifest_path, "manifest.json", cc, dry_run)
+    _cdn_s3_sync.upload_file(manifest_path, "manifest.json", cc, dry_run)
     print(f"  manifest.json uploaded ({len(manifest['files'])} files)", flush=True)
 
     upload_every_versioned(cdn_dir, dry_run)

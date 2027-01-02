@@ -15,6 +15,7 @@ import sys
 from _cdn_sync_plan import SyncDirPlan
 import _cdn_cache
 import _cdn_s3
+import _cdn_s3_sync
 from _cdn_deploy_scope import _child_sync_dir_prefixes
 from _cdn_kanji_art import assert_selected_kanji_art_plausible
 from _cdn_sync_plan import build_sync_plans
@@ -37,7 +38,7 @@ def plan_targeted_selection(
     cdn_dir: Path,
     selection: list[str],
     options: TargetedDeployOptions,
-) -> tuple[dict[str, SyncDirPlan], list[_cdn_s3.SyncPlanEntry], int]:
+) -> tuple[dict[str, SyncDirPlan], list[_cdn_s3_sync.SyncPlanEntry], int]:
     """Refuse, then cut the families' sync plans down to the selection.
 
     Returns the per-family plans, the selected entries and the number of
@@ -67,7 +68,7 @@ def plan_targeted_selection(
     )
 
     selected_plans: dict[str, SyncDirPlan] = {}
-    selected_entries: list[_cdn_s3.SyncPlanEntry] = []
+    selected_entries: list[_cdn_s3_sync.SyncPlanEntry] = []
     unselected_count = 0
     for dir_name, planned in plans.items():
         filtered = filter_sync_plan_to_scope(planned.plan, selection)
@@ -122,7 +123,7 @@ def check_targeted_selection(
 
 
 def print_targeted_selection(
-    selected_entries: list[_cdn_s3.SyncPlanEntry],
+    selected_entries: list[_cdn_s3_sync.SyncPlanEntry],
     selected_plans: dict[str, SyncDirPlan],
     unselected_count: int,
     force: bool,
@@ -152,7 +153,7 @@ def sync_selected_families(
         cache_control = _cdn_cache.cache_control_for(dir_name + "/")
         marker = " (size-only)" if planned.size_only else ""
         print(f"  {dir_name}/  [{cache_control}]{marker}")
-        _cdn_s3.sync_directory(
+        _cdn_s3_sync.sync_directory(
             cdn_dir / dir_name,
             dir_name,
             cache_control,

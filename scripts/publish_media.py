@@ -15,7 +15,7 @@ Three modes:
   asset over HTTP and compare its SHA256. Read-only, needs no AWS
   credentials, and is the gate before anything is deleted from the tree.
 
-The upload itself goes through ``_cdn_s3.upload_file``: the credential
+The upload itself goes through ``_cdn_s3_sync.upload_file``: the credential
 contract (``AWS_ACCESS_KEY_ID`` from the environment wins over the
 ``origa-t3`` profile) and the multipart threshold that works around the T3
 single-PUT limit are inherited from the existing CDN tooling.
@@ -23,6 +23,7 @@ single-PUT limit are inherited from the existing CDN tooling.
 
 from __future__ import annotations
 
+import _cdn_s3_sync
 import argparse
 import datetime as dt
 import hashlib
@@ -35,7 +36,8 @@ from pathlib import Path
 from typing import Final
 
 from _cdn_cache import IMMUTABLE
-from _cdn_s3 import is_safe_key, upload_file
+from _cdn_s3 import is_safe_key
+from _cdn_s3_sync import upload_file
 from _media_registry import (
     Asset,
     AssetGroup,

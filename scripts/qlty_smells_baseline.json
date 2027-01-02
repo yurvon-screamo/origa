@@ -42,7 +42,6 @@
     "origa_ui/src/ui_components/markdown.rs": 91,
     "origa_ui/src/ui_components/modal.rs": 59,
     "origa_ui/src/ui_components/multi_line_chart.rs": 64,
-    "scripts/_cdn_s3.py": 92,
     "scripts/_format_map_check.py": 54,
     "scripts/_store_screenshots_contract.py": 240,
     "scripts/audit_kanji_readings.py": 189,

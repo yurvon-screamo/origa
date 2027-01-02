@@ -13,6 +13,8 @@ from pathlib import Path
 
 import _cdn_cache
 import _cdn_s3
+import _cdn_s3_sync
+import _cdn_s3_objects
 
 from _cdn_deploy_scope import SIZE_ONLY_SYNC_DIRS, SYNC_DIRS, _child_sync_dir_prefixes
 
@@ -21,7 +23,7 @@ class SyncDirPlan(NamedTuple):
     """Preflight plan for one SYNC_DIR plus its comparison mode."""
 
     dir_name: str
-    plan: _cdn_s3.SyncPlan
+    plan: _cdn_s3_sync.SyncPlan
     size_only: bool
 
 
@@ -49,8 +51,8 @@ def build_sync_plans(
         if not local_dir.is_dir():
             continue
         effective = ignore_mtime or dir_name in SIZE_ONLY_SYNC_DIRS
-        remote = {} if force else _cdn_s3.list_remote_objects(dir_name)
-        plan = _cdn_s3.build_sync_plan(
+        remote = {} if force else _cdn_s3_objects.list_remote_objects(dir_name)
+        plan = _cdn_s3_sync.build_sync_plan(
             local_dir,
             dir_name,
             remote,
@@ -77,10 +79,10 @@ def print_sync_preflight_summary(plans: dict[str, SyncDirPlan]) -> None:
             line += f" ({reasons})"
         if entry.size_only:
             line += " — size-only: сигнатура отстающего сида по mtime не применяется"
-        elif counts.get(_cdn_s3.SYNC_REASON_SAME_SIZE_NEWER_MTIME):
+        elif counts.get(_cdn_s3_sync.SYNC_REASON_SAME_SIZE_NEWER_MTIME):
             line += (
                 f" — WARNING: same-size-newer-mtime="
-                f"{counts[_cdn_s3.SYNC_REASON_SAME_SIZE_NEWER_MTIME]}"
+                f"{counts[_cdn_s3_sync.SYNC_REASON_SAME_SIZE_NEWER_MTIME]}"
                 " (возможна сигнатура отстающего сида)"
             )
         print(line)
@@ -153,7 +155,7 @@ def sync_directories(
         if planned is not None:
             marker = " (size-only)" if planned.size_only else ""
             print(f"  {dir_name}/  [{cache_control}]{marker}")
-            _cdn_s3.sync_directory(
+            _cdn_s3_sync.sync_directory(
                 local_dir,
                 dir_name,
                 cache_control,
@@ -168,7 +170,7 @@ def sync_directories(
         effective = ignore_mtime or dir_name in SIZE_ONLY_SYNC_DIRS
         marker = " (size-only)" if effective else ""
         print(f"  {dir_name}/  [{cache_control}]{marker}")
-        _cdn_s3.sync_directory(
+        _cdn_s3_sync.sync_directory(
             local_dir,
             dir_name,
             cache_control,

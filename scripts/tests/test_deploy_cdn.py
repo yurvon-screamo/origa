@@ -26,6 +26,8 @@ import _cdn_cache
 import _cdn_corpus
 import _cdn_manifest
 import _cdn_s3
+import _cdn_s3_sync
+import _cdn_s3_objects
 import _cdn_verify
 import _cdn_sync_plan
 from _cdn_blob_freshness import (
@@ -772,7 +774,7 @@ def test_sync_directories_size_only_for_truly_static_dirs(tmp_path, monkeypatch)
     ):
         received.append((prefix, ignore_mtime))
 
-    monkeypatch.setattr(_cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
     _cdn_sync_plan.sync_directories(tmp_path, dry_run=False, ignore_mtime=False)
 
@@ -807,7 +809,7 @@ def test_sync_directories_ignore_mtime_flag_covers_release_and_static(
     ):
         received.append((prefix, ignore_mtime))
 
-    monkeypatch.setattr(_cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
     _cdn_sync_plan.sync_directories(tmp_path, dry_run=False, ignore_mtime=True)
 
@@ -843,7 +845,7 @@ def test_sync_directories_force_bypasses_diff_for_all_dirs(tmp_path, monkeypatch
     ):
         received.append((prefix, force))
 
-    monkeypatch.setattr(_cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
     _cdn_sync_plan.sync_directories(tmp_path, dry_run=False, force=True)
 
@@ -1118,7 +1120,7 @@ def _gate_tmp_corpus(tmp_path: Path) -> None:
 
 
 def _gate_remote_map() -> dict[str, dict[str, object]]:
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     return {
         # overlap file missing remotely -> new-key plan entry
@@ -1132,11 +1134,13 @@ def _gate_remote_map() -> dict[str, dict[str, object]]:
 
 def test_build_sync_plans_summary_and_unified_dedup(tmp_path, monkeypatch, capsys):
     import deploy_cdn
-    from _cdn_s3 import SYNC_REASON_SAME_SIZE_NEWER_MTIME
+    from _cdn_s3_sync import SYNC_REASON_SAME_SIZE_NEWER_MTIME
 
     _gate_tmp_corpus(tmp_path)
     remote_map = _gate_remote_map()
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", lambda p: remote_map.get(p, {}))
+    monkeypatch.setattr(
+        _cdn_s3_objects, "list_remote_objects", lambda p: remote_map.get(p, {})
+    )
 
     plans = build_sync_plans(tmp_path, ignore_mtime=False, force=False)
 
@@ -1166,7 +1170,9 @@ def test_sync_directories_with_plans_passes_plan_and_uploaded_keys(
 
     _gate_tmp_corpus(tmp_path)
     remote_map = _gate_remote_map()
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", lambda p: remote_map.get(p, {}))
+    monkeypatch.setattr(
+        _cdn_s3_objects, "list_remote_objects", lambda p: remote_map.get(p, {})
+    )
     plans = build_sync_plans(tmp_path, ignore_mtime=False, force=False)
 
     received: list[tuple[tuple, dict]] = []
@@ -1174,7 +1180,7 @@ def test_sync_directories_with_plans_passes_plan_and_uploaded_keys(
     def fake_sync(*args, **kwargs):
         received.append((args, kwargs))
 
-    monkeypatch.setattr(_cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
     _cdn_sync_plan.sync_directories(
         tmp_path,
@@ -1210,7 +1216,7 @@ class _MainGateRig:
             lambda cdn_dir: {"version": 1, "files": dict(local_files)},
         )
         monkeypatch.setattr(
-            _cdn_s3,
+            _cdn_s3_objects,
             "download_remote_manifest",
             lambda dry_run: (
                 None if remote_files is None else {"files": dict(remote_files)}
@@ -1239,9 +1245,9 @@ class _MainGateRig:
             self.list_calls.append(prefix)
             return _gate_remote_map().get(prefix, {})
 
-        monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload)
-        monkeypatch.setattr(_cdn_s3, "sync_directory", fake_sync)
-        monkeypatch.setattr(_cdn_s3, "list_remote_objects", fake_list)
+        monkeypatch.setattr(_cdn_s3_sync, "upload_file", fake_upload)
+        monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
+        monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", fake_list)
 
 
 def test_main_gate_versioned_violation_exits_before_any_upload(tmp_path, monkeypatch):
@@ -1591,7 +1597,7 @@ def test_targeted_refusals_none_for_allowed_and_nested_audio(tmp_path):
 
 
 def test_filter_sync_plan_to_scope_segment_boundary():
-    from _cdn_s3 import SyncPlan, SyncPlanEntry
+    from _cdn_s3_sync import SyncPlan, SyncPlanEntry
 
     def entry(key):
         return SyncPlanEntry(
@@ -1637,7 +1643,7 @@ def test_build_sync_plans_only_dirs_lists_once(tmp_path, monkeypatch):
         listed.append(prefix)
         return remote_map.get(prefix, {})
 
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", fake_list)
+    monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", fake_list)
 
     plans = build_sync_plans(tmp_path, only_dirs=["fonts"])
 
@@ -1672,7 +1678,7 @@ def _targeted_rig(tmp_path, monkeypatch, remote_map):
         rig.list_calls.append(prefix)
         return remote_map.get(prefix, {})
 
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", fake_list)
+    monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", fake_list)
     return rig
 
 
@@ -1732,7 +1738,7 @@ def test_main_targeted_force_lists_nothing_and_counts_unselected_files(
     tmp_path, monkeypatch, capsys
 ):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     # Same sizes remotely: without --force both fonts would be skipped.
     remote = {
@@ -2095,14 +2101,14 @@ def _pitch_audio_corpus(tmp_path: Path) -> None:
 
 def test_build_sync_plans_pitch_audio_is_not_size_only(tmp_path, monkeypatch):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     _pitch_audio_corpus(tmp_path)
     # Same size, ancient remote: the mtime rule schedules the file unless
     # ignore_mtime is set — pitch/audio is the one allowlist family whose
     # comparison mode is size+mtime by default.
     remote = {"pitch/audio/a.opus": RemoteObject(9, 0.0)}
-    monkeypatch.setattr(_cdn_s3, "list_remote_objects", lambda prefix: remote)
+    monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", lambda prefix: remote)
 
     plans = build_sync_plans(tmp_path, only_dirs=["pitch/audio"])
     assert plans["pitch/audio"].size_only is False
@@ -2117,7 +2123,7 @@ def test_main_targeted_pitch_audio_mtime_rule_without_ignore_mtime(
     tmp_path, monkeypatch, capsys
 ):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     rig = _targeted_rig(
         tmp_path,
@@ -2221,7 +2227,7 @@ def test_main_targeted_pitch_audio_ignore_mtime_skips_same_size(
     tmp_path, monkeypatch, capsys
 ):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     rig = _targeted_rig(
         tmp_path,

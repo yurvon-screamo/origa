@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 
 import _cdn_s3
+import _cdn_s3_sync
 
 from _cdn_manifest import collect_versioned_files
 
@@ -268,8 +269,8 @@ def targeted_refusal_keys(cdn_dir: Path, selection: list[str]) -> list[tuple[str
 
 
 def filter_sync_plan_to_scope(
-    plan: "_cdn_s3.SyncPlan", selection: list[str]
-) -> "_cdn_s3.SyncPlan":
+    plan: "_cdn_s3_sync.SyncPlan", selection: list[str]
+) -> "_cdn_s3_sync.SyncPlan":
     """Keep only the plan entries whose key falls inside the selection.
 
     ``skipped`` is zeroed: the family-wide skip count describes files the
@@ -277,7 +278,7 @@ def filter_sync_plan_to_scope(
     would make ``sync_directory`` progress lines report the whole family's
     skips against the filtered plan.
     """
-    return _cdn_s3.SyncPlan(
+    return _cdn_s3_sync.SyncPlan(
         prefix=plan.prefix,
         entries=tuple(
             entry for entry in plan.entries if _path_in_scope(entry.key, selection)
