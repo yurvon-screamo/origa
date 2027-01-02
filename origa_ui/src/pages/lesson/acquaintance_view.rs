@@ -316,8 +316,8 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
             .collect()
     });
 
-    // Текстовое дублирование полосы: позиция показа или число
-    // карт, закрывших критерий.
+    // Видимая подпись полосы — только позиция показа на этапе
+    // презентации; на тренировке ячейки говорят сами (uwuwu#3495).
     let strip_label = Signal::derive(move || {
         let ctx = ctx_stored.get_value();
         let state = ctx.state.get();
@@ -333,24 +333,26 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
                 (state.slide_index + 1).min(total.max(1)),
                 total
             ),
-            AcquaintanceStage::Training => {
-                let subphase = hand.subphase();
-                let closed = hand
-                    .presentation_order()
-                    .iter()
-                    .filter(|card_id| {
-                        hand.entry(**card_id)
-                            .is_some_and(|entry| entry.criterion_met(subphase))
-                    })
-                    .count();
-                format!("{}: {}/{}", keys.strip_training().inner(), closed, total)
-            },
+            AcquaintanceStage::Training => String::new(),
             AcquaintanceStage::Completed | AcquaintanceStage::Inactive => String::new(),
         }
     });
 
+    // Имя полосы для скринридера: на тренировке видимой подписи нет,
+    // поэтому имя даёт отдельный сигнал (uwuwu#3495).
+    let strip_aria = Signal::derive(move || match ctx_stored.get_value().state.get().stage {
+        AcquaintanceStage::Presentation => strip_label.get(),
+        AcquaintanceStage::Training => i18n
+            .get_keys()
+            .acquaintance()
+            .strip_training()
+            .inner()
+            .to_string(),
+        AcquaintanceStage::Completed | AcquaintanceStage::Inactive => String::new(),
+    });
+
     view! {
-        <HandProgressStrip total progress label=strip_label />
+        <HandProgressStrip total progress label=strip_label aria_label=strip_aria />
     }
 }
 

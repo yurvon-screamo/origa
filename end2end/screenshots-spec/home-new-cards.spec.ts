@@ -14,7 +14,9 @@ import { test } from "@playwright/test";
 import { defaultRunDir, expectedCdnBaseUrl } from "../shots/config.ts";
 import { runScenarioWithManifest } from "../shots/runner.ts";
 
-test("home due counter screenshots with seeded data", async ({ browser }) => {
+test("home new-cards horizon screenshots with seeded data", async ({
+  browser,
+}) => {
   test.setTimeout(900_000);
   await runScenarioWithManifest(browser, "home-new-cards", {
     outDir: process.env.SHOT_OUT_DIR ?? defaultRunDir("home-new-cards"),

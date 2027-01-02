@@ -2,7 +2,7 @@
 
 ## Что видит пользователь
 
-- Единый урок: знакомство, тренировка, тело (экран /lesson) — acquaintance-presentation, lesson-complete, acquaintance-training-answer-*; размеры: desktop, mobile.
+- Единый урок: знакомство, тренировка, тело (экран /lesson) — acquaintance-presentation, lesson-complete, acquaintance-training-answer-1, acquaintance-training-answer-2; размеры: desktop, mobile.
 - Форма обратной связи в уроке (экран /lesson) — lesson-header-report-disabled, feedback-modal-subject, feedback-modal-reasons, feedback-modal-focus, feedback-modal-filled; размеры: desktop, mobile.
 - Урок: слово знакомства — кнопка озвучки в карточке (экран /lesson) — word-presentation; размеры: desktop, mobile.
 - Урок: чтение слова знакомства — вопросная сторона и пример совпадают (敵) (экран /lesson) — word-presentation; размеры: desktop, mobile.

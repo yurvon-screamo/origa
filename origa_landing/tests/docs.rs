@@ -35,7 +35,25 @@ const ALL_SLUGS: &[&str] = &[
     "capture",
     "limitations",
     "data-sources",
+    "counters",
 ];
+
+/// Every article in the docs registry (all locales) except the `index`
+/// landing must be covered by `ALL_SLUGS`, so a new page cannot silently
+/// escape the KO/VI content checks below (uwuwu#3031).
+#[test]
+fn all_slugs_cover_every_registry_article() {
+    for page in origa_landing::docs::all() {
+        if page.slug == "index" {
+            continue;
+        }
+        assert!(
+            ALL_SLUGS.contains(&page.slug),
+            "registry article {} is missing from ALL_SLUGS in tests/docs.rs",
+            page.slug
+        );
+    }
+}
 
 // =========================================================================
 // Native rendering in KO/VI

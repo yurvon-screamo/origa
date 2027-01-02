@@ -2,8 +2,8 @@
   "id": "microsoft-store/desktop-grammar-ru",
   "store": "microsoft-store",
   "file": "microsoft-store/desktop-grammar--ru.png",
-  "sha256": "772ff9b0f0390b3d7d3a2d8244922d3314b846a0ad67a0611d3ed9c963056aab",
-  "bytes": 539154,
+  "sha256": "3b5bb8d743203c5d41307b2d247ba0ddf0d133deae4d14b54e23b8a46e16f364",
+  "bytes": 545992,
   "width": 1280,
   "height": 800,
   "frame": "grammar-page--grid-full--desktop--ru-RU",
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2026-12-17T02:18:00.431Z",
-  "commit": "4393163a744de06c2b9f5579aab45b55ba4e154e"
+  "capturedAt": "2027-01-02T03:16:10.953Z",
+  "commit": "5386d12a3b7526c294be1a794f1146c8486b4d5f"
 }

@@ -3,7 +3,7 @@
 ## Что видит пользователь
 
 - Онбординг: прогресс импорта корпуса (экран /onboarding) — progress, scoring; размеры: desktop, mobile.
-- Карточка счётчика в разметке (экран /onboarding) — card-*; размеры: desktop, mobile.
+- Карточка счётчика в разметке (экран /onboarding) — card-after; размеры: desktop, mobile.
 - Онбординг: прогресс импорта корпуса (экран /onboarding) — progress; размеры: desktop, mobile.
 - Шаги онбординга: intro → load → JLPT → apps → summary (экран /onboarding) — step-intro, step-load, step-jlpt, step-apps, step-progress, step-summary; размеры: desktop, mobile.
 
