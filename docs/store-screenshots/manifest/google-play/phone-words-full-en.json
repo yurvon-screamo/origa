@@ -2,8 +2,8 @@
   "id": "google-play/phone-words-full-en",
   "store": "google-play",
   "file": "google-play/phone-words-full--en.png",
-  "sha256": "4de51e2dd82d6db24a36b534b050eb0bb2d4269961ed0c8b815442732b97ed9a",
-  "bytes": 197512,
+  "sha256": "08901f754f4fd846ef8752d27d5e42cdc77ea6770c0b3bc30b13b23f65ed2c9e",
+  "bytes": 189916,
   "width": 390,
   "height": 879,
   "frame": "words--words-full--mobile--en-US",
@@ -11,6 +11,6 @@
   "locale": "en-US",
   "channel": "play",
   "proof": "stamped",
-  "capturedAt": "2027-01-02T07:49:09.285Z",
-  "commit": "2f7dff93ccb50013fb28cffddc75afe30e73c092"
+  "capturedAt": "2027-01-02T11:08:21.622Z",
+  "commit": "e4d8c1762ebc601ecfdadf5d2a08e77fd8ed52ca"
 }
