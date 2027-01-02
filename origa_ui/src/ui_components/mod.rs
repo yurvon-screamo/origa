@@ -7,6 +7,7 @@ mod bottom_nav;
 mod button;
 mod card;
 mod card_action_bar;
+mod chart_scale;
 mod checkbox;
 mod collapsible;
 mod confirm_modal;
