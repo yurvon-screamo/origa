@@ -140,8 +140,8 @@ test("e2e-matrix-guard audits the end2end bun.lock before npm ci", () => {
 });
 
 test("end2end audit setup-bun pin matches the landing audit pin", () => {
-  // The pin + bun-version are written four times in ci.yml (landing,
-  // marketing hub and factory audit steps carry the other three);
+  // The pin + bun-version are written three times in ci.yml (landing
+  // and marketing hub audit steps carry the other two);
   // drifting one copy re-probes a different bun than the proven
   // landing gate runs.
   const end2end = setupBunPin("- name: Audit bun.lock advisories (end2end)");
