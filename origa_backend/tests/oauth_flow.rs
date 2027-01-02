@@ -1054,8 +1054,7 @@ async fn denied_consent_returns_access_denied_and_consumes_the_approval() {
         .expect("client_id")
         .to_string();
 
-    let (verifier, challenge) = pkce();
-    let _ = verifier;
+    let (_, challenge) = pkce();
     let authorize_uri = format!(
         "/authorize?response_type=code&client_id={client_id}\
          &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
@@ -1137,8 +1136,9 @@ async fn denied_consent_returns_access_denied_and_consumes_the_approval() {
         None,
     )
     .await;
-    assert!(
-        status.is_redirection(),
+    assert_eq!(
+        status,
+        StatusCode::FOUND,
         "authorize after deny: {status} {body}"
     );
     let location = headers["location"].to_str().expect("location").to_string();
