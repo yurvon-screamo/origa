@@ -56,6 +56,16 @@ impl Rating {
             Rating::Again
         }
     }
+
+    /// Свёртка исходов шагов кандзи-триады в единый рейтинг (uwuwu#3501):
+    /// группа получает `Good`, только если непуста и все шаги верны, иначе
+    /// `Again`; пустой список даёт `Again` — отсутствие исходов не повышает
+    /// интервал.
+    pub fn from_triad_outcomes(step_outcomes: &[bool]) -> Rating {
+        Rating::from_outcome(
+            !step_outcomes.is_empty() && step_outcomes.iter().all(|correct| *correct),
+        )
+    }
 }
 
 struct SrsConfig {
@@ -230,6 +240,29 @@ mod tests {
     fn rating_from_outcome_maps_binary_verdict() {
         assert_eq!(Rating::from_outcome(true), Rating::Good);
         assert_eq!(Rating::from_outcome(false), Rating::Again);
+    }
+
+    #[rstest]
+    #[case::empty(Vec::<bool>::new(), Rating::Again)]
+    #[case::one_correct(vec![true], Rating::Good)]
+    #[case::one_wrong(vec![false], Rating::Again)]
+    #[case::two_all_correct(vec![true, true], Rating::Good)]
+    #[case::two_first_wrong(vec![false, true], Rating::Again)]
+    #[case::two_second_wrong(vec![true, false], Rating::Again)]
+    #[case::two_both_wrong(vec![false, false], Rating::Again)]
+    #[case::three_all_correct(vec![true, true, true], Rating::Good)]
+    #[case::three_first_wrong(vec![false, true, true], Rating::Again)]
+    #[case::three_second_wrong(vec![true, false, true], Rating::Again)]
+    #[case::three_third_wrong(vec![true, true, false], Rating::Again)]
+    #[case::three_first_two_wrong(vec![false, false, true], Rating::Again)]
+    #[case::three_last_two_wrong(vec![true, false, false], Rating::Again)]
+    #[case::three_first_and_third_wrong(vec![false, true, false], Rating::Again)]
+    #[case::three_all_wrong(vec![false, false, false], Rating::Again)]
+    fn rating_from_triad_outcomes_is_good_only_when_every_step_correct(
+        #[case] step_outcomes: Vec<bool>,
+        #[case] expected: Rating,
+    ) {
+        assert_eq!(Rating::from_triad_outcomes(&step_outcomes), expected);
     }
 
     use super::*;
