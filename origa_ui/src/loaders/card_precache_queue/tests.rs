@@ -106,6 +106,59 @@ async fn limit_holds_the_third_start_until_one_finishes() {
     stats.finished().await;
 }
 
+/// Anti-starvation at the default 2 permits: while audio holds one
+/// slot, the freed slot goes to the waiting SVG tier, not to the next
+/// audio file — a strict tier order would start the first SVG only
+/// after the whole audio tier (thousands of files) drained.
+#[wasm_bindgen_test]
+async fn svg_tier_gets_the_reserved_permit_while_audio_waits() {
+    let (runner, queue) = setup(2);
+    queue.enqueue_with_progress(
+        vec![
+            "phrases/audio/a.opus".into(),
+            "phrases/audio/b.opus".into(),
+            "phrases/audio/c.opus".into(),
+        ],
+        Tier::Audio,
+        None,
+    );
+    queue.enqueue_with_progress(
+        vec!["kanji_frames/a.svg".into(), "kanji_frames/b.svg".into()],
+        Tier::Svg,
+        None,
+    );
+    settle().await;
+    assert_eq!(
+        runner.started(),
+        ["phrases/audio/a.opus", "phrases/audio/b.opus"],
+        "both permits start with audio"
+    );
+
+    runner.finish(0);
+    settle().await;
+    assert_eq!(
+        runner.started(),
+        [
+            "phrases/audio/a.opus",
+            "phrases/audio/b.opus",
+            "kanji_frames/a.svg"
+        ],
+        "the freed slot goes to the reserved SVG permit, not to c.opus"
+    );
+
+    runner.finish(1);
+    settle().await;
+    assert_eq!(
+        runner.started()[3],
+        "phrases/audio/c.opus",
+        "the other slot returns to audio while SVG is in flight"
+    );
+
+    runner.finish(2);
+    settle().await;
+    assert_eq!(runner.started()[4], "kanji_frames/b.svg");
+}
+
 #[wasm_bindgen_test]
 async fn audio_tier_runs_before_the_svg_tier() {
     let (runner, queue) = setup(1);

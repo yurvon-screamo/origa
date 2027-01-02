@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Utc};
+
+use crate::domain::local_day::DayClock;
 use ulid::Ulid;
 
 use super::{Card, CardType, KnowledgeSet, StudyCard};
@@ -12,17 +14,17 @@ pub struct StudyTotals {
 }
 
 impl KnowledgeSet {
-    /// Карты, которые пользователь изучал в локальные сутки `today`
-    /// (uwuwu#3102, пункт 9 аудита): семантический отзыв карты или отзыв
+    /// Карты, которые пользователь изучал в учебный день `clock.day()`
+    /// (uwuwu#3102, uwuwu#3568): семантический отзыв карты или отзыв
     /// любой связки счётчика. Фразы не входят. Сортировка — по дате отзыва,
-    /// свежие первыми; «сейчас» не читается, дата передаётся вызывающим.
-    pub fn studied_today(&self, today: NaiveDate) -> Vec<&StudyCard> {
+    /// свежие первыми; «сейчас» не читается, контекст дня передаёт вызывающий.
+    pub fn studied_today(&self, clock: &DayClock) -> Vec<&StudyCard> {
         let mut cards: Vec<(DateTime<Utc>, &StudyCard)> = self
             .study_cards
             .values()
             .filter(|study_card| CardType::from(study_card.card()) != CardType::Phrase)
             .filter_map(|study_card| {
-                latest_review_on(study_card, today).map(|date| (date, study_card))
+                latest_review_on(study_card, clock).map(|date| (date, study_card))
             })
             .collect();
         cards.sort_by_key(|(date, _)| std::cmp::Reverse(*date));
@@ -74,10 +76,10 @@ pub fn find_vocabulary_card_by_word<'a>(
         })
 }
 
-/// Самая поздняя дата отзыва карты, попавшая в локальные сутки `today`
-/// или позже.
-fn latest_review_on(study_card: &StudyCard, today: NaiveDate) -> Option<DateTime<Utc>> {
-    let is_today = |ts: DateTime<Utc>| crate::domain::local_day::local_date(ts) >= today;
+/// Самая поздняя дата отзыва карты, попавшая в учебный день `clock.day()`.
+fn latest_review_on(study_card: &StudyCard, clock: &DayClock) -> Option<DateTime<Utc>> {
+    let today = clock.day();
+    let is_today = |ts: DateTime<Utc>| clock.day_of(ts) == today;
     let mut latest: Option<DateTime<Utc>> = None;
     let consider = |ts: DateTime<Utc>, latest: &mut Option<DateTime<Utc>>| {
         if is_today(ts) && latest.is_none_or(|current| ts > current) {
@@ -102,10 +104,10 @@ mod tests {
     use super::*;
     use crate::domain::knowledge::{CounterCard, PhraseCard, VocabularyCard};
     use crate::domain::value_objects::Question;
-    use chrono::Duration;
+    use chrono::{Duration, FixedOffset, TimeZone};
 
-    fn today() -> NaiveDate {
-        crate::domain::local_day::local_date(Utc::now())
+    fn today() -> DayClock {
+        DayClock::ambient()
     }
 
     fn vocab(word: &str) -> Card {
@@ -168,13 +170,100 @@ mod tests {
         let reviewed_id = *set.vocabulary_card_by_word("あ").expect("fixture word").0;
         review_at(&mut set, reviewed_id);
 
-        let studied = set.studied_today(today());
-        let tomorrow = set.studied_today(today() + Duration::days(1));
+        let studied = set.studied_today(&today());
+        let today = today();
+        let tomorrow = set.studied_today(&DayClock::new(
+            today.offset(),
+            today.now() + Duration::days(1),
+        ));
 
         // The phrase and the unreviewed word are absent from both lists.
         assert_eq!(studied.len(), 1, "only the reviewed word, phrase excluded");
         assert_eq!(*studied[0].card_id(), reviewed_id);
         assert!(tomorrow.is_empty(), "a future day sees no review");
+    }
+
+    /// Вечер 2 января и 01:00 3 января по Москве — один учебный день
+    /// (uwuwu#3568): «Изучали сегодня» в 01:00 содержит обе карты, в 04:00
+    /// ни одной.
+    #[test]
+    fn studied_today_follows_the_four_am_study_day() {
+        let mut set = set_with(vec![vocab("あ"), vocab("い")]);
+        let offset = FixedOffset::east_opt(3 * 3600).unwrap();
+        let clock = |local_date: &str, hour: u32| {
+            let parts: (i32, u32, u32) = (
+                local_date[0..4].parse().unwrap(),
+                local_date[5..7].parse().unwrap(),
+                local_date[8..10].parse().unwrap(),
+            );
+            DayClock::local(
+                offset,
+                offset
+                    .with_ymd_and_hms(parts.0, parts.1, parts.2, hour, 0, 0)
+                    .unwrap(),
+            )
+        };
+        let review_at = |set: &mut KnowledgeSet, id: Ulid, ts| {
+            let memory = crate::domain::MemoryState::new(
+                crate::domain::Stability::new(1.0).unwrap(),
+                crate::domain::Difficulty::new(3.0).unwrap(),
+                ts,
+            );
+            set.study_cards_mut_for_test()
+                .get_mut(&id)
+                .unwrap()
+                .apply_review(memory, crate::domain::Rating::Good);
+        };
+        let evening_id = *set.vocabulary_card_by_word("あ").expect("fixture word").0;
+        let night_id = *set.vocabulary_card_by_word("い").expect("fixture word").0;
+        review_at(&mut set, evening_id, clock("2027-01-02", 22).now());
+        review_at(&mut set, night_id, clock("2027-01-03", 1).now());
+
+        let sorted = |mut ids: Vec<Ulid>| {
+            ids.sort();
+            ids
+        };
+        let studied = |clock: &DayClock| {
+            let mut ids: Vec<Ulid> = set
+                .studied_today(clock)
+                .iter()
+                .map(|sc| *sc.card_id())
+                .collect();
+            ids.sort();
+            ids
+        };
+
+        assert_eq!(
+            sorted(studied(&clock("2027-01-02", 23))),
+            {
+                let mut ids = vec![evening_id, night_id];
+                ids.sort();
+                ids
+            },
+            "the list is by day, not by \"before now\""
+        );
+        assert_eq!(
+            sorted(studied(&clock("2027-01-03", 1))),
+            {
+                let mut ids = vec![evening_id, night_id];
+                ids.sort();
+                ids
+            },
+            "01:00: both cards of one study day, 22:00 and 01:00"
+        );
+        assert_eq!(
+            sorted(studied(&clock("2027-01-03", 3))),
+            {
+                let mut ids = vec![evening_id, night_id];
+                ids.sort();
+                ids
+            },
+            "03:00 is still the same day"
+        );
+        assert!(
+            studied(&clock("2027-01-03", 4)).is_empty(),
+            "04:00 opens a new day"
+        );
     }
 
     #[test]
@@ -187,7 +276,7 @@ mod tests {
         set.complete_acquaintance_hand(&[card_id], Utc::now() - Duration::days(1))
             .expect("hand completion");
         assert!(
-            set.studied_today(today()).is_empty(),
+            set.studied_today(&today()).is_empty(),
             "training is not a review"
         );
 
@@ -199,7 +288,7 @@ mod tests {
             set.rate_counter_binding(card_id, number, crate::domain::Rating::Good)
                 .expect("binding rated");
         }
-        let studied = set.studied_today(today());
+        let studied = set.studied_today(&today());
         assert_eq!(
             studied.len(),
             1,

@@ -9,6 +9,7 @@ pub use ghost::{GhostRung, GhostState};
 #[cfg(test)]
 mod property_tests;
 
+use crate::domain::local_day::DayClock;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -99,13 +100,11 @@ impl MemoryHistory {
         self.marked_known_at
     }
 
-    /// Отметка «знаю» в тех же локальных сутках, что `now` (граница суток —
-    /// локальная полночь, как у `stats_tracker`/дневных лимитов; зона —
-    /// ambient процесса).
-    pub fn marked_known_today(&self, now: DateTime<Utc>) -> bool {
-        let today_start =
-            crate::domain::local_day::start_of_day(crate::domain::local_day::local_offset(), now);
-        self.marked_known_at.is_some_and(|ts| ts >= today_start)
+    /// Отметка «знаю» в том же учебном дне, что «сейчас» `clock`
+    /// (граница дня — общий механизм `local_day`, uwuwu#3568).
+    pub fn marked_known_today(&self, clock: &DayClock) -> bool {
+        self.marked_known_at
+            .is_some_and(|ts| clock.day_of(ts) == clock.day())
     }
 
     /// Штампует отметку «знаю» [marked_known_at] моментом `ts`
@@ -325,7 +324,7 @@ fn select_later_state(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Duration;
+    use chrono::{Duration, FixedOffset, TimeZone};
     use rstest::rstest;
 
     fn make_state() -> MemoryState {
@@ -766,49 +765,36 @@ mod tests {
 
     // --- Отметка «знаю» [marked_known_at] ---
 
-    fn local_midnight_from(now: DateTime<Utc>) -> DateTime<Utc> {
-        crate::domain::local_day::start_of_day(crate::domain::local_day::local_offset(), now)
+    /// Контекст тестов: Москва, 01:00 3 января (22:00Z 2 января).
+    fn moscow_night_clock() -> DayClock {
+        let offset = FixedOffset::east_opt(3 * 3600).unwrap();
+        DayClock::local(
+            offset,
+            offset.with_ymd_and_hms(2027, 1, 3, 1, 0, 0).unwrap(),
+        )
     }
 
-    /// Кейсы-константы: штампы строятся в теле от единого `now`, чтобы
-    /// тест не зависел от перехода локальной полуночи между атрибутом
-    /// и телом.
-    #[derive(Clone, Copy)]
-    enum StampCase {
-        Today,
-        MidnightToday,
-        Yesterday,
-        None,
-    }
-
-    /// `midnight_edge_same_day` guard'ит операторную границу `>=`: штамп
-    /// ровно на локальной полуночи всё ещё «сегодня». Само вычисление
-    /// полуночи верифицируется точными ожиданиями в тестах `local_day`.
+    /// Штамп в учебном дне «сейчас» (вечер 2 января и 01:00 3 января по
+    /// Москве — один день) читается «сегодня»; 04:00 3 января открывает
+    /// новый день (uwuwu#3568).
     #[rstest]
-    #[case::same_day_stamp(StampCase::Today, true)]
-    #[case::midnight_edge_same_day(StampCase::MidnightToday, true)]
-    #[case::previous_day_stamp(StampCase::Yesterday, false)]
-    #[case::no_stamp(StampCase::None, false)]
-    fn marked_known_today_matches_only_same_local_day(
-        #[case] case: StampCase,
-        #[case] expected: bool,
-    ) {
-        // Arrange
-        let now = Utc::now();
-        let stamp = match case {
-            StampCase::Today => Some(now),
-            StampCase::MidnightToday => Some(local_midnight_from(now)),
-            StampCase::Yesterday => Some(now - Duration::hours(25)),
-            StampCase::None => None,
-        };
+    #[case::evening_same_day("2027-01-02T19:00:00Z", true)]
+    #[case::one_am_same_day("2027-01-02T22:00:00Z", true)]
+    #[case::yesterday("2027-01-01T19:00:00Z", false)]
+    #[case::next_day_four_am("2027-01-03T01:00:00Z", false)]
+    fn marked_known_today_matches_only_same_study_day(#[case] stamp: &str, #[case] expected: bool) {
         let mut history = MemoryHistory::new();
+        let stamp = DateTime::parse_from_rfc3339(stamp)
+            .map(|t| t.with_timezone(&Utc))
+            .ok();
         history.set_marked_known_at_for_test(stamp);
 
-        // Act
-        let is_today = history.marked_known_today(now);
+        assert_eq!(history.marked_known_today(&moscow_night_clock()), expected);
+    }
 
-        // Assert
-        assert_eq!(is_today, expected);
+    #[test]
+    fn marked_known_without_stamp_is_not_today() {
+        assert!(!MemoryHistory::new().marked_known_today(&moscow_night_clock()));
     }
 
     #[test]
