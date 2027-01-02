@@ -32,7 +32,7 @@ function facts(overrides: Partial<PreflightFacts> = {}): PreflightFacts {
     cdnBaseUrl: "http://localhost:8080",
     cdnCacheDir: "/repo/cdn",
     repoRoot: "/repo",
-    awsProfilePresent: null,
+    uploadCredentialsPresent: null,
     adminPasswordConfigured: true,
     outDirInsideRepo: false,
     examinerEnabled: false,
@@ -264,10 +264,11 @@ test("a missing e2e configuration fails the capture before the browser starts", 
   assert.match(report.errors[0], /ORIGA_ADMIN_PASSWORD/);
 });
 
-test("a missing upload profile fails the capture before it starts", () => {
-  const report = evaluatePreflight(facts({ awsProfilePresent: false }));
+test("a missing upload credential route fails the capture before it starts", () => {
+  const report = evaluatePreflight(facts({ uploadCredentialsPresent: false }));
 
-  assert.match(report.errors[0], /origa-t3/);
+  assert.match(report.errors[0], /AWS_ACCESS_KEY_ID/);
+  assert.match(report.errors[0], /ORIGA_CDN_PROFILE/);
 });
 
 test("a listener from another checkout fails the capture", () => {

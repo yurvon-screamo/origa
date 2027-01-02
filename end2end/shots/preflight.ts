@@ -19,8 +19,9 @@ import {
 import { listOllamaModels } from "./examiner/d3.ts";
 import { N4_PRESET_IDS, type PresetId } from "./presets/registry.ts";
 import {
-  hasAwsProfile,
+  UPLOAD_CREDENTIALS_HINT,
   inspectFonts,
+  resolveUploadCredentials,
   isDistPoisoned,
   isInside,
   listListeners,
@@ -58,7 +59,7 @@ export interface PreflightFacts {
   /** Root of the checkout the capture belongs to. */
   repoRoot: string;
   /** `null` when the run does not upload. */
-  awsProfilePresent: boolean | null;
+  uploadCredentialsPresent: boolean | null;
   /** The e2e stack has the admin password of the fixture. */
   adminPasswordConfigured: boolean;
   outDirInsideRepo: boolean;
@@ -312,10 +313,8 @@ function checkPorts(facts: PreflightFacts): string[] {
 
 /** The upload needs a profile — a missing one must fail before the run. */
 function checkUpload(facts: PreflightFacts): string[] {
-  if (facts.awsProfilePresent !== false) return [];
-  return [
-    "профиль AWS origa-t3 не найден в ~/.aws/credentials — заливка в CDN невозможна",
-  ];
+  if (facts.uploadCredentialsPresent !== false) return [];
+  return [UPLOAD_CREDENTIALS_HINT];
 }
 
 /** The images must not land in the repository. */
@@ -420,7 +419,7 @@ export async function runPreflight(
     cdnBaseUrl: cdnSource.baseUrl,
     cdnCacheDir: cdnSource.cacheDir,
     repoRoot: options.repoRoot,
-    awsProfilePresent: options.upload ? hasAwsProfile("origa-t3") : null,
+    uploadCredentialsPresent: options.upload ? resolveUploadCredentials() !== null : null,
     adminPasswordConfigured: Boolean(process.env.ORIGA_ADMIN_PASSWORD),
     outDirInsideRepo: isInside(options.outDir, options.repoRoot),
     examinerEnabled: options.examine,

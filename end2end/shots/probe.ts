@@ -257,6 +257,26 @@ export function hasAwsProfile(profile: string): boolean {
   }
 }
 
+/** Where the screenshot upload credentials come from: env keys win, an
+ * explicitly named profile is the laptop fallback (uwuwu #3578 R-4). */
+export interface UploadCredentials {
+  profile: string | null;
+}
+
+export const UPLOAD_CREDENTIALS_HINT =
+  "нет кредов для заливки кадров в дев-CDN: задайте AWS_ACCESS_KEY_ID/" +
+  "AWS_SECRET_ACCESS_KEY из секретов uwuwu (проект origa, TIGRIS_ACCESS_KEY_ID — " +
+  "дев-ключ) или ORIGA_CDN_PROFILE=<профиль> (ноутбук владельца)";
+
+export function resolveUploadCredentials(
+  env: NodeJS.ProcessEnv = process.env,
+): UploadCredentials | null {
+  if (env.AWS_ACCESS_KEY_ID) return { profile: null };
+  const profile = env.ORIGA_CDN_PROFILE;
+  if (profile && hasAwsProfile(profile)) return { profile };
+  return null;
+}
+
 /** Whether a path lies inside another path (the same path counts as inside). */
 export function isInside(inner: string, outer: string): boolean {
   // path.relative works with the separator of the platform — a string
