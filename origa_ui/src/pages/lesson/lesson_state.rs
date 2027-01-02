@@ -75,10 +75,12 @@ pub struct LessonState {
     pub core_count: usize,
     pub waiting_for_next: bool,
     pub pending_rating: Option<Rating>,
-    /// Kanji triad (uwuwu #3447): a step of the current group was
-    /// answered wrong. Reset when the group ends; the last step folds
-    /// it into the single review rating.
-    pub triad_wrong: bool,
+    /// Kanji triad (uwuwu #3447, folding moved to the domain in
+    /// uwuwu#3501): outcomes of the already-answered steps of the
+    /// current group, in order. Cleared when the group ends; the last
+    /// step folds them into the single review rating via
+    /// `Rating::from_triad_outcomes`.
+    pub triad_outcomes: Vec<bool>,
 }
 
 /// Position of a slot inside a kanji triad group (uwuwu #3447): the
