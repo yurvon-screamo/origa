@@ -2,7 +2,7 @@
   "id": "app-store/mac-home-ru",
   "store": "app-store",
   "file": "app-store/mac-home--ru.png",
-  "sha256": "908e6267ae5123acc18e0513212f118f4d5e46fc80c16bf18bc82bd7fd60b075",
+  "sha256": "83d06f47257145eea64346a2a81aba7d2aaeef52bf2417c18570349e359e9492",
   "bytes": 311594,
   "width": 1280,
   "height": 800,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2027-01-02T18:41:31.498Z",
-  "commit": "f12692c0e410e7812797675c30ddc4c12c987076"
+  "capturedAt": "2027-01-02T19:59:07.564Z",
+  "commit": "bfef9255ec4b91e4b21e49020f9f9ee4c9a57e8e"
 }
