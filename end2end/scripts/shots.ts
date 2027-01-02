@@ -36,6 +36,7 @@ import {
   SERVE_MODE,
   TRAILBASE_BASE_URL,
   defaultRunDir,
+  ensureCorpusFontsLink,
   resolveCdnSource,
 } from "../shots/config.ts";
 import { readExamRecords, resetExamTraces } from "../shots/examiner/examine.ts";
@@ -464,6 +465,16 @@ async function captureCommand(options: Options): Promise<number> {
 
   const ollamaUrl = process.env.OLLAMA_URL ?? "http://localhost:11434";
   const cdnSource = resolveCdnSource();
+  // Root font fix (uwuwu#3589): serve the dist-staged fonts through a
+  // fontless capture corpus instead of 404ing every @font-face.
+  if (
+    ensureCorpusFontsLink(
+      cdnSource.cacheDir,
+      join(repoRoot, "origa_ui", "dist", "public", "fonts"),
+    )
+  ) {
+    console.log("  шрифты в корпус захвата: симлинк на dist/public/fonts");
+  }
   const appBaseUrl =
     options.baseUrl ?? process.env.E2E_APP_BASE_URL ?? DEFAULT_APP_BASE_URL;
   const selectedPresets = presetsOfScenarios(

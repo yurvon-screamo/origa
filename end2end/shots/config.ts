@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -262,6 +262,30 @@ export interface CdnSource {
  * The URL is compiled into the bundle (`build.rs` → `rustc-env`), so it is a
  * build-time decision.
  */
+/**
+ * Serve the staged dist fonts through the local corpus when the corpus
+ * carries none (uwuwu#3589): a fresh materialized corpus has no
+ * `fonts/` directory, the bundle's @font-face points at this CDN base,
+ * and every face 404s — frames silently fall back to serif. The dist
+ * build stages the same woff2 set under `public/fonts/`, so a symlink
+ * closes the hole at its root instead of guarding the symptom. A real
+ * `fonts/` directory is never touched; returns whether a link was made.
+ */
+export function ensureCorpusFontsLink(
+  cacheDir: string | null,
+  distFontsDir: string,
+): boolean {
+  if (cacheDir === null) return false;
+  const link = join(cacheDir, "fonts");
+  if (existsSync(link) || !existsSync(distFontsDir)) return false;
+  try {
+    symlinkSync(distFontsDir, link, "dir");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function resolveCdnSource(
   env: NodeJS.ProcessEnv = process.env,
 ): CdnSource {

@@ -181,6 +181,17 @@ test("a missing corpus font fails the capture", () => {
   assert.match(report.errors[0], /шрифт/u);
 });
 
+test("a dist bundle without baked fonts fails the capture", () => {
+  // uwuwu#3589 branch A: a dist built from a fontless corpus registers
+  // zero fonts; the capture must stop before the first frame.
+  const report = evaluatePreflight(
+    facts({ serveMode: "dist", fontsReady: false }),
+  );
+
+  assert.equal(report.errors.length, 1);
+  assert.match(report.errors[0], /@font-face|woff2/u);
+});
+
 test("a missing tokenizer dictionary only warns", () => {
   const report = evaluatePreflight(facts({ dictPresent: false }));
 
