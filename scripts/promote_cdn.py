@@ -120,12 +120,8 @@ def _files_map(payload: object, origin: str) -> dict[str, object]:
     return files
 
 
-def build_items(
-    client_manifest: object,
-    sync_manifest: object,
-    media_assets: Iterable[Asset],
-) -> tuple[dict[str, Item], dict[str, str]]:
-    """Merge the three promotion lists; refuse anything outside them."""
+def _client_list(client_manifest: object) -> dict[str, str]:
+    """Dev client-manifest keys restricted to the tag's own list."""
     static = set(deploy_cdn.VERSIONED_FILES)
     dev_files = _files_map(client_manifest, "dev manifest.json")
     client_files: dict[str, str] = {}
@@ -147,14 +143,31 @@ def build_items(
         raise PromotionError(
             f"dev manifest.json lacks {len(missing)} tag file(s): {missing[:10]}"
         )
+    return client_files
 
-    items: dict[str, Item] = {}
 
-    def add(item: Item) -> None:
+def _sync_list(sync_manifest: object) -> list[Item]:
+    sync_files = _files_map(sync_manifest, "dev sync-manifest.json")
+    items: list[Item] = []
+    for key, entry in sync_files.items():
+        if not isinstance(key, str) or not isinstance(entry, dict):
+            raise PromotionError(f"dev sync-manifest.json: bad entry {key!r}")
+        size = entry.get("size")
+        digest = entry.get("sha256")
+        if not isinstance(size, int) or (
+            digest is not None and not isinstance(digest, str)
+        ):
+            raise PromotionError(f"dev sync-manifest.json: bad entry for {key}")
+        items.append(Item(key, size, digest, "sync"))
+    return items
+
+
+def _merge(items: dict[str, Item], incoming: Iterable[Item]) -> None:
+    for item in incoming:
         held = items.get(item.key)
         if held is None:
             items[item.key] = item
-            return
+            continue
         if (
             held.size is not None
             and item.size is not None
@@ -171,23 +184,27 @@ def build_items(
         elif item.sha256 is not None and held.sha256 != item.sha256:
             raise PromotionError(f"{item.key}: sha256 disagreement between lists")
 
-    for key in sorted(client_files):
-        add(Item(key, None, client_files[key], "client"))
 
-    sync_files = _files_map(sync_manifest, "dev sync-manifest.json")
-    for key, entry in sync_files.items():
-        if not isinstance(key, str) or not isinstance(entry, dict):
-            raise PromotionError(f"dev sync-manifest.json: bad entry {key!r}")
-        size = entry.get("size")
-        digest = entry.get("sha256")
-        if not isinstance(size, int) or (
-            digest is not None and not isinstance(digest, str)
-        ):
-            raise PromotionError(f"dev sync-manifest.json: bad entry for {key}")
-        add(Item(key, size, digest, "sync"))
-
-    for asset in media_assets:
-        add(Item(asset.key, asset.bytes, asset.sha256, "media"))
+def build_items(
+    client_manifest: object,
+    sync_manifest: object,
+    media_assets: Iterable[Asset],
+) -> tuple[dict[str, Item], dict[str, str]]:
+    """Merge the three promotion lists; refuse anything outside them."""
+    client_files = _client_list(client_manifest)
+    items: dict[str, Item] = {}
+    _merge(
+        items,
+        (
+            Item(key, None, client_files[key], "client")
+            for key in sorted(client_files)
+        ),
+    )
+    _merge(items, _sync_list(sync_manifest))
+    _merge(
+        items,
+        (Item(a.key, a.bytes, a.sha256, "media") for a in media_assets),
+    )
     return items, client_files
 
 
