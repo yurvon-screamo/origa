@@ -11,11 +11,12 @@ use origa::domain::{OrigaError, PartOfSpeech, tokenize_text};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
-use std::io::Write as _;
 use std::path::Path;
 
 fn err(reason: String) -> OrigaError {
-    OrigaError::TokenizerError { reason }
+    // File/JSON failures of the guard itself; genuine tokenizer failures
+    // propagate their own OrigaError variant from tokenize_text.
+    OrigaError::RepositoryError { reason }
 }
 
 /// Loads every `dictionary/chunk_*.json` under the corpus root. A key in
@@ -158,7 +159,12 @@ pub fn run_guard(
     let (sudachi_pairs, sudachi_residue) = match sudachi_injected {
         Some(injected) => (injected.to_vec(), 0),
         None => {
-            crate::dictionary::load_dictionary()?;
+            // One corpus root for everything: chunks, furigana and the
+            // Sudachi dictionary all resolve under the same cdn_dir.
+            let sudachi_dir = cdn_dir
+                .join("dictionaries")
+                .join(origa::domain::SUDACHIDICT_DIR);
+            crate::dictionary::load_dictionary_from(Some(&sudachi_dir))?;
             let pass = build_sudachi_pairs(&kanji_keys, |key| {
                 tokenize_text(key).map(|tokens| token_views(&tokens))
             })?;
@@ -198,22 +204,44 @@ pub fn run_guard(
 
     let accepted_text = serde_json::to_string_pretty(&accepted)
         .map_err(|e| err(format!("cannot encode accepted map: {e}")))?;
-    fs::write(accepted_path, format!("{accepted_text}\n"))
-        .map_err(|e| err(format!("cannot write {}: {e}", accepted_path.display())))?;
-
-    let mut report_file = fs::File::create(report_path)
-        .map_err(|e| err(format!("cannot create {}: {e}", report_path.display())))?;
+    let mut report_text = String::new();
     for line in &report_lines {
-        writeln!(report_file, "{line}")
-            .map_err(|e| err(format!("cannot write {}: {e}", report_path.display())))?;
+        report_text.push_str(line);
+        report_text.push('\n');
     }
+
+    // Both outputs land via same-directory temp files renamed into place:
+    // a failure while writing either leaves the previous outputs untouched
+    // instead of a half-written accepted map without its report.
+    let accepted_tmp = temp_sibling(accepted_path);
+    let report_tmp = temp_sibling(report_path);
+    let write_tmp = |path: &Path, content: &str| -> Result<(), OrigaError> {
+        fs::write(path, content).map_err(|e| err(format!("cannot write {}: {e}", path.display())))
+    };
+    write_tmp(&report_tmp, &report_text)?;
+    if let Err(e) = write_tmp(&accepted_tmp, &format!("{accepted_text}\n")) {
+        let _ = fs::remove_file(&report_tmp);
+        return Err(e);
+    }
+    fs::rename(&report_tmp, report_path)
+        .map_err(|e| err(format!("cannot install {}: {e}", report_path.display())))?;
+    fs::rename(&accepted_tmp, accepted_path)
+        .map_err(|e| err(format!("cannot install {}: {e}", accepted_path.display())))?;
     Ok(summary)
+}
+
+fn temp_sibling(path: &Path) -> std::path::PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "output".to_string());
+    name.push_str(&format!(".tmp{}", std::process::id()));
+    path.with_file_name(name)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kana_dup_classifier::Verdict;
 
     fn write_fixture() -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -289,7 +317,45 @@ mod tests {
         let accepted_text = std::fs::read_to_string(&accepted_sudachi).expect("accepted map");
         assert!(!accepted_text.contains("オオイタ"), "{accepted_text}");
 
-        let _ = Verdict::Accept;
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Production bridge pin (UC-3): the real tokenizer path
+    /// (`tokenize_text` -> `token_views` -> `build_sudachi_pairs`) yields
+    /// the proper-noun readings the injected fixture only simulates.
+    /// Corpus-gated like the neighbor corpus tests: absent corpus logs the
+    /// `[skip]` marker and bails out locally; a present corpus must pass.
+    #[test]
+    fn sudachi_bridge_reads_proper_noun_readings_from_live_dictionary() {
+        // Arrange
+        let dict_dir = origa::corpus::cdn_dir()
+            .join("dictionaries")
+            .join(origa::domain::SUDACHIDICT_DIR);
+        if !dict_dir.exists() {
+            eprintln!(
+                "[skip] sudachi bridge: local corpus not found at {}",
+                dict_dir.display()
+            );
+            return;
+        }
+        crate::dictionary::load_dictionary_from(Some(&dict_dir))
+            .expect("sudachi dictionary must load from the corpus");
+
+        // Act
+        let keys = vec!["大分".to_string(), "上野".to_string()];
+        let pass = build_sudachi_pairs(&keys, |key| {
+            tokenize_text(key).map(|tokens| token_views(&tokens))
+        })
+        .expect("sudachi pass over the anchor keys");
+
+        // Assert
+        assert_eq!(
+            pass.pairs,
+            vec![
+                ("大分".to_string(), "おおいた".to_string()),
+                ("上野".to_string(), "うえの".to_string()),
+            ]
+        );
+        assert_eq!(pass.residue, 0);
     }
 }

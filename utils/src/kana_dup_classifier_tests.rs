@@ -3,12 +3,10 @@ use super::*;
 use serde_json::json;
 
 // Test code: unwrap/expect are the assertion language of tests.
-#[allow(clippy::unwrap_used, clippy::expect_used)]
 fn entry(ru: &[&str], en: &[&str]) -> Value {
     json!({"ru": {"t": ru}, "en": {"t": en}})
 }
 
-#[allow(clippy::unwrap_used, clippy::expect_used)]
 fn dict(pairs: Vec<(&str, Value)>) -> HashMap<String, Value> {
     pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect()
 }
