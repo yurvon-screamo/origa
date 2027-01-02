@@ -368,6 +368,29 @@ pub enum Commands {
         #[arg(long, default_value = None)]
         cdn_dir: Option<PathBuf>,
     },
+
+    /// Guard dictionary hole-fill candidates against kana duplicates
+    /// (uwuwu#3599): reject a kana candidate that duplicates a live kanji
+    /// entry with the same reading and overlapping glosses (K3/K1 of the
+    /// origa#3226 audit). Writes the accepted candidates and a JSONL
+    /// report; the corpus itself is only read.
+    GuardKanaDups {
+        /// Candidate map JSON (chunk-shaped: key -> ru/en/vi/ko lists)
+        #[arg(short, long)]
+        input: PathBuf,
+
+        /// Output path for the accepted candidate map
+        #[arg(short, long)]
+        output: PathBuf,
+
+        /// Output path for the JSONL report (one line per candidate)
+        #[arg(short, long)]
+        report: PathBuf,
+
+        /// CDN root directory ($ORIGA_CDN_DIR or ~/origa-cdn).
+        #[arg(long, default_value = None)]
+        cdn_dir: Option<PathBuf>,
+    },
 }
 
 #[cfg(test)]

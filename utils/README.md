@@ -16,7 +16,7 @@ The binary will be available at `target/release/utils`.
 The CLI provides the following commands, grouped by purpose:
 
 - **Tokenization & OCR**: `tokenize`, `ndlocr`, `tokenize-well-known`
-- **Vocabulary QA**: `find-missing`, `validate-dictionary`, `regenerate-invalid`
+- **Vocabulary QA**: `find-missing`, `validate-dictionary`, `regenerate-invalid`, `guard-kana-dups`
 - **Grammar**: `generate-grammar`
 - **Phrases**: `build-phrase-dataset`, `retokenize-phrases`, `enrich-phrases-with-grammar`
 - **Kanji dictionary**: `collapse-kanji-readings`, `dedup-kanji-readings`, `patch-kanji-readings`
@@ -454,6 +454,31 @@ The same freshness boundary applies: chunk bytes and dictionary inputs,
 not the builder code, tokenization output or library versions. A change to
 annotation/tokenization or those libraries needs the affected chunk blobs
 removed or renamed before rebuilding.
+
+### `guard-kana-dups` - Reject Kana-Duplicate Hole-Fill Candidates
+
+Filters dictionary hole-fill candidates before they are written into a
+chunk (uwuwu#3599). A kana candidate that duplicates a live kanji entry
+with the same reading and overlapping glosses is rejected: K3 when one
+entry covers at least 0.8 of the candidate's ru+en glosses, K1 when two
+or more entries jointly cover at least 0.8 (gloss-head matching, port of
+the origa#3226 audit script). Readings come from `JmdictFurigana.txt`
+plus a Sudachi pass over every kanji dictionary key (proper nouns only),
+which closes the audit blind spot (the `オオイタ`/`大分` pair has no
+furigana reading). The band below the threshold passes with a warning in
+the report. The corpus is only read; outputs go to the named paths.
+
+```bash
+utils guard-kana-dups -i candidates.json -o accepted.json -r report.jsonl
+```
+
+**Options:**
+
+- `-i, --input <INPUT>` - Candidate map JSON in chunk shape (required)
+- `-o, --output <OUTPUT>` - Accepted candidates map JSON (required)
+- `-r, --report <REPORT>` - JSONL report, one line per candidate (required)
+- `--cdn-dir <DIR>` - CDN root directory (defaults to `$ORIGA_CDN_DIR`,
+  otherwise `~/origa-cdn`)
 
 ## Getting Help
 
