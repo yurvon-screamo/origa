@@ -5,8 +5,6 @@
     "end2end/bdd/steps/home.steps.ts": 50,
     "end2end/bdd/steps/kbd_hints.steps.ts": 94,
     "end2end/bdd/steps/lesson.steps.ts": 59,
-    "end2end/helpers/kinsoku_cells.ts": 63,
-    "end2end/helpers/kinsoku_ruby.ts": 52,
     "end2end/helpers/lesson.ts": 56,
     "end2end/scripts/check-ci-matrix.mjs": 69,
     "end2end/scripts/measure-precache-storm.ts": 58,
