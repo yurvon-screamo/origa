@@ -2459,6 +2459,7 @@ jobs:
               working-directory: end2end
 
             - name: Run BDD tests (${{ matrix.group }})
+              id: bdd
               working-directory: end2end
               run: |
                   case "${{ matrix.group }}" in
@@ -2521,8 +2522,12 @@ jobs:
             # scenario spec passed and stats.skipped == 0 in the JSON
             # report the leg wrote. always() so a failed test step does
             # not hide the assert; a missing/unparseable report fails.
+            # When the test step itself never ran (an earlier step failed,
+            # e.g. the cdn-data artifact was missing, uwuwu#3499), the job
+            # is already red with that step's own error; the assert must not
+            # replace it with a misleading "report missing" annotation.
             - name: Assert telemetry scenario executed (not skipped)
-              if: ${{ always() && matrix.group == 'onboarding-telemetry' }}
+              if: ${{ always() && matrix.group == 'onboarding-telemetry' && steps.bdd.outcome != 'skipped' }}
               working-directory: end2end
               run: |
                   node --input-type=module -e "
