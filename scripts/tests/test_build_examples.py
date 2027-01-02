@@ -14,16 +14,20 @@ import json
 import pytest
 
 import build_examples as gen
+import examples_corpus_source as source
+import examples_carry_over as carry
+import examples_old_corpus as old_corpus
+from _bline_tokens import bline_ruby
 
 
 def test_bline_ruby_drops_numeric_id_readings():
     line = "彼(かれ) で(2028980) 法(ほう) て(2654270)"
-    assert gen.bline_ruby(line) == [["彼", "かれ"], ["法", "ほう"]]
+    assert bline_ruby(line) == [["彼", "かれ"], ["法", "ほう"]]
 
 
 def test_bline_ruby_keeps_all_kana_readings():
     line = "頭(あたま) を(を) 冷やせ(ひやせ)"
-    assert gen.bline_ruby(line) == [
+    assert bline_ruby(line) == [
         ["頭", "あたま"],
         ["を", "を"],
         ["冷やせ", "ひやせ"],
@@ -105,7 +109,9 @@ def _make_old_corpus(tmp_path, rows, refs):
 def test_read_old_corpus_empty_when_no_previous(tmp_path):
     out_dir = tmp_path / "examples"
     out_dir.mkdir()
-    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(out_dir)
+    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = old_corpus.read_old_corpus(
+        out_dir
+    )
     assert sid_to_x == {} and x_to_sid == {} and sid_to_tr == {} and max_sid == 0
 
 
@@ -127,7 +133,9 @@ def test_read_old_corpus_drops_filler_rows(tmp_path):
     ]
     # only sid 0 is referenced
     _make_old_corpus(out_dir, rows, {0: "w"})
-    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(out_dir)
+    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = old_corpus.read_old_corpus(
+        out_dir
+    )
     assert 0 in sid_to_x
     assert 23000 not in sid_to_x
     assert "filler text" not in x_to_sid
@@ -149,7 +157,9 @@ def test_read_old_corpus_carries_translations(tmp_path):
         },
     ]
     _make_old_corpus(out_dir, rows, {5: "w"})
-    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(out_dir)
+    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = old_corpus.read_old_corpus(
+        out_dir
+    )
     assert sid_to_x[5] == "hello"
     assert x_to_sid["hello"] == 5
     assert sid_to_tr[5] == {"ru": "привет", "vi": "xin", "ko": "안"}
@@ -164,7 +174,9 @@ def test_read_old_corpus_collision_min_sid_wins(tmp_path):
         {"i": 7, "x": "dup", "en": "", "f": [], "ru": "r7"},
     ]
     _make_old_corpus(out_dir, rows, {2: "w", 7: "w2"})
-    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(out_dir)
+    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = old_corpus.read_old_corpus(
+        out_dir
+    )
     assert x_to_sid["dup"] == 2  # min sid wins
     assert sid_to_x[2] == "dup" and sid_to_x[7] == "dup"
     assert max_sid == 7
@@ -177,7 +189,7 @@ def test_build_sid_map_carries_matching_and_new_above_max():
     ]
     used_sids = [0, 1]
     old_x_to_sid = {"old text": 42}
-    sid_map, stats = gen.build_sid_map(sentences, used_sids, old_x_to_sid, 42)
+    sid_map, stats = carry.build_sid_map(sentences, used_sids, old_x_to_sid, 42)
     assert sid_map[0] == 42  # carried
     assert sid_map[1] > 42  # new above max
     assert stats == {"carried": 1, "new": 1}
@@ -191,7 +203,7 @@ def test_build_sid_map_duplicate_x_loser_gets_new_id():
     used_sids = [0, 1]
     # only one old sid for "dup" -> second becomes new
     old_x_to_sid = {"dup": 10}
-    sid_map, stats = gen.build_sid_map(sentences, used_sids, old_x_to_sid, 10)
+    sid_map, stats = carry.build_sid_map(sentences, used_sids, old_x_to_sid, 10)
     assert sid_map[0] == 10  # carried (first)
     assert sid_map[1] > 10  # loser -> new id
     assert stats["carried"] == 1 and stats["new"] == 1
@@ -203,14 +215,16 @@ def test_build_sid_map_no_old_corpus_uses_compact_ids():
         {"id": 1, "x": "b", "en": "", "f": []},
     ]
     used_sids = [0, 1]
-    sid_map, stats = gen.build_sid_map(sentences, used_sids, {}, 0)
+    sid_map, stats = carry.build_sid_map(sentences, used_sids, {}, 0)
     assert sid_map == {0: 0, 1: 1}
     assert stats == {"carried": 0, "new": 2}
 
 
 def test_read_old_corpus_empty_when_dir_absent(tmp_path):
     # fresh machine: no previous corpus at all -> legit compact fallback
-    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(tmp_path)
+    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = old_corpus.read_old_corpus(
+        tmp_path
+    )
     assert sid_to_x == {} and x_to_sid == {} and sid_to_tr == {} and max_sid == 0
 
 
@@ -221,8 +235,8 @@ def test_read_old_corpus_raises_on_broken_index(tmp_path):
         {5: "w"},
     )
     (out_dir / "index.json").write_text("{ not json", encoding="utf-8")
-    with pytest.raises(gen.OldCorpusError):
-        gen.read_old_corpus(out_dir)
+    with pytest.raises(old_corpus.OldCorpusError):
+        old_corpus.read_old_corpus(out_dir)
 
 
 def test_read_old_corpus_raises_on_broken_chunk(tmp_path):
@@ -232,8 +246,8 @@ def test_read_old_corpus_raises_on_broken_chunk(tmp_path):
         {5: "w"},
     )
     (out_dir / "data" / "s0001.json").write_text("]{broken", encoding="utf-8")
-    with pytest.raises(gen.OldCorpusError):
-        gen.read_old_corpus(out_dir)
+    with pytest.raises(old_corpus.OldCorpusError):
+        old_corpus.read_old_corpus(out_dir)
 
 
 def test_read_old_corpus_raises_on_incomplete_corpus(tmp_path):
@@ -247,21 +261,27 @@ def test_read_old_corpus_raises_on_incomplete_corpus(tmp_path):
         json.dumps({"v": 1, "h": "", "words": {"w": {"refs": [[77, 0, 1]]}}, "s": 1}),
         encoding="utf-8",
     )
-    with pytest.raises(gen.OldCorpusError):
-        gen.read_old_corpus(out_dir)
+    with pytest.raises(old_corpus.OldCorpusError):
+        old_corpus.read_old_corpus(out_dir)
 
 
 def test_parse_old_chunk_row_drops_filler_and_malformed():
     referenced = {5}
-    assert gen.parse_old_chunk_row({"i": 5, "x": "ok"}, referenced) == (5, "ok", {})
+    assert old_corpus.parse_old_chunk_row({"i": 5, "x": "ok"}, referenced) == (
+        5,
+        "ok",
+        {},
+    )
     assert (
-        gen.parse_old_chunk_row({"i": 23000, "x": "filler", "w": "w"}, referenced)
+        old_corpus.parse_old_chunk_row(
+            {"i": 23000, "x": "filler", "w": "w"}, referenced
+        )
         is None
     )
-    assert gen.parse_old_chunk_row({"i": "NaN", "x": "bad"}, referenced) is None
-    assert gen.parse_old_chunk_row({"x": "no id"}, referenced) is None
-    assert gen.parse_old_chunk_row("not a dict", referenced) is None
-    assert gen.parse_old_chunk_row({"i": 6, "x": ""}, referenced) is None
+    assert old_corpus.parse_old_chunk_row({"i": "NaN", "x": "bad"}, referenced) is None
+    assert old_corpus.parse_old_chunk_row({"x": "no id"}, referenced) is None
+    assert old_corpus.parse_old_chunk_row("not a dict", referenced) is None
+    assert old_corpus.parse_old_chunk_row({"i": 6, "x": ""}, referenced) is None
 
 
 def test_build_out_rows_carries_translations():
@@ -269,7 +289,7 @@ def test_build_out_rows_carries_translations():
     sid_map = {0: 42}
     old_x_to_sid = {"old text": 42}
     old_sid_to_tr = {42: {"ru": "ра", "vi": "va", "ko": "ko"}}
-    rows = gen.build_out_rows(sentences, [0], sid_map, old_x_to_sid, old_sid_to_tr)
+    rows = carry.build_out_rows(sentences, [0], sid_map, old_x_to_sid, old_sid_to_tr)
     assert rows == [
         {
             "i": 42,
@@ -286,7 +306,7 @@ def test_build_out_rows_carries_translations():
 def test_build_out_rows_new_row_ships_without_translations():
     sentences = [{"id": 0, "x": "brand new", "en": "e0", "f": []}]
     sid_map = {0: 22413}
-    rows = gen.build_out_rows(sentences, [0], sid_map, {}, {})
+    rows = carry.build_out_rows(sentences, [0], sid_map, {}, {})
     assert rows == [{"i": 22413, "x": "brand new", "en": "e0", "f": []}]
 
 
@@ -298,8 +318,8 @@ def test_read_old_corpus_raises_when_index_present_but_chunks_missing(tmp_path):
         json.dumps({"v": 1, "h": "", "words": {"w": {"refs": [[5, 0, 1]]}}, "s": 1}),
         encoding="utf-8",
     )
-    with pytest.raises(gen.OldCorpusError):
-        gen.read_old_corpus(out_dir)
+    with pytest.raises(old_corpus.OldCorpusError):
+        old_corpus.read_old_corpus(out_dir)
 
 
 def test_read_old_corpus_raises_when_chunks_present_but_index_missing(tmp_path):
@@ -310,8 +330,8 @@ def test_read_old_corpus_raises_when_chunks_present_but_index_missing(tmp_path):
         json.dumps([{"i": 5, "x": "hello", "en": "hi", "f": []}]),
         encoding="utf-8",
     )
-    with pytest.raises(gen.OldCorpusError):
-        gen.read_old_corpus(out_dir)
+    with pytest.raises(old_corpus.OldCorpusError):
+        old_corpus.read_old_corpus(out_dir)
 
 
 def test_read_old_corpus_raises_on_semantically_broken_index(tmp_path):
@@ -325,8 +345,8 @@ def test_read_old_corpus_raises_on_semantically_broken_index(tmp_path):
         json.dumps({"v": 1, "h": "", "words": None, "s": 1}),
         encoding="utf-8",
     )
-    with pytest.raises(gen.OldCorpusError):
-        gen.read_old_corpus(out_dir)
+    with pytest.raises(old_corpus.OldCorpusError):
+        old_corpus.read_old_corpus(out_dir)
 
 
 def test_read_old_corpus_present_but_empty_corpus_is_quiet_degenerate(tmp_path):
@@ -337,7 +357,9 @@ def test_read_old_corpus_present_but_empty_corpus_is_quiet_degenerate(tmp_path):
         json.dumps({"v": 1, "h": "", "words": {}, "s": 0}),
         encoding="utf-8",
     )
-    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(out_dir)
+    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = old_corpus.read_old_corpus(
+        out_dir
+    )
     assert (sid_to_x, x_to_sid, sid_to_tr, max_sid) == ({}, {}, {}, 0)
     assert present is True
 
@@ -353,8 +375,8 @@ def test_read_old_corpus_raises_on_malformed_ref_element(tmp_path):
         json.dumps({"v": 1, "h": "", "words": {"w": {"refs": [["x", 0, 1]]}}, "s": 1}),
         encoding="utf-8",
     )
-    with pytest.raises(gen.OldCorpusError):
-        gen.read_old_corpus(out_dir)
+    with pytest.raises(old_corpus.OldCorpusError):
+        old_corpus.read_old_corpus(out_dir)
 
 
 def test_read_old_corpus_tolerates_empty_ref_lists(tmp_path):
@@ -367,7 +389,9 @@ def test_read_old_corpus_tolerates_empty_ref_lists(tmp_path):
     index = json.loads((out_dir / "index.json").read_text(encoding="utf-8"))
     index["words"]["no-examples-word"] = {"refs": []}
     (out_dir / "index.json").write_text(json.dumps(index), encoding="utf-8")
-    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = gen.read_old_corpus(out_dir)
+    sid_to_x, x_to_sid, sid_to_tr, max_sid, present = old_corpus.read_old_corpus(
+        out_dir
+    )
     assert present is True and x_to_sid == {"hello": 5} and max_sid == 5
 
 
@@ -380,7 +404,7 @@ def test_read_old_corpus_tolerates_empty_ref_lists(tmp_path):
 def furigana(monkeypatch):
     # Deterministic dictionary: no CDN dependency, only the pair used below.
     monkeypatch.setattr(
-        gen, "load_furigana", lambda: ({"書く": {"かく"}}, {"かく": {"書く"}})
+        source, "load_furigana", lambda: ({"書く": {"かく"}}, {"かく": {"書く"}})
     )
 
 
@@ -646,7 +670,7 @@ def test_cross_token_substring_is_not_registered(tmp_path, furigana):
 def reading_collision_furigana(monkeypatch):
     # 値 and 寝 share the reading ね; the B-line below also carries 値段.
     monkeypatch.setattr(
-        gen,
+        source,
         "load_furigana",
         lambda: ({"値": {"ね"}, "寝": {"ね"}}, {"ね": {"値", "寝"}}),
     )
@@ -754,7 +778,7 @@ def compound_collision_furigana(monkeypatch):
     # An artificial shared reading makes これ以上 an index hit without its
     # surface: the word gets [-1,-1] and must stay searchable in later lines.
     monkeypatch.setattr(
-        gen,
+        source,
         "load_furigana",
         lambda: (
             {"これ以上": {"これいじょう"}, "寝": {"これいじょう"}},

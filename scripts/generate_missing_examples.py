@@ -26,7 +26,7 @@ from pathlib import Path
 
 import requests
 from _cdn_corpus import corpus_dir
-from build_examples import CHUNK_SIZE, index_self_hash
+from examples_carry_over import CHUNK_SIZE, index_self_hash
 from translation_language_check import detect_language
 
 INDEX = corpus_dir() / "examples" / "index.json"
