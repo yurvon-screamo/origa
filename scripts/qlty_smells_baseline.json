@@ -9,7 +9,6 @@
     "end2end/shots/bundle.ts": 51,
     "end2end/shots/inventory-toml-values.ts": 70,
     "end2end/shots/png-decode.ts": 51,
-    "end2end/shots/scenarios/review-body.ts": 58,
     "origa/src/domain/furigana.rs": 50,
     "origa/src/domain/knowledge/lesson_builder/tests.rs": 145,
     "origa/src/domain/knowledge/mod.rs": 60,
