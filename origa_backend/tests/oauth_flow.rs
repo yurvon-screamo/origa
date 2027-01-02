@@ -13,7 +13,7 @@ mod jwt_helper;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use axum::response::IntoResponse;
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::test_database_url;
 use http_body_util::BodyExt;
@@ -51,12 +51,23 @@ async fn mock_trailbase() -> TrailBase {
             }
         }
     };
+    // The records read is the backend's access-token validation probe
+    // (no refresh spend): the mock refuses tokens it did not issue.
+    let records = get(|headers: axum::http::HeaderMap| async move {
+        match common::bearer_of(&headers) {
+            Some(token) if common::mock_issued(&token) => {
+                Json(json!({ "records": [] })).into_response()
+            },
+            _ => StatusCode::UNAUTHORIZED.into_response(),
+        }
+    });
     let router = Router::new()
         .route(
             "/api/auth/v1/login",
             post(|| async move { Json(pair()).into_response() }),
         )
-        .route("/api/auth/v1/refresh", post(refresh));
+        .route("/api/auth/v1/refresh", post(refresh))
+        .route("/api/records/v1/domain_user", records);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("port");
@@ -110,7 +121,14 @@ async fn call(
     let mut builder = Request::builder().method(method).uri(uri);
     if let Some(cookie) = cookie {
         if let Some(header) = cookie.strip_prefix("authorization=") {
-            builder = builder.header("authorization", header);
+            // "authorization=<v>\n<cookie>" sends both headers.
+            let (auth, cookie_line) = header.split_once('\n').unwrap_or((header, ""));
+            builder = builder.header("authorization", auth);
+            if !cookie_line.is_empty() {
+                builder = builder.header("cookie", cookie_line);
+            }
+        } else if let Some(header) = cookie.strip_prefix("origin=") {
+            builder = builder.header("origin", header);
         } else {
             builder = builder.header("cookie", cookie);
         }
@@ -298,6 +316,28 @@ async fn full_flow_and_persistence() {
     );
     assert!(headers.get("set-cookie").is_none(), "no cookie planted");
 
+    // Login CSRF: a form POST from a foreign Origin plants nothing.
+    let (status, headers, _body) = call(
+        &router,
+        Method::POST,
+        "/oauth/session",
+        Some("origin=https://evil.example.org"),
+        Some((
+            "application/x-www-form-urlencoded",
+            format!(
+                "auth_token={}&refresh_token=refresh-1&next=%2Fauthorize",
+                access_token(SUB, "probe@example.org")
+            ),
+        )),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "foreign origin bridge refused"
+    );
+    assert!(headers.get("set-cookie").is_none(), "no cookie planted");
+
     // Authorize: first hit redirects to the application's consent screen.
     let (status, headers, body) = call(
         &router,
@@ -326,21 +366,47 @@ async fn full_flow_and_persistence() {
         "consent carries the return target: {consent_location}"
     );
 
-    // A forged-pair consent call is refused; the approval is not recorded.
+    // A forged-bearer consent call is refused; nothing is recorded.
+    let forged = format!("{}AAAA", access_token(SUB, "probe@example.org"));
     let (status, _headers, body) = call(
         &router,
         Method::POST,
         "/oauth/consent",
-        None,
+        Some(&format!("authorization=Bearer {forged}")),
         Some((
             "application/json",
             json!({ "client_id": client_id, "scope": "read review",
-                    "decision": "remember", "refresh_token": "forged" })
+                    "decision": "remember" })
             .to_string(),
         )),
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "forged consent: {body}");
+
+    // A valid token of ANOTHER account: the cookie session is SUB, so
+    // the answer is refused as a subject mismatch instead of looping.
+    let (status, _headers, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/consent",
+        Some(&format!(
+            "authorization=Bearer {}\n{}",
+            access_token("other-user", "other@example.org"),
+            sid_cookie
+        )),
+        Some((
+            "application/json",
+            json!({ "client_id": client_id, "scope": "read review",
+                    "decision": "remember" })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "subject mismatch refused: {status} {body}"
+    );
 
     // Approve and remember via the JSON consent call (Bearer pair).
     let (status, _headers, body) = call(
@@ -354,7 +420,7 @@ async fn full_flow_and_persistence() {
         Some((
             "application/json",
             json!({ "client_id": client_id, "scope": "read review",
-                    "decision": "remember", "refresh_token": "refresh-1" })
+                    "decision": "remember" })
             .to_string(),
         )),
     )

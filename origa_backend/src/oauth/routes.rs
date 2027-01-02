@@ -8,6 +8,7 @@ use super::HostState;
 use super::sessions::{
     Decision, SESSION_COOKIE, SESSION_MAX_AGE_SECS, Sessions, approval_key, cookie,
 };
+use crate::trailbase::Session;
 use crate::trailbase::jwt::JwtClaims;
 use axum::Json;
 use axum::Router;
@@ -23,23 +24,26 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Header carrying the TrailBase refresh token on the JSON calls whose
-/// bearer is the access token (consent validation refreshes the pair).
-const REFRESH_HEADER: &str = "x-refresh-token";
+/// The legacy application origin (the TrailBase-hosted UI leg): its
+/// builds carry the consent/connections screens too, so CORS answers it
+/// next to the canonical application origin (review ux#3581 round 2).
+const LEGACY_APP_ORIGIN: &str = "https://app.origa.uwuwu.net";
 
 pub fn router(app_origin: &str) -> Router<crate::http::SharedState> {
     use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
     use tower_http::cors::{AllowOrigin, CorsLayer};
+    // A malformed configured origin was already refused at startup
+    // (config validation); the loopback fallback only guards the tests.
     let origin = HeaderValue::from_str(app_origin)
-        .unwrap_or_else(|_| HeaderValue::from_static("https://app.origa.jp"));
+        .unwrap_or_else(|_| HeaderValue::from_static("http://127.0.0.1:1420"));
+    let mut origins = vec![origin];
+    if app_origin.trim_end_matches('/') != LEGACY_APP_ORIGIN {
+        origins.push(HeaderValue::from_static(LEGACY_APP_ORIGIN));
+    }
     let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::exact(origin))
+        .allow_origin(AllowOrigin::list(origins))
         .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
-        .allow_headers([
-            AUTHORIZATION,
-            CONTENT_TYPE,
-            axum::http::HeaderName::from_static(REFRESH_HEADER),
-        ])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE])
         .allow_credentials(true);
     Router::new()
         .route("/oauth/session", post(bridge))
@@ -263,13 +267,13 @@ async fn cache_client_name(state: &Arc<HostState>, uri: &axum::http::Uri) {
     memo.insert(client_id, (std::time::Instant::now(), name));
 }
 
-fn bearer_subject(headers: &HeaderMap) -> Option<String> {
-    let token = headers
+fn bearer_token(headers: &HeaderMap) -> Option<String> {
+    headers
         .get(axum::http::header::AUTHORIZATION)?
         .to_str()
         .ok()?
-        .strip_prefix("Bearer ")?;
-    JwtClaims::decode(token).ok().map(|claims| claims.sub)
+        .strip_prefix("Bearer ")
+        .map(str::to_string)
 }
 
 fn unauthorized() -> Response {
@@ -280,70 +284,84 @@ fn unauthorized() -> Response {
         .into_response()
 }
 
-/// Validates the caller's TrailBase pair by refreshing it at TrailBase
-/// (C0c): the subject is the `sub` of the pair TrailBase just issued on
-/// this connection, never of a caller-supplied token. A bearer access
-/// token, when sent, must name the same subject. The refreshed pair is
-/// stored, so the stored session follows any TrailBase-side rotation.
-async fn validate_subject(
-    state: &Arc<HostState>,
-    headers: &HeaderMap,
-    refresh_token: &str,
-) -> Result<String, Response> {
-    if refresh_token.trim().is_empty() {
+/// Validates the caller's access token WITHOUT spending anything: one
+/// records read at TrailBase with the bearer itself. TrailBase verifies
+/// the token signature on that call, so a forged token is refused there;
+/// an empty list (no learning row yet) is a successful authentication.
+/// The caller's refresh token is never presented — TrailBase rotates it
+/// on every `/refresh`, so a validation refresh would strand the
+/// application's own session (the application's refresh is single-flight
+/// behind its RefreshGate; a backend-side spend breaks it, review high).
+async fn validate_subject(state: &Arc<HostState>, headers: &HeaderMap) -> Result<String, Response> {
+    let Some(token) = bearer_token(headers) else {
         return Err(unauthorized());
-    }
-    let session = match state.trailbase.refresh(refresh_token).await {
-        Ok(session) => session,
-        Err(e) => {
-            tracing::warn!(error = %e, "token validation refresh refused");
-            return Err(unauthorized());
-        },
     };
-    if let Some(bearer_sub) = bearer_subject(headers) {
-        if bearer_sub != session.claims.sub {
-            return Err(unauthorized());
-        }
+    let claims = match JwtClaims::decode(&token) {
+        Ok(claims) => claims,
+        Err(_) => return Err(unauthorized()),
+    };
+    match state.trailbase.records(&token).fetch(&claims.sub).await {
+        Ok(_) => Ok(claims.sub),
+        Err(e) => {
+            tracing::warn!(error = %e, "access token validation refused");
+            Err(unauthorized())
+        },
     }
-    if let Err(e) = state.session_store.save(&session).await {
-        tracing::warn!(error = %e, "storing the refreshed TrailBase session failed");
-    }
-    Ok(session.claims.sub)
 }
 
 /// The cross-origin session bridge: a top-level form POST from the
 /// application login carrying the TrailBase token pair. The response
 /// plants this host's first-party session cookie and navigates to the
-/// validated `next`.
+/// validated `next`. The pair is validated by a records read with the
+/// access token (no refresh spend — see `validate_subject`) and stored
+/// as supplied for the backend's own MCP work.
 async fn bridge(
     State(app): State<crate::http::SharedState>,
+    headers: HeaderMap,
     axum::extract::Form(form): axum::extract::Form<HashMap<String, String>>,
 ) -> Response {
     let state = app.oauth.clone();
+    // Login CSRF guard: a cross-origin form POST always carries Origin;
+    // only the application origin may plant a session in this browser.
+    if let Some(origin) = headers
+        .get(axum::http::header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+    {
+        if origin != state.app_url {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+    }
     let login_url = format!("{}/login", state.app_url);
     let next = bridge_next(
         &state.issuer,
         &state.app_url,
         form.get("next").map(String::as_str),
     );
-    let refresh_token = form.get("refresh_token").cloned().unwrap_or_default();
-    if refresh_token.trim().is_empty() {
+    let Some(auth_token) = form.get("auth_token").cloned() else {
+        return redirect(&login_url);
+    };
+    let claims = match JwtClaims::decode(&auth_token) {
+        Ok(claims) => claims,
+        Err(_) => return redirect(&login_url),
+    };
+    if state
+        .trailbase
+        .records(&auth_token)
+        .fetch(&claims.sub)
+        .await
+        .is_err()
+    {
+        tracing::warn!("bridge access token validation refused");
         return redirect(&login_url);
     }
-    let session = match state.trailbase.refresh(&refresh_token).await {
-        Ok(session) => session,
-        Err(e) => {
-            tracing::warn!(error = %e, "bridge token validation refused");
-            return redirect(&login_url);
-        },
+    let session = Session {
+        auth_token,
+        refresh_token: form
+            .get("refresh_token")
+            .cloned()
+            .filter(|v| !v.trim().is_empty()),
+        claims,
     };
-    if let Some(auth_token) = form.get("auth_token") {
-        if let Ok(claims) = JwtClaims::decode(auth_token) {
-            if claims.sub != session.claims.sub {
-                return redirect(&login_url);
-            }
-        }
-    }
     if let Err(e) = state.session_store.save(&session).await {
         tracing::warn!(error = %e, "storing the TrailBase session failed");
         return redirect(&login_url);
@@ -418,7 +436,6 @@ struct ConsentBody {
     client_id: String,
     scope: String,
     decision: String,
-    refresh_token: String,
 }
 
 async fn consent_submit(
@@ -427,10 +444,23 @@ async fn consent_submit(
     Json(body): Json<ConsentBody>,
 ) -> Response {
     let state = app.oauth.clone();
-    let subject = match validate_subject(&state, &headers, &body.refresh_token).await {
+    let subject = match validate_subject(&state, &headers).await {
         Ok(subject) => subject,
         Err(response) => return response,
     };
+    // The approval is read back under the cookie session's subject at
+    // /authorize. A different signed-in account (the app session changed
+    // while this host's longer-lived cookie did not) would loop
+    // authorize -> consent forever, so the mismatch is refused here.
+    if let Some(cookie_subject) = session_subject(&state, &headers) {
+        if cookie_subject != subject {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({ "error": "subject_mismatch" })),
+            )
+                .into_response();
+        }
+    }
     let decision = match body.decision.as_str() {
         "deny" => Decision::Deny,
         "once" => Decision::Approve,
@@ -448,17 +478,9 @@ async fn consent_submit(
     Json(json!({ "ok": true })).into_response()
 }
 
-fn refresh_token_of(headers: &HeaderMap) -> String {
-    headers
-        .get(REFRESH_HEADER)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default()
-        .to_string()
-}
-
 async fn connections(State(app): State<crate::http::SharedState>, headers: HeaderMap) -> Response {
     let state = app.oauth.clone();
-    let subject = match validate_subject(&state, &headers, &refresh_token_of(&headers)).await {
+    let subject = match validate_subject(&state, &headers).await {
         Ok(subject) => subject,
         Err(response) => return response,
     };
@@ -498,7 +520,6 @@ async fn connections(State(app): State<crate::http::SharedState>, headers: Heade
 #[derive(Deserialize)]
 struct RevokeBody {
     consent_id: String,
-    refresh_token: String,
 }
 
 async fn revoke_connection(
@@ -507,8 +528,27 @@ async fn revoke_connection(
     Json(body): Json<RevokeBody>,
 ) -> Response {
     let state = app.oauth.clone();
-    if let Err(response) = validate_subject(&state, &headers, &body.refresh_token).await {
-        return response;
+    let subject = match validate_subject(&state, &headers).await {
+        Ok(subject) => subject,
+        Err(response) => return response,
+    };
+    // Ownership: a consent id from somebody else's list is not revoked.
+    match state.server.store().consents_for_subject(&subject).await {
+        Ok(consents)
+            if consents
+                .iter()
+                .any(|c| *c.consent_id.as_ref() == body.consent_id) => {},
+        Ok(_) => {
+            return (StatusCode::NOT_FOUND, Json(json!({ "error": "not_found" }))).into_response();
+        },
+        Err(e) => {
+            tracing::warn!(error = %e, "checking consent ownership failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "revoke failed" })),
+            )
+                .into_response();
+        },
     }
     let now = std::time::SystemTime::now();
     let window = oauth_as::RevocationWindow {

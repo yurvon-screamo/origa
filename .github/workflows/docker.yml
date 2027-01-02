@@ -173,13 +173,24 @@ jobs:
             # the first deploy of a fresh service has no bound image yet,
             # so --from-source pulls ghcr .../app:latest from the image
             # source the owner binds at service creation.
+            # Skipped (not failed) until the owner creates the app
+            # service and its *_APP secrets: a stable tag pushed before
+            # that must still deploy the backend below (ux#3581 r2).
             - name: Deploy app
-              run: railway redeploy -y --json --from-source
-                --service ${{ secrets.RAILWAY_SERVICE_ID_APP }}
-                --project ${{ secrets.RAILWAY_PROJECT_ID_APP }}
-                --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_APP }}
+              run: |
+                  if [ -z "$RAILWAY_SERVICE_ID_APP" ] || [ -z "$RAILWAY_PROJECT_ID_APP" ] || [ -z "$RAILWAY_ENVIRONMENT_ID_APP" ]; then
+                    echo "app service secrets not set — skipping app deploy"
+                    exit 0
+                  fi
+                  railway redeploy -y --json --from-source
+                    --service "$RAILWAY_SERVICE_ID_APP"
+                    --project "$RAILWAY_PROJECT_ID_APP"
+                    --environment "$RAILWAY_ENVIRONMENT_ID_APP"
               env:
                   RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+                  RAILWAY_SERVICE_ID_APP: ${{ secrets.RAILWAY_SERVICE_ID_APP }}
+                  RAILWAY_PROJECT_ID_APP: ${{ secrets.RAILWAY_PROJECT_ID_APP }}
+                  RAILWAY_ENVIRONMENT_ID_APP: ${{ secrets.RAILWAY_ENVIRONMENT_ID_APP }}
 
             # Backend last (uwuwu#3490): notify-indexnow needs this whole
             # job, and a backend failure is the release signal worth

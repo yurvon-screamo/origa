@@ -529,21 +529,39 @@ async fn init_furigana(
     use origa::dictionary::cdn_blob::{guard_expectation, guard_matches, split_blob};
     const TEXT_PATH: &str = "dictionaries/JmdictFurigana.txt";
     const BLOB_PATH: &str = "dictionaries/JmdictFurigana.rkyv";
-    if let Ok(bytes) = source.bytes(BLOB_PATH).await {
-        if verify_bytes(BLOB_PATH, &bytes, pinned, manifest).is_ok() {
-            if let Ok((header, payload)) = split_blob(&bytes) {
-                let expectation =
-                    guard_expectation(Some(&[manifest.files.get(TEXT_PATH).cloned()]));
-                if guard_matches(&header, &expectation) {
-                    if let Ok(view) =
-                        origa::dictionary::furigana_dict::access_furigana_payload(payload)
-                    {
-                        return install_archived_furigana(view)
-                            .map_err(|e| DictionaryError::Parse(e.to_string()));
+    match source.bytes(BLOB_PATH).await {
+        Ok(bytes) => match verify_bytes(BLOB_PATH, &bytes, pinned, manifest) {
+            Ok(()) => match split_blob(&bytes) {
+                Ok((header, payload)) => {
+                    let expectation =
+                        guard_expectation(Some(&[manifest.files.get(TEXT_PATH).cloned()]));
+                    if guard_matches(&header, &expectation) {
+                        match origa::dictionary::furigana_dict::access_furigana_payload(payload) {
+                            Ok(view) => {
+                                return install_archived_furigana(view)
+                                    .map_err(|e| DictionaryError::Parse(e.to_string()));
+                            },
+                            Err(e) => {
+                                tracing::warn!(error = %e, "furigana rkyv payload rejected, falling back to text");
+                            },
+                        }
+                    } else {
+                        tracing::warn!(
+                            "furigana rkyv blob stale against the manifest guard, falling back to text"
+                        );
                     }
-                }
-            }
-        }
+                },
+                Err(e) => {
+                    tracing::warn!(error = %e, "furigana rkyv blob header rejected, falling back to text");
+                },
+            },
+            Err(e) => {
+                tracing::warn!(error = %e, "furigana rkyv blob failed verification, falling back to text");
+            },
+        },
+        Err(e) => {
+            tracing::warn!(error = %e, "furigana rkyv blob unavailable, falling back to text");
+        },
     }
     let text = {
         let bytes = source.bytes(TEXT_PATH).await?;
@@ -554,8 +572,11 @@ async fn init_furigana(
 }
 
 /// Loads the whole dictionary and installs it into the `origa` globals.
-/// Fails before installing anything when a pin disagrees with the manifest
-/// or with the bytes read.
+/// Every file is hash-gated (pin or manifest) before it is parsed, and
+/// files load interleaved: a pin disagreement fails the startup, but
+/// dictionaries installed before the failing file stay installed in
+/// this process — moot, because the caller treats the error as fatal
+/// and the process does not serve.
 pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     let started = std::time::Instant::now();
     let manifest: Manifest = serde_json::from_slice(&source.bytes("manifest.json").await?)

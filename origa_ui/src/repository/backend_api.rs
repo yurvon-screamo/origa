@@ -2,9 +2,9 @@
 //! the cross-origin login bridge, the consent answer and the
 //! connections list (task origa#3581). The backend renders no UI of its
 //! own; login, consent and connections all happen here, in this design
-//! system. The backend calls authenticate with the TrailBase token pair
-//! of the already signed-in UI session (the backend re-validates the
-//! pair against TrailBase on every call).
+//! system. The backend calls authenticate with the signed-in UI
+//! session's access token (validated at TrailBase by a records read;
+//! the refresh token is never spent by these calls).
 
 use serde::{Deserialize, Serialize};
 #[cfg(target_arch = "wasm32")]
@@ -322,8 +322,10 @@ async fn backend_json(
         headers.push(&pair);
     };
     if let Some(session) = session {
+        // Bearer access token only: TrailBase rotates the refresh token
+        // on every use, and the application's own single-flight refresh
+        // owns it — the backend must never spend it (review ux#3581).
         push("authorization", &format!("Bearer {}", session.auth_token));
-        push("x-refresh-token", &session.refresh_token);
     }
     if body.is_some() {
         push("content-type", "application/json");
@@ -377,7 +379,6 @@ pub async fn submit_consent(
                 "client_id": client_id,
                 "scope": scope,
                 "decision": decision,
-                "refresh_token": session.refresh_token,
             })),
         )
         .await
@@ -438,10 +439,7 @@ pub async fn revoke_connection(consent_id: &str, session: &TrailBaseSession) -> 
             "POST",
             "/oauth/connections/revoke",
             Some(session),
-            Some(serde_json::json!({
-                "consent_id": consent_id,
-                "refresh_token": session.refresh_token,
-            })),
+            Some(serde_json::json!({ "consent_id": consent_id })),
         )
         .await
         .map(|_| ())

@@ -179,10 +179,7 @@ async fn seeded_store(row: serde_json::Value) -> (LearningStore, Arc<Mock>) {
     let db = db::Db::new(db::pool(&url).expect("pool"));
     let (trailbase, mock) = spawn_mock(row).await;
     let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
-    let session = trailbase
-        .login_password("probe@example.org", "pw")
-        .await
-        .expect("mock login");
+    let session = common::login_pair(&trailbase, "probe@example.org", "pw").await;
     sessions.save(&session).await.expect("session saved");
     (LearningStore::new(trailbase, sessions), mock)
 }

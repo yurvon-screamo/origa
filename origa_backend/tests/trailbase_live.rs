@@ -105,10 +105,7 @@ async fn login_read_update_against_real_trailbase() {
     create_user(&trailbase, &admin, &email).await;
 
     // Login: the client decodes the claims TrailBase really issues.
-    let session = trailbase
-        .login_password(&email, "Probe-pass-12345")
-        .await
-        .expect("password login");
+    let session = common::login_pair(&trailbase, &email, "Probe-pass-12345").await;
     assert_eq!(session.claims.email.as_deref(), Some(email.as_str()));
     assert!(session.refresh_token.is_some());
     create_row(&trailbase, &session, &email).await;
@@ -160,10 +157,7 @@ async fn chat_account_gets_its_learning_row_from_the_store() {
     let admin = admin_login(&trailbase, &admin_password).await;
     let email = format!("chat-{}@example.org", std::process::id());
     create_user(&trailbase, &admin, &email).await;
-    let session = trailbase
-        .login_password(&email, "Probe-pass-12345")
-        .await
-        .expect("password login");
+    let session = common::login_pair(&trailbase, &email, "Probe-pass-12345").await;
 
     db::migrations::migrate(&database_url, 7_316_500_004)
         .await

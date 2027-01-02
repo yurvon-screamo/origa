@@ -1,7 +1,11 @@
 use super::{DangerZoneCard, PasswordCard, PersonalDataCard, SettingsCard, legal_card};
-use crate::i18n::{native_language_to_locale, t, use_i18n};
+#[cfg(target_arch = "wasm32")]
+use crate::i18n::t;
+use crate::i18n::{native_language_to_locale, use_i18n};
 use crate::store::AuthStore;
-use crate::ui_components::{Button, ButtonVariant, Card, OfflineBundleCard};
+#[cfg(target_arch = "wasm32")]
+use crate::ui_components::{Button, ButtonVariant};
+use crate::ui_components::{Card, OfflineBundleCard};
 use crate::utils::display_name::editable_username_for;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -236,6 +240,33 @@ pub fn ProfileContent() -> impl IntoView {
         });
     });
 
+    // The connections screen exists only in web builds (the backend
+    // answers the two web origins in CORS; a Tauri shell has no bridge
+    // and would land on a permanent error) — link included.
+    #[cfg(target_arch = "wasm32")]
+    let connections_card = Some({
+        let navigate = navigate.clone();
+        view! {
+            <Card shadow=Signal::derive(|| true)>
+                <div class="space-y-3">
+                    <Button
+                        variant=Signal::derive(|| ButtonVariant::Default)
+                        class=Signal::derive(|| "w-full".to_string())
+                        test_id=Signal::derive(|| "profile-connections-link".to_string())
+                        on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                            navigate("/connections", Default::default());
+                        })
+                    >
+                        {t!(i18n, access.connections_title)}
+                    </Button>
+                </div>
+            </Card>
+        }
+        .into_any()
+    });
+    #[cfg(not(target_arch = "wasm32"))]
+    let connections_card: Option<leptos::tachys::view::any_view::AnyView> = None;
+
     view! {
         <div class="profile-layout" data-testid="profile-content">
             <div class="profile-grid">
@@ -256,20 +287,7 @@ pub fn ProfileContent() -> impl IntoView {
                     <Card shadow=Signal::derive(|| true)>
                         <OfflineBundleCard test_id="profile-offline-bundle" />
                     </Card>
-                    <Card shadow=Signal::derive(|| true)>
-                        <div class="space-y-3">
-                            <Button
-                                variant=Signal::derive(|| ButtonVariant::Default)
-                                class=Signal::derive(|| "w-full".to_string())
-                                test_id=Signal::derive(|| "profile-connections-link".to_string())
-                                on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
-                                    navigate("/connections", Default::default());
-                                })
-                            >
-                                {t!(i18n, access.connections_title)}
-                            </Button>
-                        </div>
-                    </Card>
+                    {connections_card}
                 </div>
 
                 <div class="profile-col">

@@ -41,9 +41,13 @@ struct MockState {
 
 async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
     let by_trailbase = state.clone();
-    let list = move |Query(query): Query<HashMap<String, String>>| {
+    let list = move |Query(query): Query<HashMap<String, String>>,
+                     headers: axum::http::HeaderMap| {
         let state = by_trailbase.clone();
         async move {
+            if !common::bearer_of(&headers).is_some_and(|t| common::mock_issued(&t)) {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
             assert_eq!(
                 query.get("filter[trailbase_id][$eq]").map(String::as_str),
                 Some(SUB)
@@ -254,10 +258,7 @@ async fn app_with_source(
     let db = db::Db::new(db::pool(url).expect("pool"));
     let trailbase = mock_trailbase(mock_state).await;
     let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
-    let session = trailbase
-        .login_password("probe@example.org", "pw")
-        .await
-        .expect("mock login");
+    let session = common::login_pair(&trailbase, "probe@example.org", "pw").await;
     sessions.save(&session).await.expect("session saved");
     let config = origa_backend::config::Config {
         listen_addr: "127.0.0.1:0".into(),
@@ -641,8 +642,7 @@ async fn anonymous_authorize_goes_to_login_then_mints_a_code() {
         &router,
         "/oauth/consent",
         Some(&access_token(SUB, "probe@example.org")),
-        json!({ "client_id": client_id, "scope": "read",
-                "decision": "once", "refresh_token": "refresh-1" }),
+        json!({ "client_id": client_id, "scope": "read", "decision": "once" }),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "consent submit: {body}");
@@ -759,7 +759,6 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
             "authorization",
             format!("Bearer {}", access_token(SUB, "probe@example.org")),
         )
-        .header("x-refresh-token", "refresh-1")
         .body(Body::empty())
         .expect("request builds");
     let response = router
@@ -781,11 +780,11 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
     );
     assert!(page.contains("MCP Test Bot"), "the client name: {page}");
 
-    // A forged refresh token lists nothing.
+    // A forged bearer lists nothing.
     let request = Request::builder()
         .method(Method::GET)
         .uri("/oauth/connections")
-        .header("x-refresh-token", "forged")
+        .header("authorization", "Bearer forged-token")
         .body(Body::empty())
         .expect("request builds");
     let response = router
@@ -798,6 +797,25 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
         StatusCode::UNAUTHORIZED,
         "forged pair refused"
     );
+
+    // Revoking a consent that is not the caller's is refused (404) ...
+    let (status, body) = call(
+        &router,
+        "/oauth/connections/revoke",
+        Some(&access_token(SUB, "probe@example.org")),
+        json!({ "consent_id": "someone-elses" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "foreign consent id: {body}");
+    // ... and revoking the caller's own consent works over HTTP.
+    let (status, body) = call(
+        &router,
+        "/oauth/connections/revoke",
+        Some(&access_token(SUB, "probe@example.org")),
+        json!({ "consent_id": "consent-probe" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "http revoke: {body}");
 
     // The user revokes the connection (JSON).
     let now = std::time::SystemTime::now();

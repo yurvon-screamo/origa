@@ -147,6 +147,8 @@ The `build.rs` of each crate reads them and bakes them into the binary. An empty
 | Variable | Crates | Meaning |
 | --- | --- | --- |
 | `ORIGA_CDN_BASE_URL` | `origa_ui`, `tauri` | CDN origin. Required. |
+| `ORIGA_API_URL` | `origa_ui` | MCP backend (OAuth server) origin for the login bridge and consent/connections screens. Default `https://api.origa.jp`. |
+| `ORIGA_APP_URL` | `origa_backend` | Application UI origin (login/consent redirects, CORS). Default `https://app.origa.jp`; a set-but-malformed value refuses startup. |
 | `TRAILBASE_URL` | `origa_ui`, `tauri` | API origin. Required for local builds; the default is production. |
 | `ORIGA_APP_BASE_URL` | `origa_landing` | Links to the app. Required: `build.rs` panics without it. |
 | `ORIGA_LANDING_BASE_URL` | `origa_landing`, `tauri` | Landing origin. Default `https://origa.jp`. |

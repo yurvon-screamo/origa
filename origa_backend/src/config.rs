@@ -28,6 +28,8 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("environment variable {0} is not valid UTF-8")]
     NotUtf8(&'static str),
+    #[error("environment variable {0} must be an http(s) URL, got {1}")]
+    InvalidValue(&'static str, String),
 }
 
 impl fmt::Debug for Config {
@@ -106,8 +108,16 @@ impl Config {
                 .unwrap_or_else(|| "127.0.0.1:8787".to_string()),
             database_url: required("DATABASE_URL")?,
             api_url: required("ORIGA_API_URL")?,
-            app_url: read_env("ORIGA_APP_URL")?
-                .unwrap_or_else(|| "https://app.origa.jp".to_string()),
+            app_url: match read_env("ORIGA_APP_URL")? {
+                Some(value) if value.starts_with("https://") || value.starts_with("http://") => {
+                    value
+                },
+                // A set-but-malformed origin is a startup error, never a
+                // silent redirect of browsers to the production login
+                // (review ux#3581 round 2).
+                Some(value) => return Err(ConfigError::InvalidValue("ORIGA_APP_URL", value)),
+                None => "https://app.origa.jp".to_string(),
+            },
             trailbase_url: required("TRAILBASE_URL")?,
             cdn_base_url: required("ORIGA_CDN_BASE_URL")?,
             cdn_dir: read_env("ORIGA_CDN_DIR")?,

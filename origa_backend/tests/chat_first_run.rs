@@ -48,9 +48,13 @@ struct MockState {
 
 async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
     let by_trailbase = state.clone();
-    let list = move |Query(_query): Query<HashMap<String, String>>| {
+    let list = move |Query(_query): Query<HashMap<String, String>>,
+                     headers: axum::http::HeaderMap| {
         let state = by_trailbase.clone();
         async move {
+            if !common::bearer_of(&headers).is_some_and(|t| common::mock_issued(&t)) {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
             let guard = state.lock().expect("mock lock");
             if guard.fail_list {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -175,10 +179,7 @@ async fn app(
     let db = db::Db::new(db::pool(url).expect("pool"));
     let trailbase = mock_trailbase(mock_state).await;
     let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
-    let session = trailbase
-        .login_password("probe@example.org", "pw")
-        .await
-        .expect("mock login");
+    let session = common::login_pair(&trailbase, "probe@example.org", "pw").await;
     sessions.save(&session).await.expect("session saved");
     let config = origa_backend::config::Config {
         listen_addr: "127.0.0.1:0".into(),

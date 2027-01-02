@@ -74,20 +74,6 @@ impl TrailBase {
         &self.base
     }
 
-    /// Password login (kept for the hermetic test flows; the browser
-    /// login lives in the application UI since task origa#3581).
-    pub async fn login_password(
-        &self,
-        email: &str,
-        password: &str,
-    ) -> Result<Session, TrailBaseError> {
-        self.token_call(
-            "/api/auth/v1/login",
-            serde_json::json!({ "email": email, "password": password }),
-        )
-        .await
-    }
-
     /// Refreshes an access token that is about to expire. Also the token
     /// validation probe of the cross-origin bridge and the consent /
     /// connections JSON calls (C0c, task origa#3581): TrailBase verifies
