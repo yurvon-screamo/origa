@@ -271,53 +271,90 @@ async fn passthrough(
         .collect();
     let response_bytes = response_body.into_bytes();
     if let Some((name, event_path)) = event_of {
-        let document =
-            serde_json::from_slice::<serde_json::Value>(&response_bytes).unwrap_or(Value::Null);
-        let json_error = document
-            .get("error")
-            .and_then(|value| value.as_str())
-            .map(str::to_string);
-        let location = response_headers
-            .iter()
-            .find(|(header, _)| *header == axum::http::header::LOCATION)
-            .and_then(|(_, value)| value.to_str().ok())
-            .unwrap_or_default()
-            .to_string();
-        let mut event = Event::with_start(name, event_path, started);
-        event.language = Some(language.clone());
-        event.subject = authorize_subject.clone();
-        event.client_id = match path.as_str() {
-            "/register" => document
-                .get("client_id")
-                .and_then(|value| value.as_str())
-                .map(str::to_string)
-                .or(form_client.clone()),
-            "/authorize" => query_client.clone(),
-            _ => form_client.clone(),
-        };
-        if path == "/token" {
-            event.data.grant_type = wire_grant_type(grant_type.clone());
-        }
-        if path == "/revoke" {
-            event.data.kind = Some("token".to_string());
-        }
-        let login_redirect =
-            path == "/authorize" && location.starts_with(&format!("{}/login", state.app_url));
-        if login_redirect
-            || json_error.is_some()
-            || status.is_client_error()
-            || status.is_server_error()
-        {
-            event.outcome = Outcome::Error;
-            event.error_code = Some(if login_redirect {
-                "login_required".to_string()
-            } else {
-                json_error.unwrap_or_else(|| format!("http_{}", status.as_u16()))
-            });
-        }
-        state.analytics.emit(&state, event).await;
+        emit_passthrough_event(
+            &state,
+            &path,
+            name,
+            event_path,
+            started,
+            &language,
+            &authorize_subject,
+            &query_client,
+            &form_client,
+            &grant_type,
+            status,
+            &response_headers,
+            &response_bytes,
+        )
+        .await;
     }
     convert(status, &response_headers, response_bytes)
+}
+
+/// Builds and emits the passthrough step event from the parsed
+/// response (status, `Location`, JSON `error`/`client_id`) - the
+/// branchy part of `passthrough`, kept out of the handler body.
+#[allow(clippy::too_many_arguments)]
+async fn emit_passthrough_event(
+    state: &Arc<HostState>,
+    path: &str,
+    name: &'static str,
+    event_path: &'static str,
+    started: std::time::Instant,
+    language: &str,
+    authorize_subject: &Option<String>,
+    query_client: &Option<String>,
+    form_client: &Option<String>,
+    grant_type: &Option<String>,
+    status: StatusCode,
+    response_headers: &[(axum::http::HeaderName, axum::http::HeaderValue)],
+    response_bytes: &[u8],
+) {
+    let document =
+        serde_json::from_slice::<serde_json::Value>(response_bytes).unwrap_or(Value::Null);
+    let json_error = document
+        .get("error")
+        .and_then(|value| value.as_str())
+        .map(str::to_string);
+    let location = response_headers
+        .iter()
+        .find(|(header, _)| *header == axum::http::header::LOCATION)
+        .and_then(|(_, value)| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    let mut event = Event::with_start(name, event_path, started);
+    event.language = Some(language.to_string());
+    event.subject = authorize_subject.clone();
+    event.client_id = match path {
+        "/register" => document
+            .get("client_id")
+            .and_then(|value| value.as_str())
+            .map(str::to_string)
+            .or(form_client.clone()),
+        "/authorize" => query_client.clone(),
+        _ => form_client.clone(),
+    };
+    if path == "/token" {
+        event.data.grant_type = wire_grant_type(grant_type.clone());
+    }
+    if path == "/revoke" {
+        event.data.kind = Some("token".to_string());
+    }
+    let login_redirect =
+        path == "/authorize" && location.starts_with(&format!("{}/login", state.app_url));
+    if login_redirect
+        || json_error.is_some()
+        || status.is_client_error()
+        || status.is_server_error()
+    {
+        event.outcome = Outcome::Error;
+        event.error_code = Some(if login_redirect {
+            "login_required".to_string()
+        } else {
+            json_error.unwrap_or_else(|| format!("http_{}", status.as_u16()))
+        });
+    }
+    state.analytics.emit(state, event).await;
 }
 
 fn convert(
