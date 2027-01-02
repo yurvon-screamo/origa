@@ -118,12 +118,12 @@ impl Source {
                     .get(&url)
                     .send()
                     .await
-                    .map_err(|e| DictionaryError::Transport(format!("{url}: {e}")))?;
+                    .map_err(|e| DictionaryError::Transport(format!("{url}: {e:#}")))?;
                 let status = response.status();
                 let body = response
                     .bytes()
                     .await
-                    .map_err(|e| DictionaryError::Transport(format!("{url}: {e}")))?;
+                    .map_err(|e| DictionaryError::Transport(format!("{url}: {e:#}")))?;
                 if !status.is_success() {
                     return Err(DictionaryError::Missing(
                         path.to_string(),
@@ -413,6 +413,17 @@ mod tests {
         assert!(all.contains_key("dictionary/kanji.json"));
         assert!(all.contains_key("grammar/grammar_v3.json"));
         assert!(all.contains_key("dictionaries/JmdictFurigana.txt"));
+    }
+
+    #[tokio::test]
+    async fn transport_error_keeps_the_source_chain() {
+        // The chain carries the root cause (DNS, connect, TLS) that the
+        // top-level Display hides; the startup log prints {e:#}.
+        let source = Source::http("http://127.0.0.1:1");
+        let err = source.fetch_bytes("manifest.json").await;
+        let shown = format!("{err:#}", err = err.err().unwrap());
+        assert!(shown.contains("127.0.0.1:1"), "url lost: {shown}");
+        assert!(shown.contains(":"), "chain separator lost: {shown}");
     }
 
     #[test]

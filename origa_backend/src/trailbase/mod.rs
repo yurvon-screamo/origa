@@ -101,7 +101,7 @@ impl TrailBase {
             }))
             .send()
             .await
-            .map_err(|e| TrailBaseError::Transport(e.to_string()))?;
+            .map_err(|e| TrailBaseError::Transport(format!("{e:#}")))?;
         checked(response).await.map(|_| ())
     }
 
@@ -154,7 +154,7 @@ impl TrailBase {
             .json(&body)
             .send()
             .await
-            .map_err(|e| TrailBaseError::Transport(e.to_string()))?;
+            .map_err(|e| TrailBaseError::Transport(format!("{e:#}")))?;
         let payload = checked(response).await?;
         let tokens: TokenResponse =
             serde_json::from_str(&payload).map_err(|e| TrailBaseError::Decode(e.to_string()))?;
@@ -188,7 +188,7 @@ impl TrailBase {
         let response = request
             .send()
             .await
-            .map_err(|e| TrailBaseError::Transport(e.to_string()))?;
+            .map_err(|e| TrailBaseError::Transport(format!("{e:#}")))?;
         let payload = checked(response).await?;
         serde_json::from_str(&payload).map_err(|e| TrailBaseError::Decode(e.to_string()))
     }
@@ -205,7 +205,7 @@ async fn checked(response: reqwest::Response) -> Result<String, TrailBaseError> 
     let body = response
         .text()
         .await
-        .map_err(|e| TrailBaseError::Transport(e.to_string()))?;
+        .map_err(|e| TrailBaseError::Transport(format!("{e:#}")))?;
     if (200..300).contains(&status) {
         return Ok(body);
     }
