@@ -14,8 +14,9 @@ mod unreachable;
 mod verified_fetch;
 
 pub use blob_load::{BlobLoadRejection, fetch_text_bypassing_cache, load_deflated_rkyv_blob};
+pub(crate) use provider::CacheFirstCdnProvider;
 #[cfg(test)]
-pub(crate) use provider::{CacheFirstCdnProvider, get_cached_blob_url};
+pub(crate) use provider::get_cached_blob_url;
 pub use provider::{
     cdn, delete_from_cache, is_cached, prefetch_blob_url, prefetch_to_cache, purge_entry,
     resolve_audio_url, store_text_in_cache,
