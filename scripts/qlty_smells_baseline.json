@@ -49,7 +49,6 @@
     "scripts/build_examples.py": 165,
     "scripts/build_kanji_ids.py": 52,
     "scripts/check_generation.py": 62,
-    "scripts/deploy_cdn.py": 259,
     "scripts/enrich_kanji_reading_frequencies.py": 50,
     "scripts/generate_missing_examples.py": 62,
     "scripts/rebuild_pitch_index.py": 188,
