@@ -6,6 +6,11 @@ use origa_backend::{config, db, http, learning, oauth, secrets, sessions, trailb
 async fn main() {
     if let Err(e) = run().await {
         eprintln!("origa-backend: {e}");
+        let mut source = std::error::Error::source(e.as_ref());
+        while let Some(cause) = source {
+            eprintln!("origa-backend: caused by: {cause}");
+            source = cause.source();
+        }
         std::process::exit(1);
     }
 }

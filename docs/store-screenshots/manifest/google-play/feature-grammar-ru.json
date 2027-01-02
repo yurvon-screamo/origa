@@ -2,8 +2,8 @@
   "id": "google-play/feature-grammar-ru",
   "store": "google-play",
   "file": "google-play/feature-grammar--ru.png",
-  "sha256": "3c5c84b708842c700bbe58ded756bceb1b89c00095519bc921046445cd2cd236",
-  "bytes": 539154,
+  "sha256": "5c67cfe4762cf6d0134a657b67d26cb40847d0894a914fd392a5dcc08cfdbfe1",
+  "bytes": 545992,
   "width": 1280,
   "height": 800,
   "frame": "grammar-page--grid-full--desktop--ru-RU",
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "play",
   "proof": "stamped",
-  "capturedAt": "2027-01-02T04:41:07.512Z",
-  "commit": "dc62acf53969a79bb1ac6bb50773deb8c5dc7d0b"
+  "capturedAt": "2027-01-02T07:47:50.536Z",
+  "commit": "2f7dff93ccb50013fb28cffddc75afe30e73c092"
 }

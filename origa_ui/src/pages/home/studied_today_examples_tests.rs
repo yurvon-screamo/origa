@@ -54,6 +54,7 @@ fn item(word: &str, sentence_id: Option<u32>) -> RecentlyStudiedItem {
         reading: None,
         short_description: None,
         example_sentence_id: sentence_id,
+        example_word: None,
     }
 }
 
