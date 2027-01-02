@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "scope": "full",
-  "capturedAt": "2027-01-02T11:10:59.948Z",
+  "capturedAt": "2027-01-02T11:28:26.152Z",
   "frames": {
     "access-connections--access-connections--desktop--ru-RU": {
       "changed": true,
@@ -53,19 +53,19 @@
     },
     "access-consent--access-consent--desktop--ru-RU": {
       "changed": true,
-      "pixelDigest": "e379d80798d0b48233c1667e894df3436c3bcff202c417d39fe0696d439b07e7",
+      "pixelDigest": "f6243711d8fc9cfeec0f6c03d7a52cd9c1bc1c770573d59f45b6cd9d5a38cba8",
       "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "fc3b1379bcfae969b30c64f353028b16507718cc",
+      "captureCommit": "ca876cf28f5d716c730f584304c9f895d1904512",
       "baseCommit": "9de91e0da27eeafd00181d7f2a4ed08fad1cd7bb",
-      "capturedAt": "2027-01-02T11:10:02.038Z"
+      "capturedAt": "2027-01-02T11:28:26.152Z"
     },
     "access-consent--access-consent--mobile--ru-RU": {
       "changed": true,
-      "pixelDigest": "89f62be202672e51fc39b55055f483c0ee58dab7feb8439a2f32c558c73caee6",
+      "pixelDigest": "04d5049a356a0f1862f27e12ea9ba691c5bbbf6ba2b158c20063d12ce3f88ac4",
       "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "fc3b1379bcfae969b30c64f353028b16507718cc",
+      "captureCommit": "ca876cf28f5d716c730f584304c9f895d1904512",
       "baseCommit": "9de91e0da27eeafd00181d7f2a4ed08fad1cd7bb",
-      "capturedAt": "2027-01-02T11:10:02.038Z"
+      "capturedAt": "2027-01-02T11:28:26.152Z"
     },
     "access-consent-error--access-consent-error--desktop--ru-RU": {
       "changed": true,
