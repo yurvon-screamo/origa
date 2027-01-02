@@ -21,7 +21,6 @@
     "origa/src/domain/knowledge/mod.rs": 60,
     "origa/src/domain/knowledge/tests.rs": 92,
     "origa/src/use_cases/seed_ready_phrases.rs": 95,
-    "origa_backend/src/oauth/mcp/extended.rs": 78,
     "origa_backend/src/oauth/routes.rs": 50,
     "origa_landing/build.rs": 61,
     "origa_ui/src/pages/onboarding/progress/parsers.rs": 61,
