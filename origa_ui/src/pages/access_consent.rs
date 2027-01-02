@@ -18,6 +18,13 @@ use crate::ui_components::{
     PageLayout, PageLayoutVariant, Text, TextSize, TypographyVariant,
 };
 
+/// Whether the bridge screens exist in this shell: only web builds
+/// have the browser cookie bridge (Tauri shells build the same wasm32
+/// crate, so the gate is this runtime check, pinned by unit tests).
+pub fn access_screens_enabled(is_tauri: bool) -> bool {
+    !is_tauri
+}
+
 /// The backend URL the browser lands on after the answer was recorded:
 /// `{api}{return_to}` for a validated relative authorize path.
 pub fn consent_target(return_to: &str, api_base: &str) -> Option<String> {
@@ -85,7 +92,7 @@ pub fn AccessConsent() -> leptos::tachys::view::any_view::AnyView {
     // render nothing there instead of a permanent error. The gate is
     // the runtime Tauri check — Tauri shells build this same wasm32
     // crate, so cfg(target_arch = "wasm32") cannot express it.
-    if crate::core::tauri::is_tauri() {
+    if !access_screens_enabled(crate::core::tauri::is_tauri()) {
         return ().into_any();
     }
     let i18n = use_i18n();
@@ -331,6 +338,12 @@ mod tests {
             consent_target("//evil.example.org/authorize", "https://api.origa.jp"),
             None
         );
+    }
+
+    #[test]
+    fn access_screens_exist_only_outside_tauri_shells() {
+        assert!(access_screens_enabled(false), "web build: screens on");
+        assert!(!access_screens_enabled(true), "Tauri shell: screens off");
     }
 
     #[test]

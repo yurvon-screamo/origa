@@ -470,11 +470,10 @@ pub fn bridge_form_submit(session: &TrailBaseSession, next: &str) -> bool {
         let _ = form.set_attribute("method", "post");
         let _ = form.set_attribute("action", &action);
         let _ = form.set_attribute("style", "display:none");
-        for (name, value) in [
-            ("auth_token", session.auth_token.as_str()),
-            ("refresh_token", session.refresh_token.as_str()),
-            ("next", next),
-        ] {
+        // No refresh_token field: the backend validates the access
+        // token and drops the pair (its MCP work runs on its own
+        // service session — one rotating chain, one owner).
+        for (name, value) in [("auth_token", session.auth_token.as_str()), ("next", next)] {
             let Ok(input) = document.create_element("input") else {
                 return false;
             };

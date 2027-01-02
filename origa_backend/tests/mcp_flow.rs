@@ -562,7 +562,7 @@ async fn sign_in(router: &Router) -> String {
         .uri("/oauth/session")
         .header("content-type", "application/x-www-form-urlencoded")
         .body(Body::from(format!(
-            "auth_token={}&refresh_token=refresh-1&next=%2Foauth%2Fconnections",
+            "auth_token={}&next=%2Foauth%2Fconnections",
             access_token(SUB, "probe@example.org")
         )))
         .expect("request builds");

@@ -3,6 +3,14 @@
 //! read and write `domain_user` rows through it, filtered by the OAuth
 //! subject of the caller — never by a token the caller supplied.
 //!
+//! The service account must be a TrailBase ADMIN (or hold equivalent
+//! cross-user record rights): reading and writing `domain_user` rows of
+//! every user goes through this one privileged pair, and the
+//! `filter[trailbase_id][$eq]` subject taken from the caller's verified
+//! OAuth token is the only boundary between users — there is no second
+//! per-user token check in TrailBase anymore (task origa#3581, C7 probes
+//! this on the production instance).
+//!
 //! The user's own TrailBase pair is deliberately NOT stored any more:
 //! TrailBase rotates the refresh token on every `/refresh`, so two
 //! owners of one chain (the application behind its single-flight
@@ -75,7 +83,16 @@ impl ServiceSessions {
     fn cached_fresh(&self) -> Option<Session> {
         let guard = self.current.read().unwrap_or_else(|e| e.into_inner());
         let session = guard.as_ref()?;
-        let expires = session.claims.exp.unwrap_or(0);
+        let expires = session.claims.exp.unwrap_or_else(|| {
+            // TrailBase always sends `exp`; a token without it gets the
+            // historical one-hour assumption instead of refreshing on
+            // every call, and the oddity is logged once per process.
+            static WARNED: std::sync::Once = std::sync::Once::new();
+            WARNED.call_once(|| {
+                tracing::warn!("service session token carries no exp claim; assuming one hour");
+            });
+            now() + 3600
+        });
         (expires - now() >= EXPIRY_MARGIN).then(|| session.clone())
     }
 

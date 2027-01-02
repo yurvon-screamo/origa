@@ -313,9 +313,10 @@ async fn validate_subject(state: &Arc<HostState>, headers: &HeaderMap) -> Result
 /// The cross-origin session bridge: a top-level form POST from the
 /// application login carrying the TrailBase token pair. The response
 /// plants this host's first-party session cookie and navigates to the
-/// validated `next`. The pair is validated by a records read with the
-/// access token (no refresh spend — see `validate_subject`) and stored
-/// as supplied for the backend's own MCP work.
+/// validated `next`. The access token is validated by a records read
+/// (no refresh spend — see `validate_subject`); the supplied pair is
+/// then dropped — the backend's MCP work runs on its own service
+/// session, never on the caller's chain.
 async fn bridge(
     State(app): State<crate::http::SharedState>,
     headers: HeaderMap,
@@ -362,7 +363,6 @@ async fn bridge(
     // application's refresh token would make this backend a second
     // owner of a rotating chain (review high, round 2). The backend's
     // learning tools act through its own service session instead.
-    let _ = form.get("refresh_token");
     let sid = state.sessions.create(claims.sub.clone());
     let mut response = redirect(&next);
     response.headers_mut().insert(

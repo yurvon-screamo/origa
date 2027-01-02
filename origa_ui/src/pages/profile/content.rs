@@ -240,7 +240,10 @@ pub fn ProfileContent() -> impl IntoView {
     // bridge there; the link would land on a permanent error). Tauri
     // shells build the same wasm32 crate, so the gate is the runtime
     // `is_tauri()` check, not cfg (review ux#3581 round 2).
-    let connections_card = (!crate::core::tauri::is_tauri()).then(|| {
+    let connections_card = crate::pages::access_consent::access_screens_enabled(
+        crate::core::tauri::is_tauri(),
+    )
+    .then(|| {
         let navigate = navigate.clone();
         view! {
             <Card shadow=Signal::derive(|| true)>

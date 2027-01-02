@@ -274,7 +274,7 @@ async fn full_flow_and_persistence() {
         Some((
             "application/x-www-form-urlencoded",
             format!(
-                "auth_token={}&refresh_token=refresh-1&next={}",
+                "auth_token={}&next={}",
                 access_token(SUB, "probe@example.org"),
                 urlencoding(&absolute_authorize)
             ),
@@ -310,7 +310,7 @@ async fn full_flow_and_persistence() {
         None,
         Some((
             "application/x-www-form-urlencoded",
-            "auth_token=x&refresh_token=forged&next=%2Fauthorize".to_string(),
+            "auth_token=x&next=%2Fauthorize".to_string(),
         )),
     )
     .await;
@@ -330,7 +330,7 @@ async fn full_flow_and_persistence() {
         Some((
             "application/x-www-form-urlencoded",
             format!(
-                "auth_token={}&refresh_token=refresh-1&next=%2Fauthorize",
+                "auth_token={}&next=%2Fauthorize",
                 access_token(SUB, "probe@example.org")
             ),
         )),

@@ -31,7 +31,7 @@ pub fn AccessConnections() -> leptos::tachys::view::any_view::AnyView {
     // render nothing there instead of a permanent error. The gate is
     // the runtime Tauri check — Tauri shells build this same wasm32
     // crate, so cfg(target_arch = "wasm32") cannot express it.
-    if crate::core::tauri::is_tauri() {
+    if !crate::pages::access_consent::access_screens_enabled(crate::core::tauri::is_tauri()) {
         return ().into_any();
     }
     let i18n = use_i18n();

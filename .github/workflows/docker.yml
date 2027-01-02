@@ -173,6 +173,27 @@ jobs:
             # the first deploy of a fresh service has no bound image yet,
             # so --from-source pulls ghcr .../app:latest from the image
             # source the owner binds at service creation.
+            # Pin the app service source to this run's image first
+            # (uwuwu#3584 class, cf. the backend pin below): a fresh
+            # service whose source sits on `latest` fails the redeploy
+            # with MANIFEST_UNKNOWN until the first stable tag exists.
+            - name: Pin app source to this version
+              run: |
+                  if [ -z "$RAILWAY_SERVICE_ID_APP" ] || [ -z "$RAILWAY_PROJECT_ID_APP" ] || [ -z "$RAILWAY_ENVIRONMENT_ID_APP" ]; then
+                    echo "app service secrets not set — skipping app source pin"
+                    exit 0
+                  fi
+                  railway service source connect --json \
+                    --image ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/app:${{ needs.version.outputs.version }} \
+                    --service "$RAILWAY_SERVICE_ID_APP" \
+                    --project "$RAILWAY_PROJECT_ID_APP" \
+                    --environment "$RAILWAY_ENVIRONMENT_ID_APP"
+              env:
+                  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+                  RAILWAY_SERVICE_ID_APP: ${{ secrets.RAILWAY_SERVICE_ID_APP }}
+                  RAILWAY_PROJECT_ID_APP: ${{ secrets.RAILWAY_PROJECT_ID_APP }}
+                  RAILWAY_ENVIRONMENT_ID_APP: ${{ secrets.RAILWAY_ENVIRONMENT_ID_APP }}
+
             # Skipped (not failed) until the owner creates the app
             # service and its *_APP secrets: a stable tag pushed before
             # that must still deploy the backend below (ux#3581 r2).
