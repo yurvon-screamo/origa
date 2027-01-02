@@ -22,11 +22,15 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+# The shared CDN transport owns the bucket resolver, the prod-write guard
+# and the credential hint (uwuwu #3578) — import it instead of copying the
+# contract a second time. boto3 stays lazy inside _cdn_s3.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from _cdn_s3 import credentials_hint, guard_prod_bucket, resolve_bucket  # noqa: E402
+
 PREFIX = "counters/audio/"
 CACHE_CONTROL = "public, max-age=31536000, immutable"
 ENDPOINT = "https://t3.storage.dev"
-DEV_BUCKET = "dev-origa-content"
-PROD_BUCKET = "origa-content"
 EXPECTED_CLIPS = 840
 
 
@@ -45,8 +49,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--endpoint", default=ENDPOINT)
     parser.add_argument(
         "--bucket",
-        default=_env("ORIGA_CDN_BUCKET") or DEV_BUCKET,
-        help=f"target bucket (default: ORIGA_CDN_BUCKET or {DEV_BUCKET})",
+        default=resolve_bucket(),
+        help="target bucket (default: ORIGA_CDN_TARGET/ORIGA_CDN_BUCKET, else dev)",
     )
     parser.add_argument("--expect", type=int, default=EXPECTED_CLIPS)
     parser.add_argument("--dry-run", action="store_true")
@@ -55,20 +59,7 @@ def parse_args() -> argparse.Namespace:
 
 def guard_prod(bucket: str) -> None:
     """A prod write needs ORIGA_CDN_TARGET=prod plus ORIGA_CDN_PROD_OK=1."""
-    if bucket != PROD_BUCKET:
-        return
-    if _env("ORIGA_CDN_TARGET") == "prod" and _env("ORIGA_CDN_PROD_OK") == "1":
-        print(
-            f"WARNING: writing to the PRODUCTION bucket {PROD_BUCKET} "
-            "(explicit ORIGA_CDN_TARGET=prod)",
-            file=sys.stderr,
-        )
-        return
-    raise SystemExit(
-        f"refusing upload to production bucket {PROD_BUCKET}: agents write "
-        "to dev by default; a deliberate prod write requires "
-        "ORIGA_CDN_TARGET=prod and ORIGA_CDN_PROD_OK=1"
-    )
+    guard_prod_bucket(bucket, f"upload {PREFIX}")
 
 
 def load_corpus(manifest_path: Path, opus_dir: Path, expect: int) -> dict[str, bytes]:
@@ -102,12 +93,7 @@ def upload_corpus(args: argparse.Namespace, corpus: dict[str, bytes]) -> None:
     elif profile:
         session = boto3.Session(profile_name=profile)
     else:
-        raise SystemExit(
-            "no CDN credentials route: export AWS_ACCESS_KEY_ID/"
-            "AWS_SECRET_ACCESS_KEY from the uwuwu secrets (project origa: "
-            "TIGRIS_ACCESS_KEY_ID / TIGRIS_SECRET_ACCESS_KEY, the dev key) "
-            "or set ORIGA_CDN_PROFILE=<profile> (owner laptop fallback)"
-        )
+        raise SystemExit(credentials_hint())
     client = session.client("s3", endpoint_url=args.endpoint, region_name="auto")
 
     def upload(item: tuple[str, bytes]) -> str:

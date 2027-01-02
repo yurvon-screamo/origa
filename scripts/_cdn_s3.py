@@ -68,6 +68,9 @@ def resolve_bucket(default_target: str = "dev") -> str:
     return TARGET_BUCKETS[default_target]
 
 
+DEV_BASE_URL = "https://dev-origa-content.t3.tigrisbucket.io"
+PROD_BASE_URL = "https://s3.origa.jp"
+
 S3_BUCKET = resolve_bucket()
 # No default profile on factory machines (R-4, uwuwu #3578): the agent route
 # is env credentials from the uwuwu secrets; a profile is the owner-laptop
@@ -95,14 +98,9 @@ def _aws_profile_args() -> list[str]:
     sys.exit(1)
 
 
-def _guard_prod_write(operation: str) -> None:
-    """Refuse an agent write to production without both explicit envs.
-
-    The bucket alone is not consent: ``ORIGA_CDN_BUCKET=origa-content`` (the
-    emergency override) still needs ``ORIGA_CDN_TARGET=prod`` plus
-    ``ORIGA_CDN_PROD_OK=1``. Reads are never guarded.
-    """
-    if S3_BUCKET != PROD_BUCKET:
+def guard_prod_bucket(bucket: str, operation: str) -> None:
+    """Refuse a write to ``bucket`` when it is production without both envs."""
+    if bucket != PROD_BUCKET:
         return
     if _env("ORIGA_CDN_TARGET") == "prod" and _env("ORIGA_CDN_PROD_OK") == "1":
         print(
@@ -118,6 +116,16 @@ def _guard_prod_write(operation: str) -> None:
         file=sys.stderr,
     )
     sys.exit(1)
+
+
+def _guard_prod_write(operation: str) -> None:
+    """Refuse an agent write to production without both explicit envs.
+
+    The bucket alone is not consent: ``ORIGA_CDN_BUCKET=origa-content`` (the
+    emergency override) still needs ``ORIGA_CDN_TARGET=prod`` plus
+    ``ORIGA_CDN_PROD_OK=1``. Reads are never guarded.
+    """
+    guard_prod_bucket(S3_BUCKET, operation)
 
 
 S3_ENDPOINT = "https://t3.storage.dev"
@@ -366,7 +374,8 @@ def download_object(key: str, target: Path) -> str:
     ``target`` must be a fresh temporary path: the caller compares the digest
     and decides whether to replace a local file, so a partial download can
     never overwrite a good copy. Uses the same credential contract as the
-    upload path (env keys over the ``[origa-t3]`` profile).
+    upload path (uwuwu secrets env keys, else the explicit
+    ``ORIGA_CDN_PROFILE`` — see :func:`_s3_upload_client`).
     """
     response = _s3_upload_client().get_object(Bucket=S3_BUCKET, Key=key)
     hasher = hashlib.sha256()

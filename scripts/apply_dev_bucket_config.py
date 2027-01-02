@@ -19,9 +19,11 @@ import urllib.request
 from pathlib import Path
 from typing import Final
 
-DEV_BUCKET: Final = "dev-origa-content"
-DEV_BASE_URL: Final = "https://dev-origa-content.t3.tigrisbucket.io"
-S3_ENDPOINT: Final = "https://t3.storage.dev"
+import _cdn_s3
+
+DEV_BUCKET: Final = _cdn_s3.DEV_BUCKET
+DEV_BASE_URL: Final = _cdn_s3.DEV_BASE_URL
+S3_ENDPOINT: Final = _cdn_s3.S3_ENDPOINT
 CONFIG_DIR: Final = Path(__file__).resolve().parent.parent / "infra" / "tigris-dev"
 
 
@@ -52,11 +54,13 @@ def apply_config(client: object, bucket: str, cors: dict, policy: dict) -> None:
             ),
         ),
     )
+    from botocore.exceptions import ClientError
+
     for name, call in calls:
         try:
             call()
-        except Exception as exc:  # botocore ClientError without importing it here
-            code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code", "")
             if code in ("AccessDenied", "403"):
                 raise SystemExit(
                     f"{name} refused (403 AccessDenied): bucket configuration "
