@@ -2,7 +2,8 @@
 //! прерывание, «Уже знаю» и учёт дневного лимита.
 
 use crate::domain::RatingContext;
-use crate::domain::local_day::{first_review_due, local_offset};
+use crate::domain::first_review_due;
+use crate::domain::local_day::DayClock;
 use crate::domain::{
     Card, DailyBudget, LessonRandomizer, NativeLanguage, NewCardPolicy, OrigaError, RateMode,
     Rating, StepContent, User,
@@ -484,7 +485,7 @@ async fn completed_hand_seeds_first_review_at_four_am_next_day_and_spends_limit_
     // локального времени не позже чем через сутки, журналы повторений
     // не тронуты, лимит списан одной операцией. Формула монотонна по
     // `now`: сид между значениями на моменты до и после вызова.
-    let offset = local_offset();
+    let offset = DayClock::ambient().offset();
     let user = repo.get_current_user().await.unwrap().unwrap();
     assert_eq!(user.knowledge_set().new_cards_studied_today(), 5);
     for card_id in &card_ids {

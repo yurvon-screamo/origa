@@ -18,14 +18,13 @@ use crate::store::lesson_handoff::{
 };
 use crate::ui_components::{ToastContainer, ToastData};
 use crate::utils::display_name::display_name_for;
-use chrono::Utc;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use origa::domain::NativeLanguage;
 use origa::domain::NewCardsHorizon;
 use origa::domain::StepProgress;
 use origa::domain::insights::{AccuracySeries, compute_daily_accuracy};
-use origa::domain::local_day;
+use origa::domain::local_day::DayClock;
 use origa::domain::recalculate_step_progress_if_loaded;
 use origa::traits::UserRepository;
 
@@ -126,7 +125,10 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
     let repository = expect_context::<HybridUserRepository>();
 
     let step_progress = RwSignal::new(StepProgress::new());
-    let accuracy_series = RwSignal::new(AccuracySeries { days: Vec::new() });
+    let accuracy_series = RwSignal::new(AccuracySeries {
+        days: Vec::new(),
+        today: DayClock::ambient().day().date(),
+    });
     let activity_data = RwSignal::new(Vec::<ActivityDataPoint>::new());
     let native_language = RwSignal::new(NativeLanguage::English);
     let today_overview = RwSignal::new(TodayOverview::default());
@@ -189,25 +191,19 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         let ks = user.knowledge_set();
                         step_progress.set(user.step_progress().clone());
                         known_kanji.set(ks.get_known_kanji());
-                        accuracy_series.set(compute_daily_accuracy(
-                            ks.lesson_history(),
-                            local_day::local_offset(),
-                            Utc::now(),
-                        ));
+                        let clock = DayClock::ambient();
+                        accuracy_series.set(compute_daily_accuracy(ks.lesson_history(), &clock));
                         native_language.set(*user.native_language());
                         activity_data.set(compute_30day_chart_data(
                             ks.lesson_history(),
                             user.native_language(),
+                            &clock,
                         ));
-                        today_overview.set(compute_today_overview(
-                            ks,
-                            ks.lesson_history(),
-                            local_day::today_start(),
-                        ));
+                        today_overview.set(compute_today_overview(ks, ks.lesson_history(), &clock));
                         new_cards.set(compute_new_cards_horizon(&user));
                         publish_studied_today(
                             recent_studied,
-                            compute_studied_today(ks, user.native_language()),
+                            compute_studied_today(ks, user.native_language(), &clock),
                             *user.native_language(),
                             disposed,
                         );
@@ -298,25 +294,19 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     let ks = user.knowledge_set();
                     step_progress.set(user.step_progress().clone());
                     known_kanji.set(ks.get_known_kanji());
-                    accuracy_series.set(compute_daily_accuracy(
-                        ks.lesson_history(),
-                        local_day::local_offset(),
-                        Utc::now(),
-                    ));
+                    let clock = DayClock::ambient();
+                    accuracy_series.set(compute_daily_accuracy(ks.lesson_history(), &clock));
                     native_language.set(*user.native_language());
                     activity_data.set(compute_30day_chart_data(
                         ks.lesson_history(),
                         user.native_language(),
+                        &clock,
                     ));
-                    today_overview.set(compute_today_overview(
-                        ks,
-                        ks.lesson_history(),
-                        local_day::today_start(),
-                    ));
+                    today_overview.set(compute_today_overview(ks, ks.lesson_history(), &clock));
                     new_cards.set(compute_new_cards_horizon(&user));
                     publish_studied_today(
                         recent_studied,
-                        compute_studied_today(ks, user.native_language()),
+                        compute_studied_today(ks, user.native_language(), &clock),
                         *user.native_language(),
                         disposed,
                     );

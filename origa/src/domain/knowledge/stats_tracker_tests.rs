@@ -2,7 +2,9 @@ use super::*;
 use crate::domain::knowledge::daily_history::DailyStatsUpdate;
 use crate::domain::knowledge::stats_updater;
 use crate::domain::{Card, Question, VocabularyCard};
-use chrono::{Duration, TimeZone, Utc};
+use chrono::{Duration, FixedOffset, TimeZone, Utc};
+
+use crate::domain::local_day::DayClock;
 
 fn create_test_history_item(
     timestamp: chrono::DateTime<Utc>,
@@ -158,83 +160,25 @@ fn single_vocab_study_cards() -> HashMap<Ulid, StudyCard> {
     cards
 }
 
-#[test]
-fn update_history_stamp_on_day_boundary_lands_in_new_bucket() {
-    // Arrange
-    let today_start = Utc.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap();
-    let study_cards = single_vocab_study_cards();
-    let mut lesson_history = vec![create_test_history_item(
-        today_start - Duration::seconds(1),
-        5,
-        0,
-    )];
-
-    // Act
-    stats_updater::update_history(
-        &study_cards,
-        &mut lesson_history,
-        Rating::Good,
-        true,
-        false,
-        RateMode::StandardLesson,
-        today_start,
+/// Контексты тестов: Москва (+3). «Сейчас» — 01:00 3 января (22:00Z 2 января),
+/// учебный день 2 января; инстанты «сейчас»/«вчера» — 22:00 и 19:00 по Москве.
+fn moscow_clock(local_date: &str, hour: u32, minute: u32) -> DayClock {
+    let parts: (i32, u32, u32) = (
+        local_date[0..4].parse().unwrap(),
+        local_date[5..7].parse().unwrap(),
+        local_date[8..10].parse().unwrap(),
     );
-
-    // Assert
-    assert_eq!(
-        lesson_history.len(),
-        2,
-        "rating on the boundary must not land in the pre-boundary bucket"
-    );
-    assert_eq!(
-        lesson_history[0].new_cards_studied_today(),
-        5,
-        "pre-boundary bucket keeps its counter"
-    );
-    assert_eq!(
-        lesson_history[1].new_cards_studied_today(),
-        1,
-        "new bucket starts with the rated new card"
-    );
+    let offset = FixedOffset::east_opt(3 * 3600).unwrap();
+    DayClock::local(
+        offset,
+        offset
+            .with_ymd_and_hms(parts.0, parts.1, parts.2, hour, minute, 0)
+            .unwrap(),
+    )
 }
 
-#[test]
-fn update_history_increments_last_matching_bucket_when_duplicates_exist() {
-    // Arrange: legacy UTC-split duplicate — two items of the same local day
-    let today_start = Utc.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap();
-    let study_cards = single_vocab_study_cards();
-    let mut lesson_history = vec![
-        create_test_history_item(today_start + Duration::minutes(30), 5, 0),
-        create_test_history_item(today_start + Duration::hours(10), 2, 0),
-    ];
-
-    // Act
-    stats_updater::update_history(
-        &study_cards,
-        &mut lesson_history,
-        Rating::Good,
-        true,
-        false,
-        RateMode::StandardLesson,
-        today_start,
-    );
-
-    // Assert
-    assert_eq!(
-        lesson_history.len(),
-        2,
-        "existing matching bucket must be reused, not duplicated further"
-    );
-    assert_eq!(
-        lesson_history[0].new_cards_studied_today(),
-        5,
-        "first (inert) duplicate stays untouched"
-    );
-    assert_eq!(
-        lesson_history[1].new_cards_studied_today(),
-        3,
-        "last matching bucket takes the increment, symmetric with reads"
-    );
+fn night_clock() -> DayClock {
+    moscow_clock("2027-01-03", 1, 0)
 }
 
 #[test]
@@ -257,5 +201,338 @@ fn new_cards_studied_today_takes_last_bucket_when_duplicates_exist() {
         tracker.new_cards_studied_today(),
         2,
         "read must take the last bucket of the day, same one writes target"
+    );
+}
+
+// --- Учебный день с 04:00 (uwuwu#3568) ---
+
+#[test]
+fn update_history_stamp_on_day_boundary_lands_in_new_bucket() {
+    // Arrange: 03:59 3 января — последний инстант дня 2 января
+    let boundary = moscow_clock("2027-01-03", 4, 0);
+    let study_cards = single_vocab_study_cards();
+    let mut lesson_history = vec![create_test_history_item(
+        boundary.now() - Duration::seconds(60),
+        5,
+        0,
+    )];
+
+    // Act
+    stats_updater::update_history(
+        &study_cards,
+        &mut lesson_history,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &boundary,
+    );
+
+    // Assert
+    assert_eq!(
+        lesson_history.len(),
+        2,
+        "a rating at the boundary opens a new bucket"
+    );
+    assert_eq!(lesson_history[0].new_cards_studied_today(), 5);
+    assert_eq!(lesson_history[1].new_cards_studied_today(), 1);
+}
+
+#[test]
+fn update_history_increments_last_matching_bucket_when_duplicates_exist() {
+    // Arrange: legacy UTC-split duplicate — two items of the same study day
+    let clock = night_clock();
+    let study_cards = single_vocab_study_cards();
+    let mut lesson_history = vec![
+        create_test_history_item(clock.now() - Duration::hours(3), 5, 0),
+        create_test_history_item(clock.now(), 2, 0),
+    ];
+
+    // Act
+    stats_updater::update_history(
+        &study_cards,
+        &mut lesson_history,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &clock,
+    );
+
+    // Assert
+    assert_eq!(
+        lesson_history.len(),
+        2,
+        "the matching bucket is reused, not duplicated"
+    );
+    assert_eq!(lesson_history[0].new_cards_studied_today(), 5);
+    assert_eq!(
+        lesson_history[1].new_cards_studied_today(),
+        3,
+        "the last match takes the increment"
+    );
+}
+
+/// Вечер 2 января и 01:00 3 января по Москве — один учебный день: одна
+/// запись истории, лимит списан за обе сессии.
+#[test]
+fn evening_and_one_am_land_in_one_study_day_bucket() {
+    let evening = moscow_clock("2027-01-02", 22, 0);
+    let night = night_clock();
+    let study_cards = single_vocab_study_cards();
+    let mut tracker = StatsTracker::new();
+
+    tracker.update_at(
+        &study_cards,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &evening,
+    );
+    tracker.update_at(
+        &study_cards,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &night,
+    );
+
+    assert_eq!(
+        tracker.history().len(),
+        1,
+        "one item for the whole study day"
+    );
+    assert_eq!(tracker.new_cards_studied_today_at(&night), 2);
+}
+
+/// 03:59 → 04:00: в 03:59 лимит не восстановился, в 04:00 списанное
+/// уходит в «вчера», новая оценка открывает новую запись.
+#[test]
+fn limit_resets_at_four_am_all_at_once() {
+    let study_cards = single_vocab_study_cards();
+    let mut tracker = StatsTracker::new();
+    let night = night_clock();
+    tracker.update_at(
+        &study_cards,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &night,
+    );
+    assert_eq!(tracker.new_cards_studied_today_at(&night), 1);
+
+    let before = moscow_clock("2027-01-03", 3, 59);
+    assert_eq!(
+        tracker.new_cards_studied_today_at(&before),
+        1,
+        "03:59 is still the previous day"
+    );
+
+    let after = moscow_clock("2027-01-03", 4, 0);
+    assert_eq!(
+        tracker.new_cards_studied_today_at(&after),
+        0,
+        "04:00 resets the limit"
+    );
+    tracker.update_at(
+        &study_cards,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &after,
+    );
+    assert_eq!(tracker.history().len(), 2);
+    assert_eq!(tracker.new_cards_studied_today_at(&after), 1);
+    assert_eq!(
+        tracker.new_cards_studied_today_at(&moscow_clock("2027-01-04", 1, 0)),
+        1,
+        "01:00 of the next calendar date still counts to the study day of 3 January"
+    );
+}
+
+/// `register_acquaintance_completions` и `recalculate` идут через тот же
+/// бакет: пересчёт после 04:00 не подхватывает запись ночи.
+#[test]
+fn recalculate_preserves_counters_only_of_the_same_study_day() {
+    let study_cards = single_vocab_study_cards();
+    let mut tracker = StatsTracker::new();
+    let night = night_clock();
+    tracker.register_acquaintance_completions_at(&study_cards, 4, &night);
+    tracker.recalculate_at(&study_cards, &night);
+    assert_eq!(tracker.new_cards_studied_today_at(&night), 4);
+    assert_eq!(tracker.history().len(), 1);
+
+    let after = moscow_clock("2027-01-03", 4, 0);
+    tracker.recalculate_at(&study_cards, &after);
+    assert_eq!(tracker.new_cards_studied_today_at(&after), 0);
+    assert_eq!(tracker.history().len(), 2, "04:00 opens a new item");
+    assert_eq!(tracker.history()[0].new_cards_studied_today(), 4);
+}
+
+/// Слияние устройств: локальная запись в 23:00 и удалённая в 02:00
+/// следующей календарной даты (одна зона) — один учебный день, счётчики
+/// по `max`.
+#[test]
+fn merge_joins_items_of_one_study_day_across_midnight() {
+    let clock = moscow_clock("2027-01-03", 3, 0);
+    let mut local = StatsTracker::new();
+    local.lesson_history.push(create_test_history_item(
+        moscow_clock("2027-01-02", 23, 0).now(),
+        3,
+        1,
+    ));
+    let mut remote = StatsTracker::new();
+    remote.lesson_history.push(create_test_history_item(
+        moscow_clock("2027-01-03", 2, 0).now(),
+        5,
+        0,
+    ));
+
+    local.merge_at(&remote, &clock);
+
+    assert_eq!(local.history().len(), 1);
+    assert_eq!(local.history()[0].new_cards_studied_today(), 5);
+    assert_eq!(local.history()[0].phrase_cards_studied_today(), 1);
+    assert_eq!(local.new_cards_studied_today_at(&clock), 5);
+}
+
+/// Слияние разных дней остаётся разными записями.
+#[test]
+fn merge_keeps_items_of_different_study_days_apart() {
+    let clock = night_clock();
+    let mut local = StatsTracker::new();
+    local.lesson_history.push(create_test_history_item(
+        moscow_clock("2027-01-01", 12, 0).now(),
+        3,
+        0,
+    ));
+    let mut remote = StatsTracker::new();
+    remote
+        .lesson_history
+        .push(create_test_history_item(clock.now(), 5, 0));
+
+    local.merge_at(&remote, &clock);
+
+    assert_eq!(local.history().len(), 2);
+}
+
+/// Смена таймзоны: одна история, клоки +3 и +9. Каждый айтем ровно в
+/// одном дне при каждом клоке, сумма счётчиков по истории не меняется;
+/// писатель не расщепляет ключ дня на два айтема.
+#[test]
+fn timezone_change_keeps_every_item_in_exactly_one_day() {
+    let start = Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap();
+    let mut tracker = StatsTracker::new();
+    for i in 0..12 {
+        tracker.lesson_history.push(create_test_history_item(
+            start + Duration::hours(7 * i),
+            1,
+            0,
+        ));
+    }
+    let total: u32 = tracker
+        .history()
+        .iter()
+        .map(|i| i.new_cards_studied_today())
+        .sum();
+    let now = start + Duration::hours(7 * 11);
+
+    for hours in [3, 9] {
+        let clock = DayClock::new(FixedOffset::east_opt(hours * 3600).unwrap(), now);
+        let per_day: std::collections::BTreeMap<_, u32> =
+            tracker
+                .history()
+                .iter()
+                .fold(std::collections::BTreeMap::new(), |mut acc, item| {
+                    *acc.entry(clock.day_of(item.timestamp())).or_default() +=
+                        item.new_cards_studied_today();
+                    acc
+                });
+        assert_eq!(
+            per_day.values().sum::<u32>(),
+            total,
+            "offset +{hours}: nothing lost"
+        );
+        let distinct_days = tracker
+            .history()
+            .iter()
+            .map(|i| clock.day_of(i.timestamp()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
+        assert_eq!(
+            per_day.len(),
+            distinct_days,
+            "offset +{hours}: every item lands in exactly one day"
+        );
+    }
+
+    // Писатель: две записи в один день остаются одним айтемом.
+    let study_cards = single_vocab_study_cards();
+    let clock = DayClock::new(FixedOffset::east_opt(3 * 3600).unwrap(), now);
+    let before = tracker.history().len();
+    tracker.update_at(
+        &study_cards,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &clock,
+    );
+    tracker.update_at(
+        &study_cards,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &clock,
+    );
+    assert_eq!(
+        tracker.history().len(),
+        before,
+        "same day key: both writes land in the existing item"
+    );
+    assert_eq!(tracker.new_cards_studied_today_at(&clock), 3);
+}
+
+/// Документированное поведение перелёта: запись дня 2 января по Москве
+/// (15:00) остаётся «сегодня» и в 22:00 по Токио (тот же день), но в
+/// 04:00 по Самоа (−11) «сегодня» уже другой день — лимит сбрасывается раньше.
+#[test]
+fn travel_moves_the_boundary_pinned() {
+    let study_cards = single_vocab_study_cards();
+    let mut tracker = StatsTracker::new();
+    let moscow = moscow_clock("2027-01-02", 15, 0);
+    tracker.update_at(
+        &study_cards,
+        Rating::Good,
+        true,
+        false,
+        RateMode::StandardLesson,
+        &moscow,
+    );
+    let ts = moscow.now();
+
+    let tokyo = DayClock::new(
+        FixedOffset::east_opt(9 * 3600).unwrap(),
+        ts + Duration::hours(1),
+    );
+    assert_eq!(
+        tracker.new_cards_studied_today_at(&tokyo),
+        1,
+        "east: same study day"
+    );
+
+    let samoa = DayClock::new(
+        FixedOffset::east_opt(-11 * 3600).unwrap(),
+        ts + Duration::hours(13),
+    );
+    assert_eq!(
+        tracker.new_cards_studied_today_at(&samoa),
+        0,
+        "west: the day has already changed"
     );
 }

@@ -14,7 +14,7 @@ mod jlpt_content_store;
 mod knowledge;
 pub mod local_day;
 pub(crate) mod ready_phrases;
-pub use local_day::whole_days_until;
+pub use local_day::{DayClock, StudyDay, first_review_due, whole_days_until};
 mod memory;
 mod onboarding_level;
 pub(crate) mod onboarding_scoring;

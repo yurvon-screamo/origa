@@ -47,7 +47,10 @@ mod tests {
                 }
             })
             .collect();
-        AccuracySeries { days }
+        AccuracySeries {
+            days,
+            today: chrono::NaiveDate::from_ymd_opt(2026, 10, 14).unwrap(),
+        }
     }
 
     #[test]
@@ -95,7 +98,7 @@ pub fn AccuracyChartCard(
 
     let lines = Signal::derive(move || {
         let lang = lang.get();
-        let today = chrono::Local::now().date_naive();
+        let today = series.get().today;
         let data = chart_points(&series.get())
             .into_iter()
             .map(|(days_ago, pct)| (day_label(days_ago, &lang, today), f64::from(pct)))

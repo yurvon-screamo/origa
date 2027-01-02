@@ -8,7 +8,10 @@
 //! - at most `permits` background requests are in flight (2 outside a
 //!   lesson, 1 during one) — the browser's connection pool stays free for
 //!   the card on screen;
-//! - the audio tier runs before the SVG tier;
+//! - the audio tier runs before the SVG tier, with one permit reserved
+//!   for the SVG tier while it waits (permits ≥ 2): a strict tier order
+//!   starves kanji art behind the whole audio tier (thousands of files
+//!   on a new device) — the reservation keeps both tiers moving;
 //! - the lesson's cards go to the head of the queue.
 //!
 //! One queue per process, single-threaded wasm.
@@ -97,6 +100,7 @@ struct Entry {
     path: String,
     stats: Rc<RunStats>,
     on_done: Option<DoneCallback>,
+    tier: Tier,
 }
 
 #[derive(Default)]
@@ -109,6 +113,8 @@ struct Inner {
     /// finished. A repeat is skipped (the old run's `dedup`).
     known: HashSet<String>,
     in_flight: usize,
+    audio_in_flight: usize,
+    svg_in_flight: usize,
     permits: usize,
 }
 
@@ -137,15 +143,28 @@ fn pump<R: PrecacheRunner + 'static>(runner: &Rc<R>, inner: &Rc<RefCell<Inner>>)
             if state.in_flight >= state.permits {
                 return;
             }
-            let next = state
-                .head
-                .pop_front()
-                .or_else(|| state.audio.pop_front())
-                .or_else(|| state.svg.pop_front());
+            // Anti-starvation: with ≥2 permits and the audio tier holding
+            // every slot but one, the free slot goes to the waiting SVG
+            // tier instead of the next audio file.
+            let svg_reserved = state.permits >= 2
+                && !state.svg.is_empty()
+                && state.svg_in_flight == 0
+                && state.audio_in_flight >= state.permits - 1;
+            let next = state.head.pop_front().or_else(|| {
+                if svg_reserved {
+                    state.svg.pop_front()
+                } else {
+                    state.audio.pop_front().or_else(|| state.svg.pop_front())
+                }
+            });
             let Some(entry) = next else {
                 return;
             };
             state.in_flight += 1;
+            match entry.tier {
+                Tier::Audio => state.audio_in_flight += 1,
+                Tier::Svg => state.svg_in_flight += 1,
+            }
             entry
         };
         let runner = runner.clone();
@@ -166,7 +185,14 @@ fn finish<R: PrecacheRunner + 'static>(
     if let Err(e) = &result {
         tracing::warn!(path = %entry.path, error = ?e, "Failed to prefetch");
     }
-    inner.borrow_mut().in_flight -= 1;
+    {
+        let mut state = inner.borrow_mut();
+        state.in_flight -= 1;
+        match entry.tier {
+            Tier::Audio => state.audio_in_flight -= 1,
+            Tier::Svg => state.svg_in_flight -= 1,
+        }
+    }
     let stats = entry.stats;
     if result.is_ok() {
         stats.succeeded.set(stats.succeeded.get() + 1);
@@ -242,6 +268,7 @@ impl<R: PrecacheRunner + 'static> CardPrecacheQueue<R> {
                 path,
                 stats: stats.clone(),
                 on_done: on_done.clone(),
+                tier,
             }));
         }
         self.pump();
@@ -259,10 +286,18 @@ impl<R: PrecacheRunner + 'static> CardPrecacheQueue<R> {
                 .into_iter()
                 .filter_map(|path| {
                     if state.known.insert(path.clone()) {
+                        // The plan's tier rule, for a path the queue has
+                        // never seen: kanji SVG goes to the SVG tier.
+                        let tier = if path.starts_with("kanji_") {
+                            Tier::Svg
+                        } else {
+                            Tier::Audio
+                        };
                         Some(Entry {
                             path,
                             stats: Rc::new(RunStats::default()),
                             on_done: None,
+                            tier,
                         })
                     } else {
                         // A waiting batch entry keeps its tally and callback.

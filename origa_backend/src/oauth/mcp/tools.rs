@@ -11,7 +11,9 @@
 
 use super::Caller;
 use crate::learning::LearningError;
-use origa::domain::{DailyLoad, RateMode, Rating, RatingContext, StudyCard, StudyTotals, User};
+use origa::domain::{
+    Card, DailyLoad, RateMode, Rating, RatingContext, StudyCard, StudyTotals, User,
+};
 use serde_json::{Value, json};
 use ulid::Ulid;
 
@@ -121,26 +123,32 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_profile",
             "read",
-            "The user's profile: level, native language, daily load, totals and imported sets.",
+            "The user's profile: level, native language, daily load (name and new cards per day), totals and imported sets. `cards_total` excludes phrase cards; `cards_total_including_phrases` and `cards_by_kind` name the full coverage.",
             json!({"type":"object","properties":{}}),
         ),
         (
             "get_stats",
             "read",
-            "Study totals and the daily review history, newest first. `period` is {from, to} as YYYY-MM-DD; pages by `cursor`.",
+            "Study totals and the daily review history aggregated by UTC day, newest first (`reviews` is always good + again); `period` is {from, to} as YYYY-MM-DD and fills missing days with zero rows; pages by `cursor`.",
             json!({"type":"object","properties":{"period":period,"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
             "get_due_queue",
             "read",
-            "Cards due at `date` (default: now; YYYY-MM-DD), most overdue first; pages by `cursor`.",
-            json!({"type":"object","properties":{"date":{"type":"string"},"limit":page["limit"],"cursor":page["cursor"]}}),
+            "Cards due at `date` (default: today, UTC; YYYY-MM-DD) in buckets: due_today first, then overdue backlog, then new cards only with `include_new=true` (default false). Optional `kind` filter. Bucket counts subtract only the unplayable cards this page's scan reached, so on later pages they can drop; `count` is the raw issuable total. Pages by `cursor`.",
+            json!({"type":"object","properties":{"date":{"type":"string"},"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"include_new":{"type":"boolean","default":false},"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
             "get_user_material",
             "read",
-            "The user's own cards by kind and status, with front and back; pages by `cursor`.",
+            "The user's own cards by kind and status, with front and back; the response carries `total` and `status_definitions` for the status filter; pages by `cursor`.",
             json!({"type":"object","properties":{"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"status":{"type":"string","enum":["all","new","learning","learned","hard","leech"],"default":"all"},"limit":page["limit"],"cursor":page["cursor"]}}),
+        ),
+        (
+            "search_grammar_rules",
+            "read",
+            "Grammar rules by pattern or keyword substring and an optional JLPT level; returns rule ids to pass to add_material; pages by `cursor`.",
+            json!({"type":"object","properties":{"query":{"type":"string"},"level":level,"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
             "rate_card",
@@ -163,49 +171,49 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_error_breakdown",
             "read",
-            "Cards grouped by kind or by reason (leech, young, mature).",
+            "Cards grouped by kind or by reason (leech: lapses >= 3, young: reps <= 2, mature: otherwise); each group carries `cards_share` and `lapses_share` of the totals.",
             json!({"type":"object","properties":{"group_by":{"type":"string","enum":["card_kind","reason"],"default":"card_kind"}}}),
         ),
         (
             "get_readiness_forecast",
             "read",
-            "JLPT coverage up to a target level, recent pace and a projected ready date.",
-            json!({"type":"object","properties":{"target_jlpt":level},"required":["target_jlpt"]}),
+            "JLPT coverage up to a target level with a projected ready date at the current daily load (see `assumed_minutes_per_day`); gaps page by `gaps_cursor`.",
+            json!({"type":"object","properties":{"target_jlpt":level,"gaps_cursor":{"type":"string"}},"required":["target_jlpt"]}),
         ),
         (
             "check_text_coverage",
             "read",
-            "How much of a text the user's vocabulary and kanji already cover.",
+            "How much of a text the user's vocabulary already covers (`coverage_pct` over word forms) and kanji covers separately (`kanji_coverage_pct` over distinct kanji).",
             json!({"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}),
         ),
         (
             "mine_text",
             "read",
-            "Unknown words of a text proposed as new cards; writes nothing; pages by `cursor`.",
-            json!({"type":"object","properties":{"text":{"type":"string"},"limit":page["limit"],"cursor":page["cursor"]},"required":["text"]}),
+            "Unknown words of a text proposed as new cards, most frequent first, with readings and translations; proper nouns only with `include_proper_nouns=true`; writes nothing; pages by `cursor`.",
+            json!({"type":"object","properties":{"text":{"type":"string"},"include_proper_nouns":{"type":"boolean","default":false},"limit":page["limit"],"cursor":page["cursor"]},"required":["text"]}),
         ),
         (
             "check_writing",
             "read",
-            "Unknown words in the user's writing proposed as cards.",
+            "Unknown words in the user's writing proposed as cards (scope `unknown_words_only`; grammar is not checked).",
             json!({"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}),
         ),
         (
             "get_situation_set",
             "read",
-            "The user's own cards for a situation: interview, doctor, city_office, travel or custom text.",
+            "The user's own cards matching a situation by exact word: interview, doctor, city_office, travel or custom text; an empty result says so instead of filler.",
             json!({"type":"object","properties":{"situation":{"type":"string","enum":["interview","doctor","city_office","travel","custom"],"default":"custom"},"custom_text":{"type":"string"}}}),
         ),
         (
             "get_load_plan",
             "read",
-            "Daily new-card load that fits the minutes per day and reaches the target level.",
+            "Daily new-card load that fits the minutes per day and reaches the target level (2 minutes per new card).",
             json!({"type":"object","properties":{"minutes_per_day":{"type":"integer","minimum":1},"target_jlpt":level},"required":["minutes_per_day","target_jlpt"]}),
         ),
         (
             "create_mock_test",
-            "read",
-            "A mock test from weak cards and the uncovered part of a JLPT level; returns a test_id to pass to submit_mock_test.",
+            "write",
+            "Write scope required. A mock test from weak cards and the uncovered part of a JLPT level; returns questions only (answers stay server-side) plus a test_id to pass to submit_mock_test.",
             json!({"type":"object","properties":{"target_jlpt":level,"size":{"type":"integer","minimum":1,"maximum":40,"default":20}},"required":["target_jlpt"]}),
         ),
         (
@@ -241,7 +249,7 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "list_sets",
             "read",
-            "Well-known sets loaded on the server: id, title, kind, size and import flag; pages by `cursor`.",
+            "Well-known sets loaded on the server: id, title, kind, size and import flag, plus `loaded_total` and `imported_count`; pages by `cursor`.",
             json!({"type":"object","properties":{"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
     ]
@@ -338,17 +346,61 @@ async fn execute(
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
             let (limit, offset) = page(arguments);
             let lang = *snapshot.user.native_language();
-            let due = due_cards(&snapshot.user, arguments);
-            let count = due.len();
-            let next = next_cursor(offset + limit, count);
-            let cards: Vec<Value> = due
-                .into_iter()
-                .skip(offset)
-                .take(limit)
-                .map(|card| card_json(card, &lang))
+            let include_new = arguments
+                .get("include_new")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let (day, due_today, backlog, fresh) = queue_buckets(&snapshot.user, arguments);
+            let new_count = fresh.len();
+            let mut issuable: Vec<(&StudyCard, &'static str)> = due_today
+                .iter()
+                .map(|card| (*card, "due_today"))
+                .chain(backlog.iter().map(|card| (*card, "backlog")))
                 .collect();
+            if include_new {
+                issuable.extend(fresh.iter().map(|card| (*card, "new")));
+            }
+            let raw_total = issuable.len();
+            // Scan forward from the cursor, loading detail chunks only for
+            // cards the scan reaches, until the page is full (task #3582
+            // slice 3). Unplayable cards are skipped and counted, never
+            // emitted with an empty side.
+            let mut cards: Vec<Value> = Vec::new();
+            let mut unplayable_skipped = 0usize;
+            let mut skipped_today = 0usize;
+            let mut skipped_backlog = 0usize;
+            let mut idx = offset;
+            while idx < issuable.len() && cards.len() < limit {
+                let (card, bucket) = issuable[idx];
+                crate::dictionary::ensure_chunks(&app.dictionary_source, &[card]).await;
+                let value = card_json(card, &lang);
+                if is_playable_card(&value) {
+                    let mut value = value;
+                    value["queue_bucket"] = json!(bucket);
+                    cards.push(value);
+                } else {
+                    unplayable_skipped += 1;
+                    match bucket {
+                        "due_today" => skipped_today += 1,
+                        "backlog" => skipped_backlog += 1,
+                        _ => {},
+                    }
+                }
+                idx += 1;
+            }
+            let next = next_cursor(idx, raw_total);
             Ok(ok(
-                json!({ "cards": cards, "count": count, "date": arguments.get("date").cloned().unwrap_or(Value::Null), "next_cursor": next }),
+                json!({
+                    "cards": cards,
+                    "count": raw_total,
+                    "date": day.to_string(),
+                    "day_boundary": "utc",
+                    "due_today_count": due_today.len() - skipped_today,
+                    "backlog_count": backlog.len() - skipped_backlog,
+                    "new_count": new_count,
+                    "unplayable_skipped": unplayable_skipped,
+                    "next_cursor": next,
+                }),
                 &snapshot.snapshot_at,
             ))
         },
@@ -365,15 +417,21 @@ async fn execute(
                 .filter(|card| kind.is_none() || kind == Some(card_kind(card.card())))
                 .filter(|card| matches_status(card, status))
                 .collect();
-            let next = next_cursor(offset + limit, cards.len());
-            let items: Vec<Value> = cards
-                .into_iter()
-                .skip(offset)
-                .take(limit)
+            let total = cards.len();
+            let next = next_cursor(offset + limit, total);
+            let page_cards: Vec<&StudyCard> = cards.into_iter().skip(offset).take(limit).collect();
+            crate::dictionary::ensure_chunks(&app.dictionary_source, &page_cards).await;
+            let items: Vec<Value> = page_cards
+                .iter()
                 .map(|card| card_json(card, &lang))
                 .collect();
             Ok(ok(
-                json!({ "cards": items, "next_cursor": next }),
+                json!({
+                    "cards": items,
+                    "total": total,
+                    "status_definitions": status_definitions(),
+                    "next_cursor": next,
+                }),
                 &snapshot.snapshot_at,
             ))
         },
@@ -422,10 +480,11 @@ async fn execute(
             }
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
             let lang = *snapshot.user.native_language();
-            let card = snapshot
-                .user
-                .knowledge_set()
-                .get_card(wanted)
+            let found = snapshot.user.knowledge_set().get_card(wanted);
+            if let Some(card) = found {
+                crate::dictionary::ensure_chunks(&app.dictionary_source, &[card]).await;
+            }
+            let card = found
                 .map(|card| card_json(card, &lang))
                 .unwrap_or_else(|| json!({ "id": id }));
             Ok(ok(card, &snapshot.snapshot_at))
@@ -484,9 +543,21 @@ async fn execute(
             super::extended::save_school_lesson(app, &caller.subject, arguments).await
         },
         "list_sets" => super::extended::list_sets(app, &caller.subject, arguments).await,
-        "get_insights" => super::extended::insights(store, &caller.subject, arguments).await,
+        "search_grammar_rules" => {
+            super::extended::search_grammar_rules(store, &caller.subject, arguments).await
+        },
+        "get_insights" => {
+            super::extended::insights(store, &app.dictionary_source, &caller.subject, arguments)
+                .await
+        },
         "get_error_breakdown" => {
-            super::extended::error_breakdown(store, &caller.subject, arguments).await
+            super::extended::error_breakdown(
+                store,
+                &app.dictionary_source,
+                &caller.subject,
+                arguments,
+            )
+            .await
         },
         "get_readiness_forecast" => {
             super::extended::readiness_forecast(store, &caller.subject, arguments).await
@@ -495,7 +566,13 @@ async fn execute(
         "create_mock_test" => super::extended::create_mock_test(app, caller, arguments).await,
         "submit_mock_test" => super::extended::submit_mock_test(app, caller, arguments).await,
         "get_situation_set" => {
-            super::extended::situation_set(store, &caller.subject, arguments).await
+            super::extended::situation_set(
+                store,
+                &app.dictionary_source,
+                &caller.subject,
+                arguments,
+            )
+            .await
         },
         _ => Err(ToolError::new(
             "invalid_argument",
@@ -572,92 +649,235 @@ pub fn in_period(arguments: &Value, item_date: chrono::NaiveDate) -> bool {
     within("from").unwrap_or(true) && within("to").unwrap_or(true)
 }
 
+/// Cards per kind over all study cards, phrases included: the same source
+/// `get_insights` counts from, so the numbers agree across tools (task
+/// #3582 slice 4).
+pub fn cards_by_kind(user: &User) -> std::collections::BTreeMap<&'static str, usize> {
+    let mut by_kind: std::collections::BTreeMap<&'static str, usize> = Default::default();
+    for card in user.knowledge_set().study_cards().values() {
+        *by_kind.entry(card_kind(card.card())).or_default() += 1;
+    }
+    by_kind
+}
+
+fn daily_load_name(load: DailyLoad) -> &'static str {
+    match load {
+        DailyLoad::Minimal => "minimal",
+        DailyLoad::Light => "light",
+        DailyLoad::Medium => "medium",
+        DailyLoad::Hard => "hard",
+        DailyLoad::Heavy => "heavy",
+        DailyLoad::Maximum => "maximum",
+    }
+}
+
 fn profile(user: &User) -> Value {
     let totals = user.knowledge_set().study_totals();
+    let by_kind = cards_by_kind(user);
+    let including_phrases: usize = by_kind.values().sum();
+    let mut imported: Vec<&String> = user.imported_sets().iter().collect();
+    imported.sort();
     json!({
         "level": format!("{:?}", user.current_japanese_level()),
         "native_language": format!("{:?}", user.native_language()),
         "daily_load": i32::from(*user.daily_load()),
+        "daily_load_name": daily_load_name(*user.daily_load()),
+        "new_cards_per_day": user.daily_load().new_cards_per_day(),
+        // `cards_total` keeps the domain semantics (phrases excluded);
+        // the inclusive number and the per-kind split name the coverage.
         "cards_total": totals.total,
+        "cards_total_including_phrases": including_phrases,
+        "cards_by_kind": by_kind,
         "cards_new_remaining": totals.new_remaining,
         "imported_sets": user.imported_sets().len(),
+        "imported_set_ids": imported,
     })
+}
+
+/// One aggregated UTC day of review history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DayRow {
+    day: chrono::NaiveDate,
+    good: usize,
+    again: usize,
+    new: u32,
+}
+
+/// Aggregates raw (day, good, again, new) items into one row per UTC day,
+/// newest first (task #3582 slice 4): a synced history can carry several
+/// items for one day, and the stored per-item total is not trusted, so
+/// `reviews` is always good + again at the call site. When `fill` names a
+/// period, missing days inside it appear as zero rows. The fill is capped
+/// at about ten years of days so a pathological period cannot build an
+/// unbounded vec.
+fn aggregate_days(
+    items: impl IntoIterator<Item = (chrono::NaiveDate, usize, usize, u32)>,
+    fill: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
+) -> Vec<DayRow> {
+    let mut by_day: std::collections::BTreeMap<chrono::NaiveDate, DayRow> = Default::default();
+    for (day, good, again, new) in items {
+        let row = by_day.entry(day).or_insert(DayRow {
+            day,
+            good: 0,
+            again: 0,
+            new: 0,
+        });
+        row.good += good;
+        row.again += again;
+        row.new += new;
+    }
+    if let Some((from, to)) = fill {
+        let span = (to - from).num_days();
+        if (0..=3662).contains(&span) {
+            let mut day = from;
+            while day <= to {
+                by_day.entry(day).or_insert(DayRow {
+                    day,
+                    good: 0,
+                    again: 0,
+                    new: 0,
+                });
+                day += chrono::Duration::days(1);
+            }
+        }
+    }
+    by_day.into_values().rev().collect()
 }
 
 fn stats(user: &User, arguments: &Value, limit: usize, offset: usize) -> Value {
     let totals: StudyTotals = user.knowledge_set().study_totals();
-    let history: Vec<&_> = user
-        .knowledge_set()
-        .lesson_history()
+    let by_kind = cards_by_kind(user);
+    let including_phrases: usize = by_kind.values().sum();
+    let fill = arguments.get("period").and_then(|period| {
+        let parse = |bound: &str| {
+            period
+                .get(bound)
+                .and_then(Value::as_str)
+                .and_then(|day| chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok())
+        };
+        Some((parse("from")?, parse("to")?))
+    });
+    let rows = aggregate_days(
+        user.knowledge_set()
+            .lesson_history()
+            .iter()
+            .filter(|item| in_period(arguments, item.timestamp().date_naive()))
+            .map(|item| {
+                (
+                    item.timestamp().date_naive(),
+                    item.positive_ratings(),
+                    item.negative_ratings(),
+                    item.new_cards_studied_today(),
+                )
+            }),
+        fill,
+    );
+    let days: Vec<Value> = rows
         .iter()
-        .filter(|item| in_period(arguments, item.timestamp().date_naive()))
-        .collect();
-    let days: Vec<Value> = history
-        .iter()
-        .rev()
         .skip(offset)
         .take(limit)
-        .map(|item| {
+        .map(|row| {
             json!({
-                "day": item.timestamp().date_naive().to_string(),
-                "reviews": item.total_ratings(),
-                "good": item.positive_ratings(),
-                "again": item.negative_ratings(),
-                "new": item.new_cards_studied_today(),
+                "day": row.day.to_string(),
+                "reviews": row.good + row.again,
+                "good": row.good,
+                "again": row.again,
+                "new": row.new,
             })
         })
         .collect();
-    let next = next_cursor(offset + limit, history.len());
+    let next = next_cursor(offset + limit, rows.len());
     json!({
-        "totals": { "cards": totals.total, "new_remaining": totals.new_remaining },
+        "totals": {
+            "cards": totals.total,
+            "cards_total_including_phrases": including_phrases,
+            "cards_by_kind": by_kind,
+            "new_remaining": totals.new_remaining,
+        },
         "days": days,
+        "day_boundary": "utc",
         "next_cursor": next,
     })
 }
 
-/// Cards due at `date` (YYYY-MM-DD; default now), most overdue first, then
-/// the new cards of the day up to the daily budget (the `lesson_builder`
-/// rule: a day with only new cards still has a queue).
-fn due_cards<'a>(user: &'a User, arguments: &Value) -> Vec<&'a StudyCard> {
-    let until = arguments
+/// The day queue in three buckets for `date` (YYYY-MM-DD, UTC; default
+/// today): due that day first, then overdue backlog, then today's new
+/// cards up to the daily budget (task #3582 slice 3). The `kind` argument
+/// filters every bucket; `new` is the exact set `include_new=true` adds,
+/// capped by `daily_new_remaining`. Sorting is total (due time, then card
+/// id) so cursor paging is stable across calls.
+fn queue_buckets<'a>(
+    user: &'a User,
+    arguments: &Value,
+) -> (
+    chrono::NaiveDate,
+    Vec<&'a StudyCard>,
+    Vec<&'a StudyCard>,
+    Vec<&'a StudyCard>,
+) {
+    let day = arguments
         .get("date")
         .and_then(Value::as_str)
-        .and_then(|day| chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok())
-        .and_then(|day| day.and_hms_opt(23, 59, 59))
+        .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+        .unwrap_or_else(|| chrono::Utc::now().date_naive());
+    let until = day
+        .and_hms_opt(23, 59, 59)
         .map(|end| chrono::DateTime::from_naive_utc_and_offset(end, chrono::Utc))
         .unwrap_or_else(chrono::Utc::now);
-    let mut due: Vec<&StudyCard> = user
-        .knowledge_set()
-        .study_cards()
-        .values()
-        .filter(|card| card.memory().is_due())
-        .filter(|card| {
-            card.memory()
-                .next_review_date()
-                .map(|due_at| *due_at <= until)
-                .unwrap_or(true)
-        })
-        .collect();
+    let kind = arguments.get("kind").and_then(Value::as_str);
+    let by_kind = |card: &&StudyCard| kind.is_none() || kind == Some(card_kind(card.card()));
+    let mut due_today: Vec<&StudyCard> = Vec::new();
+    let mut backlog: Vec<&StudyCard> = Vec::new();
+    for card in user.knowledge_set().study_cards().values().filter(by_kind) {
+        if !card.memory().is_due() {
+            continue;
+        }
+        let due_at = card.memory().next_review_date().copied();
+        if due_at.is_some_and(|due_at| due_at > until) {
+            continue;
+        }
+        match due_at {
+            Some(due_at) if due_at.date_naive() < day => backlog.push(card),
+            _ => due_today.push(card),
+        }
+    }
+    let by_due = |a: &&StudyCard, b: &&StudyCard| {
+        a.memory()
+            .next_review_date()
+            .cmp(&b.memory().next_review_date())
+            .then_with(|| a.card_id().to_string().cmp(&b.card_id().to_string()))
+    };
+    due_today.sort_by(by_due);
+    backlog.sort_by(by_due);
     let mut fresh: Vec<&StudyCard> = user
         .knowledge_set()
         .study_cards()
         .values()
         .filter(|card| card.is_new())
+        .filter(by_kind)
         .take(user.daily_new_remaining())
         .collect();
     fresh.sort_by_key(|card| card.card_id().to_string());
-    due.sort_by_key(|card| {
-        card.memory()
-            .next_review_date()
-            .copied()
-            .unwrap_or_default()
-    });
-    due.extend(fresh);
-    due
+    (day, due_today, backlog, fresh)
 }
 
 fn all_cards(user: &User) -> impl Iterator<Item = &StudyCard> {
     user.knowledge_set().study_cards().values()
+}
+
+/// Definitions of the `status` filter values, exactly the enum
+/// `matches_status` implements (task #3582 slice 4). Definitions of
+/// values outside the filter (young, mature) live in `get_error_breakdown`,
+/// whose reason grouping defines them.
+fn status_definitions() -> Value {
+    json!({
+        "all": "no status filter",
+        "new": "new card, never reviewed",
+        "learning": "reviewed but not yet known",
+        "learned": "known card",
+        "hard": "lapses >= 1",
+        "leech": "lapses >= 3",
+    })
 }
 
 fn matches_status(card: &StudyCard, status: &str) -> bool {
@@ -683,16 +903,20 @@ pub fn card_kind(card: &origa::domain::Card) -> &'static str {
 }
 
 /// A card as the bot needs it: `front` and `back` in the user's language,
-/// FSRS status and due time (plan, appendix A).
+/// FSRS status and due time (plan, appendix A). Kind-specific fields ride
+/// along (task #3582 slice 1): vocabulary translations as a list with the
+/// furigana reading, kanji on/kun readings, every counter binding,
+/// grammar examples, the example card's word. `back` stays the joined
+/// string for compatibility.
 pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Value {
     let front = card
         .card()
         .question(lang)
         .map(|q| q.text().to_string())
         .unwrap_or_default();
-    let back = card
-        .card()
-        .answer(lang)
+    let answer = card.card().answer(lang).ok();
+    let back = answer
+        .as_ref()
         .map(|a| a.text_projection())
         .unwrap_or_default();
     let status = if card.is_new() {
@@ -702,7 +926,7 @@ pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Valu
     } else {
         "learning"
     };
-    json!({
+    let mut value = json!({
         "id": card.card_id().to_string(),
         "kind": card_kind(card.card()),
         "front": front,
@@ -714,7 +938,81 @@ pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Valu
         "is_new": card.is_new(),
         "lapses": card.memory().lapses(),
         "reps": card.memory().reps(),
-    })
+    });
+    if let Some(answer) = &answer {
+        value["answers"] = json!(
+            answer
+                .translations()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+        );
+        if let Some(description) = answer.description() {
+            value["description"] = json!(description);
+        }
+    }
+    match card.card() {
+        Card::Vocabulary(vocab) => {
+            if let Some(reading) = word_reading(vocab.word().text()) {
+                value["reading"] = json!(reading);
+            }
+        },
+        Card::Kanji(kanji) => {
+            if let Ok(info) = origa::dictionary::kanji::get_kanji_info(kanji.kanji().text()) {
+                value["on_readings"] = json!(info.on_readings());
+                value["kun_readings"] = json!(info.kun_readings());
+            }
+        },
+        Card::Counter(counter) => {
+            if let Some(entry) = origa::dictionary::counters::get_counter(counter.suffix()) {
+                value["readings"] = json!(
+                    entry
+                        .readings()
+                        .iter()
+                        .map(|r| json!({ "number": r.number(), "reading": r.reading() }))
+                        .collect::<Vec<_>>()
+                );
+            }
+        },
+        Card::Grammar(grammar) => {
+            if let Ok(examples) = grammar.examples(lang) {
+                let text = examples.text_projection();
+                if !text.is_empty() {
+                    value["examples"] = json!(text);
+                }
+            }
+        },
+        Card::Example(example) => {
+            value["word"] = json!(example.word());
+            if let Some(detail) =
+                origa::dictionary::example::get_cached_example_detail(example.sentence_id())
+            {
+                value["front"] = json!(detail.text);
+                value["back"] = json!(detail.translation(lang).unwrap_or_default());
+            }
+        },
+        Card::Phrase(_) => {},
+    }
+    value
+}
+
+/// The hiragana reading of a word from the loaded furigana dictionary.
+pub(crate) fn word_reading(word: &str) -> Option<String> {
+    origa::dictionary::furigana_dict::get_furigana_dict()?
+        .lookup_word(word)
+        .into_iter()
+        .next()
+        .map(|entry| entry.reading)
+        .filter(|reading| !reading.is_empty())
+}
+
+/// Whether a projected card can be shown to the user: both sides present
+/// and different (task #3582 slice 1). An example card without its detail
+/// projects the word on both sides and fails here.
+pub fn is_playable_card(value: &Value) -> bool {
+    let front = value["front"].as_str().unwrap_or_default();
+    let back = value["back"].as_str().unwrap_or_default();
+    !front.trim().is_empty() && !back.trim().is_empty() && front != back
 }
 
 #[cfg(test)]
@@ -732,6 +1030,45 @@ mod tests {
     fn next_cursor_is_null_at_the_end() {
         assert_eq!(next_cursor(50, 120), json!("50"));
         assert_eq!(next_cursor(120, 120), Value::Null);
+    }
+
+    #[test]
+    fn playable_needs_both_sides_present_and_different() {
+        assert!(is_playable_card(&json!({ "front": "猫", "back": "cat" })));
+        assert!(!is_playable_card(&json!({ "front": "", "back": "cat" })));
+        assert!(!is_playable_card(&json!({ "front": "猫", "back": "" })));
+        assert!(!is_playable_card(&json!({ "front": "猫", "back": "猫" })));
+        assert!(!is_playable_card(&json!({})));
+    }
+
+    #[test]
+    fn aggregate_days_sums_duplicate_days_and_fills_the_period() {
+        let day = |d: u32| chrono::NaiveDate::from_ymd_opt(2027, 1, d).expect("date");
+        let rows = aggregate_days(
+            [(day(1), 2, 1, 3), (day(1), 3, 2, 1), (day(3), 0, 1, 0)],
+            Some((day(1), day(3))),
+        );
+        assert_eq!(rows.len(), 3);
+        // Newest first; the duplicated day is one summed row.
+        assert_eq!(rows[0].day, day(3));
+        assert_eq!(
+            rows[1],
+            DayRow {
+                day: day(2),
+                good: 0,
+                again: 0,
+                new: 0
+            }
+        );
+        assert_eq!(
+            rows[2],
+            DayRow {
+                day: day(1),
+                good: 5,
+                again: 3,
+                new: 4
+            }
+        );
     }
 
     #[test]
