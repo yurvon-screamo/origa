@@ -1807,6 +1807,39 @@ mod header_progress_visibility {
     }
 
     #[wasm_bindgen_test]
+    async fn training_hand_strip_has_a_name_and_no_visible_counter() {
+        // uwuwu#3495: the «Карт закрыто: N/M» inscription is gone from the
+        // training stage, while the progressbar keeps an accessible name.
+        let (wrapper, _mount) =
+            mount_header(LessonState::default(), Some(acq_context()), false).await;
+        let strip = wrapper
+            .query_selector("[data-testid=\"acquaintance-strip\"]")
+            .unwrap()
+            .expect("the hand strip is rendered on the training stage");
+        let aria = strip
+            .dyn_ref::<web_sys::Element>()
+            .unwrap()
+            .get_attribute("aria-label")
+            .unwrap_or_default();
+        assert!(
+            !aria.trim().is_empty(),
+            "the training strip must carry a non-empty aria-label; got {aria:?}"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-strip-label\"]")
+                .unwrap()
+                .is_none(),
+            "no visible inscription next to the training cells; DOM: {}",
+            wrapper.inner_html()
+        );
+        assert!(
+            !wrapper.inner_html().contains("Карт закрыто"),
+            "the removed inscription must not come back"
+        );
+    }
+
+    #[wasm_bindgen_test]
     async fn empty_queue_with_active_hand_keeps_the_hand_strip() {
         let (wrapper, _mount) =
             mount_header(LessonState::default(), Some(acq_context()), false).await;
