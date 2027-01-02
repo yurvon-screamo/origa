@@ -1289,12 +1289,11 @@ async fn phrase_and_example_cards_render_sentence_text() {
         return;
     };
     ensure_dictionary(&dir).await;
-    let phrase_id = origa::dictionary::phrase::iter_index_entries()
+    let phrase_entry = origa::dictionary::phrase::iter_index_entries()
         .expect("phrase index installed at startup")
         .next()
-        .expect("index has a phrase")
-        .id()
-        .clone();
+        .expect("index has a phrase");
+    let phrase_id = *phrase_entry.id();
     let (word, sentence_id) = ["家族", "忙しい", "犬", "日本", "猫"]
         .into_iter()
         .find_map(|w| {
@@ -1532,12 +1531,11 @@ async fn profile_names_coverage_and_set_counts() {
         return;
     };
     ensure_dictionary(&dir).await;
-    let phrase_id = origa::dictionary::phrase::iter_index_entries()
+    let phrase_entry = origa::dictionary::phrase::iter_index_entries()
         .expect("phrase index")
         .next()
-        .expect("phrase")
-        .id()
-        .clone();
+        .expect("phrase");
+    let phrase_id = *phrase_entry.id();
     let lang = origa::domain::NativeLanguage::English;
     let (ks, _) = knowledge_set_json(
         lang,

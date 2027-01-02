@@ -728,7 +728,7 @@ fn aggregate_days(
     }
     if let Some((from, to)) = fill {
         let span = (to - from).num_days();
-        if span >= 0 && span <= 3662 {
+        if (0..=3662).contains(&span) {
             let mut day = from;
             while day <= to {
                 by_day.entry(day).or_insert(DayRow {
