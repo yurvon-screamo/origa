@@ -29,7 +29,6 @@
     "origa_backend/src/oauth/routes.rs": 50,
     "origa_landing/build.rs": 61,
     "origa_ui/src/pages/home/content.rs": 55,
-    "origa_ui/src/pages/lesson/acquaintance_view.rs": 76,
     "origa_ui/src/pages/lesson/content.rs": 74,
     "origa_ui/src/pages/onboarding/onboarding_actions.rs": 52,
     "origa_ui/src/pages/onboarding/progress/parsers.rs": 61,
