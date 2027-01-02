@@ -17,9 +17,10 @@ Usage: python scripts/check_generation.py <rule_id> [<rule_id>...]
 """
 
 import json
-import re
 import sys
 from pathlib import Path
+
+from generation_copy_check import check_copy
 
 STAGING = Path("/tmp/opencode/staging")
 LOCALES = ("English", "Russian", "Korean", "Vietnamese")
@@ -76,56 +77,6 @@ def check_examples(g: dict, keywords: list[list[str]]) -> tuple[list[str], str]:
             if not any(k in ex for k in grp):
                 errs.append(f"example without form: {ex[:40]}… (missing group {grp})")
     return errs, "OK"
-
-
-def ngrams_jp(s: str, n: int = 10) -> set[str]:
-    s = re.sub(r"\s+", "", s)
-    return {s[i : i + n] for i in range(len(s) - n + 1)}
-
-
-def ngrams_words(s: str, n: int = 5) -> set[str]:
-    ws = re.findall(r"[\w]+", s.lower())
-    return {" ".join(ws[i : i + n]) for i in range(len(ws) - n + 1)}
-
-
-def check_copy(g: dict, ctx: dict) -> list[str]:
-    refs = ctx.get("reference", {})
-    jp_ref, text_ref = set(), set()
-    for fact in refs.get("jnihongo") or []:
-        jp_ref |= ngrams_jp(fact.get("summary_ja", ""))
-        for u in fact.get("usages", []):
-            jp_ref |= ngrams_jp(u.get("desc_ja", ""))
-            for e in u.get("examples", []):
-                jp_ref |= ngrams_jp(e.get("jp", ""))
-                text_ref |= ngrams_words(e.get("en", ""))
-        text_ref |= ngrams_words(fact.get("summary_en", ""))
-    han = refs.get("hanabira") or {}
-    for e in han.get("examples", []):
-        jp_ref |= ngrams_jp(e.get("jp", ""))
-        text_ref |= ngrams_words(e.get("en", ""))
-
-    # The pattern formula itself (＋keywords) is grammar, not copying: a
-    # valid example MUST contain it, and formulas longer than the n-gram
-    # size guarantee overlap. Drop reference grams that carry a keyword.
-    keywords = [k for grp in ctx.get("detection", {}).get("keywords", []) for k in grp]
-    pattern_core = re.sub(r"[～〜\s]", "", ctx["rule"].get("pattern") or "")
-    stop = [k for k in keywords if k] + ([pattern_core] if pattern_core else [])
-    if stop:
-        jp_ref = {
-            gram for gram in jp_ref if not any(s in gram or gram in s for s in stop)
-        }
-
-    errs = []
-    for ex in g.get("jp_examples", []):
-        grams = ngrams_jp(ex)
-        if grams and jp_ref and len(grams & jp_ref) / len(grams) > 0.30:
-            errs.append(f"jp example overlaps reference ≥30%: {ex[:40]}…")
-    for loc in LOCALES:
-        expl = (g.get(loc) or {}).get("explanation", "")
-        grams = ngrams_words(expl)
-        if grams and text_ref and len(grams & text_ref) / len(grams) > 0.25:
-            errs.append(f"{loc}.explanation overlaps reference ≥25%")
-    return errs
 
 
 def run(rid: str) -> dict:
