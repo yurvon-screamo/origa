@@ -78,11 +78,14 @@ function rfc3339(date: Date): string {
   return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-/** Local midnight of the browser's calendar day. */
+/** Start of the browser's study day: local 04:00 (uwuwu#3568). */
 function todayStart(now: Date): Date {
   const date = new Date(now.getTime());
   date.setHours(0, 0, 0, 0);
-  return date;
+  const start = new Date(date.getTime() + 4 * 3_600_000);
+  return now.getTime() < start.getTime()
+    ? new Date(start.getTime() - 24 * 3_600_000)
+    : start;
 }
 
 /** A 26-character Crockford base32 ULID-shaped key: 23 fixed chars + the index. */

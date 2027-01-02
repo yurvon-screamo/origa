@@ -1,7 +1,7 @@
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::domain::local_day;
+use crate::domain::local_day::DayClock;
 use crate::domain::memory::Rating;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,8 +49,14 @@ impl Default for DailyHistoryItem {
 
 impl DailyHistoryItem {
     pub fn new() -> Self {
+        Self::at(Utc::now())
+    }
+
+    /// Айтем с явным «сейчас»: прод-код передаёт `DayClock::now`, чтобы
+    /// момент записи и учебный день, в который пишет бакет, совпадали.
+    pub fn at(ts: DateTime<Utc>) -> Self {
         Self {
-            timestamp: Utc::now(),
+            timestamp: ts,
             avg_stability: None,
             avg_difficulty: None,
             total_words: 0,
@@ -198,17 +204,18 @@ const ESTIMATION_SAFETY_FACTOR: f64 = 1.15;
 pub fn estimate_completion_date(
     history: &[DailyHistoryItem],
     new_cards_remaining: usize,
+    clock: &DayClock,
 ) -> Option<DateTime<Utc>> {
     if new_cards_remaining == 0 {
         return None;
     }
 
-    let today_start = local_day::today_start();
+    let today = clock.day();
 
     let studied: Vec<&DailyHistoryItem> = history
         .iter()
         .rev()
-        .filter(|item| item.timestamp() < today_start)
+        .filter(|item| clock.day_of(item.timestamp()) != today)
         .take(10)
         .filter(|item| item.new_cards_studied_today() > 0)
         .collect();
@@ -224,7 +231,7 @@ pub fn estimate_completion_date(
     let avg = total as f64 / studied.len() as f64;
     let days = (new_cards_remaining as f64 / avg * ESTIMATION_SAFETY_FACTOR).ceil() as i64;
 
-    Some(Utc::now() + Duration::days(days))
+    Some(clock.now() + Duration::days(days))
 }
 
 #[cfg(test)]
