@@ -4,7 +4,7 @@
 mod health;
 
 use crate::learning::LearningStore;
-use crate::sessions::SessionStore;
+use crate::sessions::ServiceSessions;
 use crate::trailbase::TrailBase;
 use axum::Router;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 pub struct AppState {
     pub db: crate::db::Db,
     pub trailbase: TrailBase,
-    pub sessions: SessionStore,
+    pub sessions: ServiceSessions,
     pub learning: LearningStore,
     pub oauth: std::sync::Arc<crate::oauth::HostState>,
     pub dictionary_source: crate::dictionary::Source,
@@ -26,9 +26,10 @@ pub fn shared_state(state: AppState) -> SharedState {
 }
 
 pub fn router(state: SharedState) -> Router {
+    let app_origin = state.oauth.app_url.clone();
     Router::new()
         .merge(health::router())
-        .merge(crate::oauth::routes::router())
+        .merge(crate::oauth::routes::router(&app_origin))
         .merge(crate::oauth::mcp::router())
         .with_state(state)
 }

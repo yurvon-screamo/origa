@@ -541,6 +541,21 @@
     },
     "kanji-detail:kanji-detail": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "access-consent:access-consent": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "access-consent-error:access-consent-error": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "access-connections:access-connections": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "access-connections-empty:access-connections-empty": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
+    },
+    "access-connections-error:access-connections-error": {
+      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     }
   }
 }

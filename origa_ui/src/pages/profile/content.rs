@@ -1,7 +1,7 @@
 use super::{DangerZoneCard, PasswordCard, PersonalDataCard, SettingsCard, legal_card};
-use crate::i18n::{native_language_to_locale, use_i18n};
+use crate::i18n::{native_language_to_locale, t, use_i18n};
 use crate::store::AuthStore;
-use crate::ui_components::{Card, OfflineBundleCard};
+use crate::ui_components::{Button, ButtonVariant, Card, OfflineBundleCard};
 use crate::utils::display_name::editable_username_for;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -236,6 +236,34 @@ pub fn ProfileContent() -> impl IntoView {
         });
     });
 
+    // The connections screen exists only outside Tauri shells (no
+    // bridge there; the link would land on a permanent error). Tauri
+    // shells build the same wasm32 crate, so the gate is the runtime
+    // `is_tauri()` check, not cfg (review ux#3581 round 2).
+    let connections_card = crate::pages::access_consent::access_screens_enabled(
+        crate::core::tauri::is_tauri(),
+    )
+    .then(|| {
+        let navigate = navigate.clone();
+        view! {
+            <Card shadow=Signal::derive(|| true)>
+                <div class="space-y-3">
+                    <Button
+                        variant=Signal::derive(|| ButtonVariant::Default)
+                        class=Signal::derive(|| "w-full".to_string())
+                        test_id=Signal::derive(|| "profile-connections-link".to_string())
+                        on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                            navigate("/connections", Default::default());
+                        })
+                    >
+                        {t!(i18n, access.connections_title)}
+                    </Button>
+                </div>
+            </Card>
+        }
+        .into_any()
+    });
+
     view! {
         <div class="profile-layout" data-testid="profile-content">
             <div class="profile-grid">
@@ -256,6 +284,7 @@ pub fn ProfileContent() -> impl IntoView {
                     <Card shadow=Signal::derive(|| true)>
                         <OfflineBundleCard test_id="profile-offline-bundle" />
                     </Card>
+                    {connections_card}
                 </div>
 
                 <div class="profile-col">

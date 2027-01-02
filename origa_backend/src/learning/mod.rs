@@ -14,7 +14,7 @@
 //! so the reverse direction (we overwrite a read the client already made)
 //! is covered by its merge.
 
-use crate::sessions::{SessionError, SessionStore};
+use crate::sessions::{ServiceSessions, SessionError};
 use crate::trailbase::TrailBase;
 use crate::trailbase::records::{RecordError, Records};
 use origa::domain::{OrigaError, User};
@@ -70,7 +70,7 @@ impl KeyedLocks {
 #[derive(Clone)]
 pub struct LearningStore {
     trailbase: Arc<TrailBase>,
-    sessions: SessionStore,
+    sessions: ServiceSessions,
     locks: Arc<KeyedLocks>,
 }
 
@@ -90,7 +90,7 @@ pub struct Snapshot {
 }
 
 impl LearningStore {
-    pub fn new(trailbase: TrailBase, sessions: SessionStore) -> Self {
+    pub fn new(trailbase: TrailBase, sessions: ServiceSessions) -> Self {
         Self {
             trailbase: Arc::new(trailbase),
             sessions,
@@ -118,7 +118,7 @@ impl LearningStore {
         self.locks.prune();
         let lock = self.locks.lock_for(trailbase_id);
         let _guard = lock.lock().await;
-        let session = self.sessions.load(trailbase_id).await?;
+        let session = self.sessions.session().await?;
         let records = Records::new(&self.trailbase, &session.auth_token);
         match fetch(&records, trailbase_id).await {
             Ok(_) => return Ok(()),
@@ -127,11 +127,10 @@ impl LearningStore {
             Err(LearningError::NoData) => {},
             Err(error) => return Err(error),
         }
-        let email = session
-            .claims
-            .email
-            .clone()
-            .unwrap_or_else(|| format!("{trailbase_id}@origa.invalid"));
+        // The service session's claims name the service account, never
+        // the user: a chat-born row starts with the placeholder email
+        // until the app itself syncs (its first sync rewrites the row).
+        let email = format!("{trailbase_id}@origa.invalid");
         let user = User::new(email, native_language, None);
         tracing::info!(
             event = "learning.row_created",
@@ -152,7 +151,7 @@ impl LearningStore {
         let lock = self.locks.lock_for(trailbase_id);
         let _guard = lock.lock().await;
         for _ in 0..MAX_ATTEMPTS {
-            let session = self.sessions.load(trailbase_id).await?;
+            let session = self.sessions.session().await?;
             let records = Records::new(&self.trailbase, &session.auth_token);
             let before = fetch(&records, trailbase_id).await?;
             let mut user = before.user.clone();
@@ -186,7 +185,7 @@ impl LearningStore {
     }
 
     async fn fetch(&self, trailbase_id: &str) -> Result<Snapshot, LearningError> {
-        let session = self.sessions.load(trailbase_id).await?;
+        let session = self.sessions.session().await?;
         let records = Records::new(&self.trailbase, &session.auth_token);
         fetch(&records, trailbase_id).await
     }

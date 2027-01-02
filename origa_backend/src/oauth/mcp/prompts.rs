@@ -2,7 +2,7 @@
 //! (`content/assistant/<locale>/prompts.md`, task origa#3165 section 6). A
 //! prompt is a `## name` heading, a `description:` line and a body.
 
-use super::super::pages::Lang;
+use super::super::lang::Lang;
 use serde_json::{Value, json};
 
 fn source(lang: Lang) -> &'static str {

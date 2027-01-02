@@ -36,4 +36,4 @@ The chatbot receives only what you approve on the consent page: reading your lea
 
 ## Revoke access
 
-The [connections page](https://api.origa.jp/oauth/connections) lists every connected application. Revoking a connection asks you to confirm; after the confirmation the chatbot's token stops working at once.
+The [connections page](https://app.origa.jp/connections) lists every connected application. Revoking a connection asks you to confirm; after the confirmation the chatbot's token stops working at once.
