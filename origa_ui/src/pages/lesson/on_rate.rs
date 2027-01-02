@@ -19,7 +19,7 @@ fn apply_lesson_advance(state: &mut super::lesson_state::LessonState) -> bool {
     let kind = super::lesson_state::triad_kind(state, state.current_index);
     let steps = super::lesson_progress::slot_card_count_at(state, state.current_index);
     if kind != super::lesson_state::TriadKind::Step {
-        state.triad_wrong = false;
+        state.triad_outcomes.clear();
     }
     state.review_count += steps;
     state.waiting_for_next = false;
@@ -237,5 +237,79 @@ mod tests {
 
         assert!(apply_lesson_advance(&mut state));
         assert_eq!(state.review_count, 0);
+    }
+
+    fn triad_meaning_card(shared: Ulid) -> LessonCard {
+        use origa::domain::{KanjiMeaningCard, QuizCard, QuizMode, QuizOption};
+        let vocab: Card = serde_json::from_str(
+            r#"{"Vocabulary":{"word":{"text":"test"},"reverse_side":null,"pos":null}}"#,
+        )
+        .expect("deserialize stand-in card");
+        LessonCard::new(
+            shared,
+            LessonCardView::KanjiMeaning(KanjiMeaningCard::new(
+                vocab.clone(),
+                QuizCard::new(
+                    vocab,
+                    vec![QuizOption::new_simple("a".to_string(), true)],
+                    QuizMode::Single,
+                ),
+                Vec::new(),
+            )),
+            false,
+        )
+    }
+
+    /// uwuwu#3501: advancing off a middle step keeps the group's
+    /// outcomes; advancing off the last step (and off a single card)
+    /// clears them, so the next group starts empty.
+    #[test]
+    fn advance_clears_triad_outcomes_only_when_the_group_ends() {
+        use std::collections::HashMap;
+
+        let shared = Ulid::new();
+        let slot_meaning = Ulid::new();
+        let slot_reading = Ulid::new();
+        let mut state = super::super::lesson_state::LessonState {
+            cards: HashMap::from([
+                (slot_meaning, triad_meaning_card(shared)),
+                (slot_reading, triad_meaning_card(shared)),
+            ]),
+            card_ids: vec![slot_meaning, slot_reading],
+            current_index: 0,
+            triad_outcomes: vec![true],
+            core_count: 1,
+            ..Default::default()
+        };
+
+        assert!(!apply_lesson_advance(&mut state), "middle step advances");
+        assert_eq!(
+            state.triad_outcomes,
+            vec![true],
+            "rating-free advance of a middle step keeps the outcomes"
+        );
+
+        state.triad_outcomes.push(false);
+        assert!(apply_lesson_advance(&mut state), "last step finishes");
+        assert!(
+            state.triad_outcomes.is_empty(),
+            "advancing off the last step clears the group outcomes"
+        );
+
+        let single = slot(Ulid::new(), vocab_view("слово"));
+        let single_id = single.card_id();
+        let mut single_state = super::super::lesson_state::LessonState {
+            cards: HashMap::from([(single_id, single)]),
+            card_ids: vec![single_id],
+            triad_outcomes: vec![true, false],
+            core_count: 1,
+            ..Default::default()
+        };
+
+        assert!(apply_lesson_advance(&mut single_state));
+        assert!(
+            single_state.triad_outcomes.is_empty(),
+            "advancing off a single card clears the outcomes"
+        );
     }
 }

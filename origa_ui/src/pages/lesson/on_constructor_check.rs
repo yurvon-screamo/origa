@@ -4,7 +4,7 @@ use origa::domain::{LessonCardView, Rating};
 
 /// Constructor check (uwuwu #3481, US-1): the domain judges the placement;
 /// inside the kanji triad the result folds into the single review rating
-/// (middle steps only set the group flag).
+/// (middle steps only record their outcome, uwuwu#3501).
 pub fn create_on_constructor_check(
     lesson_state: RwSignal<LessonState>,
 ) -> Callback<Vec<Option<usize>>> {
@@ -38,12 +38,12 @@ pub fn create_on_constructor_check(
             state.waiting_for_next = true;
             match kind {
                 TriadKind::Step => {
-                    state.triad_wrong |= !correct;
+                    state.triad_outcomes.push(correct);
                     state.pending_rating = None;
                 },
                 TriadKind::Last => {
-                    state.triad_wrong |= !correct;
-                    state.pending_rating = Some(Rating::from_outcome(!state.triad_wrong));
+                    state.triad_outcomes.push(correct);
+                    state.pending_rating = Some(Rating::from_triad_outcomes(&state.triad_outcomes));
                 },
                 TriadKind::Single => {
                     state.pending_rating = Some(Rating::from_outcome(correct));
@@ -70,6 +70,10 @@ mod tests {
     }
 
     fn writing_card() -> LessonCard {
+        writing_card_with_id(Ulid::new())
+    }
+
+    fn writing_card_with_id(card_id: Ulid) -> LessonCard {
         // The inner card is never read by the handler; a vocabulary card
         // stands in for the kanji card (its constructor needs the
         // dictionary, absent in this unit test).
@@ -88,7 +92,7 @@ mod tests {
             vec![tile('言', "M0,0"), tile('吾', "M1,1")],
             Vec::new(),
         );
-        LessonCard::new(Ulid::new(), LessonCardView::KanjiWriting(writing), false)
+        LessonCard::new(card_id, LessonCardView::KanjiWriting(writing), false)
     }
 
     fn setup_state(card: LessonCard) -> RwSignal<LessonState> {
@@ -131,5 +135,57 @@ mod tests {
         });
 
         assert_eq!(state.pending_rating, Some(Rating::Again));
+    }
+
+    /// Two slots sharing one card id: the writing slot stands last in
+    /// its triad group (`TriadKind::Last`).
+    fn triad_last_state(prior_outcomes: Vec<bool>) -> RwSignal<LessonState> {
+        let shared = Ulid::new();
+        let slot_step = Ulid::new();
+        let slot_last = Ulid::new();
+        let mut cards = std::collections::HashMap::new();
+        cards.insert(slot_step, writing_card_with_id(shared));
+        cards.insert(slot_last, writing_card_with_id(shared));
+        RwSignal::new(LessonState {
+            card_ids: vec![slot_step, slot_last],
+            cards,
+            current_index: 1,
+            triad_outcomes: prior_outcomes,
+            ..LessonState::default()
+        })
+    }
+
+    #[test]
+    fn triad_last_step_with_earlier_wrong_outcome_rates_again_on_correct_placement() {
+        let state = Owner::new().with(|| {
+            provide_context(StoredValue::<()>::new(()));
+            let lesson_state = triad_last_state(vec![false]);
+            let on_check = create_on_constructor_check(lesson_state);
+
+            on_check.run(vec![Some(0), Some(1)]);
+            lesson_state.get()
+        });
+
+        assert_eq!(state.triad_outcomes, vec![false, true]);
+        assert_eq!(
+            state.pending_rating,
+            Some(Rating::Again),
+            "a correct last step cannot wash out an earlier mistake"
+        );
+    }
+
+    #[test]
+    fn triad_last_step_with_all_correct_outcomes_rates_good_on_correct_placement() {
+        let state = Owner::new().with(|| {
+            provide_context(StoredValue::<()>::new(()));
+            let lesson_state = triad_last_state(vec![true]);
+            let on_check = create_on_constructor_check(lesson_state);
+
+            on_check.run(vec![Some(0), Some(1)]);
+            lesson_state.get()
+        });
+
+        assert_eq!(state.triad_outcomes, vec![true, true]);
+        assert_eq!(state.pending_rating, Some(Rating::Good));
     }
 }
