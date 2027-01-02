@@ -660,6 +660,12 @@ jobs:
               with:
                   targets: aarch64-apple-darwin,x86_64-apple-darwin
 
+            # Local swift-rs mirror: swift build must not fetch github.com (origa#3497).
+            - name: Setup SwiftPM mirror
+              uses: ./.github/actions/swiftpm-mirror
+              with:
+                  fetch-target: aarch64-apple-darwin
+
             - name: Check tauri app + aswebauth plugin
               run: |
                   cargo check --locked -p origa-app -p tauri-plugin-aswebauth \
@@ -713,6 +719,12 @@ jobs:
               # undefined _init_plugin_* / _log_stdout symbols.
               run: rustup component add llvm-tools
               shell: bash
+
+            # Local swift-rs mirror: swift build must not fetch github.com (origa#3497).
+            - name: Setup SwiftPM mirror
+              uses: ./.github/actions/swiftpm-mirror
+              with:
+                  fetch-target: aarch64-apple-ios
 
             - name: Check tauri app + aswebauth plugin (iOS)
               run: |

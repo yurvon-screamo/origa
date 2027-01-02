@@ -2,7 +2,6 @@
 //! (init is idempotent), per-test chunk resets with distinct sentence ids.
 
 use std::cell::RefCell;
-use std::sync::Mutex;
 
 use futures::future::Future;
 use origa::dictionary::example::{
@@ -12,12 +11,8 @@ use origa::domain::OrigaError;
 use origa::traits::CdnProvider;
 
 use crate::loaders::example_loader::{
-    load_example_detail_via, load_examples_via, load_word_examples_via,
+    example_store_lock, load_example_detail_via, load_examples_via, load_word_examples_via,
 };
-
-/// Serializes tests over the process-global example stores (index OnceLock
-/// + data cache): parallel tests would race resets and idempotent installs.
-static EXAMPLE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 const INDEX_JSON: &str = r#"{
     "v": 1, "h": "t", "s": 3,
@@ -158,7 +153,7 @@ fn mock_cdn() -> MockCdn {
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
 async fn installs_index_from_cdn() {
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_index_for_test();
     let cdn = mock_cdn();
     load_examples_via(&cdn).await.expect("index loads");
@@ -174,7 +169,7 @@ async fn installs_index_from_cdn() {
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
 async fn resolves_sentence_through_lazy_chunk() {
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_index_for_test();
     reset_example_data_for_test();
     // Every test installs its own index: launch order is not guaranteed.
@@ -199,7 +194,7 @@ async fn resolves_sentence_through_lazy_chunk() {
 async fn concurrent_consumers_of_one_chunk_share_the_fetch() {
     // Arrange: the first fetch of chunk 0 stays Pending for one poll, so
     // the second consumer is scheduled while the winner is in flight.
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_data_for_test();
     let cdn = mock_cdn();
     cdn.delay_once("examples/data/s0000");
@@ -231,7 +226,7 @@ async fn concurrent_consumers_of_one_chunk_share_the_fetch() {
 async fn waiting_consumer_does_not_refetch_after_a_failed_winner() {
     // Arrange: one delayed fetch that fails, so the second consumer is
     // scheduled while the winner is in flight and inherits its failure.
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_data_for_test();
     let cdn = mock_cdn();
     cdn.delay_once("examples/data/s0000");
@@ -260,7 +255,7 @@ async fn waiting_consumer_does_not_refetch_after_a_failed_winner() {
 )]
 async fn stuck_chunk_mark_returns_timeout_without_fetching() {
     // Arrange: a mark left set with no owner, e.g. after a dropped task.
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_data_for_test();
     let chunk_id = chunk_id_for_sentence(9000);
     super::try_mark_chunk_inflight(chunk_id);
@@ -287,7 +282,7 @@ async fn stuck_chunk_mark_returns_timeout_without_fetching() {
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
 async fn word_examples_resolve_all_refs() {
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_index_for_test();
     reset_example_data_for_test();
     // Every test installs its own index: launch order is not guaranteed.
@@ -308,7 +303,7 @@ async fn word_examples_resolve_all_refs() {
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
 async fn missing_chunk_is_an_error() {
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_index_for_test();
     reset_example_data_for_test();
     // Every test installs its own index: launch order is not guaranteed.
@@ -325,7 +320,7 @@ async fn missing_chunk_is_an_error() {
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
 async fn unlocatable_offsets_are_preserved() {
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_index_for_test();
     reset_example_data_for_test();
     // Every test installs its own index: launch order is not guaranteed.
@@ -344,7 +339,7 @@ async fn unlocatable_offsets_are_preserved() {
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
 async fn failed_chunk_fetch_is_retried_by_the_next_call() {
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_index_for_test();
     reset_example_data_for_test();
     let cdn = mock_cdn();
@@ -365,7 +360,7 @@ async fn failed_chunk_fetch_is_retried_by_the_next_call() {
     reason = "the std lock serializes tests over the process-global example stores; the awaited loads run on the test's single-threaded runtime, so no cross-task deadlock is possible"
 )]
 async fn cached_chunk_is_not_refetched_for_other_refs() {
-    let _guard = EXAMPLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = example_store_lock();
     reset_example_index_for_test();
     reset_example_data_for_test();
     let cdn = mock_cdn();

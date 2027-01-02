@@ -1,4 +1,5 @@
 pub mod card_precache_loader;
+pub mod card_precache_queue;
 pub mod data_loader;
 pub mod dictionary;
 mod dictionary_verified_fetch_wasm_tests;

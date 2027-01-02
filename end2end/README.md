@@ -106,6 +106,14 @@ Umami отключён в CI-сборке» вне CI пропускается: 
 npx playwright test --project=bdd --grep "Шаги онбординга доставляются"
 ```
 
+### Замер шторма precache (uwuwu#3486)
+
+`scripts/measure-precache-storm.ts` — диагностика руками, не тест: чистый профиль, вход, урок из 5 карточек; считает запросы SVG и opus к CDN, пик параллельности, время до первой карточки и до первого звука, протокол CDN. Стек поднимается руками (TrailBase-фикстура, `npx serve ../origa_ui/dist -s -p 1420`, dist собран против нужного CDN). Переменные окружения и режим повтора описаны в шапке скрипта.
+
+```bash
+npx tsx scripts/measure-precache-storm.ts --label after
+```
+
 ## Структура
 
 ```text
