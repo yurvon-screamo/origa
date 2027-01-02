@@ -1,6 +1,8 @@
 //! Ежедневная точность для графика на главной: ряд за 30 учебных дней
 //! (граница дня — 04:00 локально, `local_day`, uwuwu#3568).
 
+use chrono::NaiveDate;
+
 use crate::domain::DailyHistoryItem;
 use crate::domain::local_day::DayClock;
 
@@ -21,6 +23,9 @@ pub struct DayAccuracy {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccuracySeries {
     pub days: Vec<DayAccuracy>,
+    /// Дата учебного дня «сегодня» ряда (локальные 04:00 открытия): подписи
+    /// оси считают от неё, а не от отдельного «сейчас» (uwuwu#3568).
+    pub today: NaiveDate,
 }
 
 impl AccuracySeries {
@@ -68,5 +73,8 @@ pub fn compute_daily_accuracy(history: &[DailyHistoryItem], clock: &DayClock) ->
                 .map(|pct| pct as u8),
         });
     }
-    AccuracySeries { days }
+    AccuracySeries {
+        days,
+        today: clock.day().date(),
+    }
 }

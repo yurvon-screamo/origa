@@ -148,8 +148,6 @@ pub fn first_review_due(offset: FixedOffset, now: DateTime<Utc>) -> DateTime<Utc
 }
 
 /// Полных суток от `now` до `target`, минимум 1: неполные сутки считаются
-/// как целые («осталось ~N дней»).
-/// Полных суток от `now` до `target`, минимум 1: неполные сутки считаются
 /// как целые («осталось ~N дней»). Длительность, не граница дня.
 pub fn whole_days_until(target: DateTime<Utc>, now: DateTime<Utc>) -> usize {
     let hours = target.signed_duration_since(now).num_hours();

@@ -8,7 +8,6 @@ use chrono::Datelike;
 use leptos::prelude::*;
 use origa::domain::NativeLanguage;
 use origa::domain::insights::AccuracySeries;
-use origa::domain::local_day::DayClock;
 
 use super::dashboard_stats::{EN_MONTHS_SHORT, RU_MONTHS_SHORT};
 
@@ -48,7 +47,10 @@ mod tests {
                 }
             })
             .collect();
-        AccuracySeries { days }
+        AccuracySeries {
+            days,
+            today: chrono::NaiveDate::from_ymd_opt(2026, 10, 14).unwrap(),
+        }
     }
 
     #[test]
@@ -96,7 +98,7 @@ pub fn AccuracyChartCard(
 
     let lines = Signal::derive(move || {
         let lang = lang.get();
-        let today = DayClock::ambient().day().date();
+        let today = series.get().today;
         let data = chart_points(&series.get())
             .into_iter()
             .map(|(days_ago, pct)| (day_label(days_ago, &lang, today), f64::from(pct)))

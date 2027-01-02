@@ -180,7 +180,10 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
     let repository = expect_context::<HybridUserRepository>();
 
     let jlpt_progress = RwSignal::new(JlptProgress::new());
-    let accuracy_series = RwSignal::new(AccuracySeries { days: Vec::new() });
+    let accuracy_series = RwSignal::new(AccuracySeries {
+        days: Vec::new(),
+        today: DayClock::ambient().day().date(),
+    });
     let activity_data = RwSignal::new(Vec::<ActivityDataPoint>::new());
     let native_language = RwSignal::new(NativeLanguage::English);
     let today_overview = RwSignal::new(TodayOverview::default());

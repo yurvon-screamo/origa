@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::domain::local_day::{DayClock, StudyDay};
+use crate::domain::local_day::DayClock;
 use ulid::Ulid;
 
 use super::daily_history::DailyStatsUpdate;
@@ -85,14 +85,14 @@ pub(crate) fn today_bucket<'a>(
     lesson_history: &'a [DailyHistoryItem],
     clock: &DayClock,
 ) -> Option<&'a DailyHistoryItem> {
-    let today: StudyDay = clock.day();
+    let today = clock.day();
     lesson_history
         .iter()
         .rev()
         .find(|item| clock.day_of(item.timestamp()) == today)
 }
 
-fn today_bucket_mut<'a>(
+pub(crate) fn today_bucket_mut<'a>(
     lesson_history: &'a mut [DailyHistoryItem],
     clock: &DayClock,
 ) -> Option<&'a mut DailyHistoryItem> {
@@ -120,11 +120,7 @@ pub(crate) fn update_history(
     // Бакет дня — последний айтем текущего учебного дня (канонизация
     // симметрично читающим путям: при легаси-дублях инкременты попадают
     // в тот же айтем, что читают лимиты).
-    if let Some(existing_item) = lesson_history
-        .iter_mut()
-        .rev()
-        .find(|item| clock.day_of(item.timestamp()) == clock.day())
-    {
+    if let Some(existing_item) = today_bucket_mut(lesson_history, clock) {
         if was_new && !is_phrase && mode != RateMode::OnboardingScoring {
             existing_item.increment_new_cards_studied();
         }

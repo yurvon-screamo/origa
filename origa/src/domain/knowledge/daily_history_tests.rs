@@ -433,49 +433,104 @@ fn estimate_uses_last_10_non_today_records() {
 }
 
 /// Сессия в 01:00 3 января — тот же учебный день, что вечер 2 января:
-/// из средней скорости исключаются обе записи (uwuwu#3568).
+/// из средней исключаются обе записи (вечерняя с 30 картами), средняя по
+/// двум дням до них равна 10, остаток 23 → 3 дня.
 #[test]
 fn estimate_excludes_the_whole_study_day_including_one_am() {
     let clock = clock();
     let evening = clock
         .offset()
-        .from_local_datetime(
-            &clock
-                .now()
-                .with_timezone(&clock.offset())
-                .date_naive()
-                .and_hms_opt(22, 0, 0)
-                .unwrap(),
-        )
+        .with_ymd_and_hms(2027, 1, 2, 22, 0, 0)
         .unwrap()
         .with_timezone(&Utc);
     let history = vec![
-        create_test_item_with_new_studied(clock.now() - Duration::days(3), 10),
         create_test_item_with_new_studied(clock.now() - Duration::days(2), 10),
-        create_test_item_with_new_studied(evening, 10),
-        create_test_item_with_new_studied(clock.now(), 10),
+        create_test_item_with_new_studied(clock.now() - Duration::days(1), 10),
+        create_test_item_with_new_studied(evening, 30),
+        create_test_item_with_new_studied(clock.now(), 30),
     ];
-    let result = estimate_completion_date(&history, 23, &clock);
-    assert_eq!(result.unwrap(), clock.now() + Duration::days(3));
+    assert_eq!(
+        estimate_completion_date(&history, 23, &clock),
+        Some(clock.now() + Duration::days(3)),
+        "both 30-card records of the study day are excluded"
+    );
+}
+
+/// Контроль к предыдущему тесту: запись 01:00 1 января (учебный день
+/// 31 декабря) остаётся в средней, когда «сегодня» 2 января.
+#[test]
+fn estimate_keeps_the_records_of_finished_study_days() {
+    let offset = clock().offset();
+    let clock = DayClock::local(
+        offset,
+        offset.with_ymd_and_hms(2027, 1, 2, 22, 0, 0).unwrap(),
+    );
+    let history = vec![
+        create_test_item_with_new_studied(
+            offset
+                .with_ymd_and_hms(2027, 1, 1, 1, 0, 0)
+                .unwrap()
+                .with_timezone(&Utc),
+            30,
+        ),
+        create_test_item_with_new_studied(clock.now(), 30),
+    ];
+    assert_eq!(
+        estimate_completion_date(&history, 46, &clock),
+        Some(clock.now() + Duration::days(2)),
+        "01:00 of 1 January is the study day of 31 December and counts"
+    );
 }
 
 /// 04:00 того же пользователя: день переключился, вечер 2 января и 01:00
-/// уже «вчера» и входят в среднюю.
+/// уже «вчера» и входят в среднюю. До 04:00 обе записи исключены, средняя
+/// по одному дню 10, остаток 20 → 3 дня; после 04:00 средняя (10 + 10 +
+/// 40) / 3 = 20, остаток 20 → 2 дня.
 #[test]
 fn estimate_switches_the_excluded_day_at_four_am() {
-    let clock = DayClock::local(
-        clock().offset(),
-        clock()
-            .offset()
-            .with_ymd_and_hms(2027, 1, 3, 4, 0, 0)
-            .unwrap(),
-    );
+    let offset = clock().offset();
+    let night_record = |cards| {
+        create_test_item_with_new_studied(
+            offset
+                .with_ymd_and_hms(2027, 1, 2, 22, 0, 0)
+                .unwrap()
+                .with_timezone(&Utc),
+            cards,
+        )
+    };
     let history = vec![
-        create_test_item_with_new_studied(clock.now() - Duration::days(4), 10),
-        create_test_item_with_new_studied(clock.now() - Duration::days(3), 10),
-        create_test_item_with_new_studied(clock.now() - Duration::days(2), 10),
-        create_test_item_with_new_studied(clock.now() - Duration::hours(3), 10),
+        create_test_item_with_new_studied(
+            offset
+                .with_ymd_and_hms(2026, 12, 31, 12, 0, 0)
+                .unwrap()
+                .with_timezone(&Utc),
+            10,
+        ),
+        create_test_item_with_new_studied(
+            offset
+                .with_ymd_and_hms(2027, 1, 1, 12, 0, 0)
+                .unwrap()
+                .with_timezone(&Utc),
+            10,
+        ),
+        night_record(40),
     ];
-    let result = estimate_completion_date(&history, 20, &clock);
-    assert_eq!(result.unwrap(), clock.now() + Duration::days(3));
+    let before = DayClock::local(
+        offset,
+        offset.with_ymd_and_hms(2027, 1, 3, 3, 59, 0).unwrap(),
+    );
+    assert_eq!(
+        estimate_completion_date(&history, 20, &before),
+        Some(before.now() + Duration::days(3)),
+        "03:59: the 40-card evening is still today and excluded"
+    );
+    let after = DayClock::local(
+        offset,
+        offset.with_ymd_and_hms(2027, 1, 3, 4, 0, 0).unwrap(),
+    );
+    assert_eq!(
+        estimate_completion_date(&history, 20, &after),
+        Some(after.now() + Duration::days(2)),
+        "04:00: the evening counts, the average is 20"
+    );
 }

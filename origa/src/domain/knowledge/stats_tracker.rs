@@ -46,10 +46,7 @@ impl StatsTracker {
     }
 
     fn today_item(&self, clock: &DayClock) -> Option<&DailyHistoryItem> {
-        self.lesson_history
-            .iter()
-            .rev()
-            .find(|item| clock.day_of(item.timestamp()) == clock.day())
+        super::stats_updater::today_bucket(&self.lesson_history, clock)
     }
 
     pub fn update(
