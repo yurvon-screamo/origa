@@ -16,74 +16,15 @@ verifier. Known-good chains the heuristic cannot prove live in
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING, Final
+
+from _format_action_signatures import FORMAT_ACTION_SIGNATURES
+from _grammar_pattern_substrings import pattern_substrings
 
 if TYPE_CHECKING:
     # Annotation-only: the report type lives in its own module, so no
     # runtime cycle with the validator entry.
     from grammar_validation_report import Report
-
-# Kana a FormatAction contributes to the produced form. Mirrors the Rust
-# enum ``FormatAction`` (origa/src/dictionary/grammar.rs) — keep in sync:
-# a variant added in Rust without an entry here emits a WARN on the first
-# corpus rule that uses it. Stem operations (no fixed tail) and removals
-# map to "" — a legal empty contribution, never a WARN.
-FORMAT_ACTION_SIGNATURES: Final[dict[str, str]] = {
-    # I-adjective / な-adjective
-    "AdjectiveRemovePostfix": "",
-    "AdjectiveToKunai": "くない",
-    "AdjectiveToKatta": "かった",
-    "AdjectiveToKunakatta": "くなかった",
-    "AdjectiveToKute": "くて",
-    "AdjectiveToKu": "く",
-    "AdjectiveToKereba": "ければ",
-    "AdjectiveToSou": "そう",
-    "AdjectiveToSugiru": "すぎる",
-    "AdjectiveToNa": "な",
-    "AdjectiveToDe": "で",
-    "AdjectiveToNara": "なら",
-    "AdjectiveToSouNa": "そうな",
-    "AdjectiveToNasasou": "なさそう",
-    "AdjectiveToGaru": "がる",
-    # Verb conjugations
-    "VerbToTeForm": "て",
-    "VerbToMainView": "",
-    "VerbToMasu": "ます",
-    "VerbToMasen": "ません",
-    "VerbToMashita": "ました",
-    "VerbToMasenDeshita": "ませんでした",
-    "VerbToMashou": "ましょう",
-    "VerbToStem": "",
-    "VerbToMizenkei": "",
-    "VerbToTa": "た",
-    "VerbToNai": "ない",
-    "VerbToTara": "たら",
-    "VerbToBa": "ば",
-    "VerbToPotential": "れる",
-    "VerbToPassive": "れる",
-    "VerbToCausative": "せる",
-    "VerbToCausativePassive": "せられる",
-    "VerbToImperative": "ろ",
-    "VerbToVolitional": "う",
-    "VerbToSou": "そう",
-    "VerbToZu": "ず",
-    "VerbToTai": "たい",
-    "VerbToYasui": "やすい",
-    "VerbToNikui": "にくい",
-    "VerbToSugiru": "すぎる",
-    "VerbToChau": "ちゃう",
-    "VerbToToku": "とく",
-    "VerbToTeru": "てる",
-    "VerbToONinarimasu": "になります",
-    "VerbToOKudasai": "ください",
-    "VerbToOShimasu": "します",
-    "VerbToNasai": "なさい",
-    "VerbToKudasai": "ください",
-    "VerbToIrasshai": "いらっしゃい",
-    # Universal
-    "RemovePostfix": "",
-}
 
 # Chains the substring heuristic cannot prove but that are verified
 # correct. Keyed (rule_id, action_name, signature); drop an entry when the
@@ -106,31 +47,6 @@ KNOWN_GOOD: Final[frozenset[tuple[str, str, str]]] = frozenset(
         ("01KV2BRAW30ESEMGXK3N2PTAEJ", "VerbToCausative", "せる"),
     }
 )
-
-# Hiragana + katakana (incl. ー) + CJK ideographs: the runs that carry the
-# pattern's visible kana. Katakana is future-proofing (0 occurrences in the
-# current corpus; dropping it would only ever skip, never false-ERROR).
-_RUN_RE = re.compile(r"[\u3041-\u309F\u30A0-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]+")
-_OPTIONALITY_RE = re.compile(r"（[^）]*）|\[[^\]]*\]")
-
-
-def pattern_substrings(pattern: str) -> set[str]:
-    """All ≥2-char substrings of the pattern's kana/kanji runs.
-
-    Optionality markers （…）/[…] and the ～/＿ placeholders are stripped
-    first (～（よ）う legitimately yields no ≥2-char substrings — the
-    chain-skip rule handles that).
-    """
-    text = _OPTIONALITY_RE.sub("", pattern).replace("～", "").replace("＿", "")
-    out: set[str] = set()
-    # The ／ and / splits are defensive (neither occurs inside a kana/kanji
-    # run); the live separator is ・ (U+30FB, inside the katakana range).
-    for run in _RUN_RE.findall(text):
-        for alt in re.split(r"[／/・]", run):
-            for i in range(len(alt)):
-                for j in range(i + 2, len(alt) + 1):
-                    out.add(alt[i:j])
-    return out
 
 
 def _signature(name: str, payload: object) -> tuple[str | None, str | None]:

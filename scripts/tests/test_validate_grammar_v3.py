@@ -21,7 +21,8 @@ import json
 import pytest
 
 from _cdn_corpus import corpus_dir
-from _format_map_check import check_rule_format_map, pattern_substrings
+from _format_map_check import check_rule_format_map
+from _grammar_pattern_substrings import pattern_substrings
 from grammar_corpus_validation import validate_corpus
 from grammar_rule_validation import REQUIRED_LANGS
 from grammar_validation_report import Report
