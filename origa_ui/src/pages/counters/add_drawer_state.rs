@@ -1,7 +1,7 @@
 use crate::repository::HybridUserRepository;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::dictionary::counters::{CounterEntry, counters_by_step};
+use origa::dictionary::counters::{CounterEntry, counters_up_to_step};
 use origa::domain::{Card, Step};
 use origa::traits::UserRepository;
 use std::collections::HashSet;
@@ -73,7 +73,7 @@ impl DrawerState {
                             _ => None,
                         })
                         .collect();
-                    let list: Vec<&'static CounterEntry> = counters_by_step(step)
+                    let list: Vec<&'static CounterEntry> = counters_up_to_step(step)
                         .into_iter()
                         .filter(|entry| !in_deck.contains(entry.suffix()))
                         .collect();

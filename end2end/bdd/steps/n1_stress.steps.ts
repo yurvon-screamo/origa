@@ -335,7 +335,7 @@ Then("карточки статистики главной страницы от
   await expect(home.statsAccordionToggle).toBeVisible({ timeout: 60_000 });
   await home.statsAccordionToggle.click();
   await expect(home.accuracyChartPlot).toBeVisible({ timeout: 60_000 });
-  await expect(home.jlptProgress).toBeVisible({ timeout: 60_000 });
+  await expect(home.levelProgress).toBeVisible({ timeout: 60_000 });
   await expect(home.recentStudy).toBeVisible({ timeout: 60_000 });
 });
 

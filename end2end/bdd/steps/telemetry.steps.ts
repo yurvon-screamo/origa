@@ -153,6 +153,7 @@ Then(
       "jlpt",
       "locale",
       "platform",
+      "step",
     ]);
     expect(identify.data.locale).toBe("ru");
     expect(identify.data.platform).toBe("web");

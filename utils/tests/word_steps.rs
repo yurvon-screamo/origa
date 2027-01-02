@@ -83,8 +83,15 @@ fn delivered_table(what: &str) -> Option<(String, WordStepTable)> {
 
 fn read_sources() -> Option<(String, String, Vec<String>)> {
     let root = cdn_dir();
-    let clef = read(&root.join(CLEF_SOURCE), "word steps model table")?;
-    let v8 = read(&root.join(V8_SOURCE), "word steps flags")?;
+    // The model tables live only on the origin machine (never deployed):
+    // their absence is a plain skip in every mode, unlike the delivered
+    // table above, which the corpus gate pins.
+    if !root.join(CLEF_SOURCE).exists() || !root.join(V8_SOURCE).exists() {
+        eprintln!("[skip] word steps model tables not in the corpus — origin machine only");
+        return None;
+    }
+    let clef = fs::read_to_string(root.join(CLEF_SOURCE)).expect("clef table reads");
+    let v8 = fs::read_to_string(root.join(V8_SOURCE)).expect("v8 table reads");
     let mut chunks = Vec::with_capacity(CHUNK_COUNT);
     for index in 1..=CHUNK_COUNT {
         chunks.push(read(
