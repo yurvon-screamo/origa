@@ -38,6 +38,8 @@ pub struct HostState {
     /// Public origin of the application UI (login and consent screens),
     /// no trailing slash.
     pub app_url: String,
+    /// MCP analytics: the log line plus the Umami worker (task origa#3593).
+    pub analytics: crate::analytics::Analytics,
 }
 
 pub async fn build(
@@ -96,6 +98,7 @@ pub async fn build(
         trailbase,
         issuer,
         app_url: config.app_url().to_string(),
+        analytics: crate::analytics::Analytics::from_config(config),
     });
     let _ = host_slot.set(Arc::clone(&host));
     Ok(host)

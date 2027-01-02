@@ -251,6 +251,17 @@ async fn app_with_source(
     mock_state: Arc<Mutex<MockState>>,
     dictionary_source: origa_backend::dictionary::Source,
 ) -> (Router, Arc<oauth::HostState>) {
+    app_with_analytics(url, mock_state, dictionary_source, None).await
+}
+
+/// `analytics`: `(base_url, website_id)` of a stub Umami, or `None` for
+/// the disabled-analytics default (task origa#3593).
+async fn app_with_analytics(
+    url: &str,
+    mock_state: Arc<Mutex<MockState>>,
+    dictionary_source: origa_backend::dictionary::Source,
+    analytics: Option<(String, String)>,
+) -> (Router, Arc<oauth::HostState>) {
     db::migrations::migrate(url, 7_316_500_005)
         .await
         .expect("migrations");
@@ -274,6 +285,11 @@ async fn app_with_source(
         secret_key: "test-key".into(),
         token_pepper: "test-pepper".into(),
         migration_lock_key: 7_316_500_005,
+        mcp_umami_website_id: analytics.as_ref().map(|(_, site)| site.clone()),
+        mcp_umami_base_url: analytics
+            .as_ref()
+            .map_or_else(|| "https://umami.origa.jp".into(), |(base, _)| base.clone()),
+        mcp_umami_probe: false,
     };
     let host = oauth::build(&config, &db, trailbase.clone())
         .await
@@ -2637,4 +2653,337 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
         "raw today cards minus skipped: {queue}"
     );
     assert_eq!(data["backlog_count"], 0, "{queue}");
+}
+
+/// A stub Umami: captures `(user_agent, raw body)` of every
+/// `POST /api/send` (task origa#3593).
+async fn stub_umami() -> (String, Arc<Mutex<Vec<(String, String)>>>) {
+    let captured: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(Vec::new()));
+    let sink = captured.clone();
+    let router = Router::new().route(
+        "/api/send",
+        post(move |headers: axum::http::HeaderMap, body: String| {
+            let sink = sink.clone();
+            async move {
+                let ua = headers
+                    .get("user-agent")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_string();
+                sink.lock().expect("capture lock").push((ua, body));
+                Json(json!({ "ok": true })).into_response()
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("stub port");
+    let base = format!("http://{}", listener.local_addr().expect("stub addr"));
+    tokio::spawn(async move {
+        axum::serve(listener, router).await.expect("stub serves");
+    });
+    (base, captured)
+}
+
+async fn http_form(
+    router: &Router,
+    uri: &str,
+    form: &str,
+    headers: &[(&str, &str)],
+) -> (StatusCode, axum::http::HeaderMap, String) {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri(uri)
+        .header("content-type", "application/x-www-form-urlencoded");
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let response = router
+        .clone()
+        .oneshot(
+            builder
+                .body(Body::from(form.to_string()))
+                .expect("request builds"),
+        )
+        .await
+        .expect("service answers");
+    let status = response.status();
+    let response_headers = response.headers().clone();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    (
+        status,
+        response_headers,
+        String::from_utf8_lossy(&bytes).into_owned(),
+    )
+}
+
+fn captured_events(captured: &Arc<Mutex<Vec<(String, String)>>>) -> Vec<Value> {
+    captured
+        .lock()
+        .expect("capture lock")
+        .iter()
+        .map(|(_, body)| serde_json::from_str(body).expect("captured payload json"))
+        .collect()
+}
+
+async fn wait_for_events(
+    captured: &Arc<Mutex<Vec<(String, String)>>>,
+    names: &[&str],
+) -> Vec<Value> {
+    for _ in 0..60 {
+        let events = captured_events(captured);
+        let present: Vec<&str> = events
+            .iter()
+            .filter_map(|event| event["payload"]["name"].as_str())
+            .collect();
+        if names.iter().all(|name| present.contains(name)) {
+            return events;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    captured_events(captured)
+}
+
+fn event_named<'a>(events: &'a [Value], name: &str, pred: impl Fn(&Value) -> bool) -> &'a Value {
+    events
+        .iter()
+        .find(|event| event["payload"]["name"] == name && pred(event))
+        .unwrap_or_else(|| panic!("event {name} with predicate in {events:?}"))
+}
+
+#[tokio::test]
+async fn analytics_events_reach_stub_umami_without_canaries() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row()),
+        fail_patches: Default::default(),
+    }));
+    let (stub_base, captured) = stub_umami().await;
+    let (router, _host) = app_with_analytics(
+        &url,
+        mock_state,
+        origa_backend::dictionary::Source::http("https://cdn.example.org"),
+        Some((stub_base.clone(), "website-3593".to_string())),
+    )
+    .await;
+
+    // Register, anonymous authorize (login redirect), bridge, consent,
+    // authorize, token: each step emits.
+    let client_id = register_client(&router).await;
+    let (verifier, challenge) = pkce_pair();
+    let redirect_uri = "https://client.example.org/callback";
+    let authorize_uri = format!(
+        "/authorize?response_type=code&client_id={client_id}&redirect_uri={}&scope=read&code_challenge={challenge}&code_challenge_method=S256&state=s&resource={ISSUER}%2Fmcp",
+        percent_encode(redirect_uri)
+    );
+    let (status, location) = get_uri(&router, &authorize_uri, None).await;
+    assert_eq!(
+        status,
+        StatusCode::SEE_OTHER,
+        "anonymous authorize: {location:?}"
+    );
+
+    let cookie = sign_in(&router).await;
+    let trailbase_token = access_token(SUB, "probe@example.org");
+
+    let (status, body) = call(
+        &router,
+        "/oauth/consent",
+        Some(&trailbase_token),
+        json!({ "client_id": client_id, "scope": "read", "decision": "once" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "consent: {body}");
+
+    let (status, location) = get_uri(&router, &authorize_uri, Some(&cookie)).await;
+    assert!(status.is_redirection(), "authorize after consent: {status}");
+    let location = location.expect("code redirect");
+    let code = location
+        .split("code=")
+        .nth(1)
+        .expect("code in redirect")
+        .split('&')
+        .next()
+        .expect("code value")
+        .to_string();
+
+    let token_form = format!(
+        "grant_type=authorization_code&code={code}\
+         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
+         &client_id={client_id}&code_verifier={verifier}&resource={ISSUER}%2Fmcp"
+    );
+    let (status, _, body) = http_form(&router, "/token", &token_form, &[]).await;
+    assert_eq!(status, StatusCode::OK, "token: {body}");
+    let tokens: Value = serde_json::from_str(&body).expect("token json");
+    let access_token_value = tokens["access_token"]
+        .as_str()
+        .expect("access token")
+        .to_string();
+    let refresh_token_value = tokens["refresh_token"]
+        .as_str()
+        .expect("refresh token")
+        .to_string();
+
+    // Initialize and one real tool call, then an unknown tool.
+    let (status, body) = call(
+        &router,
+        "/mcp",
+        Some(&access_token_value),
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "initialize: {body}");
+    let profile = mcp_tool(&router, &access_token_value, "get_profile", json!({})).await;
+    assert_eq!(profile["ok"], true, "get_profile: {profile}");
+    let (status, body) = call(
+        &router,
+        "/mcp",
+        Some(&access_token_value),
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": { "name": "no_such_tool_canary", "arguments": { "text": "canary-argument" } } }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "unknown tool call: {body}");
+    assert_eq!(body["error"]["code"], -32602, "unknown tool: {body}");
+
+    let events = wait_for_events(
+        &captured,
+        &[
+            "mcp_oauth_register",
+            "mcp_oauth_authorize",
+            "mcp_oauth_session_bridge",
+            "mcp_oauth_consent",
+            "mcp_oauth_token",
+            "mcp_initialize",
+            "mcp_tool_call",
+        ],
+    )
+    .await;
+
+    // Shapes per the plan contract.
+    let register = event_named(&events, "mcp_oauth_register", |e| {
+        e["payload"]["data"]["outcome"] == "ok"
+    });
+    assert_eq!(register["payload"]["website"], "website-3593");
+    assert!(
+        register["payload"].get("id").is_none(),
+        "register has no user: {register}"
+    );
+
+    let login_required = event_named(&events, "mcp_oauth_authorize", |e| {
+        e["payload"]["data"]["error_code"] == "login_required"
+    });
+    assert_eq!(login_required["payload"]["data"]["outcome"], "error");
+
+    let bridge = event_named(&events, "mcp_oauth_session_bridge", |e| {
+        e["payload"]["data"]["outcome"] == "ok"
+    });
+    assert_eq!(
+        bridge["payload"]["id"], SUB,
+        "bridge carries the subject: {bridge}"
+    );
+
+    let consent = event_named(&events, "mcp_oauth_consent", |e| {
+        e["payload"]["data"]["decision"] == "once"
+    });
+    assert_eq!(consent["payload"]["id"], SUB);
+
+    let token_event = event_named(&events, "mcp_oauth_token", |e| {
+        e["payload"]["data"]["grant_type"] == "authorization_code"
+    });
+    assert!(
+        token_event["payload"].get("id").is_none(),
+        "token step has no subject: {token_event}"
+    );
+
+    let tool_ok = event_named(&events, "mcp_tool_call", |e| {
+        e["payload"]["data"]["tool"] == "get_profile" && e["payload"]["data"]["outcome"] == "ok"
+    });
+    assert_eq!(tool_ok["payload"]["id"], SUB);
+    assert!(tool_ok["payload"]["data"]["duration_ms"].as_u64().is_some());
+
+    let tool_unknown = event_named(&events, "mcp_tool_call", |e| {
+        e["payload"]["data"]["tool"] == "unknown"
+    });
+    assert_eq!(
+        tool_unknown["payload"]["data"]["error_code"],
+        "invalid_argument"
+    );
+
+    // The worker sends the code's own User-Agent.
+    let expected_ua = format!("origa-backend/{}", env!("CARGO_PKG_VERSION"));
+    for (ua, _) in captured.lock().expect("capture lock").iter() {
+        assert_eq!(ua, &expected_ua);
+    }
+
+    // NFT-MCP-4: no canary secret, code, mail or argument text anywhere.
+    let joined = captured
+        .lock()
+        .expect("capture lock")
+        .iter()
+        .map(|(_, body)| body.clone())
+        .collect::<Vec<_>>()
+        .join("\n");
+    for canary in [
+        code.as_str(),
+        access_token_value.as_str(),
+        refresh_token_value.as_str(),
+        trailbase_token.as_str(),
+        "probe@example.org",
+        "canary-argument",
+        "no_such_tool_canary",
+    ] {
+        assert!(
+            !joined.contains(canary),
+            "canary leaked into umami payloads: {canary}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn analytics_dead_umami_does_not_change_tool_answers() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row()),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app_with_analytics(
+        &url,
+        mock_state,
+        origa_backend::dictionary::Source::http("https://cdn.example.org"),
+        Some(("http://127.0.0.1:9".to_string(), "website-3593".to_string())),
+    )
+    .await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "analytics-dead-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let started = std::time::Instant::now();
+    let profile = mcp_tool(&router, "analytics-dead-token", "get_profile", json!({})).await;
+    assert_eq!(
+        profile["ok"], true,
+        "tool answer unchanged with dead umami: {profile}"
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "tool call did not wait for umami: {:?}",
+        started.elapsed()
+    );
 }

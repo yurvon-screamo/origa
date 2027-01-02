@@ -96,6 +96,9 @@ async fn app(url: &str) -> Router {
         secret_key: "test-key".into(),
         token_pepper: "test-pepper".into(),
         migration_lock_key: 7_316_500_004,
+        mcp_umami_website_id: None,
+        mcp_umami_base_url: "https://umami.origa.jp".into(),
+        mcp_umami_probe: false,
     };
     let host = origa_backend::oauth::build(&config, &db, trailbase.clone())
         .await

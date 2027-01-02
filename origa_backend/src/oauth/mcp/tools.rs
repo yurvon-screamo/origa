@@ -256,7 +256,40 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
 }
 
 /// Runs one tool call; the outcome carries the error code for the audit.
+/// Every exit writes one analytics event (task origa#3593) beside the
+/// audit row; the raw name of an unknown tool never enters the event.
 pub async fn call(
+    app: &crate::http::AppState,
+    caller: &Caller,
+    params: &Value,
+) -> Result<ToolOutcome, (i32, String)> {
+    let mut event = crate::analytics::Event::new("mcp_tool_call", "/mcp");
+    let result = call_inner(app, caller, params).await;
+    let known_name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|name| schemas().iter().any(|(tool, ..)| tool == name));
+    match &result {
+        Ok(outcome) => {
+            if let Some(code) = outcome.1 {
+                event.outcome = crate::analytics::Outcome::Error;
+                event.error_code = Some(code.to_string());
+            }
+        },
+        Err(_) => {
+            event.outcome = crate::analytics::Outcome::Error;
+            event.error_code = Some("invalid_argument".to_string());
+        },
+    }
+    event.subject = Some(caller.subject.clone());
+    event.client_id = Some(caller.client_id.clone());
+    event.language = Some(caller.lang.code().to_string());
+    event.data = crate::analytics::EventData::tool(known_name.unwrap_or("unknown"));
+    app.oauth.analytics.emit(&app.oauth, event).await;
+    result
+}
+
+async fn call_inner(
     app: &crate::http::AppState,
     caller: &Caller,
     params: &Value,
