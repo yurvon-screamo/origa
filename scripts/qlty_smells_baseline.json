@@ -30,8 +30,7 @@
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
     "tauri/scripts/check_release_dex.py": 50,
     "translator/scripts/judge_calibration.py": 63,
-    "utils/src/commands/generate_grammar.rs": 51,
-    "utils/src/commands/regenerate_invalid.rs": 90
+    "utils/src/commands/generate_grammar.rs": 51
   },
   "qlty_version": "0.668.0",
   "rule": "file-complexity"
