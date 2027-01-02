@@ -367,7 +367,6 @@ async fn service_session_rotates_its_own_chain_only() {
     let by_login = state.clone();
     let login = move |Json(body): Json<serde_json::Value>| {
         let st = by_login.clone();
-        let token = token.clone();
         async move {
             let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("");
             let guard = st.lock().expect("chain lock");
@@ -390,7 +389,6 @@ async fn service_session_rotates_its_own_chain_only() {
     let by_refresh = state.clone();
     let refresh = move |Json(body): Json<serde_json::Value>| {
         let st = by_refresh.clone();
-        let token = token.clone();
         async move {
             let presented = body
                 .get("refresh_token")
