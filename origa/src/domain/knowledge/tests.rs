@@ -2319,6 +2319,136 @@ fn cleanup_is_idempotent_and_leaves_independent_articles_alone() {
 }
 
 #[test]
+fn cleanup_rewrites_lone_kana_card_keeping_id_and_memory() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    let lone_id = ulid::Ulid::from_bytes([7; 16]);
+    let mut lone = StudyCard::new(create_vocab_card("たべる"));
+    lone.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    set.study_cards.insert(lone_id, lone);
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(report.cards_rewritten, 1);
+    assert_eq!(report.groups_merged, 0);
+    assert_eq!(set.study_cards().len(), 1);
+    let kept = set.get_card(lone_id).unwrap();
+    assert!(matches!(kept.card(), Card::Vocabulary(v) if v.word().text() == "食べる"));
+    assert_eq!(kept.memory().reps(), 1);
+    // Idempotent: a rewritten surface is a fixed point of the key.
+    assert_eq!(set.cleanup_word_identity().cards_rewritten, 0);
+}
+
+#[test]
+fn cleanup_rewrites_lone_kana_card_on_the_reverse_side_of_a_reversed_card() {
+    // Arrange
+    let mut set = KnowledgeSet::new();
+    let reversed = VocabularyCard::new_with_pos(
+        Question::new("есть".to_string()).unwrap(),
+        None,
+        Some(Question::new("たべる".to_string()).unwrap()),
+    );
+    set.study_cards.insert(
+        ulid::Ulid::new(),
+        StudyCard::new(Card::Vocabulary(reversed)),
+    );
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(report.cards_rewritten, 1);
+    let kept = set.study_cards().values().next().unwrap();
+    let Card::Vocabulary(vocab) = kept.card() else {
+        panic!("vocabulary card must survive");
+    };
+    assert_eq!(vocab.word().text(), "есть");
+    let answer = vocab.answer(&NativeLanguage::Russian).unwrap();
+    assert_eq!(answer.text_projection(), "食べる");
+}
+
+#[test]
+fn cleanup_leaves_lone_mixed_variant_and_k2_kana_cards_untouched() {
+    // Arrange: 祭り is a mixed-script variant (not kana-only) and あっさり
+    // has no canonical pair — neither is a lone kana duplicate.
+    let mut set = KnowledgeSet::new();
+    for word in ["祭り", "あっさり"] {
+        set.study_cards
+            .insert(ulid::Ulid::new(), StudyCard::new(create_vocab_card(word)));
+    }
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(report.cards_rewritten, 0);
+    let surfaces: Vec<&str> = set
+        .study_cards()
+        .values()
+        .filter_map(|study| match study.card() {
+            Card::Vocabulary(vocab) => Some(vocab.word().text()),
+            _ => None,
+        })
+        .collect();
+    assert!(surfaces.contains(&"祭り"));
+    assert!(surfaces.contains(&"あっさり"));
+}
+
+#[test]
+fn cleanup_skips_grammar_card_whose_reverse_side_is_a_translation() {
+    // Arrange: a grammar card carries the formatted Japanese on the word
+    // side and the translation in reverse_side; rewriting its word side
+    // onto the base form would destroy the practiced form.
+    let mut set = KnowledgeSet::new();
+    let grammar = VocabularyCard::new_with_pos(
+        Question::new("たべました".to_string()).unwrap(),
+        None,
+        Some(Question::new("есть".to_string()).unwrap()),
+    );
+    set.study_cards
+        .insert(ulid::Ulid::new(), StudyCard::new(Card::Vocabulary(grammar)));
+
+    // Act
+    let report = set.cleanup_word_identity();
+
+    // Assert
+    assert_eq!(report.cards_rewritten, 0);
+    let kept = set.study_cards().values().next().unwrap();
+    assert!(matches!(kept.card(), Card::Vocabulary(v) if v.word().text() == "たべました"));
+}
+
+#[test]
+fn merge_rewrites_kana_card_returned_from_a_stale_device() {
+    // Arrange: local cleanup already rewrote the lone kana card; a stale
+    // device still sends the kana surface with its own reviews.
+    let mut local = KnowledgeSet::new();
+    local.study_cards.insert(
+        ulid::Ulid::new(),
+        StudyCard::new(create_vocab_card("たべる")),
+    );
+    assert_eq!(local.cleanup_word_identity().cards_rewritten, 1);
+
+    let mut remote = KnowledgeSet::new();
+    let mut stale = StudyCard::new(create_vocab_card("たべる"));
+    stale.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    stale.apply_review(create_known_memory_state(), crate::domain::Rating::Good);
+    let stale_id = *stale.card_id();
+    remote.study_cards.insert(stale_id, stale);
+
+    // Act
+    local.merge(&remote);
+
+    // Assert
+    assert_eq!(local.study_cards().len(), 1);
+    let winner = local.study_cards().values().next().unwrap();
+    assert!(matches!(winner.card(), Card::Vocabulary(v) if v.word().text() == "食べる"));
+    assert_eq!(winner.memory().reps(), 2);
+    assert!(local.deleted_cards().contains(&stale_id));
+}
+
+#[test]
 fn cleanup_merges_reps_and_newest_state_from_different_losers_into_canonical() {
     // Arrange: a historical deck with all four forms, each carrying its own
     // review history. The canonical surface must win regardless of its id.

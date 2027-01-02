@@ -1,5 +1,7 @@
 use crate::dictionary::grammar::GrammarRule;
 use crate::dictionary::vocabulary::{get_description, get_translation, get_translations};
+use crate::domain::JapaneseChar;
+use crate::domain::knowledge::word_identity_key::canonical_surface;
 use crate::domain::tokenizer::{PartOfSpeech, tokenize_text};
 use crate::domain::{
     CardAnswer, NativeLanguage, OrigaError, PrecomputedEntry, PrecomputedToken, Question,
@@ -231,6 +233,51 @@ impl VocabularyCard {
         Ok((card, grammar_description))
     }
 
+    /// Lone kana surface rewritten onto its canonical spelling
+    /// (uwuwu#3600 slice 3): the checked alias table maps a kana-only
+    /// Japanese side to a different canonical surface, so the card keeps
+    /// its identity after the kana dictionary article is removed. The
+    /// persisted token precompute is dropped with the old surface
+    /// (furigana falls back to single-word lookup, as in
+    /// `from_known_word_with_pos`); `pos` is kept. A reversed card
+    /// (`revert` orientation) carries Japanese in `reverse_side`; a card
+    /// whose `reverse_side` is a translation (grammar cards) is never
+    /// rewritten on its word side, so a formatted grammar form survives.
+    /// Mixed-script variants are out of scope here: they stay as typed,
+    /// as before this migration.
+    pub(crate) fn lone_kana_canonical_rewrite(&self) -> Option<Self> {
+        if let Some(reverse) = &self.reverse_side {
+            let surface = reverse.text();
+            if !is_kana_only(surface) {
+                return None;
+            }
+            let canonical = canonical_surface(surface);
+            if canonical == surface {
+                return None;
+            }
+            return Some(Self {
+                word: self.word.clone(),
+                reverse_side: Some(Question::new(canonical.to_string()).ok()?),
+                pos: self.pos.clone(),
+                tokens: None,
+            });
+        }
+        let surface = self.word.text();
+        if !is_kana_only(surface) {
+            return None;
+        }
+        let canonical = canonical_surface(surface);
+        if canonical == surface {
+            return None;
+        }
+        Some(Self {
+            word: Question::new(canonical.to_string()).ok()?,
+            reverse_side: None,
+            pos: self.pos.clone(),
+            tokens: None,
+        })
+    }
+
     pub fn revert(&self, lang: &NativeLanguage) -> Result<Self, OrigaError> {
         let meaning_text = self.answer(lang)?.text_projection();
         Ok(Self {
@@ -240,6 +287,10 @@ impl VocabularyCard {
             tokens: self.tokens.clone(),
         })
     }
+}
+
+fn is_kana_only(surface: &str) -> bool {
+    !surface.is_empty() && surface.chars().all(|c| c.is_hiragana() || c.is_katakana())
 }
 
 /// Installs the card's token precompute into the global store so render
@@ -544,6 +595,31 @@ mod tests {
         let deserialized: VocabularyCard = serde_json::from_str(&json).unwrap();
 
         assert_eq!(card, deserialized);
+    }
+
+    #[test]
+    fn lone_kana_rewrite_resets_tokens_and_keeps_pos() {
+        // Arrange
+        let card = VocabularyCard {
+            word: Question::new("たべる".to_string()).unwrap(),
+            reverse_side: None,
+            pos: Some(PartOfSpeech::Verb),
+            tokens: Some(vec![PrecomputedToken {
+                surface: "たべる".to_string(),
+                base: "たべる".to_string(),
+                reading: "タベル".to_string(),
+                pos: PartOfSpeech::Verb,
+            }]),
+        };
+
+        // Act
+        let rewritten = card.lone_kana_canonical_rewrite();
+
+        // Assert
+        let rewritten = rewritten.expect("lone kana variant must rewrite");
+        assert_eq!(rewritten.word().text(), "食べる");
+        assert!(rewritten.tokens().is_none());
+        assert_eq!(rewritten.pos(), Some(PartOfSpeech::Verb));
     }
 
     #[test]

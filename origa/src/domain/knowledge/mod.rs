@@ -633,9 +633,11 @@ impl KnowledgeSet {
     /// The winner is the card already stored under the canonical spelling,
     /// otherwise the smallest Ulid. Memory from all losers is merged into
     /// the winner; losers are removed with an id tombstone but without
-    /// touching the dismissed-companion blocklist. No vocabulary card
-    /// content is rewritten; example cards follow their word's key only
-    /// when the canonical vocabulary card exists. Sync
+    /// touching the dismissed-companion blocklist. A lone kana card is
+    /// rewritten onto its canonical surface (uwuwu#3600 slice 3) so it
+    /// keeps answering after the kana article leaves the dictionary;
+    /// example cards follow their word's key only when the canonical
+    /// vocabulary card exists. Sync
     /// calls the same resolver so a remote variant cannot win by merge order.
     pub fn cleanup_word_identity(&mut self) -> WordIdentityCleanupReport {
         self.cleanup_impl(true)
@@ -650,6 +652,7 @@ impl KnowledgeSet {
     fn cleanup_impl(&mut self, include_unresolved: bool) -> WordIdentityCleanupReport {
         let mut report = WordIdentityCleanupReport::default();
         word_identity::resolve_vocabulary_groups(self, &mut report);
+        word_identity::rewrite_lone_kana_cards(self, &mut report);
         word_identity::resolve_example_groups(self, &mut report);
         if include_unresolved {
             word_identity::collect_unresolved(self, &mut report);

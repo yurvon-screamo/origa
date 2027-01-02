@@ -39,6 +39,9 @@ pub struct WordIdentityCleanupReport {
     pub groups_scanned: usize,
     pub groups_merged: usize,
     pub examples_rebased: usize,
+    /// Lone kana cards rewritten onto their canonical surface
+    /// (uwuwu#3600 slice 3). Counts as a real write for the caller.
+    pub cards_rewritten: usize,
     pub kept: Vec<(ulid::Ulid, String)>,
     pub removed: Vec<ulid::Ulid>,
     pub unresolved: Vec<String>,
@@ -129,6 +132,33 @@ pub(super) fn resolve_vocabulary_groups(
         }
         report.kept.push((winner, key));
         report.groups_merged += 1;
+    }
+}
+
+/// Rewrites a lone kana vocabulary card onto its canonical surface
+/// (uwuwu#3600 slice 3). Runs after `resolve_vocabulary_groups`, so a
+/// card that still carries a kana-only Japanese side has no canonical
+/// twin in the deck; without the rewrite its answer lookup would miss
+/// once the kana dictionary article is gone. The card keeps its id and
+/// memory: only the card content is replaced. Idempotent: a rewritten
+/// surface is a fixed point of the key, and a kana card that returns
+/// through sync merge is rewritten or merged again by the next pass.
+pub(super) fn rewrite_lone_kana_cards(
+    set: &mut super::KnowledgeSet,
+    report: &mut WordIdentityCleanupReport,
+) {
+    let ids: Vec<ulid::Ulid> = set.study_cards().keys().copied().collect();
+    for id in ids {
+        let rewritten = match set.get_card(id).map(|study| study.card()) {
+            Some(super::Card::Vocabulary(vocab)) => vocab.lone_kana_canonical_rewrite(),
+            _ => None,
+        };
+        if let Some(new_card) = rewritten {
+            if let Some(study) = set.study_cards.get_mut(&id) {
+                study.replace_card(super::Card::Vocabulary(new_card));
+                report.cards_rewritten += 1;
+            }
+        }
     }
 }
 

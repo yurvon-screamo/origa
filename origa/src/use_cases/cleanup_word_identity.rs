@@ -37,7 +37,8 @@ impl<'a, R: UserRepository> CleanupWordIdentityUseCase<'a, R> {
             return Ok(WordIdentityCleanupReport::default());
         }
         let report = current.cleanup_word_identity();
-        if report.groups_merged == 0 && report.examples_rebased == 0 {
+        if report.groups_merged == 0 && report.examples_rebased == 0 && report.cards_rewritten == 0
+        {
             return Ok(report);
         }
         self.repository.save(&current).await?;
