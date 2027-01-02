@@ -2,7 +2,7 @@
 #![cfg(all(target_arch = "wasm32", test))]
 
 //! Browser integration tests for the dictionary-loader manifest verification
-//! (task 20261107150931-k0c1rb7): `load_kanji`/`load_grammar`/`load_radicals`
+//! (task 20261107150931-k0c1rb7): `load_kanji`/`load_grammar`/`load_kanji_components`
 //! fetch through `fetch_text_verified`, so a cache body that predates the
 //! file's manifest tracking (valid JSON, stale content) heals via the
 //! bypass-refetch instead of serving forever.
@@ -17,7 +17,7 @@
 //! Requires a CDN mirror at the compiled-in `ORIGA_CDN_BASE_URL` whose
 //! manifest tracks the canonical dictionary paths (the CI wasm suite serves
 //! the `cdn-data` artifact; locally serve a mirror with `manifest.json` plus
-//! `dictionary/kanji.json`, `dictionary/radicals.json`,
+//! `dictionary/kanji.json`, `dictionary/kanji_components.json`,
 //! `grammar/grammar_v3.json`, `counters/counters.json`).
 //!
 //! Run this subset locally:
@@ -37,7 +37,7 @@ use crate::repository::cdn_provider::{
 wasm_bindgen_test_configure!(run_in_browser);
 
 const KANJI_PATH: &str = "dictionary/kanji.json";
-const RADICALS_PATH: &str = "dictionary/radicals.json";
+const COMPONENTS_PATH: &str = "dictionary/kanji_components.json";
 const GRAMMAR_PATH: &str = "grammar/grammar_v3.json";
 
 /// Minimal valid kanji.json — `init_kanji` must accept it. Its content is
@@ -45,8 +45,7 @@ const GRAMMAR_PATH: &str = "grammar/grammar_v3.json";
 /// with a manifest hash of the real file.
 const STALE_KANJI_JSON: &str = r#"{"kanji":[{"kanji":"曇","jlpt":"N1","used_in":1,"description_ru":["ТЕСТОВЫЙ УСТАРЕВШИЙ КОНТЕНТ"],"description_en":["stale test content"],"description_ko":["stale"],"description_vi":["stale"],"radicals":["日"],"popular_words":[],"on_readings":["どん"],"kun_readings":["くも"]}]}"#;
 
-const STALE_RADICALS_JSON: &str =
-    r#"{"radicals":{"一":{"strokes":1,"meaning":"stale test content"}}}"#;
+const STALE_COMPONENTS_JSON: &str = r#"{"kanji":{"一":{"tiles":[]}},"elements":{}}"#;
 const STALE_GRAMMAR_JSON: &str =
     r#"{"rules":[{"id":"stale-test-rule","title":"stale test content"}]}"#;
 
@@ -176,16 +175,16 @@ async fn verified_fetch_stale_kanji_cache_heals() {
 }
 
 /// The other two migrated paths verify against the same manifest gate: stale
-/// cache bodies for radicals and grammar are replaced by manifest-fresh ones.
+/// cache bodies for components and grammar are replaced by manifest-fresh ones.
 #[wasm_bindgen_test]
-async fn verified_fetch_radicals_and_grammar_paths_verify_against_manifest() {
+async fn verified_fetch_components_and_grammar_paths_verify_against_manifest() {
     let cache = open_cache().await;
-    delete_cache_entry(&cache, RADICALS_PATH).await;
+    delete_cache_entry(&cache, COMPONENTS_PATH).await;
     delete_cache_entry(&cache, GRAMMAR_PATH).await;
     fetch_manifest_like_app_start().await;
 
     for (path, stale_body) in [
-        (RADICALS_PATH, STALE_RADICALS_JSON),
+        (COMPONENTS_PATH, STALE_COMPONENTS_JSON),
         (GRAMMAR_PATH, STALE_GRAMMAR_JSON),
     ] {
         let manifest_hash =

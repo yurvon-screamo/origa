@@ -5,7 +5,7 @@
   @page-lesson
   Сценарий: Единый урок: знакомство, тренировка, тело
     Допустим пользователь открыл экран /lesson
-    Тогда пользователь видит: acquaintance-presentation, lesson-complete, acquaintance-training-answer-* (размеры: desktop, mobile).
+    Тогда пользователь видит: acquaintance-presentation, lesson-complete, acquaintance-training-answer-1, acquaintance-training-answer-2 (размеры: desktop, mobile).
 
   @variation-feedback-form
   Сценарий: Форма обратной связи в уроке

@@ -6,7 +6,7 @@ use leptos_router::components::A;
 use origa::domain::{Card as DomainCard, NativeLanguage, StudyCard};
 use ulid::Ulid;
 
-const RADICALS_MAX_LEN: usize = 20;
+const COMPONENTS_MAX_LEN: usize = 20;
 
 #[component]
 pub fn KanjiCardItem(
@@ -30,10 +30,10 @@ pub fn KanjiCardItem(
         })
     });
 
-    let (kanji_char, radicals) = match study_card.card() {
+    let (kanji_char, components) = match study_card.card() {
         DomainCard::Kanji(kanji_card) => (
             kanji_card.kanji().text().to_string(),
-            kanji_card.radicals_chars().into_iter().collect::<String>(),
+            kanji_card.component_chars().into_iter().collect::<String>(),
         ),
         _ => ("?".to_string(), String::new()),
     };
@@ -73,16 +73,16 @@ pub fn KanjiCardItem(
     let status = CardStatus::from_study_card(&study_card);
     let show_mark_as_known = status != CardStatus::Learned;
 
-    let show_radicals = !radicals.is_empty() && radicals.len() <= RADICALS_MAX_LEN;
-    let radicals_text = Signal::derive({
-        let radicals = radicals.clone();
+    let show_components = !components.is_empty() && components.len() <= COMPONENTS_MAX_LEN;
+    let components_text = Signal::derive({
+        let components = components.clone();
         move || {
             i18n.get_keys()
                 .shared()
                 .radicals_label()
                 .inner()
                 .to_string()
-                .replacen("{}", &radicals, 1)
+                .replacen("{}", &components, 1)
         }
     });
 
@@ -114,8 +114,8 @@ pub fn KanjiCardItem(
                             {compact_readings_stored.get_value()}
                         </span>
                     </Show>
-                    <Show when=move || show_radicals>
-                        <span class="kanji-card-radicals">{radicals_text}</span>
+                    <Show when=move || show_components>
+                        <span class="kanji-card-components">{components_text}</span>
                     </Show>
                 </div>
             </A>

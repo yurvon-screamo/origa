@@ -44,8 +44,11 @@ VERSIONED_FILES: list[str] = [
     "dictionary/chunk_10.json",
     "dictionary/chunk_11.json",
     "dictionary/kanji.json",
+    # uwuwu #3489 holds: released clients and master still read the radicals
+    # dictionary, so its two objects stay in the manifest until a release
+    # that reads none of them is out (owner's decision of 02.01.2027).
     "dictionary/radicals.json",
-    "dictionary/kanji_ids.json",
+    "dictionary/kanji_components.json",
     "grammar/grammar_v3.json",
     # Counter-word registry (issue #415): a hand-edited data file, like
     # grammar/ — release-updated tier in _cdn_cache. Manifest tracking is
@@ -69,15 +72,14 @@ VERSIONED_FILES: list[str] = [
     "phrases/phrase_index.v3.rkyv",
     "pitch/index.rkyv",
     # Deflated blobs replacing their JSON precache sources (uwuwu #1484):
-    # grammar/kanji/radicals are deflated-JSON blobs (payload = the source
+    # grammar/kanji/radicals/components are deflated-JSON blobs (payload = the source
     # JSON verbatim), vocabulary/pitch are the deflated-rkyv generation.
     # Freshness runs through the inflate-aware checks below; the JSON
     # sources stay (fallback + released clients + builder source of truth).
     "grammar/grammar_v3.rkyv",
     "dictionary/kanji.rkyv",
     "dictionary/radicals.rkyv",
-    # Kanji structures (uwuwu #3447), same deflated-JSON family.
-    "dictionary/kanji_ids.rkyv",
+    "dictionary/kanji_components.rkyv",
     # SudachiDict (lindera 5.x, current clients)
     "dictionaries/sudachidict-20260723/char_def.bin",
     "dictionaries/sudachidict-20260723/matrix.mtx",

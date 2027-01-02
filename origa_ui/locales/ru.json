@@ -108,7 +108,8 @@
   },
   "legal": {
     "privacy_policy": "Политика конфиденциальности",
-    "terms_of_service": "Условия использования"
+    "terms_of_service": "Условия использования",
+    "data_sources": "Источники данных"
   },
   "onboarding": {
     "steps": {
@@ -265,7 +266,7 @@
     "dont_remember": "Не помню",
     "remember": "Помню",
     "strip_presentation": "Слайд",
-    "strip_training": "Карт закрыто",
+    "strip_training": "Прогресс руки",
     "completed_title": "Знакомство завершено",
     "completed_subtitle": "Новый материал пройден — переходим к повторению",
     "to_reviews": "К повторению"

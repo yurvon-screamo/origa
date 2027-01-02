@@ -183,10 +183,10 @@ pub fn KanjiDetail() -> impl IntoView {
 
                 let status = CardStatus::from_study_card(&card);
 
-                let (kanji_char, radicals, on_readings, kun_readings) = match card.card() {
+                let (kanji_char, components, on_readings, kun_readings) = match card.card() {
                     DomainCard::Kanji(kanji_card) => (
                         kanji_card.kanji().text().to_string(),
-                        kanji_card.radicals_chars().into_iter().collect::<String>(),
+                        kanji_card.component_chars().into_iter().collect::<String>(),
                         kanji_card
                             .on_readings_with_freq()
                             .into_iter()
@@ -233,8 +233,8 @@ pub fn KanjiDetail() -> impl IntoView {
                     }
                 });
 
-                let has_radicals = !radicals.is_empty();
-                let radicals_stored: StoredValue<String> = StoredValue::new(radicals.clone());
+                let has_components = !components.is_empty();
+                let components_stored: StoredValue<String> = StoredValue::new(components.clone());
                 let has_examples = Memo::new(move |_| !example_words.get().is_empty());
 
                 let card_id_for_delete = card_id;
@@ -270,7 +270,7 @@ pub fn KanjiDetail() -> impl IntoView {
                 let vocabulary_title = Signal::derive(move || {
                     i18n.get_keys().kanji_page().vocabulary().inner().to_string()
                 });
-                let radicals_title = Signal::derive(move || {
+                let components_title = Signal::derive(move || {
                     i18n.get_keys().kanji_page().radicals().inner().to_string()
                 });
                 let on_label = Signal::derive(move || {
@@ -318,9 +318,9 @@ pub fn KanjiDetail() -> impl IntoView {
                                     answer_text=answer_text
                                     on_readings=on_readings_stored
                                     kun_readings=kun_readings_stored
-                                    has_radicals=has_radicals
-                                    radicals_stored=radicals_stored
-                                    radicals_title=radicals_title
+                                    has_components=has_components
+                                    components_stored=components_stored
+                                    components_title=components_title
                                     tag_variant=Signal::derive(move || status.tag_variant())
                                     tag_label=Signal::derive(move || status.label(&i18n))
                                     on_label=on_label
@@ -432,9 +432,9 @@ pub fn KanjiDetail() -> impl IntoView {
                         </div>
 
                         <MobileOverview
-                                has_radicals=has_radicals
-                                radicals_stored=radicals_stored
-                                radicals_title=radicals_title
+                                has_components=has_components
+                                components_stored=components_stored
+                                components_title=components_title
                                 has_examples=has_examples
                                 vocabulary_title=vocabulary_title
                                 example_words=example_words

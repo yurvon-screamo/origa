@@ -283,6 +283,16 @@ def run_scenarios(wf: dict, all_filters: dict[str, list[str]]) -> None:
             expect_components={"ci"},
             expect_flags={"run_lint": True},
         ),
+        Case("root localized README", ("README.ko.md",), plain_class),
+        Case("root AGENTS", ("AGENTS.md",), docs_class),
+        Case("root DESIGN", ("DESIGN.md",), docs_class),
+        Case("root non-markdown", ("notes.txt",), plain_class),
+        Case(
+            "changelog only",
+            ("CHANGELOG.md",),
+            docs_class,
+            expect_flags={"run_changelog": True},
+        ),
         Case("empty diff", (), plain_class),
     )
 

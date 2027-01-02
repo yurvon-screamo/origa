@@ -1,53 +1,113 @@
 use leptos::prelude::*;
 use leptos_use::use_event_listener;
-use origa::dictionary::kanji_structure::Layout;
-use origa::domain::{KanjiWritingCard, Rating};
+use origa::dictionary::kanji_components::{COMPONENT_CANVAS, StrokeTile};
+use origa::domain::{ConstructorZone, KanjiWritingCard, Rating};
 
 use crate::i18n::*;
-use crate::ui_components::{Heading, HeadingLevel, Text, TextSize, TypographyVariant};
+use crate::ui_components::{
+    Heading, HeadingLevel, KanjiStrokePaths, KanjiTileGlyph, Text, TextSize, TypographyVariant,
+};
 
 use super::binary_rating_buttons::RatingButtons;
 use super::lesson_card_shell::LessonCardShell;
 use super::next_card_button::NextCardButton;
 
-fn root_class(layout: Layout) -> &'static str {
-    match layout {
-        Layout::LeftRight | Layout::SurroundFromLeft => "flex flex-row",
-        // ⿻ means the parts lie one over another; the zones are drawn as
-        // a stack so the learner reads «overlaid», not «side by side».
-        Layout::Overlaid => "grid grid-cols-1 grid-rows-1",
-        Layout::TopBottom
-        | Layout::Surround
-        | Layout::SurroundFromAbove
-        | Layout::SurroundFromBelow
-        | Layout::SurroundFromUpperLeft
-        | Layout::SurroundFromUpperRight
-        | Layout::SurroundFromLowerLeft => "flex flex-col",
-        Layout::LeftToRight => "grid grid-cols-3",
-        Layout::TopToBottom => "grid grid-rows-3",
+const ZONE_BASE: &str = "absolute border-2 transition-colors cursor-pointer ";
+const TILE_KEY_ROW: [char; 10] = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
+
+/// Machine-readable state of a zone: empty before the check, then
+/// `correct` or `wrong`.
+fn zone_state(correct: bool, result_shown: bool) -> &'static str {
+    match (result_shown, correct) {
+        (false, _) => "",
+        (true, true) => "correct",
+        (true, false) => "wrong",
     }
 }
 
-fn zone_children_class(layout: Layout) -> &'static str {
-    match layout {
-        Layout::TopBottom | Layout::TopToBottom => "flex flex-col items-center justify-center",
-        _ => "flex flex-row flex-wrap items-center justify-center",
+/// Border of a zone: green or red after the check, the accent for the
+/// selected zone, a dashed muted frame otherwise.
+fn zone_border(selected: bool, state: Option<bool>) -> &'static str {
+    match state {
+        Some(true) => "border-solid border-[var(--success)] ",
+        Some(false) => "border-solid border-[var(--error)] ",
+        None if selected => "border-solid border-[var(--accent-olive)] ",
+        None => "border-dashed border-[var(--fg-muted)] ",
     }
 }
 
-/// Kanji constructor (uwuwu #3447, US-4): place component tiles into the
-/// zones of the kanji's structure. Click a zone to select it, then click
-/// tiles; digits 1–5 select a zone, the QWERTY row places tiles in bank
-/// order, Space checks. After the check, wrong zones are framed red and
-/// show the correct components (the error line names what the learner
-/// placed); placement is locked. On a fully correct run the footer
-/// carries the rating pair instead of «Next» (the single triad rating
-/// is the learner's to confirm or veto).
+/// Strokes of the canvas: the tiles the learner placed; after the check
+/// every zone shows its right tile (uwuwu #3447, decision 6) together with
+/// the strokes no tile holds, so the answer is the whole glyph — the error
+/// line below keeps what the learner placed.
+fn canvas_tiles(writing: &KanjiWritingCard, placed: &[Option<usize>], result: bool) -> Vec<String> {
+    if result {
+        return writing
+            .zones()
+            .iter()
+            .flat_map(|zone| zone.strokes().iter().cloned())
+            .chain(writing.rest_strokes().iter().cloned())
+            .collect();
+    }
+    placed
+        .iter()
+        .flatten()
+        .filter_map(|index| writing.tiles().get(*index))
+        .flat_map(|tile| tile.strokes.iter().cloned())
+        .collect()
+}
+
+/// `style` placing a zone over its frame on the canvas, in percent of
+/// the canvas, with the later zone on top (a frame may sit inside another).
+fn zone_style(zone: &ConstructorZone, index: usize) -> String {
+    let [x, y, w, h] = zone.frame();
+    let scale = 100.0 / COMPONENT_CANVAS;
+    format!(
+        "left:{:.2}%;top:{:.2}%;width:{:.2}%;height:{:.2}%;z-index:{}",
+        x * scale,
+        y * scale,
+        w * scale,
+        h * scale,
+        index
+    )
+}
+
+/// Tiles of the bank that are still unplaced, in bank order; a tile that
+/// repeats another one is one option while a copy remains.
+fn free_tiles(bank: &[StrokeTile], placed: &[Option<usize>]) -> Vec<usize> {
+    let mut used = vec![false; bank.len()];
+    for index in placed.iter().flatten() {
+        if let Some(slot) = used.get_mut(*index) {
+            *slot = true;
+        }
+    }
+    let mut seen: Vec<&[String]> = Vec::new();
+    (0..bank.len())
+        .filter(|index| !used[*index])
+        .filter(|index| {
+            let strokes = bank[*index].strokes.as_slice();
+            let fresh = !seen.contains(&strokes);
+            seen.push(strokes);
+            fresh
+        })
+        .collect()
+}
+
+/// Kanji constructor (uwuwu #3481, US-1): place stroke tiles into the
+/// zones of the kanji's shape — each zone is a part of the glyph at its
+/// place and size, the placed tile draws its strokes there. Click a zone
+/// to select it, then click a tile; digits 1–5 select a zone, the QWERTY
+/// row places the free tiles in bank order, Space checks. After the
+/// check, zones are framed green or red and the error line names what the
+/// learner placed (the strokes of a wrong tile stay on the canvas next to
+/// the right ones, both readable by place); placement is locked. On a
+/// fully correct run the footer carries the rating pair instead of
+/// «Next» (the single triad rating is the learner's to confirm or veto).
 #[component]
 pub fn KanjiConstructorCardView(
     writing: KanjiWritingCard,
     show_result: Signal<bool>,
-    on_submit_placement: Callback<Vec<Vec<char>>>,
+    on_submit_placement: Callback<Vec<Option<usize>>>,
     #[prop(default = Signal::derive(|| false))] waiting_for_next: Signal<bool>,
     #[prop(default = Callback::new(|_: ()| {}))] on_next_card: Callback<()>,
     #[prop(default = Callback::new(|_: Rating| {}))] on_rate: Callback<Rating>,
@@ -63,47 +123,38 @@ pub fn KanjiConstructorCardView(
     let writing_stored = StoredValue::new(writing.clone());
     let meaning = writing.meaning().to_string();
     let readings = writing.readings().to_string();
-    let root_layout = writing.root_layout();
     let zone_count = writing.zones().len();
-    let placed: RwSignal<Vec<Vec<char>>> = RwSignal::new(vec![Vec::new(); zone_count]);
+    // One tile per zone, named by its bank index; `None` until placed.
+    let placed: RwSignal<Vec<Option<usize>>> = RwSignal::new(vec![None; zone_count]);
     let selected_zone: RwSignal<usize> = RwSignal::new(0);
 
-    let bank_remaining = move |tile: char| -> usize {
-        let in_bank = tiles_stored
-            .get_value()
-            .iter()
-            .filter(|t| **t == tile)
-            .count();
-        let used = placed
-            .get_untracked()
-            .iter()
-            .flat_map(|zone| zone.iter())
-            .filter(|t| **t == tile)
-            .count();
-        in_bank.saturating_sub(used)
-    };
+    // Inside a reactive closure (the `disabled` attribute) the placement
+    // is read tracked, so a placed tile leaves the bank on screen.
+    let free_tiles_now = move || free_tiles(&tiles_stored.get_value(), &placed.get());
 
-    let place_tile = Callback::new(move |tile: char| {
-        if show_result.get_untracked() || bank_remaining(tile) == 0 {
+    let place_tile = Callback::new(move |bank_index: usize| {
+        if show_result.get_untracked() || bank_index >= tiles_stored.get_value().len() {
             return;
         }
         let zone = selected_zone.get_untracked();
-        placed.update(|zones_placed| {
-            if let Some(zone_tiles) = zones_placed.get_mut(zone) {
-                zone_tiles.push(tile);
+        let free = free_tiles(&tiles_stored.get_value(), &placed.get_untracked());
+        if !free.contains(&bank_index) {
+            return;
+        }
+        placed.update(|zones| {
+            if let Some(slot) = zones.get_mut(zone) {
+                *slot = Some(bank_index);
             }
         });
     });
 
-    let unplace = Callback::new(move |(zone_index, tile_index): (usize, usize)| {
+    let unplace = Callback::new(move |zone_index: usize| {
         if show_result.get_untracked() {
             return;
         }
-        placed.update(|zones_placed| {
-            if let Some(zone_tiles) = zones_placed.get_mut(zone_index)
-                && tile_index < zone_tiles.len()
-            {
-                zone_tiles.remove(tile_index);
+        placed.update(|zones| {
+            if let Some(slot) = zones.get_mut(zone_index) {
+                *slot = None;
             }
         });
     });
@@ -115,9 +166,9 @@ pub fn KanjiConstructorCardView(
         on_submit_placement.run(placed.get_untracked());
     });
 
-    // Keyboard: digits select the zone, the QWERTY row places tiles in
-    // bank order, Space checks. The container handler stays out of this
-    // view before the answer (see keyboard_handler).
+    // Keyboard: digits select the zone, the QWERTY row places the free
+    // tiles in bank order, Space checks. The container handler stays out of
+    // this view before the answer (see keyboard_handler).
     let _keydown = use_event_listener(document(), leptos::ev::keydown, move |ev| {
         if show_result.get_untracked() {
             return;
@@ -136,16 +187,10 @@ pub fn KanjiConstructorCardView(
             }
             return;
         }
-        let order = ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'];
         let pressed = key.to_lowercase().chars().next().unwrap_or(' ');
-        if let Some(index) = order.iter().position(|c| *c == pressed) {
-            let mut pool: Vec<char> = Vec::new();
-            for tile in tiles_stored.get_value() {
-                if bank_remaining(tile) > 0 && !pool.contains(&tile) {
-                    pool.push(tile);
-                }
-            }
-            if let Some(tile) = pool.get(index) {
+        if let Some(index) = TILE_KEY_ROW.iter().position(|c| *c == pressed) {
+            let free = free_tiles(&tiles_stored.get_value(), &placed.get_untracked());
+            if let Some(tile) = free.get(index) {
                 ev.prevent_default();
                 place_tile.run(*tile);
             }
@@ -156,18 +201,13 @@ pub fn KanjiConstructorCardView(
         move || show_result.get() && !writing_stored.get_value().is_correct(&placed.get());
 
     let error_line = move || {
-        let wrong_summary: Vec<String> = placed
-            .get()
-            .iter()
-            .map(|zone| {
-                if zone.is_empty() {
-                    "?".to_string()
-                } else {
-                    zone.iter().collect()
-                }
-            })
-            .collect();
-        format!("✗ {}", wrong_summary.join(" + "))
+        format!(
+            "✗ {}",
+            writing_stored
+                .get_value()
+                .placement_labels(&placed.get())
+                .join(" + ")
+        )
     };
 
     let footer_row: ChildrenFn = {
@@ -211,89 +251,62 @@ pub fn KanjiConstructorCardView(
 
             <div
                 data-testid="kanji-constructor-canvas"
-                class=format!(
-                    "mx-auto mt-2 w-full max-w-xs aspect-square border-2 border-[var(--fg-black)] {}",
-                    root_class(root_layout)
-                )
+                class="relative mx-auto mt-2 w-full max-w-xs aspect-square border-2 border-[var(--fg-black)]"
             >
+                // The placed tiles, drawn by their strokes in the place
+                // and size they have inside the kanji.
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 109 109"
+                    class="absolute inset-0 w-full h-full text-[var(--fg-black)]"
+                    data-testid="kanji-constructor-strokes"
+                >
+                    {move || {
+                        let writing = writing_stored.get_value();
+                        let shown = canvas_tiles(&writing, &placed.get(), show_result.get());
+                        view! { <KanjiStrokePaths strokes=shown /> }
+                    }}
+                </svg>
                 {zones_stored
                     .get_value()
                     .iter()
                     .enumerate()
                     .map(|(index, zone)| {
                         let zone_id = zone.id();
-                        let zone_layout = zone.layout();
+                        let style = zone_style(zone, index);
                         let writing_ref = writing_stored;
                         view! {
-                            <div
+                            <button
+                                type="button"
                                 data-testid=format!("kanji-constructor-zone-{}", zone_id)
+                                data-zone-index=index
+                                data-zone-element=zone.element().map(String::from).unwrap_or_else(|| "?".to_string())
+                                data-zone-state=move || zone_state(writing_ref.get_value().zone_correct(&placed.get())[index], show_result.get())
+                                data-placed=move || placed.get()[index].is_some().to_string()
+                                style=style
                                 class=move || {
-                                    let base = match writing_ref.get_value().root_layout() {
-                                        Layout::Overlaid => "col-start-1 row-start-1 border-2 transition-colors ",
-                                        _ => "flex-1 min-h-0 border-2 transition-colors ",
-                                    };
-                                    let border = if show_result.get() {
-                                        if writing_ref.get_value().zone_correct(&placed.get())[index] {
-                                            "border-[var(--success)] "
-                                        } else {
-                                            "border-[var(--error)] "
-                                        }
-                                    } else if selected_zone.get() == index {
-                                        "border-[var(--accent-olive)] border-solid "
-                                    } else {
-                                        "border-dashed border-[var(--fg-muted)] "
-                                    };
-                                    format!("{base}{border}")
+                                    let state = show_result.get().then(|| {
+                                        writing_ref.get_value().zone_correct(&placed.get())[index]
+                                    });
+                                    format!("{ZONE_BASE}{}", zone_border(selected_zone.get() == index, state))
                                 }
                                 on:click=move |_| {
-                                    if !show_result.get_untracked() {
+                                    if show_result.get_untracked() {
+                                        return;
+                                    }
+                                    // A click on the selected zone takes its
+                                    // tile back to the bank.
+                                    if selected_zone.get_untracked() == index
+                                        && placed.get_untracked()[index].is_some()
+                                    {
+                                        unplace.run(index);
+                                    } else {
                                         selected_zone.set(index);
                                     }
                                 }
                             >
-                                <div class=format!("h-full p-1 {}", zone_children_class(zone_layout))>
-                                    {move || {
-                                        let placed_now = placed.get();
-                                        let zone_correct = writing_stored
-                                            .get_value()
-                                            .zone_correct(&placed_now)[index];
-                                        // After a failed check the zone shows
-                                        // the correct components (decision 6);
-                                        // the error line below names what the
-                                        // learner actually placed.
-                                        let shown: Vec<char> =
-                                            if show_result.get() && !zone_correct {
-                                                writing_stored.get_value().zones()[index]
-                                                    .answer()
-                                                    .chars()
-                                                    .collect()
-                                            } else {
-                                                placed_now
-                                                    .get(index)
-                                                    .cloned()
-                                                    .unwrap_or_default()
-                                            };
-                                        shown
-                                            .into_iter()
-                                            .enumerate()
-                                            .map(|(tile_index, tile)| {
-                                                view! {
-                                                    <button
-                                                        data-testid="kanji-constructor-placed"
-                                                        class="font-serif text-3xl sm:text-4xl leading-none p-1 cursor-pointer disabled:cursor-default"
-                                                        disabled=move || show_result.get()
-                                                        on:click=move |_| {
-                                                            unplace.run((index, tile_index))
-                                                        }
-                                                    >
-                                                        {tile.to_string()}
-                                                    </button>
-                                                }
-                                            })
-                                            .collect::<Vec<_>>()
-                                    }}
-                                </div>
-                            </div>
+                                <span class="sr-only">{format!("{} {}", i18n.get_keys().lesson().radicals().inner(), index + 1)}</span>
+                            </button>
                         }
                     })
                     .collect::<Vec<_>>()}
@@ -314,15 +327,21 @@ pub fn KanjiConstructorCardView(
                     .iter()
                     .enumerate()
                     .map(|(tile_index, tile)| {
-                        let tile = *tile;
+                        let tile = tile.clone();
                         view! {
                             <button
+                                type="button"
                                 data-testid=format!("kanji-constructor-tile-{}", tile_index)
-                                class="font-serif text-2xl sm:text-3xl border-2 border-[var(--fg-black)] py-1 transition-opacity disabled:opacity-30"
-                                disabled=move || show_result.get() || bank_remaining(tile) == 0
-                                on:click=move |_| place_tile.run(tile)
+                                data-tile-element=tile.label()
+                                class="h-16 border-2 border-[var(--fg-black)] p-1 transition-opacity disabled:opacity-30"
+                                disabled=move || show_result.get() || !free_tiles_now().contains(&tile_index)
+                                on:click=move |_| place_tile.run(tile_index)
                             >
-                                {tile.to_string()}
+                                <KanjiTileGlyph
+                                    strokes=tile.strokes.clone()
+                                    frame=tile.frame
+                                    class="w-full h-full"
+                                />
                             </button>
                         }
                     })

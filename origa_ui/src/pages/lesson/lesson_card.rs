@@ -91,7 +91,8 @@ pub fn LessonCard(
     let answer_description_stored = StoredValue::new(answer_data.description);
 
     let kanji_data = extract_kanji_card_data(&card, lang);
-    let radicals_stored = StoredValue::new(kanji_data.as_ref().and_then(|d| d.radicals.clone()));
+    let components_stored =
+        StoredValue::new(kanji_data.as_ref().and_then(|d| d.components.clone()));
     let examples_stored =
         StoredValue::new(kanji_data.as_ref().and_then(|d| d.example_words.clone()));
     let on_readings_stored =
@@ -274,7 +275,7 @@ pub fn LessonCard(
                 is_counter=card_type == CardType::Counter
                 on_readings=on_readings_stored.get_value()
                 kun_readings=kun_readings_stored.get_value()
-                radicals=radicals_stored.get_value()
+                components=components_stored.get_value()
                 example_words=examples_stored.get_value()
                 grammar_info=grammar_info.clone()
                 known_kanji=known_kanji

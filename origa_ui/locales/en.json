@@ -108,7 +108,8 @@
   },
   "legal": {
     "privacy_policy": "Privacy Policy",
-    "terms_of_service": "Terms of Service"
+    "terms_of_service": "Terms of Service",
+    "data_sources": "Data Sources"
   },
   "onboarding": {
     "steps": {
@@ -265,7 +266,7 @@
     "dont_remember": "Don't remember",
     "remember": "Remember",
     "strip_presentation": "Slide",
-    "strip_training": "Cards closed",
+    "strip_training": "Hand progress",
     "completed_title": "Acquaintance complete",
     "completed_subtitle": "New material covered — moving on to review",
     "to_reviews": "To reviews"

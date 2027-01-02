@@ -55,8 +55,15 @@ def is_test_like(path: str) -> bool:
 
 
 def is_doc_like(path: str) -> bool:
+    # Component-tree markdown, plus root-level markdown other than the
+    # root READMEs (uwuwu#3083): the landing SSR tests pin README*.md,
+    # so those keep the full matrix. A lone root .md changes no component.
     parts = PurePosixPath(path).parts
-    return len(parts) > 1 and parts[0] in COMPONENT_ROOTS and parts[-1].endswith(".md")
+    if not parts or not parts[-1].endswith(".md"):
+        return False
+    if len(parts) == 1:
+        return not parts[0].startswith("README")
+    return parts[0] in COMPONENT_ROOTS
 
 
 def check_census(all_filters: dict[str, list[str]]) -> None:

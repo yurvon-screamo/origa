@@ -100,10 +100,10 @@ Then(
     ).toBe(false);
 
     // #1484: the converted families ride their deflated blobs — no raw
-    // JSON of the dictionary/grammar/kanji/radicals/pitch precache may
+    // JSON of the dictionary/grammar/kanji/components/pitch precache may
     // appear in the pass (detector-invisible wire format contract).
     const convertedJson = cdnRequests.filter((url) =>
-      /(dictionary\/(chunk_\d+|kanji|radicals)\.json|grammar\/grammar_v3\.json|pitch\/index\.json)$/.test(
+      /(dictionary\/(chunk_\d+|kanji|kanji_components)\.json|grammar\/grammar_v3\.json|pitch\/index\.json)$/.test(
         url,
       ),
     );
@@ -155,8 +155,7 @@ Then("бандл-копии не хранятся в кэше после рас�
   for (const blob of [
     "dictionary/vocabulary.rkyv",
     "dictionary/kanji.rkyv",
-    "dictionary/radicals.rkyv",
-    "dictionary/kanji_ids.rkyv",
+    "dictionary/kanji_components.rkyv",
     "grammar/grammar_v3.rkyv",
     "pitch/index.rkyv",
   ]) {

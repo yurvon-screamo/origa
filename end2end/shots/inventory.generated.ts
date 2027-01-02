@@ -318,12 +318,12 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "due-corpus",
     "lessonSeed": {
-      "seed": 5,
+      "seed": 1,
       "expect": {
         "kind": "quiz",
         "withinCards": 10
       },
-      "note": "the due-corpus hand is kanji-only; the first kanji review opens the triad with the meaning quiz (uwuwu#3447)"
+      "note": "the due-corpus hand is kanji-only; the first kanji review opens the triad with the meaning quiz (uwuwu#3447). Re-pinned from seed 5 after master #1301 (uwuwu#3486) shifted the deal: seed 5 now opens with a kanji cut into fewer than two tiles, so the review ends after the reading and no constructor follows within 10 cards (uwuwu#3481)"
     }
   },
   "lesson-phrase-listen": {
@@ -773,7 +773,8 @@ export const inventory: CoverageRow[] = [
     "screens": [
       "acquaintance-presentation",
       "lesson-complete",
-      "acquaintance-training-answer-*"
+      "acquaintance-training-answer-1",
+      "acquaintance-training-answer-2"
     ],
     "viewports": [
       "desktop",
@@ -1007,7 +1008,7 @@ export const inventory: CoverageRow[] = [
     "source": "scoring_card_view",
     "scenario": "counter-scoring",
     "screens": [
-      "card-*"
+      "card-after"
     ],
     "viewports": [
       "desktop",
@@ -2139,7 +2140,8 @@ export const states: InventoryState[] = [
     "screens": [
       "acquaintance-presentation",
       "lesson-complete",
-      "acquaintance-training-answer-*"
+      "acquaintance-training-answer-1",
+      "acquaintance-training-answer-2"
     ],
     "viewports": [
       "desktop",
@@ -2403,7 +2405,7 @@ export const states: InventoryState[] = [
     "source": "scoring_card_view",
     "scenario": "counter-scoring",
     "screens": [
-      "card-*"
+      "card-after"
     ],
     "viewports": [
       "desktop",
@@ -2745,26 +2747,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "acquaintance-counter-slide--counter-presentation--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png",
-        "uploadedSha256": "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
-        "uploadedAt": "2026-12-22T04:08:24.389Z"
-      },
-      {
-        "frame": "acquaintance-counter-slide--counter-presentation--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--mobile-0cf7a84a.png",
-        "uploadedSha256": "0cf7a84a0fe54cb9531644c97ebd0fa352de4ae476bc738fe2be5404da773650",
-        "uploadedAt": "2026-12-22T04:08:28.112Z"
-      },
-      {
-        "frame": "acquaintance-counter-slide--counter-training-answer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--mobile-c6d1873e.png",
-        "uploadedSha256": "c6d1873e29a25ab9d0dd552ed342f5a88e92b0dc53ff450bfb9dfbfa52489ae6",
-        "uploadedAt": "2026-12-22T04:08:29.681Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-example",
@@ -3542,21 +3525,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png",
     "uploadedSha256": "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489",
     "uploadedAt": "2026-12-22T04:08:39.043Z"
-  },
-  "acquaintance-counter-slide--counter-presentation--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png",
-    "uploadedSha256": "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
-    "uploadedAt": "2026-12-22T04:08:24.389Z"
-  },
-  "acquaintance-counter-slide--counter-presentation--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--mobile-0cf7a84a.png",
-    "uploadedSha256": "0cf7a84a0fe54cb9531644c97ebd0fa352de4ae476bc738fe2be5404da773650",
-    "uploadedAt": "2026-12-22T04:08:28.112Z"
-  },
-  "acquaintance-counter-slide--counter-training-answer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-training-answer--mobile-c6d1873e.png",
-    "uploadedSha256": "c6d1873e29a25ab9d0dd552ed342f5a88e92b0dc53ff450bfb9dfbfa52489ae6",
-    "uploadedAt": "2026-12-22T04:08:29.681Z"
   },
   "lesson-review-body--review-body-example-5--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--desktop-05cbe114.png",

@@ -3,7 +3,7 @@
 CI seeds ``cdn/`` before the corpus-present suites: a missing corpus or
 a drifted pin is a hard failure in ``origa::corpus::corpus_available`` /
 ``corpus_pin_matches``, never a green skip. Consumers restore the
-``cdn-data-v15-<manifest sha256>`` cache entry (uwuwu#3200) and unpack the
+``cdn-data-v15-<manifest files sha256>`` cache entry (uwuwu#3200) and unpack the
 ``cdn-data`` artifact only on a cache miss. The corpus-less lib step keeps
 the other half of the contract honest: with the canonical empty overrides
 (``CI: ""``, ``ORIGA_CDN_DIR: ""``) every corpus fixture probes, prints its

@@ -25,7 +25,7 @@ Origa는 공개 데이터와 모델 위에 세워져 있습니다. 이 문서는
 
 ## 한자 애니메이션
 
-획순 데이터와 애니메이션은 CC BY-SA 3.0 아래 [KanjiVG](https://kanjivg.tagaini.es/)에서 옵니다.
+획순 데이터, 애니메이션, 한자를 구성 요소(획 타일)로 분해한 데이터는 CC BY-SA 3.0 아래 [KanjiVG](https://kanjivg.tagaini.es/)에서 옵니다.
 
 ## 토큰화
 

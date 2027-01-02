@@ -11,7 +11,7 @@ use origa::dictionary::counters::init_counters;
 use origa::dictionary::furigana_dict::init_furigana_dict;
 use origa::dictionary::grammar::{GrammarData, init_grammar};
 use origa::dictionary::kanji::{KanjiData, init_kanji};
-use origa::dictionary::radical::{RadicalData, init_radicals};
+use origa::dictionary::kanji_components::init_kanji_components;
 use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 use origa::domain::{JapaneseLevel, JlptContent, jlpt_set_id, resolve_set_path, set_jlpt_content};
 use serde::Deserialize;
@@ -311,7 +311,7 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     for path in [
         "dictionary/kanji.json",
         "grammar/grammar_v3.json",
-        "dictionary/radicals.json",
+        "dictionary/kanji_components.json",
         "counters/counters.json",
     ] {
         let bytes = source.bytes(path).await?;
@@ -357,10 +357,8 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
         grammar_json: text("grammar/grammar_v3.json")?,
     })
     .map_err(|e| DictionaryError::Parse(e.to_string()))?;
-    init_radicals(RadicalData {
-        radicals_json: text("dictionary/radicals.json")?,
-    })
-    .map_err(|e| DictionaryError::Parse(e.to_string()))?;
+    init_kanji_components(&text("dictionary/kanji_components.json")?)
+        .map_err(|e| DictionaryError::Parse(e.to_string()))?;
     init_tokenizer_dictionary(source, &manifest, &pinned).await?;
     init_counters(&text("counters/counters.json")?).map_err(DictionaryError::Parse)?;
 

@@ -43,7 +43,7 @@ DOCS_EXTRA_FLAGS = (
     "run_wasm_test",
     "run_python_tests",
 )
-KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard")
+KEEP_RUNNING = ("run_lint", "run_e2e_matrix_guard", "run_changelog")
 
 PR_ONLY_FLAGS: tuple[str, ...] = ()
 JOB_OVERRIDES = {
@@ -53,7 +53,9 @@ JOB_OVERRIDES = {
     "run_docker_landing": "docker-build-landing",
     "run_docker_ui": "docker-build-ui",
 }
-ALL_COMPONENTS = set("core wasm e2e tauri landing utils tts python ci".split())
+ALL_COMPONENTS = set(
+    "core wasm e2e tauri landing utils tts python ci changelog".split()
+)
 
 
 def job_for(flag: str) -> str:

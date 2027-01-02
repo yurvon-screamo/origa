@@ -16,7 +16,7 @@ use super::answer_display::CardAnswerDisplay;
 use super::audio_recall_card::AudioRecallCardView;
 use super::binary_rating_buttons::{BinaryRatingButtons, RatingButtons};
 use super::grammar_info_badge::GrammarInfoBadge;
-use super::kanji_card_details::{KanjiCardDetails, RadicalDisplay};
+use super::kanji_card_details::{ComponentDisplay, KanjiCardDetails};
 use super::lesson_card_answer::LessonCardAnswer;
 use super::lesson_card_question::LessonCardQuestion;
 use super::lesson_progress::LessonProgress;
@@ -465,109 +465,217 @@ async fn kanji_word_reading_wrong_pick_shows_the_error_line() {
     assert!(page.contains("собеседник"), "the translation shows: {page}");
 }
 
-/// uwuwu #3447 (US-4): tiles placed into zones are checked on demand; a
-/// wrong assembly frames the zones and names the placed components.
-#[wasm_bindgen_test]
-async fn kanji_constructor_wrong_assembly_shows_the_error_line() {
-    use origa::dictionary::kanji_structure::Layout;
+/// 語 as stroke tiles: 言 on the left, 五 top right, 口 bottom right,
+/// plus a distractor; frames as the generator cuts them.
+fn language_writing_card() -> origa::domain::KanjiWritingCard {
+    use origa::dictionary::kanji_components::StrokeTile;
     use origa::domain::{ConstructorZone, KanjiWritingCard};
-    let wrapper = create_wrapper();
-    let writing = KanjiWritingCard::new(
+    let tile = |element: char, strokes: &[&str], frame: [f32; 4]| StrokeTile {
+        element: Some(element),
+        position: None,
+        strokes: strokes.iter().map(|d| (*d).to_string()).collect(),
+        frame,
+    };
+    let left = tile('言', &["M12,15"], [12.0, 15.0, 35.0, 78.0]);
+    let top = tile('五', &["M46,15"], [46.0, 15.0, 51.0, 44.0]);
+    let bottom = tile('口', &["M52,67"], [52.0, 67.0, 35.0, 29.0]);
+    let distractor = tile('日', &["M0,0"], [0.0, 0.0, 10.0, 10.0]);
+    let zones = [left.clone(), top.clone(), bottom.clone()]
+        .into_iter()
+        .enumerate()
+        .map(|(id, tile)| ConstructorZone::new(id, tile))
+        .collect();
+    KanjiWritingCard::new(
         vocab_card_fixture("語"),
         "язык".to_string(),
         "ゴ".to_string(),
-        Layout::LeftRight,
-        vec![
-            ConstructorZone::new(
-                0,
-                Layout::LeftRight,
-                vec!["言".to_string()],
-                "言".to_string(),
-            ),
-            ConstructorZone::new(
-                1,
-                Layout::LeftRight,
-                vec!["吾".to_string()],
-                "吾".to_string(),
-            ),
-        ],
-        vec!['言', '吾', '口'],
-    );
+        zones,
+        vec![left, top, bottom, distractor],
+        // Two strokes of 語 that no tile holds (invented for the fixture).
+        vec!["M20,96".to_string(), "M80,96".to_string()],
+    )
+}
+
+fn click_testid(wrapper: &web_sys::Element, testid: &str) {
+    wrapper
+        .query_selector(&format!("[data-testid='{testid}']"))
+        .unwrap()
+        .unwrap_or_else(|| panic!("{testid} present"))
+        .unchecked_into::<web_sys::HtmlElement>()
+        .click();
+}
+
+fn tile_disabled(wrapper: &web_sys::Element, tile: usize) -> bool {
+    wrapper
+        .query_selector(&format!("[data-testid='kanji-constructor-tile-{tile}']"))
+        .unwrap()
+        .unwrap_or_else(|| panic!("tile {tile} present"))
+        .has_attribute("disabled")
+}
+
+fn zone_class(wrapper: &web_sys::Element, zone: usize) -> String {
+    wrapper
+        .query_selector(&format!("[data-testid='kanji-constructor-zone-{zone}']"))
+        .unwrap()
+        .unwrap_or_else(|| panic!("zone {zone} present"))
+        .class_name()
+}
+
+/// uwuwu #3481 (US-1): the zones sit at the frames of the tiles on one
+/// canvas (言 left, 五 above 口 on the right); a tile click draws its
+/// strokes on the canvas, a second click on the selected zone takes it
+/// back; the QWERTY row places the free tiles in bank order.
+#[wasm_bindgen_test]
+async fn kanji_constructor_draws_placed_tiles_in_the_shape_of_the_kanji() {
+    let wrapper = create_wrapper();
+    let writing = language_writing_card();
     mount_with_i18n(&wrapper, move || {
         view! {
             <super::kanji_constructor_card::KanjiConstructorCardView
                 writing=writing
                 show_result=Signal::from(false)
-                on_submit_placement=Callback::new(|_: Vec<Vec<char>>| ())
+                on_submit_placement=Callback::new(|_: Vec<Option<usize>>| ())
             />
         }
         .into_any()
     });
     tick().await;
 
-    let click = |selector: &str| {
+    let zone_style = |zone: usize| {
         wrapper
-            .query_selector(selector)
+            .query_selector(&format!("[data-testid='kanji-constructor-zone-{zone}']"))
             .unwrap()
-            .expect("constructor element present")
+            .unwrap_or_else(|| panic!("zone {zone} present"))
             .unchecked_into::<web_sys::HtmlElement>()
-            .click();
+            .get_attribute("style")
+            .unwrap_or_default()
     };
-    // 吾 into zone 0, 言 into zone 1 — the swapped assembly.
-    click("[data-testid=\"kanji-constructor-tile-1\"]");
-    click("[data-testid=\"kanji-constructor-zone-1\"]");
-    click("[data-testid=\"kanji-constructor-tile-0\"]");
+    assert!(zone_style(0).ends_with("z-index:0"), "{}", zone_style(0));
+    assert!(zone_style(2).ends_with("z-index:2"), "{}", zone_style(2));
+
+    let stroke_count = || {
+        wrapper
+            .query_selector_all("[data-testid='kanji-constructor-strokes'] path")
+            .map(|n| n.length())
+            .unwrap_or_default()
+    };
+    assert_eq!(stroke_count(), 0, "the canvas starts empty");
+
+    // 言 goes to the selected zone 0; zone 2 then takes 口.
+    click_testid(&wrapper, "kanji-constructor-tile-0");
+    click_testid(&wrapper, "kanji-constructor-zone-2");
+    click_testid(&wrapper, "kanji-constructor-tile-2");
     tick().await;
-    click("[data-testid=\"kanji-constructor-check\"]");
+    assert_eq!(stroke_count(), 2, "two tiles are on the canvas");
+
+    // The selected zone with a tile gives it back on a click.
+    click_testid(&wrapper, "kanji-constructor-zone-2");
     tick().await;
-    // The harness component is stateless about the result (the container
-    // owns showing_answer in production), so assert the placement landed.
-    let zone_one = wrapper
-        .query_selector("[data-testid=\"kanji-constructor-zone-1\"]")
-        .unwrap()
-        .expect("zone 1 present");
-    assert!(
-        zone_one.text_content().unwrap_or_default().contains('言'),
-        "the tile landed in zone 1; got: {}",
-        zone_one.text_content().unwrap_or_default()
-    );
+    assert_eq!(stroke_count(), 1);
 }
 
-/// uwuwu #3447 tester bug 1/2: after a failed check the wrong zones
-/// reveal the correct components, and a fully correct run ends on the
-/// rating pair instead of a silent Good behind «Next».
+/// Parses `left/top/width/height` of a zone's `style` into percentages.
+fn zone_frame_percent(wrapper: &web_sys::Element, zone: usize) -> [f32; 4] {
+    let style = wrapper
+        .query_selector(&format!("[data-testid='kanji-constructor-zone-{zone}']"))
+        .unwrap()
+        .unwrap_or_else(|| panic!("zone {zone} present"))
+        .unchecked_into::<web_sys::HtmlElement>()
+        .get_attribute("style")
+        .unwrap_or_default();
+    let value = |key: &str| -> f32 {
+        let start = style
+            .find(&format!("{key}:"))
+            .unwrap_or_else(|| panic!("{key} in the zone style: {style}"));
+        let rest = &style[start + key.len() + 1..];
+        let end = rest
+            .find('%')
+            .unwrap_or_else(|| panic!("% after {key}: {style}"));
+        rest[..end]
+            .parse::<f32>()
+            .unwrap_or_else(|_| panic!("a number after {key}: {style}"))
+    };
+    [value("left"), value("top"), value("width"), value("height")]
+}
+
+/// uwuwu #3481 (US-1): every zone sits on the frame of its tile in the
+/// shape of 語 — 言 on the left over the full height, 五 top right, 口
+/// bottom right — not in a row of equal boxes. The frame is read from the
+/// `style` the browser positions the zone by, in percent of the canvas.
 #[wasm_bindgen_test]
-async fn kanji_constructor_answer_reveals_components_and_offer_rating() {
-    use origa::dictionary::kanji_structure::Layout;
-    use origa::domain::{ConstructorZone, KanjiWritingCard};
+async fn kanji_constructor_zones_sit_on_the_frames_of_the_tiles() {
     let wrapper = create_wrapper();
-    let writing = KanjiWritingCard::new(
-        vocab_card_fixture("語"),
-        "язык".to_string(),
-        "ゴ".to_string(),
-        Layout::LeftRight,
-        vec![
-            ConstructorZone::new(
-                0,
-                Layout::LeftRight,
-                vec!["言".to_string()],
-                "言".to_string(),
-            ),
-            ConstructorZone::new(
-                1,
-                Layout::LeftRight,
-                vec!["吾".to_string()],
-                "吾".to_string(),
-            ),
-        ],
-        vec!['言', '吾', '口'],
-    );
+    let writing = language_writing_card();
     mount_with_i18n(&wrapper, move || {
         view! {
             <super::kanji_constructor_card::KanjiConstructorCardView
                 writing=writing
-                show_result=Signal::from(true)
-                on_submit_placement=Callback::new(|_: Vec<Vec<char>>| ())
+                show_result=Signal::from(false)
+                on_submit_placement=Callback::new(|_: Vec<Option<usize>>| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let scale = 100.0 / 109.0;
+    // Frames of the fixture tiles, in canvas units: 言, 五, 口.
+    let expected = [
+        [12.0, 15.0, 35.0, 78.0],
+        [46.0, 15.0, 51.0, 44.0],
+        [52.0, 67.0, 35.0, 29.0],
+    ];
+    for (zone, frame) in expected.iter().enumerate() {
+        let got = zone_frame_percent(&wrapper, zone);
+        for (axis, (g, e)) in got.iter().zip(frame.iter()).enumerate() {
+            assert!(
+                (g - e * scale).abs() <= 0.05,
+                "zone {zone} axis {axis}: {g}% against the tile frame {}%",
+                e * scale
+            );
+        }
+    }
+
+    let left = zone_frame_percent(&wrapper, 0);
+    let top = zone_frame_percent(&wrapper, 1);
+    let bottom = zone_frame_percent(&wrapper, 2);
+    // 言 ends in the left half of the canvas, both right-hand tiles
+    // start past its middle; 言 runs lower than 五.
+    assert!(left[0] + left[2] <= 45.0, "言 ends in the left half");
+    assert!(top[0] >= 40.0, "五 starts past the middle");
+    assert!(bottom[0] >= 40.0, "口 starts past the middle");
+    assert!(left[1] + left[3] > top[1] + top[3], "言 runs below 五");
+    // 五 sits above 口 on the right.
+    assert!(top[1] + top[3] <= bottom[1], "五 ends where 口 starts");
+    assert!(
+        (top[0] - bottom[0]).abs() <= 6.0,
+        "五 and 口 share the right column"
+    );
+    // Not a row of equal boxes: the three frames differ.
+    assert_ne!(left, top);
+    assert_ne!(top, bottom);
+    assert!(
+        left[3] > bottom[3] * 2.0,
+        "言 is more than twice as tall as 口"
+    );
+}
+
+/// uwuwu #3481 (US-1): after a failed check the canvas shows the right
+/// tiles in every zone, the wrong zones are framed red and the error line
+/// names the learner's placement; a fully correct run frames green and
+/// ends on the rating pair.
+#[wasm_bindgen_test]
+async fn kanji_constructor_answer_reveals_tiles_and_offer_rating() {
+    use leptos::prelude::RwSignal;
+    let wrapper = create_wrapper();
+    let show_result = RwSignal::new(false);
+    let writing = language_writing_card();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::kanji_constructor_card::KanjiConstructorCardView
+                writing=writing
+                show_result=show_result.into()
+                on_submit_placement=Callback::new(|_: Vec<Option<usize>>| ())
                 waiting_for_next=Signal::from(true)
                 show_rating_buttons=Signal::from(true)
             />
@@ -576,23 +684,82 @@ async fn kanji_constructor_answer_reveals_components_and_offer_rating() {
     });
     tick().await;
 
-    // Empty placement, checked: both zones reveal their correct tiles.
-    for (zone, tile) in [
-        ("kanji-constructor-zone-0", '言'),
-        ("kanji-constructor-zone-1", '吾'),
-    ] {
-        let text = wrapper
-            .query_selector(&format!("[data-testid='{zone}']"))
-            .unwrap()
-            .expect("zone present")
-            .text_content()
-            .unwrap_or_default();
+    // Swapped: 五 into zone 0, 言 into zone 1, 口 right.
+    click_testid(&wrapper, "kanji-constructor-tile-1");
+    click_testid(&wrapper, "kanji-constructor-zone-1");
+    click_testid(&wrapper, "kanji-constructor-tile-0");
+    click_testid(&wrapper, "kanji-constructor-zone-2");
+    click_testid(&wrapper, "kanji-constructor-tile-2");
+    tick().await;
+    show_result.set(true);
+    tick().await;
+
+    let error = wrapper
+        .query_selector("[data-testid='kanji-constructor-error']")
+        .unwrap()
+        .unwrap_or_else(|| {
+            panic!(
+                "the error line names the wrong assembly; page: {}",
+                wrapper.text_content().unwrap_or_default()
+            )
+        });
+    let text = error.text_content().unwrap_or_default();
+    assert!(
+        text.contains("五 + 言 + 口"),
+        "learner's placement named; got: {text}"
+    );
+    assert!(zone_class(&wrapper, 0).contains("border-[var(--error)]"));
+    assert!(zone_class(&wrapper, 1).contains("border-[var(--error)]"));
+    assert!(zone_class(&wrapper, 2).contains("border-[var(--success)]"));
+    let strokes = wrapper
+        .query_selector_all("[data-testid='kanji-constructor-strokes'] path")
+        .unwrap()
+        .length();
+    assert_eq!(
+        strokes, 5,
+        "every zone shows its right tile, plus the two strokes no tile holds"
+    );
+
+    // A correct run: 言 back from zone 1, placed into zone 0, then 五
+    // into zone 1 — green frames, the rating pair carries the exit.
+    show_result.set(false);
+    tick().await;
+    click_testid(&wrapper, "kanji-constructor-zone-1");
+    click_testid(&wrapper, "kanji-constructor-zone-1");
+    tick().await;
+    click_testid(&wrapper, "kanji-constructor-zone-0");
+    click_testid(&wrapper, "kanji-constructor-tile-0");
+    tick().await;
+    click_testid(&wrapper, "kanji-constructor-zone-1");
+    click_testid(&wrapper, "kanji-constructor-tile-1");
+    tick().await;
+    // A placed tile leaves the bank on screen: tiles 0, 1 and 2 are used.
+    for tile in 0..3 {
         assert!(
-            text.contains(tile),
-            "zone {zone} reveals {tile}; got: {text}"
+            tile_disabled(&wrapper, tile),
+            "tile {tile} is placed and disabled"
         );
     }
-    // Fully correct run: the rating pair carries the exit.
+    assert!(
+        !tile_disabled(&wrapper, 3),
+        "the distractor stays in the bank"
+    );
+    show_result.set(true);
+    tick().await;
+    assert!(
+        wrapper
+            .query_selector("[data-testid='kanji-constructor-error']")
+            .unwrap()
+            .is_none(),
+        "a correct run has no error line"
+    );
+    for zone in 0..3 {
+        let class = zone_class(&wrapper, zone);
+        assert!(
+            class.contains("border-[var(--success)]"),
+            "zone {zone}: {class}"
+        );
+    }
     for testid in ["lesson-rating-btn-again", "lesson-rating-btn-good"] {
         assert!(
             wrapper
@@ -730,7 +897,7 @@ async fn task2251_reversed_answer_label_precedes_japanese_heading() {
                 is_counter=false
                 on_readings=None
                 kun_readings=None
-                radicals=None
+                components=None
                 example_words=None
                 grammar_info=None
                 known_kanji=Signal::from(HashSet::new())
@@ -896,7 +1063,7 @@ async fn task2251_yesno_false_claim_struck_through_with_cross_mark() {
 }
 
 // Slice 5 (class contract; geometry is proven in the shots scenario):
-// the radicals row stacks on mobile and the chip aligns to the top.
+// the components row stacks on mobile and the chip aligns to the top.
 #[wasm_bindgen_test]
 async fn task2251_radicals_row_stacks_on_mobile_and_chip_aligns_top() {
     let wrapper = create_wrapper();
@@ -905,8 +1072,10 @@ async fn task2251_radicals_row_stacks_on_mobile_and_chip_aligns_top() {
             <KanjiCardDetails
                 kanji="私".to_string()
                 name="я".to_string()
-                radicals=Some(vec![RadicalDisplay {
-                    symbol: '禾',
+                components=Some(vec![ComponentDisplay {
+                    strokes: Vec::new(),
+                    frame: [0.0; 4],
+                    symbol: Some('禾'),
                     name: "зерно".to_string(),
                     description: "растение с колосьями".to_string(),
                 }])
@@ -954,18 +1123,18 @@ async fn task2251_radicals_row_stacks_on_mobile_and_chip_aligns_top() {
             chip = Some(el);
         }
     }
-    let row = row.expect("the radicals row must render");
+    let row = row.expect("the components row must render");
     let row_class = row.class_name();
     assert!(
         row_class.contains("flex-col") && row_class.contains("sm:flex-row"),
-        "the radicals row stacks below sm and rows from sm up; got class: {row_class}, page: {page}"
+        "the components row stacks below sm and rows from sm up; got class: {row_class}, page: {page}"
     );
 
-    let chip = chip.expect("the radical chip must render");
+    let chip = chip.expect("the component chip must render");
     let chip_class = chip.class_name();
     assert!(
         chip_class.contains("items-start") && !chip_class.contains("items-center"),
-        "the radical chip aligns the glyph to the top; got class: {chip_class}"
+        "the component chip aligns the glyph to the top; got class: {chip_class}"
     );
 }
 
@@ -1085,7 +1254,7 @@ async fn task2251_tester_normal_answer_label_stays_under_divider() {
                 is_counter=false
                 on_readings=None
                 kun_readings=None
-                radicals=None
+                components=None
                 example_words=None
                 grammar_info=None
                 known_kanji=Signal::from(HashSet::new())
@@ -1153,10 +1322,10 @@ async fn task2251_tester_normal_answer_label_stays_under_divider() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// KanjiCardDetails: radical translation degradation
+// KanjiCardDetails: component translation degradation
 // ═══════════════════════════════════════════════════════════════════════
 
-/// A radical whose localized name/description are empty strings ("no
+/// A component whose localized name/description are empty strings ("no
 /// translation for this language yet" — see `RadicalInfo::name`) must
 /// degrade to the bare symbol: no blank muted text nodes may render.
 #[wasm_bindgen_test]
@@ -1171,14 +1340,18 @@ async fn kanji_card_details_hides_empty_radical_translation() {
         set_more_label.set(Some(
             crate::i18n::td_string!(i18n.get_locale_untracked(), common.more_details).to_string(),
         ));
-        let radicals = vec![
-            RadicalDisplay {
-                symbol: '日',
+        let components = vec![
+            ComponentDisplay {
+                strokes: Vec::new(),
+                frame: [0.0; 4],
+                symbol: Some('日'),
                 name: "Sun".to_string(),
-                description: "The sun radical".to_string(),
+                description: "The sun component".to_string(),
             },
-            RadicalDisplay {
-                symbol: '山',
+            ComponentDisplay {
+                strokes: Vec::new(),
+                frame: [0.0; 4],
+                symbol: Some('山'),
                 name: String::new(),
                 description: String::new(),
             },
@@ -1187,7 +1360,7 @@ async fn kanji_card_details_hides_empty_radical_translation() {
             <KanjiCardDetails
                 kanji="明".to_string()
                 name="bright".to_string()
-                radicals=Some(radicals)
+                components=Some(components)
                 example_words=None
                 on_readings=None
                 kun_readings=None
@@ -1216,14 +1389,14 @@ async fn kanji_card_details_hides_empty_radical_translation() {
     tick().await;
 
     let text = wrapper.text_content().unwrap_or_default();
-    assert!(text.contains('日'), "the bare radical symbol must render");
+    assert!(text.contains('日'), "the bare component symbol must render");
     assert!(
         text.contains('山'),
-        "the untranslated radical symbol must render"
+        "the untranslated component symbol must render"
     );
     assert!(
         text.contains("Sun"),
-        "the translated radical name must render"
+        "the translated component name must render"
     );
 
     let muted_nodes = wrapper
@@ -1239,7 +1412,7 @@ async fn kanji_card_details_hides_empty_radical_translation() {
         assert_ne!(
             muted_text.trim(),
             "",
-            "no blank muted text nodes may render for untranslated radicals"
+            "no blank muted text nodes may render for untranslated components"
         );
     }
 }
@@ -1563,7 +1736,7 @@ async fn phrase_question_and_answer_render_the_same_reading() {
                 is_counter=false
                 on_readings=None
                 kun_readings=None
-                radicals=None
+                components=None
                 example_words=None
                 grammar_info=None
                 known_kanji=Signal::from(HashSet::new())
@@ -1803,6 +1976,39 @@ mod header_progress_visibility {
                 .is_some(),
             "a non-empty lesson must keep the common counter; DOM: {}",
             wrapper.inner_html()
+        );
+    }
+
+    #[wasm_bindgen_test]
+    async fn training_hand_strip_has_a_name_and_no_visible_counter() {
+        // uwuwu#3495: the «Карт закрыто: N/M» inscription is gone from the
+        // training stage, while the progressbar keeps an accessible name.
+        let (wrapper, _mount) =
+            mount_header(LessonState::default(), Some(acq_context()), false).await;
+        let strip = wrapper
+            .query_selector("[data-testid=\"acquaintance-strip\"]")
+            .unwrap()
+            .expect("the hand strip is rendered on the training stage");
+        let aria = strip
+            .dyn_ref::<web_sys::Element>()
+            .unwrap()
+            .get_attribute("aria-label")
+            .unwrap_or_default();
+        assert!(
+            !aria.trim().is_empty(),
+            "the training strip must carry a non-empty aria-label; got {aria:?}"
+        );
+        assert!(
+            wrapper
+                .query_selector("[data-testid=\"acquaintance-strip-label\"]")
+                .unwrap()
+                .is_none(),
+            "no visible inscription next to the training cells; DOM: {}",
+            wrapper.inner_html()
+        );
+        assert!(
+            !wrapper.inner_html().contains("Карт закрыто"),
+            "the removed inscription must not come back"
         );
     }
 
@@ -2525,7 +2731,7 @@ fn yesno_kanji_fixture(is_correct: bool) -> origa::domain::YesNoCard {
 #[wasm_bindgen_test]
 async fn yesno_card_view_kanji_result_renders_full_card_details() {
     origa::dictionary::kanji::init_kanji(origa::dictionary::kanji::KanjiData {
-        kanji_json: r#"{"kanji":[{"kanji":"私","jlpt":"N5","used_in":100,"description_ru":["я, личное местоимение"],"description_en":[],"radicals":["禾"],"popular_words":[],"on_readings":["シ"],"kun_readings":["わた"]}]}"#.to_string(),
+        kanji_json: r#"{"kanji":[{"kanji":"私","jlpt":"N5","used_in":100,"description_ru":["я, личное местоимение"],"description_en":[],"components":["禾"],"popular_words":[],"on_readings":["シ"],"kun_readings":["わた"]}]}"#.to_string(),
     })
     .expect("mini kanji dict");
 
@@ -3319,7 +3525,7 @@ mod acquaintance_training {
         // Arrange: настоящий CSS + мини-кандзи-словарь для тултипа
         inject_app_stylesheet();
         origa::dictionary::kanji::init_kanji(origa::dictionary::kanji::KanjiData {
-            kanji_json: r#"{"kanji":[{"kanji":"私","jlpt":"N5","used_in":100,"description_ru":["я, личное местоимение"],"description_en":[],"radicals":["禾"],"popular_words":[],"on_readings":["シ"],"kun_readings":["わた"]}]}"#.to_string(),
+            kanji_json: r#"{"kanji":[{"kanji":"私","jlpt":"N5","used_in":100,"description_ru":["я, личное местоимение"],"description_en":[],"components":["禾"],"popular_words":[],"on_readings":["シ"],"kun_readings":["わた"]}]}"#.to_string(),
         })
         .expect("mini kanji dict");
 
@@ -3451,7 +3657,7 @@ mod acquaintance_training {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,
@@ -3556,7 +3762,7 @@ mod acquaintance_training {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,
@@ -4381,7 +4587,7 @@ mod acquaintance_training {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,
@@ -4494,7 +4700,7 @@ mod acquaintance_training {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,
@@ -4829,7 +5035,7 @@ mod acquaintance_training_fronts {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: Some(vec![ReadingItem {
                 reading: "みょう".to_string(),
@@ -4875,7 +5081,7 @@ mod acquaintance_training_fronts {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: Some(vec![ReadingItem {
                 reading: "みょう".to_string(),
@@ -5320,7 +5526,7 @@ mod acquaintance_training_fronts {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,
@@ -5383,7 +5589,7 @@ mod acquaintance_training_fronts {
                 kanji: "明".to_string(),
                 name: "свет".to_string(),
                 zones: Vec::new(),
-                radicals: None,
+                components: None,
                 example_words: None,
                 on_readings: None,
                 kun_readings: None,
@@ -5642,7 +5848,7 @@ mod acquaintance_presentation {
     async fn word_slide_renders_kanji_tooltip() {
         // Arrange: мини-кандзи-словарь (тултип берёт описания из него)
         origa::dictionary::kanji::init_kanji(origa::dictionary::kanji::KanjiData {
-            kanji_json: r#"{"kanji":[{"kanji":"私","jlpt":"N5","used_in":100,"description_ru":["я, личное местоимение"],"description_en":[],"radicals":["禾"],"popular_words":[],"on_readings":["シ"],"kun_readings":["わた"]}]}"#.to_string(),
+            kanji_json: r#"{"kanji":[{"kanji":"私","jlpt":"N5","used_in":100,"description_ru":["я, личное местоимение"],"description_en":[],"components":["禾"],"popular_words":[],"on_readings":["シ"],"kun_readings":["わた"]}]}"#.to_string(),
         })
         .expect("mini kanji dict");
         let ctx = acq_context(AcquaintanceStage::Presentation);
@@ -6036,7 +6242,7 @@ mod acquaintance_presentation {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,
@@ -6113,7 +6319,7 @@ mod acquaintance_presentation {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: Some(vec![ReadingItem {
                 reading: "みょう".to_string(),
@@ -6160,7 +6366,7 @@ mod acquaintance_presentation {
             kanji: "明".to_string(),
             name: "свет".to_string(),
             zones: Vec::new(),
-            radicals: None,
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,
@@ -6224,7 +6430,7 @@ mod acquaintance_presentation {
                 kanji: "明".to_string(),
                 name: "свет".to_string(),
                 zones: Vec::new(),
-                radicals: None,
+                components: None,
                 example_words: None,
                 on_readings: None,
                 kun_readings: None,
@@ -7797,7 +8003,7 @@ async fn counter_answer_details_toggle_reveals_registry_readings() {
                     is_counter=true
                     on_readings=None
                     kun_readings=None
-                    radicals=None
+                    components=None
                     example_words=None
                     grammar_info=None
                     known_kanji=Signal::from(HashSet::new())
@@ -7901,7 +8107,7 @@ async fn counter_answer_without_registry_entry_hides_details_disclosure() {
                 is_counter=true
                 on_readings=None
                 kun_readings=None
-                radicals=None
+                components=None
                 example_words=None
                 grammar_info=None
                 known_kanji=Signal::from(HashSet::new())
@@ -7932,7 +8138,8 @@ async fn example_companion_keyboard_contract() {
 
     // #528 v2 companion contract: Space reveals the translation through
     // the shared pipeline; on the ANSWER side 1/2 push the binary
-    // self-assessment through on_example_answer (rating-free); the
+    // self-assessment through on_example_answer (rates the example
+    // via RateExampleUseCase); the
     // on_rate callback is unreachable for the example view at any point.
     let ctx = lesson_context();
     ctx.is_completed.set(false);

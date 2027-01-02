@@ -6,7 +6,7 @@ use super::acquaintance_state::{
 };
 use super::card_type::CardType as UiCardType;
 use super::hand_progress_strip::{HandProgressStrip, presentation_fill};
-use super::kanji_card_details::{KanjiCardDetails, RadicalDisplay};
+use super::kanji_card_details::{ComponentDisplay, KanjiCardDetails};
 use super::keyboard_handler::is_typing_target;
 use super::training_view::TrainingBody;
 use super::word_example_line::WordExampleLine;
@@ -14,13 +14,14 @@ use crate::i18n::*;
 use crate::pages::grammar::nuances_section::NuancesSection;
 use crate::ui_components::{
     AudioButtons, Button, ButtonVariant, Card, ConfirmModal, FuriganaText, KanjiAnimation,
-    MarkdownText, MarkdownVariant, ReadingItem, Tag, WordTranslations,
+    KanjiTileGlyph, MarkdownText, MarkdownVariant, ReadingItem, Tag, WordTranslations,
     example_fences_to_paragraphs, is_speech_supported, speak_word,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use leptos_use::use_event_listener;
 use origa::dictionary::grammar::{CommonMistake, NuanceNote};
+use origa::dictionary::kanji_components::StrokeTile;
 use origa::domain::NativeLanguage;
 use origa::traits::UserRepository;
 use origa::use_cases::{MarkCardAsKnownUseCase, TakeAcquaintanceReplacementUseCase};
@@ -316,8 +317,8 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
             .collect()
     });
 
-    // Текстовое дублирование полосы: позиция показа или число
-    // карт, закрывших критерий.
+    // Видимая подпись полосы — только позиция показа на этапе
+    // презентации; на тренировке ячейки говорят сами (uwuwu#3495).
     let strip_label = Signal::derive(move || {
         let ctx = ctx_stored.get_value();
         let state = ctx.state.get();
@@ -333,24 +334,26 @@ pub(crate) fn AcquaintanceHeaderStrip() -> impl IntoView {
                 (state.slide_index + 1).min(total.max(1)),
                 total
             ),
-            AcquaintanceStage::Training => {
-                let subphase = hand.subphase();
-                let closed = hand
-                    .presentation_order()
-                    .iter()
-                    .filter(|card_id| {
-                        hand.entry(**card_id)
-                            .is_some_and(|entry| entry.criterion_met(subphase))
-                    })
-                    .count();
-                format!("{}: {}/{}", keys.strip_training().inner(), closed, total)
-            },
+            AcquaintanceStage::Training => String::new(),
             AcquaintanceStage::Completed | AcquaintanceStage::Inactive => String::new(),
         }
     });
 
+    // Имя полосы для скринридера: на тренировке видимой подписи нет,
+    // поэтому имя даёт отдельный сигнал (uwuwu#3495).
+    let strip_aria = Signal::derive(move || match ctx_stored.get_value().state.get().stage {
+        AcquaintanceStage::Presentation => strip_label.get(),
+        AcquaintanceStage::Training => i18n
+            .get_keys()
+            .acquaintance()
+            .strip_training()
+            .inner()
+            .to_string(),
+        AcquaintanceStage::Completed | AcquaintanceStage::Inactive => String::new(),
+    });
+
     view! {
-        <HandProgressStrip total progress label=strip_label />
+        <HandProgressStrip total progress label=strip_label aria_label=strip_aria />
     }
 }
 
@@ -485,7 +488,7 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
                 kanji,
                 name,
                 zones,
-                radicals,
+                components,
                 example_words,
                 on_readings,
                 kun_readings,
@@ -495,7 +498,7 @@ fn PresentationBody(ctx: AcquaintanceContext) -> impl IntoView {
                     kanji=kanji.clone()
                     name=name.clone()
                     zones=zones.clone()
-                    radicals=radicals.clone()
+                    components=components.clone()
                     example_words=example_words.clone()
                     on_readings=on_readings.clone()
                     kun_readings=kun_readings.clone()
@@ -644,8 +647,8 @@ fn WordSlide(
 fn KanjiSlide(
     kanji: String,
     name: String,
-    zones: Vec<Vec<String>>,
-    radicals: Option<Vec<RadicalDisplay>>,
+    zones: Vec<StrokeTile>,
+    components: Option<Vec<ComponentDisplay>>,
     example_words: Option<Vec<(String, String)>>,
     on_readings: Option<Vec<ReadingItem>>,
     kun_readings: Option<Vec<ReadingItem>>,
@@ -672,26 +675,26 @@ fn KanjiSlide(
                     test_id=Signal::derive(|| "acquaintance-kanji-animation".to_string())
                 />
             </div>
-            // uwuwu #3447: the zone decomposition the constructor step
-            // will ask for — shown here so it never asks cold.
-            <Show when={let zones_empty = zones.is_empty(); move || !zones_empty}>
+            // uwuwu #3481: the tiles the constructor step will ask for,
+            // each in its place and size — shown here so it never asks cold.
+            <Show when={let zone_count = zones.len(); move || zone_count >= 2}>
                 <div
                     data-testid="acquaintance-kanji-zones"
                     class="flex items-stretch justify-center gap-2 mt-4"
                 >
                     {zones
                         .iter()
-                        .map(|zone| {
+                        .map(|tile| {
                             view! {
-                                <div class="border-2 border-dashed border-[var(--fg-muted)] px-3 py-2 flex flex-wrap items-center justify-center gap-1">
-                                    {zone
-                                        .iter()
-                                        .map(|part| {
-                                            view! {
-                                                <span class="font-serif text-2xl">{part.clone()}</span>
-                                            }
-                                        })
-                                        .collect::<Vec<_>>()}
+                                <div
+                                    data-testid="acquaintance-kanji-zone"
+                                    class="border-2 border-dashed border-[var(--fg-muted)] p-2 flex items-center justify-center"
+                                >
+                                    <KanjiTileGlyph
+                                        strokes=tile.strokes.clone()
+                                        frame=tile.frame
+                                        class="w-9 h-9 text-[var(--fg-black)]"
+                                    />
                                 </div>
                             }
                         })
@@ -701,7 +704,7 @@ fn KanjiSlide(
             <KanjiCardDetails
                 kanji
                 name
-                radicals
+                components
                 example_words
                 on_readings
                 kun_readings

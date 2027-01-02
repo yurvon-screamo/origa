@@ -60,7 +60,7 @@ pub struct AuthStore {
     pub is_vocabulary_loaded: RwSignal<bool>,
     pub is_kanji_loaded: RwSignal<bool>,
     pub is_grammar_loaded: RwSignal<bool>,
-    pub is_radicals_loaded: RwSignal<bool>,
+    pub is_kanji_components_loaded: RwSignal<bool>,
     /// Счётные суффиксы (issue #415): не критический ресурс — при сбое
     /// загрузки приложение работает без counter-карт (деградация).
     pub is_counters_loaded: RwSignal<bool>,
@@ -114,7 +114,7 @@ impl AuthStore {
             is_vocabulary_loaded: RwSignal::new(false),
             is_kanji_loaded: RwSignal::new(false),
             is_grammar_loaded: RwSignal::new(false),
-            is_radicals_loaded: RwSignal::new(false),
+            is_kanji_components_loaded: RwSignal::new(false),
             is_counters_loaded: RwSignal::new(false),
             is_phrases_loaded: RwSignal::new(false),
             is_pitch_audio_loaded: RwSignal::new(false),
@@ -150,7 +150,7 @@ impl AuthStore {
         let v = self.is_vocabulary_loaded;
         let k = self.is_kanji_loaded;
         let g = self.is_grammar_loaded;
-        let r = self.is_radicals_loaded;
+        let r = self.is_kanji_components_loaded;
         let p = self.is_phrases_loaded;
         let pa = self.is_pitch_audio_loaded;
         let f = self.is_furigana_loaded;
@@ -525,7 +525,7 @@ impl AuthStore {
         self.is_vocabulary_loaded.set(false);
         self.is_kanji_loaded.set(false);
         self.is_grammar_loaded.set(false);
-        self.is_radicals_loaded.set(false);
+        self.is_kanji_components_loaded.set(false);
         self.is_phrases_loaded.set(false);
         self.is_pitch_audio_loaded.set(false);
         self.is_dictionary_loaded.set(false);

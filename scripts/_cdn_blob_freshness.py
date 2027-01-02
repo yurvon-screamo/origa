@@ -67,7 +67,7 @@ DEFLATED_JSON_BLOB_SOURCES: dict[str, str] = {
     "grammar/grammar_v3.rkyv": "grammar/grammar_v3.json",
     "dictionary/kanji.rkyv": "dictionary/kanji.json",
     "dictionary/radicals.rkyv": "dictionary/radicals.json",
-    "dictionary/kanji_ids.rkyv": "dictionary/kanji_ids.json",
+    "dictionary/kanji_components.rkyv": "dictionary/kanji_components.json",
 }
 
 
@@ -198,7 +198,7 @@ def deflated_blob_freshness_problems(
     sources' hex hashes in path order — the same derivation the builder and
     the client's `cdn_blob::manifest_guard_from_hex_hashes` use. Covers the
     deflated-rkyv generation (vocabulary/pitch, uwuwu #1484), the
-    deflated-JSON blobs (grammar/kanji/radicals, #1484) and the phrase data
+    deflated-JSON blobs (grammar/kanji/radicals/components, #1484) and the phrase data
     bundles (#1451)."""
     header = read_fresh_header(
         cdn_dir, blob_rel, "run utils build-cdn-rkyv", expected_schema

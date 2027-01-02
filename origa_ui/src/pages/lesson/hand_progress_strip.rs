@@ -11,14 +11,17 @@ pub(crate) fn presentation_fill(total: usize, slide_index: usize) -> Vec<u8> {
 /// Полоса прогресса руки: ячейка на карту, заполнение — видимый успех
 /// карты в активной подфазе (0..=3). Ячейки не исчезают: рука не «тает»
 /// (правило «Прогресс виден без таяния»). Рядом с ячейками — видимая
-/// подпись (`label`): без неё полоса читается пустым прямоугольником
-/// (uwuwu#2249). Ячейки растут до 24px, сжимаются до пола 14px,
+/// подпись (`label`), где этап её несёт: без неё полоса читается пустым
+/// прямоугольником (uwuwu#2249). На этапе тренировки видимой подписи нет
+/// (uwuwu#3495): ячейки сами показывают состояние руки, а имя для
+/// скринридера даёт `aria_label`. Ячейки растут до 24px, сжимаются до пола 14px,
 /// дальше полоса скроллится внутри шапки (`overflow-x-auto`).
 #[component]
 pub fn HandProgressStrip(
     #[prop(into)] total: Signal<usize>,
     #[prop(into)] progress: Signal<Vec<u8>>,
     #[prop(into)] label: Signal<String>,
+    #[prop(into)] aria_label: Signal<String>,
 ) -> impl IntoView {
     let closed_cells = move || {
         progress
@@ -32,7 +35,7 @@ pub fn HandProgressStrip(
             data-testid="acquaintance-strip"
             class="flex gap-1 items-center min-w-0 overflow-x-auto"
             role="progressbar"
-            aria-label=move || label.get()
+            aria-label=move || aria_label.get()
             aria-valuemin="0"
             aria-valuemax=move || total.get().to_string()
             aria-valuenow=move || closed_cells().to_string()
@@ -61,9 +64,16 @@ pub fn HandProgressStrip(
                     })
                     .collect_view()
             }}
-            <span class="font-body text-[10px] shrink-0" data-testid="acquaintance-strip-label">
-                {move || label.get()}
-            </span>
+            {move || {
+                let text = label.get();
+                (!text.is_empty()).then(|| {
+                    view! {
+                        <span class="font-body text-[10px] shrink-0" data-testid="acquaintance-strip-label">
+                            {text}
+                        </span>
+                    }
+                })
+            }}
         </div>
     }
 }

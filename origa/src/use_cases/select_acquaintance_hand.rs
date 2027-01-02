@@ -1,3 +1,4 @@
+use crate::dictionary::kanji::kanji_difficulty_key;
 use crate::domain::{
     Card, CardType, HAND_MAX_SIZE, JlptContent, LessonRandomizer, OrigaError, StudyCard,
     due_debt_count, hand_fits_due_queue,
@@ -122,7 +123,7 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
         pool_kanji.sort_by(|a, b| {
             let diff = |ch: char| {
                 crate::dictionary::kanji::get_kanji_info(&ch.to_string())
-                    .map(|info| (info.radicals_chars().len(), info.used_in()))
+                    .map(|info| (kanji_difficulty_key(info), info.used_in()))
                     .unwrap_or((usize::MAX, 0))
             };
             let (ra, ua) = diff(a.1);
@@ -364,8 +365,8 @@ mod similar_kanji_filter_tests {
     /// freed slot takes the next pool kanji.
     #[test]
     fn too_similar_kanji_is_replaced_from_the_pool() {
-        crate::test_support::init_kanji_structures_from_cdn();
-        if !crate::dictionary::kanji_structure::is_kanji_structure_loaded() {
+        crate::test_support::init_kanji_components_from_cdn();
+        if !crate::dictionary::kanji_components::is_kanji_components_loaded() {
             return;
         }
         let mut knowledge_set = crate::domain::KnowledgeSet::new();

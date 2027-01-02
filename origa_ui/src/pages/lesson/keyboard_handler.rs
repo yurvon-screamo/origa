@@ -17,7 +17,8 @@ pub struct KeyboardActions {
     pub show_answer: Box<dyn Fn()>,
     pub on_next_card: Callback<()>,
     /// #528: binary self-assessment on the example companion's ANSWER
-    /// side. Rating-free — must never reach on_rate.
+    /// side. Rates the example through RateExampleUseCase, then
+    /// advances — must never reach on_rate.
     pub on_example_answer: Callback<bool>,
 }
 
@@ -91,7 +92,8 @@ pub fn create_keyboard_handler(
             .unwrap_or(false);
         // Example companion (#528): Space reveals the translation through
         // the shared pipeline; on the answer side 1/2 push the binary
-        // self-assessment through on_example_answer (rating-free).
+        // self-assessment through on_example_answer (the example is
+        // rated, then the card advances).
         let is_example = current_card
             .map(|c| matches!(c.view(), LessonCardView::Example { .. }))
             .unwrap_or(false);
@@ -157,8 +159,9 @@ pub fn create_keyboard_handler(
         // ORDERING CONTRACT (#528): this branch MUST stay ABOVE the
         // generic rating branch below — otherwise 1/2 on the example
         // companion's answer side would leak a real FSRS rating through
-        // on_rate. 1 = didn't understand, 2 = understood; both advance
-        // rating-free; other keys stay inert.
+        // on_rate. 1 = didn't understand, 2 = understood; both rate
+        // the example through on_example_answer, then advance; other
+        // keys stay inert.
         if is_example && state.showing_answer {
             match key.as_str() {
                 "1" => {

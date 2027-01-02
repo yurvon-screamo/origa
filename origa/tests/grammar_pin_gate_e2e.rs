@@ -286,7 +286,7 @@ fn absent_corpus_fails_loud_in_ci(#[case] binary_name: &str) {
 #[case::regression("grammar_regression_checks")]
 #[case::migration("grammar_migration")]
 #[rstest]
-#[case::radicals("radicals_en_audit")]
+#[case::components("kanji_components_audit")]
 #[case::translation("translation_smoke")]
 #[case::dictionary("dictionary_data_audit")]
 #[case::tokenizer("tokenizer_audit")]

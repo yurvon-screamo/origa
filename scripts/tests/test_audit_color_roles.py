@@ -156,19 +156,20 @@ def test_aggregate_excludes_fullpage_and_low_confidence():
 # The golden numbers are bound to the exact bytes of the probe frames: a
 # recapture changes the picture, and the shares drift with it. The pins were
 # measured on the frames of commit eb09186dd (recaptured 2026-12-22,
-# uwuwu#2865) with ImageMagick 7.1.2-37 on 2026-12-27 (origa#3236) through
+# uwuwu#2865), remeasured on the recapture of 2027-01-02 (uwuwu#2886
+# batch) with ImageMagick 7.1.2-39 through
 # `histogram.histogram_entries` (`magick <png> -format %c histogram:info:`).
 # A recapture of a probe frame goes red on purpose: remeasure and repin in
 # the same PR.
 PROBE_SHA256 = {
-    PROBE_DESKTOP: "a77ec617f9418002555ab5570b57d36d4973f80de9f0b0b5e2d3c0362660a102",
-    PROBE_MOBILE: "0cf7a84a0fe54cb9531644c97ebd0fa352de4ae476bc738fe2be5404da773650",
+    PROBE_DESKTOP: "e1909a51b2113550ab455937d05bd422f9b46c70050e9d8022ff874e7de95def",
+    PROBE_MOBILE: "efdf7804720aaccb507e686921c1118cd524c4a8076cc34f728e00c61e3f6729",
 }
 
 # png, surfaces_pct, accent role %, exact %, delta<=3 %
 GOLDEN_PROBE_PINS = [
-    (PROBE_DESKTOP, 97.0, 0.2, 78.3, 83.3),
-    (PROBE_MOBILE, 95.0, 0.5, 79.5, 84.2),
+    (PROBE_DESKTOP, 96.9719, 0.1659, 78.3242, 83.3788),
+    (PROBE_MOBILE, 95.0055, 0.5146, 79.6011, 84.2815),
 ]
 
 

@@ -13,6 +13,13 @@ dependencies = [
     "xlrd>=2.0",
 ]
 
+# pillow 13.0.0 carries CVE-2026-137940 with no fixed release (pip-audit
+# 2027-01-02, deps-bump origa#3506); weasyprint leaves pillow unbounded
+# above, so the split for python >= 3.11 resolved to 13.0.0. Revisit when
+# a fixed pillow >= 13 is published.
+[tool.uv]
+constraint-dependencies = ["pillow<13"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

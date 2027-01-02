@@ -43,7 +43,8 @@ trailbase-fixture/      TrailBase app fixture for the local backend
 The CDN content (dictionaries, grammar, kanji art, the OCR model, phrases, pitch accents, the well-known set, fonts) is machine-local state outside the repository.
 
 - **Resolution**, one contract in `origa/src/corpus.rs`: `$ORIGA_CDN_DIR`, else `~/origa-cdn`. `origa_ui/build.rs`, the `utils` CLI, `scripts/deploy_cdn.py` and the e2e harness repeat the rule: keep them in sync.
-- **Seed once per machine.** Move the corpus from an old checkout (`mv <checkout>/cdn ~/origa-cdn`) or copy it from production (`aws s3 sync s3://<bucket> ~/origa-cdn --profile origa-t3`). Every checkout and worktree on the machine shares it.
+- **Seed once per machine.** Move the corpus from an old checkout (`mv <checkout>/cdn ~/origa-cdn`) or seed it from production with the materializer: `python scripts/materialize_cdn_corpus.py --dry-run` prints the drift against the production manifest and verifies every versioned file by sha256; without `--dry-run` the same command fetches what is missing or different. Every checkout and worktree on the machine shares the corpus.
+- **Drift check.** The materializer is the drift tool. `deploy_cdn.py --dry-run` does not download the production manifest, so its plan lists every versioned file as changed; that count is the corpus size, not a drift.
 - **Without the corpus** the tests that need it exit early with `[skip] ... local corpus not found at <path>` (one line per process, visible with `--nocapture`). A present but unreadable file panics.
 - **In CI** the corpus is the `cdn-download` artifact, resolved through the workflow env `ORIGA_CDN_DIR`. A missing corpus or a drifted pin fails the build (`origa::corpus::corpus_available`, `corpus_pin_matches`): green means checked. An empty `CI` variable counts as unset (ADR-024).
 - `origa_ui/build.rs` builds without the fonts: an empty font registry and a `cargo:warning`.
@@ -202,6 +203,8 @@ The admission rules (`#1759`, `A`, `B`, `T`, `R`) and the curated exceptions are
 ```bash
 python scripts/deploy_cdn.py --dry-run      # plan: the uploads and the Cache-Control of each file
 python scripts/deploy_cdn.py                # manifest and incremental deploy
+python scripts/deploy_cdn.py --paths <prefix-or-key>   # upload a subset with its Cache-Control class, no manifest publish
+python scripts/deploy_cdn.py --expect-only <prefixes>  # refuse when the changed set escapes the listed prefixes
 python scripts/refresh_cache_control.py --dry-run
 python scripts/refresh_cache_control.py     # rewrites Cache-Control on existing objects; idempotent
 ```
@@ -239,7 +242,12 @@ A resubmit needs a version bump. Details: ADR-042 and the wiki runbook «Ран�
 
 An agent captures through a release dist: build it under the derived ports of the checkout, then `SHOT_SERVE=dist npm run shots -- capture …` (the debug `trunk serve` build hangs for over an hour on the N4-import presets). Frames go in a push of their own: a push of only frames, the proof and the inventory runs no E2E leg.
 
-Any change under `origa/src/**` is a capture input too (the non-visual exceptions are the paths with `/tests/`, as listed in `scripts/_store_screenshots_contract.py` and `end2end/shots/source-carriers.ts`): it invalidates the source digest of the five `feedback-form mobile-short` frames, so the PR needs a proof file. The plan of such a task carries a proof round and a recapture of those frames; the line «no screenshots» is false for it. Edits made after a proof round (Low fixes, a merge of master) start a new round: batch them into one proof where you can.
+A change in a capture input is a screenshot change too, and the PR needs a proof file. Capture inputs are wider than `origa/src/**`:
+
+- `origa/**` and `origa_ui/**`, minus the non-visual exceptions (paths with `/tests/`, test fixtures, docs, Docker and lint configs) — the lists live in `scripts/_store_screenshots_contract.py` and `end2end/shots/source-carriers.ts`;
+- the harness: `end2end/shots/**`, `end2end/pages/**`, `end2end/helpers/**`, the scenario, preset and inventory files.
+
+Such a change moves the source digest of the `feedback-form mobile-short` frames and, for the harness files, of every store slot. The plan of such a task carries a proof round and the recapture; the line «no screenshots» is false for it. Edits made after a proof round (Low fixes, a merge of master) start a new round: batch them into one proof where you can.
 
 One tool takes every UI screenshot: `end2end/shots/` (ADR-067). Do not write a capture script of your own: a new screen is a row in `end2end/documentation/inventory.toml` plus a scenario, a preset and an examiner entry. The commands, the proof rounds of a PR and the pinning rules are in `end2end/AGENTS.md`. The store gate contract is in `docs/store-screenshots/README.md`. Baseline PNGs are committed under `end2end/documentation/features/<feature>/screenshots/`.
 
