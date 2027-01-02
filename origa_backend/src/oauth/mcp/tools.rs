@@ -109,6 +109,38 @@ pub fn list() -> Value {
     json!({ "tools": tools })
 }
 
+/// The tool names, pinned against `schemas()` by a unit test below:
+/// the analytics wrapper checks membership per call and must not
+/// rebuild every JSON schema to do it.
+const TOOL_NAMES: [&str; 22] = [
+    "get_profile",
+    "get_stats",
+    "get_due_queue",
+    "get_user_material",
+    "search_grammar_rules",
+    "rate_card",
+    "set_goal",
+    "get_insights",
+    "get_error_breakdown",
+    "get_readiness_forecast",
+    "check_text_coverage",
+    "mine_text",
+    "check_writing",
+    "get_situation_set",
+    "get_load_plan",
+    "create_mock_test",
+    "submit_mock_test",
+    "add_material",
+    "commit_cards",
+    "import_set",
+    "save_school_lesson",
+    "list_sets",
+];
+
+fn known_tool(name: &str) -> bool {
+    TOOL_NAMES.contains(&name)
+}
+
 fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
     let period =
         json!({"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"}}});
@@ -268,7 +300,7 @@ pub async fn call(
     let known_name = params
         .get("name")
         .and_then(Value::as_str)
-        .filter(|name| schemas().iter().any(|(tool, ..)| tool == name));
+        .filter(|name| known_tool(name));
     match &result {
         Ok(outcome) => {
             if let Some(code) = outcome.1 {
@@ -1051,6 +1083,12 @@ pub fn is_playable_card(value: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tool_names_pin_matches_the_schemas() {
+        let schema_names: Vec<&str> = schemas().iter().map(|(name, ..)| *name).collect();
+        assert_eq!(schema_names, TOOL_NAMES);
+    }
 
     #[test]
     fn page_reads_limit_and_decimal_cursor() {

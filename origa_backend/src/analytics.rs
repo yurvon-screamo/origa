@@ -25,8 +25,8 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(2);
 /// Ceiling for the best-effort client-name store lookup on a memo miss:
 /// a slow or dead store must not wait in the request path.
 const NAME_LOOKUP_TIMEOUT: Duration = Duration::from_millis(300);
-/// Client names are registration text: capped with control characters cut.
-const CLIENT_NAME_CAP: usize = 64;
+/// Free-text event fields are capped with control characters cut.
+const TEXT_CAP: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -146,8 +146,22 @@ impl Analytics {
             while let Some(event) = rx.recv().await {
                 let payload = build_payload(&event, &ctx, probe);
                 let url = format!("{}/api/send", ctx.base_url);
-                if let Err(e) = client.post(&url).json(&payload).send().await {
-                    tracing::warn!(error = %e, event = event.name, "umami send failed, event dropped");
+                // A non-2xx answer (bad payload, unknown website id) is
+                // a dropped event, not a success: Umami answers 200
+                // even to filtered senders, so the status is the only
+                // signal there is below a dashboard check.
+                match client.post(&url).json(&payload).send().await {
+                    Ok(response) if response.status().is_success() => {},
+                    Ok(response) => {
+                        tracing::warn!(
+                            status = response.status().as_u16(),
+                            event = event.name,
+                            "umami rejected the event, dropped"
+                        );
+                    },
+                    Err(e) => {
+                        tracing::warn!(error = %e, event = event.name, "umami send failed, event dropped");
+                    },
                 }
             }
         });
@@ -157,43 +171,23 @@ impl Analytics {
         }
     }
 
-    /// Test handle: captures events into a channel receiver instead of
-    /// posting to Umami.
-    #[cfg(test)]
-    fn capturing(probe: bool) -> (Self, mpsc::Receiver<Event>) {
-        let (tx, rx) = mpsc::channel(QUEUE_CAPACITY);
-        (
-            Self {
-                tx: Some(tx),
-                probe,
-            },
-            rx,
-        )
-    }
-
     /// Writes the log line synchronously, then hands the event to the
     /// worker without waiting for it. The only await before the log
     /// line is the bounded client-name resolution on a memo miss.
     pub async fn emit(&self, host: &Arc<HostState>, mut event: Event) {
         event.finish();
+        // Free-text fields from unauthenticated senders (the token
+        // endpoint answers without auth): the same cap and control
+        // strip as the client name, so neither the log line nor the
+        // Umami payload can carry an unbounded attacker string.
+        if let Some(client_id) = &mut event.client_id {
+            *client_id = sanitize_text(client_id);
+        }
+        if let Some(error_code) = &mut event.error_code {
+            *error_code = sanitize_text(error_code);
+        }
         resolve_client_name(host, &mut event).await;
-        tracing::info!(
-            event = event.name,
-            path = event.path,
-            subject = event.subject.as_deref(),
-            client_id = event.client_id.as_deref(),
-            client_name = event.client_name.as_deref(),
-            duration_ms = event.duration_ms,
-            outcome = event.outcome.as_str(),
-            error_code = event.error_code.as_deref(),
-            tool = event.data.tool.as_deref(),
-            grant_type = event.data.grant_type.as_deref(),
-            decision = event.data.decision.as_deref(),
-            kind = event.data.kind.as_deref(),
-            language = event.language.as_deref(),
-            probe = self.probe.then_some(true),
-            "mcp analytics event"
-        );
+        write_log_line(&event, self.probe);
         let Some(tx) = &self.tx else {
             return;
         };
@@ -225,10 +219,10 @@ fn host_of(url: &str) -> &str {
         .unwrap_or(after_scheme)
 }
 
-fn sanitize_client_name(name: &str) -> String {
+fn sanitize_text(name: &str) -> String {
     name.chars()
         .filter(|c| !c.is_control())
-        .take(CLIENT_NAME_CAP)
+        .take(TEXT_CAP)
         .collect()
 }
 
@@ -252,18 +246,50 @@ async fn resolve_client_name(host: &HostState, event: &mut Event) {
             let client_key = oauth_as::ClientId::new(client_id.clone());
             let lookup = host.server.store().get_client(&client_key);
             match tokio::time::timeout(NAME_LOOKUP_TIMEOUT, lookup).await {
-                Ok(Ok(Some(client))) => client.name.clone(),
+                Ok(Ok(Some(client))) => {
+                    let name = client.name.clone().unwrap_or_else(|| client_id.clone());
+                    // A successful lookup feeds the memo (the same TTL
+                    // discipline as the consent screen's reader), so a
+                    // client that never came through the browser
+                    // authorize does not pay a store query per event.
+                    let mut memo = host.client_names.lock().unwrap_or_else(|e| e.into_inner());
+                    memo.retain(|_, (at, _)| at.elapsed() < crate::oauth::routes::CLIENT_NAME_TTL);
+                    memo.insert(client_id.clone(), (Instant::now(), name.clone()));
+                    Some(name)
+                },
                 _ => None,
             }
         },
     };
     let name = raw.unwrap_or_else(|| client_id.clone());
-    let cleaned = sanitize_client_name(&name);
+    let cleaned = sanitize_text(&name);
     event.client_name = Some(if cleaned.is_empty() {
-        sanitize_client_name(&client_id)
+        sanitize_text(&client_id)
     } else {
         cleaned
     });
+}
+
+/// The one structured log line of an event (NFT-MCP-1). Absent option
+/// fields record nothing, so the JSON line carries no invented values.
+fn write_log_line(event: &Event, probe: bool) {
+    tracing::info!(
+        event = event.name,
+        path = event.path,
+        subject = event.subject.as_deref(),
+        client_id = event.client_id.as_deref(),
+        client_name = event.client_name.as_deref(),
+        duration_ms = event.duration_ms,
+        outcome = event.outcome.as_str(),
+        error_code = event.error_code.as_deref(),
+        tool = event.data.tool.as_deref(),
+        grant_type = event.data.grant_type.as_deref(),
+        decision = event.data.decision.as_deref(),
+        kind = event.data.kind.as_deref(),
+        language = event.language.as_deref(),
+        probe = probe.then_some(true),
+        "mcp analytics event"
+    );
 }
 
 fn build_payload(event: &Event, ctx: &SendCtx, probe: bool) -> Value {
@@ -358,7 +384,7 @@ mod tests {
     #[test]
     fn client_name_is_capped_and_control_chars_cut() {
         let long = format!("bad\nname{}", "x ".repeat(100));
-        let cleaned = sanitize_client_name(&long);
+        let cleaned = sanitize_text(&long);
         assert_eq!(cleaned.chars().count(), 64);
         assert!(!cleaned.contains('\n'));
     }
@@ -370,18 +396,65 @@ mod tests {
         assert_eq!(host_of("https://api.origa.jp/mcp"), "api.origa.jp");
     }
 
-    #[tokio::test]
-    async fn emit_without_a_worker_still_finishes() {
-        // emit needs a host for the name memo; a disabled-analytics
-        // handle over a capturing channel proves the send path hands
-        // the event over without a Umami round trip.
-        let (analytics, mut rx) = Analytics::capturing(true);
-        let event = Event::new("mcp_initialize", "/mcp");
-        let Some(tx) = &analytics.tx else {
-            panic!("capturing handle has a channel");
-        };
-        assert!(tx.try_send(event).is_ok());
-        let received = rx.recv().await.expect("event captured");
-        assert_eq!(received.name, "mcp_initialize");
+    #[test]
+    fn log_line_carries_the_event_fields_as_one_json_line() {
+        // Arrange: a subscriber writing into an in-memory buffer.
+        #[derive(Clone)]
+        struct Buffer(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+        impl std::io::Write for Buffer {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().expect("buffer lock").extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        struct Make(Buffer);
+        impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Make {
+            type Writer = Buffer;
+            fn make_writer(&'a self) -> Buffer {
+                self.0.clone()
+            }
+        }
+        let buffer = Buffer(std::sync::Arc::new(std::sync::Mutex::new(Vec::new())));
+        let subscriber = tracing_subscriber::fmt()
+            .json()
+            .with_writer(Make(buffer.clone()))
+            .with_max_level(tracing::Level::INFO)
+            .finish();
+
+        // Act: the same function `emit` calls for every event.
+        let mut event = Event::new("mcp_tool_call", "/mcp");
+        event.subject = Some("01JAAAAAAAAAAAAAAAA".into());
+        event.client_id = Some("client-1".into());
+        event.client_name = Some("Live Bot".into());
+        event.data = EventData::tool("get_profile");
+        tracing::subscriber::with_default(subscriber, || write_log_line(&event, true));
+
+        // Assert: one JSON line with the event fields, nothing invented.
+        let text =
+            String::from_utf8(buffer.0.lock().expect("buffer lock").clone()).expect("log is utf8");
+        let line = text
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .find(|value| value["fields"]["message"] == "mcp analytics event")
+            .expect("one analytics log line");
+        let fields = &line["fields"];
+        assert_eq!(fields["event"], "mcp_tool_call");
+        assert_eq!(fields["subject"], "01JAAAAAAAAAAAAAAAA");
+        assert_eq!(fields["client_id"], "client-1");
+        assert_eq!(fields["tool"], "get_profile");
+        assert_eq!(fields["outcome"], "ok");
+        assert_eq!(fields["duration_ms"], 0);
+        assert_eq!(fields["probe"], true);
+        assert!(
+            fields.get("error_code").is_none(),
+            "absent stays absent: {fields}"
+        );
+        assert!(
+            fields.get("grant_type").is_none(),
+            "absent stays absent: {fields}"
+        );
     }
 }

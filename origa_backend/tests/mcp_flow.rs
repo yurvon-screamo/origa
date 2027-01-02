@@ -2658,6 +2658,15 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
 /// A stub Umami: captures `(user_agent, raw body)` of every
 /// `POST /api/send` (task origa#3593).
 async fn stub_umami() -> (String, Arc<Mutex<Vec<(String, String)>>>) {
+    stub_umami_delayed(std::time::Duration::ZERO).await
+}
+
+/// A stub Umami that answers only after `delay`: the capture happens
+/// at arrival, so a test can prove both that the event was handed over
+/// and that the caller did not wait for the answer.
+async fn stub_umami_delayed(
+    delay: std::time::Duration,
+) -> (String, Arc<Mutex<Vec<(String, String)>>>) {
     let captured: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(Vec::new()));
     let sink = captured.clone();
     let router = Router::new().route(
@@ -2671,6 +2680,9 @@ async fn stub_umami() -> (String, Arc<Mutex<Vec<(String, String)>>>) {
                     .unwrap_or_default()
                     .to_string();
                 sink.lock().expect("capture lock").push((ua, body));
+                if !delay.is_zero() {
+                    tokio::time::sleep(delay).await;
+                }
                 Json(json!({ "ok": true })).into_response()
             }
         }),
@@ -2949,7 +2961,7 @@ async fn analytics_events_reach_stub_umami_without_canaries() {
 }
 
 #[tokio::test]
-async fn analytics_dead_umami_does_not_change_tool_answers() {
+async fn analytics_slow_umami_does_not_block_tool_answers() {
     let Some(url) = test_database_url() else {
         eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
         return;
@@ -2958,32 +2970,132 @@ async fn analytics_dead_umami_does_not_change_tool_answers() {
         row: Some(stored_row()),
         fail_patches: Default::default(),
     }));
+    // Umami answers 1.5 s late: a blocking send (or a pause inside
+    // `emit`) would push the tool call past the 1 s bound below, and a
+    // closed-port stub could not tell the two apart.
+    let (stub_base, captured) = stub_umami_delayed(std::time::Duration::from_millis(1500)).await;
     let (router, host) = app_with_analytics(
         &url,
         mock_state,
         origa_backend::dictionary::Source::http("https://cdn.example.org"),
-        Some(("http://127.0.0.1:9".to_string(), "website-3593".to_string())),
+        Some((stub_base, "website-3593".to_string())),
     )
     .await;
     let client_id = register_client(&router).await;
     seed_token(
         &host,
         &client_id,
-        "analytics-dead-token",
+        "analytics-slow-token",
         "read",
         &format!("{ISSUER}/mcp"),
     )
     .await;
 
     let started = std::time::Instant::now();
-    let profile = mcp_tool(&router, "analytics-dead-token", "get_profile", json!({})).await;
+    let profile = mcp_tool(&router, "analytics-slow-token", "get_profile", json!({})).await;
+    let elapsed = started.elapsed();
     assert_eq!(
         profile["ok"], true,
-        "tool answer unchanged with dead umami: {profile}"
+        "tool answer unchanged with slow umami: {profile}"
     );
     assert!(
-        started.elapsed() < std::time::Duration::from_secs(2),
-        "tool call did not wait for umami: {:?}",
-        started.elapsed()
+        elapsed < std::time::Duration::from_secs(1),
+        "tool call did not wait for the slow umami: {elapsed:?}"
+    );
+
+    // The event still reached Umami (arrived before its delayed answer).
+    let events = wait_for_events(&captured, &["mcp_tool_call"]).await;
+    let tool = event_named(&events, "mcp_tool_call", |e| {
+        e["payload"]["data"]["tool"] == "get_profile"
+    });
+    assert_eq!(tool["payload"]["data"]["outcome"], "ok");
+}
+
+/// The process-wide log capture of the log-line test below: installed
+/// once (a thread-local default does not reach handlers running on
+/// other test threads), read back filtered by the test's own client id.
+fn capture_log_buffer() -> Arc<Mutex<Vec<u8>>> {
+    #[derive(Clone)]
+    struct Buffer(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Buffer {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let mut guard = self.0.lock().expect("log lock");
+            guard.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    struct Make(Buffer);
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Make {
+        type Writer = Buffer;
+        fn make_writer(&'a self) -> Buffer {
+            self.0.clone()
+        }
+    }
+    static BUFFER: std::sync::OnceLock<Arc<Mutex<Vec<u8>>>> = std::sync::OnceLock::new();
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let buffer = BUFFER
+        .get_or_init(|| Arc::new(Mutex::new(Vec::new())))
+        .clone();
+    ONCE.call_once(|| {
+        let subscriber = tracing_subscriber::fmt()
+            .json()
+            .with_writer(Make(Buffer(buffer.clone())))
+            .with_max_level(tracing::Level::INFO)
+            .finish();
+        let _ = tracing::subscriber::set_global_default(subscriber);
+    });
+    buffer
+}
+
+#[tokio::test]
+async fn analytics_log_line_carries_the_tool_call_fields() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let buffer = capture_log_buffer();
+
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row()),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "analytics-log-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    // Act: one tool call; its analytics line lands in the capture.
+    let profile = mcp_tool(&router, "analytics-log-token", "get_profile", json!({})).await;
+    assert_eq!(profile["ok"], true, "get_profile: {profile}");
+
+    // Assert: this client's JSON log line, with its fields (other
+    // parallel tests log their own lines with other client ids).
+    let text = String::from_utf8(buffer.lock().expect("log lock").clone()).expect("utf8 log");
+    let line = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|value| {
+            value["fields"]["message"] == "mcp analytics event"
+                && value["fields"]["event"] == "mcp_tool_call"
+                && value["fields"]["tool"] == "get_profile"
+                && value["fields"]["client_id"] == client_id
+        })
+        .expect("analytics log line for the tool call");
+    let fields = &line["fields"];
+    assert_eq!(fields["subject"], SUB);
+    assert_eq!(fields["outcome"], "ok");
+    assert!(fields["duration_ms"].as_u64().is_some());
+    assert!(
+        fields.get("error_code").is_none(),
+        "no error invented: {fields}"
     );
 }

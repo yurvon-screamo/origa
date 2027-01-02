@@ -215,28 +215,7 @@ async fn passthrough(
     }
     if path == "/register" {
         let ip = client_ip(&parts.headers);
-        // The guard lives only inside this block: an `.await` with the
-        // guard in scope would make the handler future !Send.
-        let limited = {
-            let mut hits = state
-                .register_hits
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            let now = std::time::Instant::now();
-            // Entries older than a minute go, together with their empty keys.
-            hits.retain(|_, window| {
-                window.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
-                !window.is_empty()
-            });
-            let window = hits.entry(ip).or_default();
-            if window.len() >= 30 {
-                true
-            } else {
-                window.push(now);
-                false
-            }
-        };
-        if limited {
+        if register_limited(&state, &ip) {
             if let Some((name, event_path)) = event_of {
                 let mut event = Event::with_start(name, event_path, started);
                 event.outcome = Outcome::Error;
@@ -317,7 +296,7 @@ async fn passthrough(
             _ => form_client.clone(),
         };
         if path == "/token" {
-            event.data.grant_type = grant_type.clone();
+            event.data.grant_type = wire_grant_type(grant_type.clone());
         }
         if path == "/revoke" {
             event.data.kind = Some("token".to_string());
@@ -408,6 +387,41 @@ fn form_field(encoded: &str, field: &str) -> Option<String> {
 
 fn wire_decision(value: &str) -> Option<String> {
     matches!(value, "deny" | "once" | "remember").then(|| value.to_string())
+}
+
+/// The token endpoint answers unauthenticated callers, so its
+/// `grant_type` is attacker text: only the two grant classes this
+/// server issues reach the log and Umami by name, anything else is
+/// the class `other` (task origa#3593, review C2).
+fn wire_grant_type(value: Option<String>) -> Option<String> {
+    match value.as_deref() {
+        Some("authorization_code" | "refresh_token") => value,
+        Some(_) => Some("other".to_string()),
+        None => None,
+    }
+}
+
+/// One minute-window registration hit recorded; `true` when the caller
+/// is already at the bound. The guard never leaves this function, so
+/// no `.await` ever holds it.
+fn register_limited(state: &Arc<HostState>, ip: &str) -> bool {
+    let mut hits = state
+        .register_hits
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let now = std::time::Instant::now();
+    // Entries older than a minute go, together with their empty keys.
+    hits.retain(|_, window| {
+        window.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
+        !window.is_empty()
+    });
+    let window = hits.entry(ip.to_string()).or_default();
+    if window.len() >= 30 {
+        true
+    } else {
+        window.push(now);
+        false
+    }
 }
 
 /// Reads the name of the client an `/authorize` request names from the
