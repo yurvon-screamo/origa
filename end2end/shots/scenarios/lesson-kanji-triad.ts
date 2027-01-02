@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 
 import { descriptors } from "../inventory.generated.ts";
+import { loadFuriganaLines, loadKanjiDict } from "../cdn-dictionaries.ts";
 import { quizOptionLabel } from "../quiz-option-label.ts";
 import { wrongReadingIndex, wordReadings } from "../reading-option.ts";
-import { LOCAL_CDN_PORT } from "../config.ts";
 import {
   expectPinnedGoals,
   expectPinnedHand,
@@ -79,71 +79,72 @@ async function advance(page: Page): Promise<void> {
   await page.waitForTimeout(500);
 }
 
-async function walkStep(walk: TriadWalk): Promise<boolean> {
+/** The constructor step: capture, check empty, advance. Returns the walk halt. */
+async function walkConstructorStep(walk: TriadWalk): Promise<boolean> {
   const { page, sink, captured, seen } = walk;
-  if (await visible(page, "lesson-complete-screen")) return true;
+  seen.push("writing");
+  if (!captured.has("kanji-constructor-question")) {
+    await sink.shot("kanji-constructor-question", {
+      marker: "kanji-constructor-bank",
+    });
+    captured.add("kanji-constructor-question");
+  }
+  await page.getByTestId("kanji-constructor-check").click({ timeout: 4_000 });
+  await page.waitForTimeout(600);
+  if (!captured.has("kanji-constructor-answer")) {
+    await sink.shot("kanji-constructor-answer", {
+      marker: "kanji-constructor-error",
+    });
+    captured.add("kanji-constructor-answer");
+  }
+  await advance(page);
+  return false;
+}
 
-  // Constructor step: capture, check empty, advance.
-  if (await visible(page, "kanji-constructor-bank")) {
-    seen.push("writing");
-    if (!captured.has("kanji-constructor-question")) {
-      await sink.shot("kanji-constructor-question", {
-        marker: "kanji-constructor-bank",
-      });
-      captured.add("kanji-constructor-question");
-    }
-    await page.getByTestId("kanji-constructor-check").click({ timeout: 4_000 });
+/** The meaning-quiz step: a wrong pick, so the contrast pair shows. */
+async function walkMeaningStep(walk: TriadWalk): Promise<boolean> {
+  const { page, sink, captured, seen } = walk;
+  seen.push("quiz");
+  if (!captured.has("kanji-meaning-question")) {
+    await sink.shot("kanji-meaning-question", {
+      marker: "lesson-quiz-kanji",
+    });
+    captured.add("kanji-meaning-question");
+    const wrong = await wrongMeaningOption(page);
+    await page.getByTestId(`quiz-option-${wrong}`).click({ timeout: 4_000 });
     await page.waitForTimeout(600);
-    if (!captured.has("kanji-constructor-answer")) {
-      await sink.shot("kanji-constructor-answer", {
-        marker: "kanji-constructor-error",
-      });
-      captured.add("kanji-constructor-answer");
-    }
-    await advance(page);
-    return false;
+    const marker = (await visible(page, "kanji-contrast"))
+      ? "kanji-contrast"
+      : "quiz-result-body";
+    await sink.shot("kanji-meaning-answer", { marker });
+    captured.add("kanji-meaning-answer");
+  } else if (!captured.has("kanji-reading-question")) {
+    await sink.shot("kanji-reading-question", { marker: "quiz-option-0" });
+    captured.add("kanji-reading-question");
+    const wrongReading = await wrongReadingOption(page);
+    await page
+      .getByTestId(`quiz-option-${wrongReading}`)
+      .click({ timeout: 4_000 });
+    await page.waitForTimeout(600);
+    const marker = (await visible(page, "kanji-reading-error"))
+      ? "kanji-reading-error"
+      : "quiz-result-body";
+    await sink.shot("kanji-reading-answer", { marker });
+    captured.add("kanji-reading-answer");
+  } else {
+    await page
+      .getByTestId("quiz-option-0")
+      .click({ timeout: 4_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(600);
   }
+  await advance(page);
+  return false;
+}
 
-  if (await visible(page, "quiz-option-0")) {
-    seen.push("quiz");
-    if (!captured.has("kanji-meaning-question")) {
-      await sink.shot("kanji-meaning-question", {
-        marker: "lesson-quiz-kanji",
-      });
-      captured.add("kanji-meaning-question");
-      const wrong = await wrongMeaningOption(page);
-      await page.getByTestId(`quiz-option-${wrong}`).click({ timeout: 4_000 });
-      await page.waitForTimeout(600);
-      const marker = (await visible(page, "kanji-contrast"))
-        ? "kanji-contrast"
-        : "quiz-result-body";
-      await sink.shot("kanji-meaning-answer", { marker });
-      captured.add("kanji-meaning-answer");
-    } else if (!captured.has("kanji-reading-question")) {
-      await sink.shot("kanji-reading-question", { marker: "quiz-option-0" });
-      captured.add("kanji-reading-question");
-      const wrongReading = await wrongReadingOption(page);
-      await page
-        .getByTestId(`quiz-option-${wrongReading}`)
-        .click({ timeout: 4_000 });
-      await page.waitForTimeout(600);
-      const marker = (await visible(page, "kanji-reading-error"))
-        ? "kanji-reading-error"
-        : "quiz-result-body";
-      await sink.shot("kanji-reading-answer", { marker });
-      captured.add("kanji-reading-answer");
-    } else {
-      await page
-        .getByTestId("quiz-option-0")
-        .click({ timeout: 4_000 })
-        .catch(() => undefined);
-      await page.waitForTimeout(600);
-    }
-    await advance(page);
-    return false;
-  }
-
-  // Any other card shape in the hand: reveal and advance past it.
+/** Any other card shape in the hand: reveal and advance past it. */
+async function walkOtherStep(walk: TriadWalk): Promise<boolean> {
+  const { page, seen } = walk;
   seen.push("normal");
   if (await visible(page, "lesson-show-answer-btn")) {
     await page
@@ -162,43 +163,17 @@ async function walkStep(walk: TriadWalk): Promise<boolean> {
   return false;
 }
 
-interface KanjiDictEntry {
-  kanji: string;
-  description_ru?: string[];
-}
-
-let kanjiDict: KanjiDictEntry[] | null = null;
 /**
- * The furigana dictionary lines of one word, `word|reading|segments`, from
- * the CDN the page reads. Only those lines leave the page: the whole file
- * is twelve megabytes, and shipping it through the driver stalled the
- * capture.
+ * One card of the hand by its visible shape. Returns the walk halt: the
+ * complete screen is the end of the hand.
  */
-async function loadFuriganaLines(page: Page, word: string): Promise<string> {
-  const prefix = `${word}|`;
-  for (const base of [
-    `http://localhost:${LOCAL_CDN_PORT}`,
-    "https://s3.origa.jp",
-  ]) {
-    const lines = await page.evaluate(
-      async ({ url, prefix }) => {
-        try {
-          const res = await fetch(url);
-          if (!res.ok) return null;
-          const text = (await res.text()).replace(/^\uFEFF/, "");
-          return text
-            .split("\n")
-            .filter((line) => line.startsWith(prefix))
-            .join("\n");
-        } catch {
-          return null;
-        }
-      },
-      { url: `${base}/dictionaries/JmdictFurigana.txt`, prefix },
-    );
-    if (lines !== null) return lines;
-  }
-  throw new Error("the furigana dictionary is not reachable from the page");
+async function walkStep(walk: TriadWalk): Promise<boolean> {
+  const { page } = walk;
+  if (await visible(page, "lesson-complete-screen")) return true;
+  if (await visible(page, "kanji-constructor-bank"))
+    return walkConstructorStep(walk);
+  if (await visible(page, "quiz-option-0")) return walkMeaningStep(walk);
+  return walkOtherStep(walk);
 }
 
 /**
@@ -247,29 +222,6 @@ async function wrongReadingOption(page: Page): Promise<number> {
   const lines = await loadFuriganaLines(page, word.trim());
   const readings = wordReadings(lines, word.trim());
   return wrongReadingIndex(options, readings) ?? lastTile;
-}
-
-async function loadKanjiDict(page: Page): Promise<KanjiDictEntry[]> {
-  if (kanjiDict) return kanjiDict;
-  for (const base of [
-    `http://localhost:${LOCAL_CDN_PORT}`,
-    "https://s3.origa.jp",
-  ]) {
-    const entries = await page.evaluate(async (url) => {
-      try {
-        const res = await fetch(url);
-        if (!res.ok) return null;
-        return (await res.json()).kanji as KanjiDictEntry[];
-      } catch {
-        return null;
-      }
-    }, `${base}/dictionary/kanji.json`);
-    if (entries) {
-      kanjiDict = entries;
-      return entries;
-    }
-  }
-  throw new Error("the kanji dictionary is not reachable from the page");
 }
 
 /**
