@@ -2,8 +2,8 @@
   "id": "rustore/onboarding-jlpt-ru",
   "store": "rustore",
   "file": "rustore/onboarding-jlpt--ru.png",
-  "sha256": "c421ab8b6b45f4d4854eb74aa78a7729b1e6b28462dd270a3a7a02fde2541c66",
-  "bytes": 359640,
+  "sha256": "c77fb1cc30d9bfab3c6302ddf4a23b66b8b00cfece6b2695ea3c2ac7fa266241",
+  "bytes": 361286,
   "width": 390,
   "height": 844,
   "frame": "onboarding-steps--step-jlpt--mobile--ru-RU",
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2027-01-02T07:48:23.569Z",
-  "commit": "2f7dff93ccb50013fb28cffddc75afe30e73c092"
+  "capturedAt": "2027-01-02T17:39:22.727Z",
+  "commit": "235b93626a9af826ceb94c521e574d1e5924390a"
 }
