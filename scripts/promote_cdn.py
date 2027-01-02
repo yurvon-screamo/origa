@@ -19,7 +19,7 @@ exactly three lists, all read from the tag's own inputs:
   against dev by size and sha256 download.
 
 Verification finishes before the first write. ``--apply`` copies only what
-production lacks or holds at a different size, archives the client manifest
+production lacks or holds at a different size or sha256, archives the client manifest
 as ``manifests/<tag>.json``, and writes ``manifest.json`` last. A failed
 verification leaves the production manifest byte-identical.
 
@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -56,10 +57,14 @@ import _cdn_s3
 import deploy_cdn
 from _media_registry import Asset, assets_from_registry, read_registry
 
-DEV_BASE_URL: Final = "https://dev-origa-content.t3.tigrisbucket.io"
-PROD_BASE_URL: Final = "https://s3.origa.jp"
-PROD_BUCKET: Final = "origa-content"
-S3_ENDPOINT: Final = "https://t3.storage.dev"
+DEV_BASE_URL: Final = _cdn_s3.DEV_BASE_URL
+PROD_BASE_URL: Final = _cdn_s3.PROD_BASE_URL
+PROD_BUCKET: Final = _cdn_s3.PROD_BUCKET
+S3_ENDPOINT: Final = _cdn_s3.S3_ENDPOINT
+# Manifest-shaped reads (dev_get_bytes/prod_get) are kilobytes; the cap
+# keeps a rogue key from streaming a whole bucket into memory.
+MAX_MANIFEST_BYTES: Final = 64 * 1024 * 1024
+_TAG_RE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 WORKERS: Final = 16
 DOWNLOAD_CHUNK: Final = 64 * 1024
 
@@ -95,7 +100,31 @@ class Transport(Protocol):
 
     def prod_head(self, key: str) -> int | None: ...
 
+    def prod_hash(self, key: str) -> str: ...
+
     def prod_get(self, key: str) -> bytes: ...
+
+    def prod_hash(self, key: str) -> str:
+        def once_public() -> str:
+            hasher = hashlib.sha256()
+            with self._get_stream(f"{self._prod_base}/{_quote(key)}") as stream:
+                while chunk := stream.read(DOWNLOAD_CHUNK):
+                    hasher.update(chunk)
+            return hasher.hexdigest()
+
+        if self._prod is None:
+            return once_public()
+        prod = self._prod
+
+        def once_boto() -> str:
+            hasher = hashlib.sha256()
+            response = prod.get_object(Bucket=PROD_BUCKET, Key=key)  # type: ignore[attr-defined]
+            with response["Body"] as body:
+                while chunk := body.read(DOWNLOAD_CHUNK):
+                    hasher.update(chunk)
+            return hasher.hexdigest()
+
+        return _retrying(f"prod hash {key}", once_boto)  # type: ignore[return-value]
 
     def copy_to_prod(self, key: str, cache_control: str) -> None: ...
 
@@ -206,6 +235,10 @@ def _verify_one(transport: Transport, item: Item) -> str | None:
     head = transport.dev_head(item.key)
     if head is None:
         return f"{item.key}: missing in dev"
+    if item.size is None:
+        # Client-list items carry no size in the manifest; the dev HEAD
+        # size is what prod must match (review round 1, High 1).
+        item.size = head
     if item.size is not None and head != item.size:
         return f"{item.key}: size in dev is {head}, list says {item.size}"
     if item.sha256 is not None:
@@ -227,13 +260,23 @@ def verify_items(transport: Transport, items: dict[str, Item]) -> list[str]:
 
 
 def plan_copies(transport: Transport, items: dict[str, Item]) -> list[str]:
-    """Keys production lacks or holds at a different size (sorted)."""
+    """Keys production lacks or holds stale (sorted).
+
+    Stale means: size differs from the verified dev size, or — for items
+    with a recorded sha256 outside the content-addressed media list — the
+    prod object's own hash differs. Size alone cannot see a same-size
+    content change in a mutable-by-name object (the re-review High 1).
+    """
 
     def needs_copy(item: Item) -> bool:
         head = transport.prod_head(item.key)
         if head is None:
             return True
-        return item.size is not None and head != item.size
+        if item.size is not None and head != item.size:
+            return True
+        if item.sha256 is not None and item.source != "media":
+            return transport.prod_hash(item.key) != item.sha256
+        return False
 
     ordered = [items[key] for key in sorted(items)]
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -257,6 +300,38 @@ def _cache_control_for(item: Item) -> str:
     return _cdn_cache.cache_control_for(item.key)
 
 
+def _validate_tag(tag: str) -> None:
+    if not _TAG_RE.match(tag) or ".." in tag:
+        raise PromotionError(f"unsafe tag {tag!r}: expected a plain release tag")
+
+
+def _files_equal(payload: bytes, client_files: dict[str, str]) -> bool:
+    try:
+        parsed = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    files = parsed.get("files") if isinstance(parsed, dict) else None
+    return files == client_files
+
+
+def _already_promoted(
+    transport: Transport, client_files: dict[str, str], tag: str
+) -> bool:
+    """True when the twin workflow already promoted this exact tag.
+
+    Both release workflows fire on one tag and serialize on the
+    cdn-promote group; the second run finds its own archive and manifest
+    already published (archive is written only after copies complete, the
+    manifest last) and must not redo the verification downloads.
+    """
+    try:
+        archive = transport.prod_get(f"manifests/{tag}.json")
+        manifest = transport.prod_get("manifest.json")
+    except PromotionError:
+        return False
+    return _files_equal(archive, client_files) and _files_equal(manifest, client_files)
+
+
 def apply_promotion(
     transport: Transport,
     items: dict[str, Item],
@@ -264,6 +339,14 @@ def apply_promotion(
     tag: str,
 ) -> dict[str, int]:
     """Verify, copy the missing, archive, publish the manifest last."""
+    _validate_tag(tag)
+    if _already_promoted(transport, client_files, tag):
+        return {
+            "verified": len(items),
+            "copied": 0,
+            "manifest_keys": len(client_files),
+            "already_promoted": 1,
+        }
     failures = verify_items(transport, items)
     if failures:
         shown = "\n".join(f"  {line}" for line in failures[:20])
@@ -285,11 +368,13 @@ def apply_promotion(
         "verified": len(items),
         "copied": len(copies),
         "manifest_keys": len(client_files),
+        "already_promoted": 0,
     }
 
 
 def apply_rollback(transport: Transport, tag: str, dry_run: bool) -> int:
     """Republish ``manifests/<tag>.json`` as the client manifest."""
+    _validate_tag(tag)
     payload = transport.prod_get(f"manifests/{tag}.json")
     try:
         parsed = json.loads(payload.decode("utf-8"))
@@ -337,7 +422,12 @@ def _retrying(what: str, fn: object) -> object:
             if exc.code != 429 and exc.code < 500:
                 raise
             last: BaseException = exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            http.client.IncompleteRead,
+        ) as exc:
             last = exc
         if attempt + 1 < attempts:
             time.sleep(2**attempt)
@@ -370,9 +460,15 @@ class LiveTransport:
         except urllib.error.HTTPError as exc:
             raise PromotionError(f"GET {url}: HTTP {exc.code}") from exc
 
+    def _read_bounded(self, stream: BinaryIO, what: str) -> bytes:
+        payload = stream.read(MAX_MANIFEST_BYTES + 1)
+        if len(payload) > MAX_MANIFEST_BYTES:
+            raise PromotionError(f"{what}: exceeds {MAX_MANIFEST_BYTES} bytes")
+        return payload
+
     def dev_get_bytes(self, key: str) -> bytes:
         with self._get_stream(self._dev_url(key)) as stream:
-            return stream.read()
+            return self._read_bounded(stream, f"GET {key}")
 
     def _head_size(self, url: str) -> int | None:
         def once() -> int | None:
@@ -439,7 +535,7 @@ class LiveTransport:
             code = exc.response.get("Error", {}).get("Code")
             raise PromotionError(f"prod GET {key}: {code}") from exc
         with response["Body"] as body:
-            return body.read()
+            return self._read_bounded(body, f"prod GET {key}")
 
     def copy_to_prod(self, key: str, cache_control: str) -> None:
         prod = self._require_prod()

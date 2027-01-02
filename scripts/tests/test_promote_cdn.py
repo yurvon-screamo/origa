@@ -45,6 +45,9 @@ class FakeTransport:
         data = self.prod.get(key)
         return len(data) if data is not None else None
 
+    def prod_hash(self, key: str) -> str:
+        return _hash(self.prod[key])
+
     def prod_get(self, key: str) -> bytes:
         if key not in self.prod:
             raise PromotionError(f"prod GET {key}: NoSuchKey")
@@ -241,3 +244,63 @@ def test_retrying_does_not_retry_http_verdicts(monkeypatch):
     with pytest.raises(urllib.error.HTTPError):
         promote_cdn._retrying("HEAD x", verdict)
     assert calls["n"] == 1
+
+
+def test_apply_copies_stale_client_object_from_previous_release():
+    """High 1 (re-review): prod holds the previous release's bytes under a
+    mutable client key; promotion must overwrite, not trust presence."""
+    transport, client_manifest, sync_manifest = _world()
+    key = "grammar/grammar_v3.json"
+    transport.prod[key] = b"old-release-bytes"
+    items, client_files = promote_cdn.build_items(
+        client_manifest, sync_manifest, []
+    )
+
+    promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
+
+    assert transport.prod[key] == transport.dev[key]
+
+
+def test_apply_copies_same_size_client_object_with_wrong_bytes():
+    """Same size, different bytes: only the prod hash check sees it."""
+    transport, client_manifest, sync_manifest = _world()
+    key = "grammar/grammar_v3.json"
+    good = transport.dev[key]
+    transport.prod[key] = b"X" * len(good)
+    items, client_files = promote_cdn.build_items(
+        client_manifest, sync_manifest, []
+    )
+
+    promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
+
+    assert transport.prod[key] == good
+
+
+def test_second_promotion_of_same_tag_is_a_noop():
+    """The twin release workflow finds archive+manifest already published
+    and must not redo downloads or rewrites (Low 7)."""
+    transport, client_manifest, sync_manifest = _world()
+    items, client_files = promote_cdn.build_items(
+        client_manifest, sync_manifest, []
+    )
+    promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
+    transport.writes.clear()
+    manifest_before = transport.prod["manifest.json"]
+
+    summary = promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
+
+    assert summary["already_promoted"] == 1
+    assert summary["copied"] == 0
+    assert transport.writes == []
+    assert transport.prod["manifest.json"] is manifest_before
+
+
+def test_unsafe_tag_is_refused():
+    transport, client_manifest, sync_manifest = _world()
+    items, client_files = promote_cdn.build_items(
+        client_manifest, sync_manifest, []
+    )
+    with pytest.raises(PromotionError, match="unsafe tag"):
+        promote_cdn.apply_promotion(transport, items, client_files, "../manifest")
+    with pytest.raises(PromotionError, match="unsafe tag"):
+        promote_cdn.apply_rollback(transport, "a/b", dry_run=True)
