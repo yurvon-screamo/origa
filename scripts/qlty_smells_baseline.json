@@ -49,7 +49,6 @@
     "scripts/enrich_kanji_reading_frequencies.py": 50,
     "scripts/generate_missing_examples.py": 62,
     "scripts/rebuild_pitch_index.py": 188,
-    "scripts/revise_grammar_content.py": 111,
     "scripts/store_screenshots.py": 78,
     "scripts/subset_fonts.py": 81,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
