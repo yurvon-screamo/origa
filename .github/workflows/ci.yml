@@ -374,6 +374,7 @@ jobs:
                           - 'end2end/**/*.md'
                       core:
                           - origa/**
+                          - origa_backend/**
                           - Cargo.toml
                           - Cargo.lock
                           - build_defaults.rs

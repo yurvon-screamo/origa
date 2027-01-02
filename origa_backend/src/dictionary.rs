@@ -75,20 +75,6 @@ pub enum Source {
     },
 }
 
-/// The full source chain of a transport error, joined by ": ". The
-/// top-level Display of a reqwest error hides the root cause (DNS,
-/// connect, TLS), which is exactly what a failed live deploy needs.
-fn error_chain(err: &dyn std::error::Error) -> String {
-    let mut out = err.to_string();
-    let mut source = err.source();
-    while let Some(cause) = source {
-        out.push_str(": ");
-        out.push_str(&cause.to_string());
-        source = cause.source();
-    }
-    out
-}
-
 impl Source {
     /// HTTP source over a reqwest client (tests and production).
     pub fn http(base_url: &str) -> Self {
@@ -129,11 +115,17 @@ impl Source {
             Self::Http { client, base } => {
                 let url = format!("{base}/{path}");
                 let response = client.get(&url).send().await.map_err(|e| {
-                    DictionaryError::Transport(format!("{url}: {}", error_chain(&e)))
+                    DictionaryError::Transport(format!(
+                        "{url}: {}",
+                        crate::trailbase::error_chain(&e)
+                    ))
                 })?;
                 let status = response.status();
                 let body = response.bytes().await.map_err(|e| {
-                    DictionaryError::Transport(format!("{url}: {}", error_chain(&e)))
+                    DictionaryError::Transport(format!(
+                        "{url}: {}",
+                        crate::trailbase::error_chain(&e)
+                    ))
                 })?;
                 if !status.is_success() {
                     return Err(DictionaryError::Missing(
@@ -436,8 +428,10 @@ mod tests {
             Err(e) => e.to_string(),
         };
         assert!(shown.contains("127.0.0.1:1"), "url lost: {shown}");
+        // Root cause of a refused loopback connect, two levels below the
+        // top-level reqwest Display.
         assert!(
-            shown.matches(':').count() >= 2,
+            shown.contains("Connection refused"),
             "root cause missing from chain: {shown}"
         );
     }
