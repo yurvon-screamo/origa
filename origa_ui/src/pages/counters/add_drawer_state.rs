@@ -1,15 +1,15 @@
 use crate::repository::HybridUserRepository;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::dictionary::counters::{CounterEntry, counters_up_to_level};
-use origa::domain::{Card, JapaneseLevel};
+use origa::dictionary::counters::{CounterEntry, counters_by_step};
+use origa::domain::{Card, Step};
 use origa::traits::UserRepository;
 use std::collections::HashSet;
 use tracing::error;
 
 #[derive(Clone)]
 pub struct DrawerState {
-    pub selected_level: RwSignal<JapaneseLevel>,
+    pub selected_step: RwSignal<Step>,
     pub available_counters: RwSignal<Vec<&'static CounterEntry>>,
     pub selected_counters: RwSignal<HashSet<String>>,
     pub is_loading_counters: RwSignal<bool>,
@@ -33,7 +33,7 @@ impl DrawerState {
         });
 
         Self {
-            selected_level: RwSignal::new(JapaneseLevel::N5),
+            selected_step: RwSignal::new(Step::A1_1),
             available_counters: RwSignal::new(Vec::new()),
             selected_counters,
             is_loading_counters: RwSignal::new(false),
@@ -45,10 +45,10 @@ impl DrawerState {
         }
     }
 
-    /// Реестр уровня минус суффиксы, уже заведённые в колоду (зеркало
+    /// Реестр ступени минус суффиксы, уже заведённые в колоду (зеркало
     /// `ModalState::load_kanji` кандзи-дровера).
     pub fn load_counters(&self) {
-        let level = self.selected_level.get();
+        let step = self.selected_step.get();
         let repository = self.repository.clone();
         let available_counters = self.available_counters;
         let is_loading = self.is_loading_counters;
@@ -73,7 +73,7 @@ impl DrawerState {
                             _ => None,
                         })
                         .collect();
-                    let list: Vec<&'static CounterEntry> = counters_up_to_level(level)
+                    let list: Vec<&'static CounterEntry> = counters_by_step(step)
                         .into_iter()
                         .filter(|entry| !in_deck.contains(entry.suffix()))
                         .collect();
@@ -106,8 +106,8 @@ impl DrawerState {
         });
     }
 
-    pub fn select_level(&self, level: JapaneseLevel) {
-        self.selected_level.set(level);
+    pub fn select_step(&self, step: Step) {
+        self.selected_step.set(step);
         self.selected_counters.set(HashSet::new());
         self.search_query.set(String::new());
         self.load_counters();

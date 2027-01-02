@@ -1,7 +1,7 @@
 use super::add_drawer_handlers::DrawerHandlers;
 use super::add_drawer_state::DrawerState;
 use super::counter_list::CounterList;
-use crate::i18n::{t, use_i18n};
+use crate::i18n::{t, td_string, use_i18n};
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
     Button, ButtonSize, ButtonVariant, Drawer, ErrorAlert, Input, LevelSelector, SelectedCount,
@@ -10,17 +10,9 @@ use crate::ui_components::{
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use origa::dictionary::counters::gloss_for;
-use origa::domain::{JapaneseLevel, User};
+use origa::domain::{Step, User};
 use origa::traits::UserRepository;
 use std::sync::Arc;
-
-const JLPT_LEVELS: [JapaneseLevel; 5] = [
-    JapaneseLevel::N5,
-    JapaneseLevel::N4,
-    JapaneseLevel::N3,
-    JapaneseLevel::N2,
-    JapaneseLevel::N1,
-];
 
 #[component]
 pub fn AddCountersDrawer(is_open: RwSignal<bool>, refresh_trigger: RwSignal<u32>) -> impl IntoView {
@@ -105,9 +97,10 @@ pub fn AddCountersDrawer(is_open: RwSignal<bool>, refresh_trigger: RwSignal<u32>
         >
             <div class="space-y-4">
                 <LevelSelector
-                    levels=JLPT_LEVELS.to_vec()
-                    selected_level=state.selected_level
-                    on_select={let state = state.clone(); Callback::new(move |level| state.select_level(level))}
+                    levels=Step::ALL.to_vec()
+                    selected_level=state.selected_step
+                    on_select={let state = state.clone(); Callback::new(move |step| state.select_step(step))}
+                    title=Signal::derive(move || td_string!(i18n.get_locale(), ui.level_step).to_string())
                     test_id_prefix="counters-level"
                 />
 

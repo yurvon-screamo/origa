@@ -6,7 +6,7 @@
 
 #![cfg(all(target_arch = "wasm32", test))]
 
-use origa::domain::{DailyLoad, JlptProgress, KnowledgeSet, NativeLanguage, User};
+use origa::domain::{DailyLoad, KnowledgeSet, NativeLanguage, StepProgress, User};
 use origa::traits::UserRepository;
 use std::collections::HashSet;
 use ulid::Ulid;
@@ -28,7 +28,7 @@ fn leftover_user_with_old_ulid() -> User {
         ancient_id,
         "leftover@origa.local".to_string(),
         "leftover".to_string(),
-        JlptProgress::new(),
+        StepProgress::new(),
         NativeLanguage::Russian,
         None,
         KnowledgeSet::new(),

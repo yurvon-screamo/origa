@@ -1,5 +1,5 @@
 use crate::i18n::{Locale, locale_code};
-use crate::loaders::loaded_jlpt_content;
+use crate::loaders::loaded_step_content;
 use crate::repository::cdn_provider;
 use crate::ui_components::{ToastData, ToastType};
 use leptos::prelude::*;
@@ -7,7 +7,7 @@ use leptos::task::spawn_local;
 use leptos_i18n::I18nContext;
 use leptos_router::NavigateOptions;
 use origa::domain::JapaneseLevel;
-use origa::domain::recalculate_jlpt_progress_if_loaded;
+use origa::domain::recalculate_step_progress_if_loaded;
 use origa::traits::UserRepository;
 use origa::use_cases::{
     CompleteOnboardingScoringUseCase, ImportOnboardingSetsUseCase, ImportProgressEvent,
@@ -138,7 +138,7 @@ where
             // failure is surfaced as an error toast and the button un-sticks
             // so the user can retry with a plain re-click.
             let skipped = SkipOnboardingUseCase::new(&repo)
-                .execute(daily_load, loaded_jlpt_content())
+                .execute(daily_load, loaded_step_content())
                 .await;
             // A missing local user record is a storage anomaly no toast
             // advice can fix: log only and re-enable the button.
@@ -217,7 +217,7 @@ pub(super) fn create_on_start_import_callback(
                 // load picked on step 2 — proceeding without it would
                 // silently drop the user's choice.
                 let saved = SaveOnboardingLoadUseCase::new(&repo)
-                    .execute(daily_load, loaded_jlpt_content())
+                    .execute(daily_load, loaded_step_content())
                     .await;
                 if matches!(
                     saved,
@@ -296,7 +296,7 @@ pub(super) fn create_on_start_import_callback(
             // (uwuwu#3104, item 12). Applied here so the single save_sync inside execute
             // persists both it and the imported cards together. The daily
             // load is written by the use case itself (uwuwu#3102).
-            recalculate_jlpt_progress_if_loaded(&mut user);
+            recalculate_step_progress_if_loaded(&mut user);
 
             let use_case = ImportOnboardingSetsUseCase::new(&repo, cdn);
             // The hook doubles as the cooperative yield: every progress tick

@@ -4,9 +4,9 @@
 #[cfg(test)]
 mod tests {
     use crate::pages::shared::list_ui_state::*;
-    use crate::pages::shared::{Filter, JlptFilter};
+    use crate::pages::shared::{Filter, StepFilter};
     use leptos::prelude::*;
-    use origa::domain::JapaneseLevel;
+    use origa::domain::Step;
 
     fn owner_with<T>(f: impl FnOnce() -> T) -> T {
         Owner::new().with(f)
@@ -19,7 +19,7 @@ mod tests {
             let slot = store.slot(ListPage::Phrases);
             assert_eq!(slot.search.get(), "");
             assert_eq!(slot.status.get(), Filter::All);
-            assert_eq!(slot.jlpt.get(), JlptFilter::All);
+            assert_eq!(slot.step.get(), StepFilter::All);
             assert_eq!(slot.visible_count.get(), DEFAULT_VISIBLE_COUNT);
             assert_eq!(slot.scroll_y.get_value(), 0.0);
         });
@@ -33,7 +33,7 @@ mod tests {
             let second = store.slot(ListPage::Grammar);
             assert_eq!(first.search, second.search);
             assert_eq!(first.status, second.status);
-            assert_eq!(first.jlpt, second.jlpt);
+            assert_eq!(first.step, second.step);
             assert_eq!(first.visible_count, second.visible_count);
         });
     }
@@ -46,13 +46,13 @@ mod tests {
             let kanji = store.slot(ListPage::Kanji);
             assert_ne!(words.search, kanji.search);
             assert_ne!(words.status, kanji.status);
-            assert_ne!(words.jlpt, kanji.jlpt);
+            assert_ne!(words.step, kanji.step);
             assert_ne!(words.visible_count, kanji.visible_count);
 
             // Counters — отдельная страница (issue #415): слот независим.
             let counters = store.slot(ListPage::Counters);
             assert_ne!(kanji.search, counters.search);
-            assert_ne!(kanji.jlpt, counters.jlpt);
+            assert_ne!(kanji.step, counters.step);
             assert_ne!(kanji.visible_count, counters.visible_count);
         });
     }
@@ -67,7 +67,7 @@ mod tests {
             words.status.set(Filter::Hard);
             words.visible_count.set(150);
             words.scroll_y.set_value(420.0);
-            grammar.jlpt.set(JlptFilter::Level(JapaneseLevel::N3));
+            grammar.step.set(StepFilter::Step(Step::B1_1));
 
             store.reset();
 
@@ -75,7 +75,7 @@ mod tests {
             assert_eq!(words.status.get(), Filter::All);
             assert_eq!(words.visible_count.get(), DEFAULT_VISIBLE_COUNT);
             assert_eq!(words.scroll_y.get_value(), 0.0);
-            assert_eq!(grammar.jlpt.get(), JlptFilter::All);
+            assert_eq!(grammar.step.get(), StepFilter::All);
         });
     }
 

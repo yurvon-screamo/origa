@@ -1,7 +1,7 @@
 use super::*;
 use chrono::Utc;
 use origa::domain::{
-    Card, DailyLoad, JlptProgress, KnowledgeSet, NativeLanguage, PhraseCard, User,
+    Card, DailyLoad, KnowledgeSet, NativeLanguage, PhraseCard, StepProgress, User,
 };
 use std::collections::HashSet;
 
@@ -18,7 +18,7 @@ fn build_user_with_id(id: Ulid) -> User {
         id,
         "legacy@example.com".to_string(),
         "legacy".to_string(),
-        JlptProgress::new(),
+        StepProgress::new(),
         NativeLanguage::Russian,
         None,
         KnowledgeSet::new(),
@@ -38,7 +38,7 @@ fn build_canonical_user() -> User {
         canonical_id(),
         "canonical@example.com".to_string(),
         "canonical".to_string(),
-        JlptProgress::new(),
+        StepProgress::new(),
         NativeLanguage::English,
         Some(99),
         KnowledgeSet::new(),

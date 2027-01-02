@@ -2,7 +2,7 @@ use crate::repository::HybridUserRepository;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use origa::dictionary::grammar::{GrammarRule, iter_grammar_rules};
-use origa::domain::{Card, JapaneseLevel, NativeLanguage};
+use origa::domain::{Card, NativeLanguage, Step};
 use origa::traits::UserRepository;
 use std::collections::HashSet;
 use tracing::error;
@@ -10,7 +10,7 @@ use ulid::Ulid;
 
 #[derive(Clone)]
 pub struct ModalState {
-    pub selected_level: RwSignal<JapaneseLevel>,
+    pub selected_step: RwSignal<Step>,
     pub available_rules: RwSignal<Vec<&'static GrammarRule>>,
     pub native_language: RwSignal<NativeLanguage>,
     pub selected_rule_ids: RwSignal<HashSet<Ulid>>,
@@ -40,7 +40,7 @@ impl ModalState {
         let i18n = crate::i18n::use_i18n();
 
         Self {
-            selected_level: RwSignal::new(JapaneseLevel::N5),
+            selected_step: RwSignal::new(Step::A1_1),
             available_rules: RwSignal::new(Vec::new()),
             native_language: RwSignal::new(crate::i18n::locale_to_native_language(
                 &i18n.get_locale_untracked(),
@@ -56,7 +56,7 @@ impl ModalState {
     }
 
     pub fn load_rules(&self) {
-        let level = self.selected_level.get();
+        let step = self.selected_step.get();
         let repository = self.repository.clone();
         let available_rules = self.available_rules;
         let is_loading = self.is_loading_rules;
@@ -83,7 +83,7 @@ impl ModalState {
                         .collect();
 
                     let rules: Vec<&'static GrammarRule> = iter_grammar_rules()
-                        .filter(|rule| rule.level() == &level)
+                        .filter(|rule| rule.step() == Some(step))
                         .filter(|rule| !existing_rule_ids.contains(rule.rule_id()))
                         .collect();
                     available_rules.set(rules);
@@ -124,8 +124,8 @@ impl ModalState {
         });
     }
 
-    pub fn select_level(&self, level: JapaneseLevel) {
-        self.selected_level.set(level);
+    pub fn select_step(&self, step: Step) {
+        self.selected_step.set(step);
         self.selected_rule_ids.set(HashSet::new());
         self.load_rules();
     }

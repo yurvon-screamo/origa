@@ -8,7 +8,6 @@ pub(crate) mod grammar;
 pub(crate) mod import_preview;
 pub mod insights;
 mod japanese;
-mod jft_cando;
 mod jlpt_content;
 pub(crate) mod jlpt_content_index;
 mod jlpt_content_store;
@@ -56,9 +55,6 @@ pub use import_preview::{
 };
 pub use japanese::{JapaneseChar, JapaneseText};
 pub use japanese::{hiragana_to_katakana, katakana_to_hiragana, split_japanese_sentences};
-pub use jft_cando::{
-    BandCoverage, CandoEntry, JftBand, JftCandoCatalog, JftCandoLevel, JftCoverage,
-};
 pub use jlpt_content::{JlptContent, JlptContentError};
 pub use jlpt_content_store::{jlpt_content_or_default, loaded_jlpt_content, set_jlpt_content};
 pub use knowledge::NewCardPolicy;
@@ -103,8 +99,8 @@ pub use step_progress::{
     StepProgressData,
 };
 pub use step_sets::{
-    STEP_SET_MAX_WORDS, STEP_SET_TYPE, StepSet, merge_step_set_meta, parts_for_words,
-    split_step_sets, step_set_id, step_set_ids, step_set_json, step_set_meta, with_step_type,
+    STEP_SET_MAX_WORDS, STEP_SET_TYPE, StepSet, parts_for_words, split_step_sets, step_set_id,
+    step_set_ids, step_set_json, step_set_meta, with_step_type,
 };
 pub use user_wire::{
     UserRow, canonical_id_from_trailbase_id, redact as redact_id, user_to_json, uuid_to_ulid,

@@ -66,6 +66,13 @@ pub fn get_kanji_info(kanji: &str) -> Result<&'static KanjiInfo, OrigaError> {
     .get_kanji_info(kanji)
 }
 
+/// Кандзи ступени Origa; пусто, пока словарь не загружен или не размечен.
+pub fn get_kanji_by_step(step: Step) -> Vec<&'static KanjiInfo> {
+    KANJI_DICTIONARY
+        .get()
+        .map_or_else(Vec::new, |db| db.get_kanji_by_step(step))
+}
+
 pub fn get_kanji_list(level: &JapaneseLevel) -> Vec<&'static KanjiInfo> {
     KANJI_DICTIONARY
         .get()
@@ -377,6 +384,14 @@ impl KanjiDatabase {
 
     pub fn all_kanji_info(&self) -> impl Iterator<Item = &KanjiInfo> {
         self.kanji_map.values()
+    }
+
+    /// Кандзи ступени Origa (uwuwu#3164) из размеченного корпуса.
+    pub fn get_kanji_by_step(&self, step: Step) -> Vec<&KanjiInfo> {
+        self.kanji_map
+            .values()
+            .filter(|info| info.step() == Some(step))
+            .collect()
     }
 
     pub fn all_kanji(&self) -> Vec<char> {

@@ -38,7 +38,7 @@ pub fn KanjiContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     card_list_view(
         ctx,
         ListPage::Kanji,
-        ListGrouping::ByJlptLevel {
+        ListGrouping::ByStep {
             card_type: CardType::Kanji,
         },
         config,

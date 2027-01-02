@@ -11,7 +11,7 @@ use serde::Deserialize as _;
 use sha2::{Digest as _, Sha256};
 use ulid::Ulid;
 
-use crate::domain::{JapaneseLevel, NativeLanguage};
+use crate::domain::{JapaneseLevel, NativeLanguage, Step};
 
 pub static COUNTERS: OnceLock<Vec<CounterEntry>> = OnceLock::new();
 
@@ -219,6 +219,21 @@ pub fn counters_up_to_level(level: JapaneseLevel) -> Vec<&'static CounterEntry> 
         Some(counters) => counters
             .iter()
             .filter(|entry| entry.level <= level)
+            .collect(),
+        None => Vec::new(),
+    }
+}
+
+/// Записи ступени Origa (uwuwu#3164): суффикс — единица таблицы слов,
+/// ступень суффикса берётся из загруженной таблицы ступеней.
+pub fn counters_by_step(step: Step) -> Vec<&'static CounterEntry> {
+    match COUNTERS.get() {
+        Some(counters) => counters
+            .iter()
+            .filter(|entry| {
+                crate::dictionary::vocabulary::word_steps::identity_step(&entry.suffix)
+                    == Some(step)
+            })
             .collect(),
         None => Vec::new(),
     }

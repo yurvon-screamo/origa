@@ -6,7 +6,7 @@ use crate::repository::{
 use crate::store::auth_store::AuthStore;
 use crate::utils::display_name::default_username_for_email;
 use chrono::Utc;
-use origa::domain::{DailyLoad, JlptProgress, KnowledgeSet, User};
+use origa::domain::{DailyLoad, KnowledgeSet, StepProgress, User};
 use origa::traits::UserRepository;
 use std::collections::HashSet;
 
@@ -170,7 +170,7 @@ pub(super) fn create_new_user_from_session(
         user_id,
         email.to_string(),
         username,
-        JlptProgress::new(),
+        StepProgress::new(),
         native_language,
         None,
         KnowledgeSet::new(),

@@ -528,22 +528,22 @@ async fn grouped_grid_renders_cards_into_level_groups_in_order() {
     mount_with_i18n(&wrapper, || {
         use crate::test_support::vocabulary_study_card;
 
-        // Two cards bucketed into different levels (N5 first, N4 second).
+        // Two cards bucketed into different steps (A1-1 first, A2-1 second).
         let n5 = vocabulary_study_card("ねこ");
         let n4 = vocabulary_study_card("いぬ");
         let cards = vec![n5.clone(), n4.clone()];
 
         let mut index = std::collections::HashMap::new();
-        index.insert(*n5.card_id(), Some(origa::domain::JapaneseLevel::N5));
-        index.insert(*n4.card_id(), Some(origa::domain::JapaneseLevel::N4));
+        index.insert(*n5.card_id(), Some(origa::domain::Step::A1_1));
+        index.insert(*n4.card_id(), Some(origa::domain::Step::A2_1));
 
         let cards = Memo::new(move |_| cards.clone());
-        let level_index = Memo::new(move |_| index.clone());
+        let step_index = Memo::new(move |_| index.clone());
 
         view! {
             <GroupedGrid
                 cards=cards
-                level_index=level_index
+                step_index=step_index
                 grid_classes="test-grid"
                 test_id_prefix="gg"
                 render_card=|card: origa::domain::StudyCard| {
@@ -561,22 +561,22 @@ async fn grouped_grid_renders_cards_into_level_groups_in_order() {
     let stubs = wrapper.query_selector_all(".stub-card").unwrap().length();
     assert_eq!(stubs, 2, "both cards must render; got {stubs}");
 
-    // The N5 group section must come before the N4 section (GROUP_ORDER)
+    // The A1-1 group section must come before the A2-1 section (GROUP_ORDER)
     let n5_section = wrapper
-        .query_selector("[data-testid=\"gg-grid-N5\"]")
+        .query_selector("[data-testid=\"gg-grid-a1-1\"]")
         .ok()
         .flatten()
-        .expect("N5 group section must render");
+        .expect("A1-1 group section must render");
     let n4_section = wrapper
-        .query_selector("[data-testid=\"gg-grid-N4\"]")
+        .query_selector("[data-testid=\"gg-grid-a2-1\"]")
         .ok()
         .flatten()
-        .expect("N4 group section must render");
+        .expect("A2-1 group section must render");
     assert!(
         n5_section.compare_document_position(&n4_section)
             & web_sys::Node::DOCUMENT_POSITION_FOLLOWING
             != 0,
-        "N5 section must precede N4"
+        "A1-1 section must precede A2-1"
     );
 }
 
@@ -588,15 +588,15 @@ async fn grouped_grid_empty_groups_hidden() {
 
         let card = vocabulary_study_card("ねこ");
         let mut index = std::collections::HashMap::new();
-        index.insert(*card.card_id(), Some(origa::domain::JapaneseLevel::N1));
+        index.insert(*card.card_id(), Some(origa::domain::Step::C2));
 
         let cards = Memo::new(move |_| vec![card.clone()]);
-        let level_index = Memo::new(move |_| index.clone());
+        let step_index = Memo::new(move |_| index.clone());
 
         view! {
             <GroupedGrid
                 cards=cards
-                level_index=level_index
+                step_index=step_index
                 grid_classes="test-grid"
                 test_id_prefix="ge"
                 render_card=|_card: origa::domain::StudyCard| {
@@ -611,8 +611,8 @@ async fn grouped_grid_empty_groups_hidden() {
     let stubs = wrapper.query_selector_all(".stub-card").unwrap().length();
     assert_eq!(stubs, 1);
 
-    // N5..N4..N3..N2 sections stay hidden when their buckets are empty
-    for level in ["N5", "N4", "N3", "N2"] {
+    // Empty step sections stay hidden
+    for level in ["a1-1", "a2-1", "b1-1", "b2-1", "c1-1"] {
         let section = wrapper.query_selector(&format!("[data-testid=\"ge-grid-{level}\"]"));
         assert!(
             section.is_ok_and(|s| s.is_none()),
@@ -621,10 +621,10 @@ async fn grouped_grid_empty_groups_hidden() {
     }
     assert!(
         wrapper
-            .query_selector("[data-testid=\"ge-grid-N1\"]")
+            .query_selector("[data-testid=\"ge-grid-c2\"]")
             .unwrap()
             .is_some(),
-        "the populated N1 group must render"
+        "the populated C2 group must render"
     );
 }
 

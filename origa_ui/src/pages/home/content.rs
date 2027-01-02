@@ -4,13 +4,12 @@ use super::content_sync::{
 };
 use super::studied_today_examples::publish_studied_today;
 use super::{
-    ActivityChart, ActivityDataPoint, CompletionForecast, JftReadinessCard, JlptProgressCard,
-    JlptSkeleton, RecentlyStudiedItem, StatsSection, StudiedTodayList, TodayOverview,
-    TodayOverviewCard, WelcomeCard, compute_30day_chart_data, compute_completion_forecast,
-    compute_new_cards_horizon, compute_studied_today, compute_today_overview,
+    ActivityChart, ActivityDataPoint, CompletionForecast, LevelSkeleton, RecentlyStudiedItem,
+    StatsSection, StepProgressCard, StudiedTodayList, TodayOverview, TodayOverviewCard,
+    WelcomeCard, compute_30day_chart_data, compute_completion_forecast, compute_new_cards_horizon,
+    compute_studied_today, compute_today_overview,
 };
 use crate::i18n::use_i18n;
-use crate::loaders::JftCandoLoaderImpl;
 use crate::repository::{HybridUserRepository, get_last_sync_time, set_last_sync_time};
 use crate::store::AuthStore;
 use crate::store::ConnectivityStore;
@@ -22,13 +21,12 @@ use crate::utils::display_name::display_name_for;
 use chrono::Utc;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::JftCoverage;
-use origa::domain::JlptProgress;
 use origa::domain::NativeLanguage;
 use origa::domain::NewCardsHorizon;
+use origa::domain::StepProgress;
 use origa::domain::insights::{AccuracySeries, compute_daily_accuracy};
 use origa::domain::local_day;
-use origa::domain::recalculate_jlpt_progress_if_loaded;
+use origa::domain::recalculate_step_progress_if_loaded;
 use origa::traits::UserRepository;
 
 use std::collections::HashSet;
@@ -36,7 +34,6 @@ use std::collections::HashSet;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rstest::rstest;
 
     #[test]
     fn is_sync_fresh_within_window_is_true() {
@@ -62,25 +59,6 @@ mod tests {
         assert!(
             !init_should_apply(StatsPainter::Sync),
             "a late init read must not overwrite fresher sync-painted stats"
-        );
-    }
-
-    #[rstest]
-    #[case::no_imports(HashSet::new(), false)]
-    #[case::jlpt_only(HashSet::from(["jlpt_n5".to_string(), "migii_n5_1".to_string()]), false)]
-    #[case::irodori_present(HashSet::from(["irodori_nyuumon_01".to_string()]), true)]
-    #[case::irodori_among_others(
-        HashSet::from(["jlpt_n4".to_string(), "irodori_shokyuu2_18".to_string()]),
-        true
-    )]
-    fn irodori_imports_are_detected_only_for_irodori_sets(
-        #[case] imported: HashSet<String>,
-        #[case] expected: bool,
-    ) {
-        assert_eq!(
-            has_irodori_imports(&imported),
-            expected,
-            "imported: {imported:?}"
         );
     }
 }
@@ -137,39 +115,6 @@ async fn take_handoff_bounded() -> Option<origa::domain::User> {
     }
 }
 
-/// Whether any imported set belongs to the Irodori/JFT track. Users without
-/// Irodori imports never trigger the readiness-card fetch: the card stays
-/// hidden and no CDN request is made.
-fn has_irodori_imports(imported_sets: &HashSet<String>) -> bool {
-    imported_sets.iter().any(|id| id.starts_with("irodori_"))
-}
-
-/// Irodori learner? Fetch the Can-do catalog and compute band coverage over
-/// the imported lessons. JLPT-only users never hit the network here; a
-/// catalog failure just keeps the readiness card hidden.
-fn spawn_jft_coverage_fetch(
-    imported_sets: HashSet<String>,
-    jft_coverage: RwSignal<Option<JftCoverage>>,
-    disposed: StoredValue<()>,
-) {
-    if !has_irodori_imports(&imported_sets) {
-        return;
-    }
-    spawn_local(async move {
-        match JftCandoLoaderImpl::new().load().await {
-            Ok(catalog) => {
-                if disposed.is_disposed() {
-                    return;
-                }
-                jft_coverage.set(Some(catalog.coverage(&imported_sets)));
-            },
-            Err(e) => {
-                tracing::warn!("JFT readiness catalog unavailable, card hidden: {e}");
-            },
-        }
-    });
-}
-
 #[component]
 pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl IntoView {
     let i18n = use_i18n();
@@ -180,7 +125,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
 
     let repository = expect_context::<HybridUserRepository>();
 
-    let jlpt_progress = RwSignal::new(JlptProgress::new());
+    let step_progress = RwSignal::new(StepProgress::new());
     let accuracy_series = RwSignal::new(AccuracySeries { days: Vec::new() });
     let activity_data = RwSignal::new(Vec::<ActivityDataPoint>::new());
     let native_language = RwSignal::new(NativeLanguage::English);
@@ -191,7 +136,6 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
     let forecast: RwSignal<CompletionForecast> = RwSignal::new(CompletionForecast::default());
     // JFT-Basic readiness (#760): None hides the card — no Irodori imports,
     // or the CDN catalog failed to load (offline paths stay quiet).
-    let jft_coverage: RwSignal<Option<JftCoverage>> = RwSignal::new(None);
 
     let is_loading = RwSignal::new(true);
     let user_name: RwSignal<String> = RwSignal::new(String::new());
@@ -205,7 +149,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                 return;
             }
             if let Err(e) = repo.save(&user).await {
-                tracing::warn!("Failed to persist JLPT recalculation: {e}");
+                tracing::warn!("Failed to persist level recalculation: {e}");
             }
         });
     };
@@ -227,8 +171,8 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     if disposed.is_disposed() {
                         return;
                     }
-                    let progress_before_recalc = user.jlpt_progress().clone();
-                    recalculate_jlpt_progress_if_loaded(&mut user);
+                    let progress_before_recalc = user.step_progress().clone();
+                    recalculate_step_progress_if_loaded(&mut user);
                     user_name.set(display_name_for(user.username(), user.email()));
 
                     // Diagnostics for the "stats stale until sync" report:
@@ -243,7 +187,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
 
                     if init_should_apply(stats_painter.get_value()) {
                         let ks = user.knowledge_set();
-                        jlpt_progress.set(user.jlpt_progress().clone());
+                        step_progress.set(user.step_progress().clone());
                         known_kanji.set(ks.get_known_kanji());
                         accuracy_series.set(compute_daily_accuracy(
                             ks.lesson_history(),
@@ -277,8 +221,6 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                         tracing::debug!("Home init skipped stats paint: sync already painted");
                     }
 
-                    spawn_jft_coverage_fetch(user.imported_sets().clone(), jft_coverage, disposed);
-
                     is_loading.set(false);
 
                     // Persist only when the recalc actually changed the
@@ -287,7 +229,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     // short-circuit (ADR-045). The check runs BEFORE any
                     // clone — a by-value `persist_user` would otherwise
                     // deep-copy the multi-megabyte user for nothing.
-                    if user.jlpt_progress() != &progress_before_recalc {
+                    if user.step_progress() != &progress_before_recalc {
                         persist_user(repo.clone(), user);
                     }
                 },
@@ -351,10 +293,10 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     // Same conditional-persist contract as the init effect:
                     // only write (and deep-copy the user) when the recalc
                     // changed the progress (ADR-045).
-                    let progress_before_recalc = user.jlpt_progress().clone();
-                    recalculate_jlpt_progress_if_loaded(&mut user);
+                    let progress_before_recalc = user.step_progress().clone();
+                    recalculate_step_progress_if_loaded(&mut user);
                     let ks = user.knowledge_set();
-                    jlpt_progress.set(user.jlpt_progress().clone());
+                    step_progress.set(user.step_progress().clone());
                     known_kanji.set(ks.get_known_kanji());
                     accuracy_series.set(compute_daily_accuracy(
                         ks.lesson_history(),
@@ -387,7 +329,7 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
                     show_sync_success_toast(toasts, i18n);
                     set_last_sync_time(js_sys::Date::now() as u64 / 1000);
 
-                    if user.jlpt_progress() != &progress_before_recalc {
+                    if user.step_progress() != &progress_before_recalc {
                         persist_user(save_repo, user);
                     }
                 },
@@ -418,28 +360,12 @@ pub fn HomeContent(#[prop(optional, into)] test_id: Signal<String>) -> impl Into
 
                 <Show
                     when=move || !is_loading.get()
-                    fallback=move || view! { <JlptSkeleton /> }
+                    fallback=move || view! { <LevelSkeleton /> }
                 >
-                    <JlptProgressCard
-                        jlpt_progress=Signal::derive(move || jlpt_progress.get())
-                        test_id=Signal::derive(|| "home-jlpt-progress".to_string())
+                    <StepProgressCard
+                        step_progress=Signal::derive(move || step_progress.get())
+                        test_id=Signal::derive(|| "home-level-progress".to_string())
                     />
-
-                    <Show when=move || jft_coverage.get().is_some()>
-                        {move || {
-                            // The enclosing `Show` keeps the card mounted
-                            // only while a coverage value exists.
-                            let value = jft_coverage.get()?;
-                            let coverage = RwSignal::new(value);
-                            Some(view! {
-                        <JftReadinessCard
-                            coverage=Signal::derive(move || coverage.get())
-                            test_id=Signal::derive(|| "home-jft-readiness".to_string())
-                        />
-                            }
-                            .into_any())
-                        }}
-                    </Show>
 
                     <TodayOverviewCard
                         overview=Signal::derive(move || today_overview.get())

@@ -69,7 +69,7 @@ pub(super) fn spawn_mark_all_effect(state: MarkAllState) {
         spawn_local(async move {
             let use_case = MarkCardsAsKnownUseCase::new(&repo);
             let marked = use_case
-                .execute(&remaining_ids, crate::loaders::loaded_jlpt_content())
+                .execute(&remaining_ids, crate::loaders::loaded_step_content())
                 .await;
 
             if disposed.is_disposed() {

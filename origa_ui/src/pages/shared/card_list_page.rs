@@ -5,7 +5,7 @@ use super::{
     CardCounts, CardStatus, DEFAULT_VISIBLE_COUNT, DeleteRequest, Filter, FilterBtn, FirstRunGuard,
     GroupedGrid, ListGrouping, ListPage, ListUiStore, LoadMoreButton, StepCounts, StepFilter,
     StepFilterBtn, StepIndex, create_delete_callback, create_mark_as_known_callback,
-    create_toggle_favorite_callback, default_card_matches, jlpt_level_idx, order_cards_by_group,
+    create_toggle_favorite_callback, default_card_matches, order_cards_by_group,
     restore_scroll_when_ready, track_scroll_while_authenticated,
 };
 use crate::i18n::use_i18n;
@@ -17,7 +17,8 @@ use crate::ui_components::{
 use leptos::either::Either;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::domain::{Card, JapaneseLevel, NativeLanguage, StudyCard, User};
+use origa::domain::Step;
+use origa::domain::{Card, NativeLanguage, StudyCard, User};
 use origa::traits::UserRepository;
 use std::collections::HashMap;
 
@@ -200,6 +201,14 @@ pub fn create_card_list_context(
 }
 
 /// Presentation config of a list view: the test-id prefix the page's
+/// Steps that have at least one card in the list, in scale order.
+pub fn present_steps(counts: StepCounts) -> Vec<Step> {
+    Step::ALL
+        .into_iter()
+        .filter(|step| counts.step_count(*step) > 0)
+        .collect()
+}
+
 /// hooks are keyed by, the localized empty-state message and an optional
 /// grid class override (flat pages pass their grid, grouped pages may
 /// rely on the default).
@@ -434,7 +443,7 @@ where
                             // Only the steps present in this list get a chip:
                             // an empty axis must not grow sixteen dead buttons.
                             <For
-                                each=move || Step::ALL.into_iter().filter(|step| step_counts.with(|c| c.step_count(*step) > 0)).collect::<Vec<_>>()
+                                each=move || present_steps(step_counts.get())
                                 key=|step: &Step| *step
                                 children=move |step| {
                                     let counts_for_btn = step_counts;
@@ -494,7 +503,7 @@ where
                         </div>
                     }
                     .into_any(),
-                    ListGrouping::ByJlptLevel { .. } => view! {
+                    ListGrouping::ByStep { .. } => view! {
                         <div data-testid=move || grid_id.get() class="space-y-8">
                             {move || {
                                 let cards = visible_cards.get();
@@ -512,7 +521,7 @@ where
                                     Either::Right(view! {
                                         <GroupedGrid
                                             cards=visible_cards
-                                            level_index=level_index
+                                            step_index=step_index
                                             grid_classes=flat_grid_classes
                                             test_id_prefix=test_id_prefix
                                             render_card=render

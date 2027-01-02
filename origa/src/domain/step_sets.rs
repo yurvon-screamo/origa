@@ -181,16 +181,6 @@ pub fn step_set_meta(set: &StepSet) -> WellKnownSetMeta {
     }
 }
 
-/// Метаданные наборов с заменёнными строками сетов ступеней: прежние
-/// записи `step_*` уходят, остальные остаются на местах, новые дописаны
-/// в порядке шкалы и номера части.
-pub fn merge_step_set_meta(meta_json: &str, sets: &[StepSet]) -> Result<String, serde_json::Error> {
-    let mut meta: Vec<WellKnownSetMeta> = serde_json::from_str(meta_json)?;
-    meta.retain(|entry| !entry.id.starts_with("step_"));
-    meta.extend(sets.iter().map(step_set_meta));
-    serde_json::to_string_pretty(&meta)
-}
-
 /// Метаданные типов с типом `Step` (подписи четырёх локалей).
 pub fn with_step_type(types_json: &str) -> Result<String, serde_json::Error> {
     let mut types: crate::domain::well_known_set::TypesMeta = serde_json::from_str(types_json)?;
@@ -269,16 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn meta_merge_replaces_only_step_entries_and_adds_the_type() {
-        let sets = split_step_sets([surfaces(Step::A1_1, 3)].into_iter().collect());
-        let old = r#"[{"id":"jlpt_n5","set_type":"Jlpt","level":"N5","title_ru":"а","title_en":"a","desc_ru":"б","desc_en":"b","word_count":1},
-                       {"id":"step_a1_1","set_type":"Step","level":"N5","title_ru":"старая","title_en":"old","desc_ru":"","desc_en":"","word_count":9}]"#;
-        let merged: serde_json::Value =
-            serde_json::from_str(&merge_step_set_meta(old, &sets).expect("merge")).expect("value");
-        assert_eq!(merged.as_array().map(Vec::len), Some(2));
-        assert_eq!(merged[0]["id"], "jlpt_n5");
-        assert_eq!(merged[1]["word_count"], 3);
-
+    fn meta_types_gain_the_step_type_once() {
         let types = r#"{"types":[{"id":"Jlpt","label_ru":"JLPT","label_en":"JLPT"}]}"#;
         let with_type = with_step_type(types).expect("types");
         let twice = with_step_type(&with_type).expect("types again");

@@ -98,10 +98,14 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
     // `lesson_finish` carries `locale`, `device`, `platform` and the
     // domain's current level (uwuwu#3140). The level is read before the
     // sync closure takes the store.
-    let lesson_jlpt = auth_store.as_ref().and_then(|store| {
+    let (lesson_jlpt, lesson_step) = auth_store.as_ref().map_or((None, None), |store| {
         store.user.with(|user| {
-            user.as_ref()
-                .map(origa::domain::User::current_japanese_level)
+            user.as_ref().map_or((None, None), |user| {
+                (
+                    Some(user.current_japanese_level()),
+                    Some(user.current_step()),
+                )
+            })
         })
     });
     let track_lesson_finish = move || {
@@ -109,6 +113,7 @@ pub fn LessonCompleteScreen(is_completed: RwSignal<bool>, review_count: usize) -
             "lesson_finish",
             locale_code(&i18n.get_locale_untracked()),
             lesson_jlpt,
+            lesson_step,
         );
     };
 

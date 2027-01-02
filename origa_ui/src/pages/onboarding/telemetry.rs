@@ -70,7 +70,7 @@ fn step_carries_jlpt(step: OnboardingStep, phase: StepPhase) -> bool {
 /// failures are logged inside the analytics layer, never surfaced.
 fn track_step(step: OnboardingStep, phase: StepPhase, locale: &str, jlpt: Option<JapaneseLevel>) {
     let jlpt = jlpt.filter(|_| step_carries_jlpt(step, phase));
-    analytics_identity::track_user_event(&event_name(step, phase), locale, jlpt);
+    analytics_identity::track_user_event(&event_name(step, phase), locale, jlpt, None);
 }
 
 /// sessionStorage key of the last started step slug in this tab session.
@@ -125,7 +125,7 @@ pub(super) fn track_step_complete(step: OnboardingStep, locale: &str, jlpt: Opti
 /// the event goes through the pending queue instead of racing the
 /// navigation as a declarative tracker click did (uwuwu#2594 D-class).
 pub(super) fn track_onboarding_complete(locale: &str, jlpt: Option<JapaneseLevel>) {
-    analytics_identity::track_user_event("onboarding_complete", locale, jlpt);
+    analytics_identity::track_user_event("onboarding_complete", locale, jlpt, None);
 }
 
 #[cfg(test)]
