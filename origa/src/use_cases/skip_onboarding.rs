@@ -1,4 +1,4 @@
-use crate::domain::{DailyLoad, JlptContent, ONBOARDING_SKIPPED_KEY, OrigaError, User};
+use crate::domain::{DailyLoad, ONBOARDING_SKIPPED_KEY, OrigaError, StepContent, User};
 use crate::traits::UserRepository;
 use tracing::info;
 
@@ -31,14 +31,14 @@ impl<'a, R: UserRepository> SkipOnboardingUseCase<'a, R> {
     pub async fn execute(
         &self,
         daily_load: DailyLoad,
-        jlpt: Option<&JlptContent>,
+        steps: Option<&StepContent>,
     ) -> Result<(), OrigaError> {
         let mut user = current_user(self.repository).await?;
 
         user.set_daily_load(daily_load);
         user.mark_set_as_imported(ONBOARDING_SKIPPED_KEY.to_string());
-        if let Some(content) = jlpt {
-            user.recalculate_jlpt_progress(content);
+        if let Some(content) = steps {
+            user.recalculate_step_progress(content);
         }
 
         self.repository.save_sync(&user).await?;

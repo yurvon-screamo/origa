@@ -11,7 +11,7 @@ use super::build_lesson::{FakeSource, setup};
 use super::rate_with_phrase_seeding::{phrase_id_hello, phrase_id_thanks, user_with_known};
 use crate::domain::Card;
 use crate::domain::{
-    JlptContent, LessonData, LessonRandomizer, NativeLanguage, NewCardPolicy, PhraseCard, User,
+    LessonData, LessonRandomizer, NativeLanguage, NewCardPolicy, PhraseCard, StepContent, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::BuildLessonUseCase;
@@ -68,7 +68,7 @@ async fn select(repo: &InMemoryUserRepository) -> LessonData {
     SelectCardsToLessonUseCase::new(repo)
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(SEED),
         )
         .await
@@ -94,7 +94,7 @@ async fn execute_drops_a_permanently_missing_phrase_and_keeps_a_loaded_one() {
     let built = BuildLessonUseCase::new(&repo, &source())
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(SEED),
             NativeLanguage::Russian,
         )
@@ -123,7 +123,7 @@ async fn execute_publishes_the_lesson_when_the_cleanup_save_fails() {
     let built = BuildLessonUseCase::new(&repo, &source())
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(SEED),
             NativeLanguage::Russian,
         )
@@ -159,7 +159,7 @@ async fn execute_returns_the_selection_error() {
     let result = BuildLessonUseCase::new(&repo, &source())
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(SEED),
             NativeLanguage::Russian,
         )
@@ -249,7 +249,7 @@ async fn execute_retargets_the_premiere_to_the_easiest_sentence() {
         SelectCardsToLessonUseCase::new(&InMemoryUserRepository::with_user(owner.clone()))
             .execute(
                 NewCardPolicy::Inject,
-                &JlptContent::new(),
+                &StepContent::new(),
                 &mut LessonRandomizer::from_seed(4),
             )
             .await
@@ -270,7 +270,7 @@ async fn execute_retargets_the_premiere_to_the_easiest_sentence() {
     let built = BuildLessonUseCase::new(&repo, &source)
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(4),
             NativeLanguage::Russian,
         )
@@ -316,7 +316,7 @@ async fn execute_refreshes_phrase_views_when_details_are_cached() {
     let built = BuildLessonUseCase::new(&repo, &source)
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(SEED),
             NativeLanguage::Russian,
         )

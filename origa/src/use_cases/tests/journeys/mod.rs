@@ -14,13 +14,13 @@ mod import_onboarding_import_speed;
 mod import_onboarding_n2_scale;
 mod import_onboarding_target_level;
 mod import_preview;
-mod jlpt_progress_journey;
 mod learning_lesson;
 mod learning_short_term;
 mod mark_card_as_known;
 mod mark_cards_as_known;
 mod onboarding;
 mod phrase;
+mod step_progress_journey;
 mod yesno_journey;
 
 mod build_lesson;

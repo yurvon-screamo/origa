@@ -1,8 +1,5 @@
 use super::*;
 
-/// Приоритет карточек без определённого JLPT уровня — ниже всех известных уровней (N1=1)
-pub(super) const UNKNOWN_JLPT_PRIORITY: u8 = 0;
-
 /// Веса типов карточек для interleaving и состава руки знакомства:
 /// Vocab:Kanji:Grammar:Counter ≈ 80:10:10:10 (issue #415 — Counter
 /// добавлен четвёртым типом; доля слов при полном пуле ~72.7%).
@@ -14,17 +11,16 @@ pub(super) const CARD_TYPE_WEIGHTS: [(CardType, usize); 4] = [
     (CardType::Counter, 1),
 ];
 
-pub(super) fn resolve_jlpt_level(card: &Card, jlpt_content: &JlptContent) -> Option<JapaneseLevel> {
-    jlpt_content.find_level(&card.content_key(), CardType::from(card))
-}
+/// Единая политика приоритета новых карт: индекс ступени по возрастанию
+/// (A1-1 первым), внутри ступени частотные раньше редких, без ступени и
+/// исключённые — в конце пула. Используется и билдером урока, и выбором
+/// руки знакомства (CN3).
+/// Частотные биты приоритета: старшие биты — ступень, младшие — частота.
+const FREQUENCY_BITS: u32 = 20;
+const FREQUENCY_MASK: u32 = (1 << FREQUENCY_BITS) - 1;
 
-/// Единая политика сортировочного приоритета новых карт: номер JLPT-уровня
-/// (N5=5 .. N1=1); карты без известного уровня — в самом конце пула.
-/// Используется и билдером урока, и выбором руки знакомства (CN3).
-pub(crate) fn jlpt_sort_key(card: &Card, jlpt_content: &JlptContent) -> u8 {
-    resolve_jlpt_level(card, jlpt_content)
-        .map(|level| level.as_number())
-        .unwrap_or(UNKNOWN_JLPT_PRIORITY)
+pub(crate) fn step_sort_key(card: &Card, step_content: &StepContent) -> u32 {
+    step_content.issue_priority(card)
 }
 
 /// Distributes `allowed` slots across card types proportionally to
@@ -158,22 +154,22 @@ pub(super) fn compute_type_slots<R: rand::Rng>(
     slots
 }
 
-/// New cards grouped first by JLPT priority (N5 highest) then by CardType.
+/// New cards grouped first by step priority (A1-1 highest) then by CardType.
 /// Used by [`distribute_new_cards`] to walk groups in priority order while
 /// keeping per-type queues for the proportional slot allocator.
 pub(super) type GroupedNewCards<'a> =
-    BTreeMap<Reverse<u8>, HashMap<CardType, VecDeque<(&'a Ulid, &'a StudyCard)>>>;
+    BTreeMap<Reverse<u32>, HashMap<CardType, VecDeque<(&'a Ulid, &'a StudyCard)>>>;
 
-/// Picks the new cards for the lesson respecting both the JLPT-level priority
-/// (N5 first, then N4, …) and the per-type proportional quota derived from
-/// `CARD_TYPE_WEIGHTS`. `allowed` bounds the total returned; each JLPT group
+/// Picks the new cards for the lesson respecting both the step priority
+/// (A1-1 first, then up the scale) and the per-type proportional quota derived
+/// from `CARD_TYPE_WEIGHTS`. `allowed` bounds the total returned; each priority group
 /// consumes up to `min(remaining, group_size)` slots, allocated across types
 /// via `compute_type_slots`. Output order: Vocabulary as spine, then Kanji,
 /// then Grammar (matches the historical lesson layout — `interleave_core_by_type`
 /// reshuffles it later anyway).
 pub(crate) fn distribute_new_cards<'a, R: rand::Rng>(
     new_cards: Vec<(&'a Ulid, &'a StudyCard)>,
-    jlpt_content: &JlptContent,
+    step_content: &StepContent,
     allowed: usize,
     rng: &mut R,
 ) -> Vec<(&'a Ulid, &'a StudyCard)> {
@@ -188,16 +184,26 @@ pub(crate) fn distribute_new_cards<'a, R: rand::Rng>(
         return Vec::new();
     }
 
-    // Reverse: N5(5) → highest priority → first key in BTreeMap.
+    // Reverse: A1-1 → highest priority → first key in BTreeMap. The group
+    // key is the step alone; frequency orders the queue inside a type.
     let mut groups: GroupedNewCards = BTreeMap::new();
     for card in new_cards {
-        let priority = jlpt_sort_key(card.1.card(), jlpt_content);
+        let priority = step_sort_key(card.1.card(), step_content);
         groups
-            .entry(Reverse(priority))
+            .entry(Reverse(priority >> FREQUENCY_BITS))
             .or_default()
             .entry(CardType::from(card.1.card()))
             .or_default()
             .push_back(card);
+    }
+    // Frequent words first inside every (step, type) queue: stable sort by
+    // the frequency bits keeps card order for equals.
+    for by_type in groups.values_mut() {
+        for queue in by_type.values_mut() {
+            queue.make_contiguous().sort_by_key(|(_, card)| {
+                Reverse(step_sort_key(card.card(), step_content) & FREQUENCY_MASK)
+            });
+        }
     }
 
     let mut result: Vec<(&Ulid, &StudyCard)> = Vec::with_capacity(allowed);

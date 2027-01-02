@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -6,9 +6,9 @@ use ulid::Ulid;
 
 use crate::dictionary::vocabulary::get_translation;
 use crate::domain::{
-    Card, CardType, DailyBudget, DailyLoad, JapaneseLevel, JlptContent, JlptProgress, KnowledgeSet,
-    NativeLanguage, OrigaError, RateMode, Rating, RatingContext, ScoreContentResult, StudyCard,
-    score_content,
+    Card, DailyBudget, DailyLoad, JapaneseLevel, KnowledgeSet, NativeLanguage, OrigaError,
+    RateMode, Rating, RatingContext, ScoreContentResult, Step, StepContent, StepCounts,
+    StepProgress, StudyCard, score_content,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,7 +35,9 @@ pub struct User {
     email: String,
     username: String,
     native_language: NativeLanguage,
-    jlpt_progress: JlptProgress,
+    /// Уровень по ступеням (uwuwu#3164); ключ провода остался прежним.
+    #[serde(rename = "jlpt_progress")]
+    step_progress: StepProgress,
     #[serde(
         default,
         serialize_with = "crate::domain::serde_utils::option_u64_as_string::serialize",
@@ -65,6 +67,14 @@ pub struct User {
     onboarding_scoring_skipped: HashSet<Ulid>,
 }
 
+fn words_add(lane: &mut StepCounts, step: Step, learned: bool) {
+    if learned {
+        lane.add_learned(step);
+    } else {
+        lane.add_projected(step);
+    }
+}
+
 impl User {
     pub fn new(
         email: String,
@@ -76,7 +86,7 @@ impl User {
             username: email.split('@').next().unwrap_or(&email).to_string(),
             email,
             knowledge_set: KnowledgeSet::new(),
-            jlpt_progress: JlptProgress::new(),
+            step_progress: StepProgress::new(),
             native_language,
             telegram_user_id,
             updated_at: Utc::now(),
@@ -92,7 +102,7 @@ impl User {
         id: Ulid,
         email: String,
         username: String,
-        jlpt_progress: JlptProgress,
+        step_progress: StepProgress,
         native_language: NativeLanguage,
         telegram_user_id: Option<u64>,
         knowledge_set: KnowledgeSet,
@@ -105,7 +115,7 @@ impl User {
             id,
             email,
             username,
-            jlpt_progress,
+            step_progress,
             native_language,
             telegram_user_id,
             knowledge_set,
@@ -167,12 +177,19 @@ impl User {
         self.username = username;
     }
 
+    /// Справочный маппинг текущей ступени (A1 ≈ N5 … C1/C2 ≈ N1): провод,
+    /// бэкенд и аналитика читают его как прежде.
     pub fn current_japanese_level(&self) -> JapaneseLevel {
-        self.jlpt_progress.current_level()
+        self.step_progress.current_step().approx_jlpt()
     }
 
-    pub fn jlpt_progress(&self) -> &JlptProgress {
-        &self.jlpt_progress
+    /// Текущая ступень уровня: наименьшая из ступеней трёх категорий.
+    pub fn current_step(&self) -> crate::domain::Step {
+        self.step_progress.current_step()
+    }
+
+    pub fn step_progress(&self) -> &StepProgress {
+        &self.step_progress
     }
 
     pub fn native_language(&self) -> &NativeLanguage {
@@ -415,28 +432,27 @@ impl User {
         self.knowledge_set.toggle_favorite(card_id)
     }
 
-    pub fn recalculate_jlpt_progress(&mut self, content: &JlptContent) {
-        use crate::domain::jlpt_progress::{CategoryCounts, ProgressUpdate};
+    /// Пересчитывает уровень по контенту ступеней (LV-3164-8): FSRS не
+    /// трогает, производное от карт. Идентичность слова выучена, когда
+    /// выучена любая карта семьи; карты примеров не считаются, как прежде:
+    /// слот слова принадлежит словарной карте. Счётчики входят в слова и
+    /// судятся по связкам.
+    pub fn recalculate_step_progress(&mut self, content: &StepContent) {
+        use crate::domain::StepCategory;
 
-        let mut learned = CategoryCounts::default();
-        let mut projected = CategoryCounts::default();
+        let mut words = StepCounts::zeros();
+        let mut kanji = StepCounts::zeros();
+        let mut grammar = StepCounts::zeros();
+        let mut word_identities: HashSet<String> = HashSet::new();
+        let mut word_identities_projected: HashSet<String> = HashSet::new();
 
         for study_card in self.knowledge_set.study_cards().values() {
             let memory = study_card.memory();
             let card = study_card.card();
-            let levels = Self::card_levels(content, card);
-            if levels.is_empty() {
-                continue;
-            }
-
             // `learned` counts cards stabilized past the known-card threshold.
             // `projected` counts cards in flight — `hard` or `in-progress`, but
             // explicitly NOT `learned` (otherwise `projected_percentage` would
             // double-count them and exceed 100%).
-            // Суффиксы (uwuwu#2128, запись L-1) судятся по связкам: рейтинг ячейки не
-            // трогает семантику карты, поэтому порог `is_known_card()`
-            // применяется ко всем её связкам, а «в работе» — к любой не новой
-            // ячейке. Остальные типы карт сохраняют прежнее правило.
             let (is_learned, is_in_flight) = match card {
                 Card::Counter(counter) => {
                     let learned = counter.all_bindings_known();
@@ -447,106 +463,50 @@ impl User {
                     (learned, !memory.is_new() && !learned)
                 },
             };
-
             if !is_learned && !is_in_flight {
                 continue;
             }
-
-            // Pick the (learned, projected) bucket pair for this card type.
-            // Phrase cards roll up under `words` — see domain/jlpt_content.rs.
-            let (learned_map, projected_map) = match card {
-                Card::Kanji(_) => (&mut learned.kanji, &mut projected.kanji),
-                Card::Vocabulary(_) | Card::Phrase(_) | Card::Example(_) => {
-                    (&mut learned.words, &mut projected.words)
-                },
-                Card::Grammar(_) => (&mut learned.grammar, &mut projected.grammar),
-                // Счётные суффиксы — собственная категория прогресса
-                // (issue #415): отдельная полоса на дашборде, вне общего
-                // процента и carry-chain уровня.
-                Card::Counter(_) => (&mut learned.counters, &mut projected.counters),
+            let Some(step) = content.find_step(card) else {
+                continue;
             };
-
-            for level in levels {
-                if is_learned {
-                    *learned_map.entry(level).or_insert(0) += 1;
+            // Карты примеров не считаются: слот слова принадлежит словарной карте.
+            if matches!(card, Card::Example(_)) {
+                continue;
+            }
+            // Слова и счётчики — одна категория (решение владельца);
+            // идентичность закрывается один раз: словарная карта и карта
+            // счётчика одного суффикса дают одну единицу.
+            let is_word = matches!(
+                card,
+                Card::Vocabulary(_) | Card::Phrase(_) | Card::Counter(_)
+            );
+            if is_word {
+                let identity = crate::domain::canonical_surface(&card.content_key()).to_string();
+                let already_learned = word_identities.contains(&identity);
+                let already_projected = word_identities_projected.contains(&identity);
+                let seen = if is_learned {
+                    &mut word_identities
                 } else {
-                    *projected_map.entry(level).or_insert(0) += 1;
+                    &mut word_identities_projected
+                };
+                if already_learned || already_projected || !seen.insert(identity) {
+                    continue;
                 }
             }
-        }
-
-        let total = CategoryCounts {
-            kanji: Self::build_totals(&content.kanji_by_level),
-            words: Self::build_word_totals(&content.words_by_level),
-            grammar: Self::build_totals(&content.grammar_by_level),
-            counters: Self::build_totals(&content.counters_by_level),
-        };
-
-        self.jlpt_progress.recalculate(ProgressUpdate {
-            learned,
-            projected,
-            total,
-        });
-    }
-
-    fn build_totals(
-        content: &HashMap<JapaneseLevel, std::collections::HashSet<String>>,
-    ) -> HashMap<JapaneseLevel, usize> {
-        content
-            .iter()
-            .map(|(level, set)| (*level, set.len()))
-            .collect()
-    }
-
-    /// Word totals count checked identities, not surfaces: 青 and 青い are
-    /// one word and one slot of the level list.
-    fn build_word_totals(
-        content: &HashMap<JapaneseLevel, std::collections::HashSet<String>>,
-    ) -> HashMap<JapaneseLevel, usize> {
-        content
-            .iter()
-            .map(|(level, set)| {
-                let distinct: std::collections::HashSet<&str> = set
-                    .iter()
-                    .map(|word| crate::domain::canonical_surface(word))
-                    .collect();
-                (*level, distinct.len())
-            })
-            .collect()
-    }
-
-    /// Levels a card counts in. A vocabulary card is counted in the first
-    /// level of its own surface and in the first level of every other
-    /// surface of its checked family; a surface that lies in several
-    /// levels still contributes only its first one. `find_level` itself is
-    /// unchanged: badges, sort keys and the lesson builder keep the old
-    /// single-level lookup.
-    ///
-    /// Example cards are not counted here (master behaviour): one example
-    /// per sentence would add its word to the level again, and `learned`
-    /// would overtake the level total. The word slot belongs to the
-    /// vocabulary card; the family gives it one slot, not one per example.
-    fn card_levels(content: &JlptContent, card: &Card) -> Vec<JapaneseLevel> {
-        let card_type = CardType::from(card);
-        let content_key = card.content_key();
-        let mut levels: Vec<JapaneseLevel> = Vec::new();
-        if let Some(level) = content.find_level(&content_key, card_type) {
-            levels.push(level);
-        }
-        if matches!(card, Card::Vocabulary(_)) {
-            let key = crate::domain::word_key(&content_key);
-            if let Some(level) = content.find_level(key.as_str(), card_type) {
-                levels.push(level);
-            }
-            for variant in crate::domain::variants_of(key.as_str()) {
-                if let Some(level) = content.find_level(variant, card_type) {
-                    levels.push(level);
-                }
+            if is_word {
+                words_add(&mut words, step, is_learned);
+            } else if matches!(card, Card::Kanji(_)) {
+                words_add(&mut kanji, step, is_learned);
+            } else {
+                words_add(&mut grammar, step, is_learned);
             }
         }
-        levels.sort_unstable();
-        levels.dedup();
-        levels
+
+        self.step_progress = StepProgress::from_counts(
+            words.with_total(content.totals(StepCategory::Words)),
+            kanji.with_total(content.totals(StepCategory::Kanji)),
+            grammar.with_total(content.totals(StepCategory::Grammar)),
+        );
     }
 }
 
@@ -556,6 +516,7 @@ mod tests {
     use crate::domain::knowledge::{CounterBindingMemory, CounterCard};
     use crate::domain::memory::{Difficulty, MemoryState, Stability};
     use crate::domain::value_objects::Question;
+    use crate::domain::{ProgressCategory, StepCounts};
     use crate::domain::{RateMode, VocabularyCard};
 
     fn create_test_vocab_card(word: &str) -> Card {
@@ -564,28 +525,17 @@ mod tests {
         ))
     }
 
-    fn create_test_content_with_words(words: &[(&str, JapaneseLevel)]) -> JlptContent {
-        let mut content = JlptContent::new();
-        for (word, level) in words {
-            content
-                .words_by_level
-                .entry(*level)
-                .or_default()
-                .insert(word.to_string());
+    fn create_test_content_with_words(words: &[(&str, Step)]) -> StepContent {
+        let mut content = StepContent::new();
+        for (word, step) in words {
+            content.insert_word(word, *step);
         }
         content
     }
 
-    fn create_test_content_with_counters(counters: &[(&str, JapaneseLevel)]) -> JlptContent {
-        let mut content = JlptContent::new();
-        for (suffix, level) in counters {
-            content
-                .counters_by_level
-                .entry(*level)
-                .or_default()
-                .insert((*suffix).to_string());
-        }
-        content
+    /// Суффикс счётчика — единица таблицы слов (счётчики входят в слова).
+    fn create_test_content_with_counters(counters: &[(&str, Step)]) -> StepContent {
+        create_test_content_with_words(counters)
     }
 
     /// Тестовая карта 本: реестр связок засеян, при `known = true` все
@@ -607,51 +557,45 @@ mod tests {
     }
 
     #[test]
-    fn user_new_creates_default_jlpt_progress() {
+    fn user_new_starts_at_the_first_step() {
         let user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
             None,
         );
-
+        assert_eq!(user.current_step(), Step::A1_1);
         assert_eq!(user.current_japanese_level(), JapaneseLevel::N5);
         assert_eq!(user.email(), "test@example.com");
         assert_eq!(user.username(), "test");
     }
 
     #[test]
-    fn user_current_japanese_level_returns_from_progress() {
+    fn user_current_japanese_level_is_the_reference_mapping_of_the_step() {
+        // Arrange — слова дошли до B1-2, кандзи и грамматика стоят.
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
             None,
         );
+        let mut words = StepCounts::zeros();
+        words.total = vec![10; Step::N];
+        // 36 of 70 (51 %) opens B1-2; 36 of 80 (45 %) holds it there.
+        words.learned[..6].fill(6);
+        user.step_progress =
+            StepProgress::from_counts(words, StepCounts::zeros(), StepCounts::zeros());
 
-        let complete = crate::domain::jlpt_progress::LevelProgressDetail {
-            kanji: crate::domain::jlpt_progress::CategoryProgress {
-                learned: 100,
-                projected: 0,
-                total: 100,
-            },
-            words: crate::domain::jlpt_progress::CategoryProgress {
-                learned: 100,
-                projected: 0,
-                total: 100,
-            },
-            grammar: crate::domain::jlpt_progress::CategoryProgress {
-                learned: 100,
-                projected: 0,
-                total: 100,
-            },
-            counters: crate::domain::jlpt_progress::CategoryProgress::new(),
-        };
-
-        user.jlpt_progress.update_level(JapaneseLevel::N5, complete);
-        assert_eq!(user.current_japanese_level(), JapaneseLevel::N4);
+        // Act & Assert — общий уровень держит кандзи; маппинг ступени справочный.
+        assert_eq!(user.current_step(), Step::A1_1);
+        assert_eq!(
+            user.step_progress()
+                .current_step_of(ProgressCategory::Words),
+            Step::B1_2
+        );
+        assert_eq!(Step::B1_2.approx_jlpt(), JapaneseLevel::N3);
     }
 
     #[test]
-    fn user_recalculate_jlpt_progress_counts_learned_cards() {
+    fn user_recalculate_step_progress_counts_learned_cards() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -674,21 +618,17 @@ mod tests {
             .mark_card_as_known(*study_card1.card_id())
             .unwrap();
 
-        let content =
-            create_test_content_with_words(&[("猫", JapaneseLevel::N5), ("犬", JapaneseLevel::N5)]);
+        let content = create_test_content_with_words(&[("猫", Step::A1_1), ("犬", Step::A1_1)]);
 
-        user.recalculate_jlpt_progress(&content);
+        user.recalculate_step_progress(&content);
 
-        let n5_progress = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5_progress.words.learned, 1);
-        assert_eq!(n5_progress.words.total, 2);
+        let n5_progress = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5_progress.learned[Step::A1_1.index()], 1);
+        assert_eq!(n5_progress.total[Step::A1_1.index()], 2);
     }
 
     #[test]
-    fn user_recalculate_jlpt_progress_ignores_unknown_cards() {
+    fn user_recalculate_step_progress_ignores_unknown_cards() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -698,19 +638,16 @@ mod tests {
         let card = create_test_vocab_card("猫");
         user.create_card(card).unwrap();
 
-        let content = create_test_content_with_words(&[("猫", JapaneseLevel::N5)]);
+        let content = create_test_content_with_words(&[("猫", Step::A1_1)]);
 
-        user.recalculate_jlpt_progress(&content);
+        user.recalculate_step_progress(&content);
 
-        let n5_progress = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5_progress.words.learned, 0);
+        let n5_progress = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5_progress.learned[Step::A1_1.index()], 0);
     }
 
     #[test]
-    fn user_recalculate_jlpt_progress_handles_empty_content() {
+    fn user_recalculate_step_progress_handles_empty_content() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -727,19 +664,16 @@ mod tests {
         )
         .unwrap();
 
-        let content = JlptContent::new();
-        user.recalculate_jlpt_progress(&content);
+        let content = StepContent::new();
+        user.recalculate_step_progress(&content);
 
-        let n5_progress = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5_progress.words.learned, 0);
-        assert_eq!(n5_progress.words.total, 0);
+        let n5_progress = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5_progress.learned[Step::A1_1.index()], 0);
+        assert_eq!(n5_progress.total[Step::A1_1.index()], 0);
     }
 
     #[test]
-    fn user_recalculate_jlpt_progress_separates_learned_from_in_flight() {
+    fn user_recalculate_step_progress_separates_learned_from_in_flight() {
         // Arrange — three N5 word cards: one untouched (new), one marked known,
         // one rated once (in-progress). projected must contain ONLY the
         // in-progress card; learned must NOT be double-counted into projected.
@@ -771,36 +705,41 @@ mod tests {
         .unwrap();
 
         let content = create_test_content_with_words(&[
-            ("本", JapaneseLevel::N5),
-            ("猫", JapaneseLevel::N5),
-            ("犬", JapaneseLevel::N5),
+            ("本", Step::A1_1),
+            ("猫", Step::A1_1),
+            ("犬", Step::A1_1),
         ]);
 
         // Act
-        user.recalculate_jlpt_progress(&content);
+        user.recalculate_step_progress(&content);
 
         // Assert — learned = 1, projected = 1 (in-progress only, no double count)
-        let n5_progress = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5_progress.words.learned, 1, "only 猫 is known");
-        assert_eq!(n5_progress.words.projected, 1, "only 犬 is in-flight");
-        assert_eq!(n5_progress.words.total, 3);
+        let n5_progress = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(
+            n5_progress.learned[Step::A1_1.index()],
+            1,
+            "only 猫 is known"
+        );
+        assert_eq!(
+            n5_progress.projected[Step::A1_1.index()],
+            1,
+            "only 犬 is in-flight"
+        );
+        assert_eq!(n5_progress.total[Step::A1_1.index()], 3);
         // projected_percentage = (learned + projected) / total = 2/3
         assert!(
-            (n5_progress.words.projected_percentage() - 66.6667).abs() < 0.01,
+            (n5_progress.projected_share(Step::A1_1) - 66.6667).abs() < 0.01,
             "projected_percentage must be (learned + projected) / total, got {}",
-            n5_progress.words.projected_percentage()
+            n5_progress.projected_share(Step::A1_1)
         );
-        assert!(n5_progress.words.projected_percentage() <= 100.0);
+        assert!(n5_progress.projected_share(Step::A1_1) <= 100.0);
     }
 
     /// issue #2128: числитель полосы суффиксов должен расти от памяти
     /// связок, а не только от семантики карты. До правки тест красный:
     /// рейтинг связки не трогает семантику, поэтому `learned` остаётся 0.
     #[test]
-    fn user_recalculate_jlpt_progress_counts_counter_with_all_bindings_known() {
+    fn user_recalculate_step_progress_counts_counter_with_all_bindings_known() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -820,32 +759,25 @@ mod tests {
         );
 
         // Act — пересчёт прогресса по контенту с одним суффиксом.
-        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
-        user.recalculate_jlpt_progress(&content);
+        let content = create_test_content_with_counters(&[("本", Step::A1_1)]);
+        user.recalculate_step_progress(&content);
 
         // Assert — все связки известны: числитель растёт, «в работе» пусто,
         // общий процент категорий не задет.
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
         assert_eq!(
-            n5.counters.learned, 1,
+            n5.learned[Step::A1_1.index()],
+            1,
             "все связки известны — суффикс изучен"
         );
-        assert_eq!(n5.counters.projected, 0);
-        assert_eq!(n5.counters.total, 1);
-        assert_eq!(
-            n5.overall_percentage(),
-            0.0,
-            "суффиксы не входят в общий процент"
-        );
+        assert_eq!(n5.projected[Step::A1_1.index()], 0);
+        assert_eq!(n5.total[Step::A1_1.index()], 1);
     }
 
     /// Отрицательный контроль: одна несидированная ячейка среди известных
     /// удерживает суффикс вне числителя, но переводит его «в работу».
     #[test]
-    fn user_recalculate_jlpt_progress_keeps_partially_known_counter_out_of_learned() {
+    fn user_recalculate_step_progress_keeps_partially_known_counter_out_of_learned() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -858,23 +790,20 @@ mod tests {
         user.create_card(Card::Counter(counter)).unwrap();
 
         // Act — пересчёт после частичной обученности связок.
-        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
-        user.recalculate_jlpt_progress(&content);
+        let content = create_test_content_with_counters(&[("本", Step::A1_1)]);
+        user.recalculate_step_progress(&content);
 
         // Assert — не все ячейки известны: суффикс остаётся только «в работе».
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.counters.learned, 0);
-        assert_eq!(n5.counters.projected, 1);
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5.learned[Step::A1_1.index()], 0);
+        assert_eq!(n5.projected[Step::A1_1.index()], 1);
     }
 
     /// Строгость L-1: известная семантика карты сама по себе НЕ делает
     /// суффикс изученным, пока Known не все ячейки. Закрывает откат к
     /// `memory.is_known_card() || counter.all_bindings_known()`.
     #[test]
-    fn user_recalculate_jlpt_progress_requires_all_bindings_even_when_card_is_known() {
+    fn user_recalculate_step_progress_requires_all_bindings_even_when_card_is_known() {
         // Arrange — семантика выше порога, одна ячейка остаётся новой.
         let mut user = User::new(
             "test@example.com".to_string(),
@@ -902,25 +831,23 @@ mod tests {
         );
 
         // Act — пересчёт с известной семантикой и неполными связками.
-        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
-        user.recalculate_jlpt_progress(&content);
+        let content = create_test_content_with_counters(&[("本", Step::A1_1)]);
+        user.recalculate_step_progress(&content);
 
         // Assert — строгое правило L-1: суффикс не в числителе.
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
         assert_eq!(
-            n5.counters.learned, 0,
+            n5.learned[Step::A1_1.index()],
+            0,
             "известная семантика не заменяет все известные связки"
         );
-        assert_eq!(n5.counters.projected, 1);
+        assert_eq!(n5.projected[Step::A1_1.index()], 1);
     }
 
     /// Сирота (число, удалённое из реестра) считается обычной ячейкой:
     /// новая сирота среди известных держит суффикс вне числителя.
     #[test]
-    fn user_recalculate_jlpt_progress_counts_orphan_binding_as_a_cell() {
+    fn user_recalculate_step_progress_counts_orphan_binding_as_a_cell() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -933,22 +860,23 @@ mod tests {
         user.create_card(Card::Counter(counter)).unwrap();
 
         // Act — пересчёт прогресса.
-        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
-        user.recalculate_jlpt_progress(&content);
+        let content = create_test_content_with_counters(&[("本", Step::A1_1)]);
+        user.recalculate_step_progress(&content);
 
         // Assert — сирота — обычная ячейка: суффикс остаётся «в работе».
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.counters.learned, 0, "сирота учтена в предикате");
-        assert_eq!(n5.counters.projected, 1);
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(
+            n5.learned[Step::A1_1.index()],
+            0,
+            "сирота учтена в предикате"
+        );
+        assert_eq!(n5.projected[Step::A1_1.index()], 1);
     }
 
     /// Корзины: все ячейки новы — суффикс нет ни в одной корзине; одна
     /// оценённая ячейка — только `projected`.
     #[test]
-    fn user_recalculate_jlpt_progress_uses_binding_state_for_counter_buckets() {
+    fn user_recalculate_step_progress_uses_binding_state_for_counter_buckets() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -958,17 +886,18 @@ mod tests {
         let card = user
             .create_card(Card::Counter(create_test_counter_card(false)))
             .unwrap();
-        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
+        let content = create_test_content_with_counters(&[("本", Step::A1_1)]);
 
         // Act 1 — пересчёт до оценок.
-        user.recalculate_jlpt_progress(&content);
+        user.recalculate_step_progress(&content);
         // Assert 1 — новые связки не попадают ни в одну корзину.
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.counters.learned, 0);
-        assert_eq!(n5.counters.projected, 0, "новые связки — не «в работе»");
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5.learned[Step::A1_1.index()], 0);
+        assert_eq!(
+            n5.projected[Step::A1_1.index()],
+            0,
+            "новые связки — не «в работе»"
+        );
 
         // Act 2 — одна успешная оценка связки и повторный пересчёт.
         let number = match user.knowledge_set().study_cards()[card.card_id()].card() {
@@ -977,24 +906,22 @@ mod tests {
         };
         user.rate_counter_binding(*card.card_id(), number, Rating::Good)
             .unwrap();
-        user.recalculate_jlpt_progress(&content);
+        user.recalculate_step_progress(&content);
 
         // Assert 2 — оценённая ячейка переводит суффикс в «работу»,
         // но не в числитель.
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.counters.learned, 0);
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5.learned[Step::A1_1.index()], 0);
         assert_eq!(
-            n5.counters.projected, 1,
+            n5.projected[Step::A1_1.index()],
+            1,
             "одна оценённая связка — «в работе»"
         );
     }
 
     /// Пустой набор связок не изучен и не «в работе».
     #[test]
-    fn user_recalculate_jlpt_progress_ignores_counter_without_bindings() {
+    fn user_recalculate_step_progress_ignores_counter_without_bindings() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -1006,22 +933,19 @@ mod tests {
             .unwrap();
 
         // Act — пересчёт прогресса.
-        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
-        user.recalculate_jlpt_progress(&content);
+        let content = create_test_content_with_counters(&[("本", Step::A1_1)]);
+        user.recalculate_step_progress(&content);
 
         // Assert — пустой набор не изучен и не «в работе».
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.counters.learned, 0);
-        assert_eq!(n5.counters.projected, 0);
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5.learned[Step::A1_1.index()], 0);
+        assert_eq!(n5.projected[Step::A1_1.index()], 0);
     }
 
     /// Положительный контроль: «Знаю» сидирует все связки, числитель
     /// растёт по-прежнему (путь не переписан).
     #[test]
-    fn user_recalculate_jlpt_progress_keeps_mark_as_known_counter_learned() {
+    fn user_recalculate_step_progress_keeps_mark_as_known_counter_learned() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
@@ -1034,16 +958,13 @@ mod tests {
 
         // Act — «Знаю» сидирует все связки, затем пересчёт.
         user.mark_card_as_known(*card.card_id()).unwrap();
-        let content = create_test_content_with_counters(&[("本", JapaneseLevel::N5)]);
-        user.recalculate_jlpt_progress(&content);
+        let content = create_test_content_with_counters(&[("本", Step::A1_1)]);
+        user.recalculate_step_progress(&content);
 
         // Assert — числитель растёт по-прежнему, «в работе» пусто.
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.counters.learned, 1);
-        assert_eq!(n5.counters.projected, 0);
+        let n5 = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(n5.learned[Step::A1_1.index()], 1);
+        assert_eq!(n5.projected[Step::A1_1.index()], 0);
     }
 
     #[test]
@@ -1174,7 +1095,7 @@ mod tests {
             remote_id,
             "remote@example.com".to_string(),
             "remote".to_string(),
-            JlptProgress::new(),
+            StepProgress::new(),
             NativeLanguage::Russian,
             None,
             KnowledgeSet::new(),
@@ -1209,7 +1130,7 @@ mod tests {
             Ulid::nil(),
             "remote@example.com".to_string(),
             "remote".to_string(),
-            JlptProgress::new(),
+            StepProgress::new(),
             NativeLanguage::Russian,
             None,
             KnowledgeSet::new(),
@@ -1228,49 +1149,30 @@ mod tests {
     }
 
     #[test]
-    fn user_merge_preserves_jlpt_progress() {
+    fn user_merge_preserves_step_progress() {
         // Arrange
         let mut user1 = User::new(
             "user1@example.com".to_string(),
             NativeLanguage::Russian,
             None,
         );
-
         let mut user2 = User::new(
             "user2@example.com".to_string(),
             NativeLanguage::Russian,
             None,
         );
-
-        let complete = crate::domain::jlpt_progress::LevelProgressDetail {
-            kanji: crate::domain::jlpt_progress::CategoryProgress {
-                learned: 100,
-                projected: 0,
-                total: 100,
-            },
-            words: crate::domain::jlpt_progress::CategoryProgress {
-                learned: 100,
-                projected: 0,
-                total: 100,
-            },
-            grammar: crate::domain::jlpt_progress::CategoryProgress {
-                learned: 100,
-                projected: 0,
-                total: 100,
-            },
-            counters: crate::domain::jlpt_progress::CategoryProgress::new(),
-        };
-        user2
-            .jlpt_progress
-            .update_level(JapaneseLevel::N5, complete);
-
-        let progress_before = user1.jlpt_progress().clone();
+        let mut words = StepCounts::zeros();
+        words.total = vec![10; Step::N];
+        words.learned[0] = 10;
+        user2.step_progress =
+            StepProgress::from_counts(words.clone(), words.clone(), words.clone());
+        let progress_before = user1.step_progress().clone();
 
         // Act
         user1.merge(&user2);
 
-        // Assert
-        assert_eq!(user1.jlpt_progress(), &progress_before);
+        // Assert — прогресс производный от карт, слияние его не копирует.
+        assert_eq!(user1.step_progress(), &progress_before);
         assert_eq!(user1.current_japanese_level(), JapaneseLevel::N5);
     }
 
@@ -1408,29 +1310,23 @@ mod tests {
     }
 
     #[test]
-    fn user_jlpt_progress_recalculates_after_knowledge_changes() {
+    fn user_step_progress_recalculates_after_knowledge_changes() {
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
             None,
         );
-
         let card = create_test_vocab_card("猫");
         let study_card = user.create_card(card).unwrap();
         let card_id = *study_card.card_id();
+        let content = create_test_content_with_words(&[("猫", Step::A1_1)]);
 
-        let content = create_test_content_with_words(&[("猫", JapaneseLevel::N5)]);
+        // Before learning: the word is new, nothing is learned.
+        user.recalculate_step_progress(&content);
+        let words = user.step_progress().counts(ProgressCategory::Words).clone();
+        assert_eq!(words.learned[0], 0);
+        assert_eq!(words.total[0], 1);
 
-        // Before learning: progress should be 0
-        user.recalculate_jlpt_progress(&content);
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.words.learned, 0);
-        assert_eq!(n5.words.total, 1);
-
-        // Rate and mark as known
         user.rate_card(
             card_id,
             Rating::Easy,
@@ -1442,15 +1338,12 @@ mod tests {
             .mark_card_as_known(card_id)
             .unwrap();
 
-        // After learning: progress should reflect the known card
-        user.recalculate_jlpt_progress(&content);
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.words.learned, 1);
-        assert_eq!(n5.words.total, 1);
-        assert!(n5.words.percentage() > 0.0);
+        // After learning: the identity is counted once.
+        user.recalculate_step_progress(&content);
+        let words = user.step_progress().counts(ProgressCategory::Words);
+        assert_eq!(words.learned[0], 1);
+        assert_eq!(words.total[0], 1);
+        assert!(words.share(Step::A1_1) > 0.0);
     }
 
     #[test]
@@ -1594,266 +1487,53 @@ mod tests {
     /// Узкое правило прогресса: карта под канонической поверхностью
     /// засчитывается и в уровень основы семейства.
     #[test]
-    fn card_under_a_canonical_surface_counts_in_every_family_level() {
-        // Arrange
+    fn family_surfaces_close_one_identity_on_the_step_of_the_family() {
+        // Arrange — 茶色 → 茶色い: одна идентичность; второе написание семьи
+        // колода не принимает (дубль), единица одна.
+        let mut content = StepContent::new();
+        content.insert_word("茶色い", Step::B1_1);
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
             None,
         );
-        let study_card = user.create_card(create_test_vocab_card("弱い")).unwrap();
-        user.knowledge_set_mut()
-            .mark_card_as_known(*study_card.card_id())
-            .unwrap();
-        let content = create_test_content_with_words(&[
-            ("弱い", JapaneseLevel::N5),
-            ("弱", JapaneseLevel::N1),
-        ]);
+        let study_card = user.create_card(create_test_vocab_card("茶色")).unwrap();
+        assert!(user.create_card(create_test_vocab_card("茶色い")).is_err());
+        user.mark_card_as_known(*study_card.card_id()).unwrap();
 
         // Act
-        user.recalculate_jlpt_progress(&content);
+        user.recalculate_step_progress(&content);
+        let words = user.step_progress().counts(ProgressCategory::Words);
 
-        // Assert
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        let n1 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N1)
-            .unwrap();
-        assert_eq!(n5.words.learned, 1, "canonical surface level");
-        assert_eq!(n1.words.learned, 1, "base surface level of the family");
+        // Assert — карта написания-варианта закрывает идентичность.
+        assert_eq!(words.learned[Step::B1_1.index()], 1);
+        assert_eq!(words.total[Step::B1_1.index()], 1);
     }
 
-    /// Основа, заведённая «как набрано», засчитывается и в уровень канона.
     #[test]
-    fn card_under_a_base_surface_counts_in_the_canonical_level() {
-        // Arrange
+    fn example_cards_do_not_add_word_units() {
+        // Arrange — пример слова 茶色 без выученной словарной карты.
+        let mut content = StepContent::new();
+        content.insert_word("茶色い", Step::B1_1);
         let mut user = User::new(
             "test@example.com".to_string(),
             NativeLanguage::Russian,
             None,
         );
-        let study_card = user.create_card(create_test_vocab_card("高")).unwrap();
-        user.knowledge_set_mut()
-            .mark_card_as_known(*study_card.card_id())
-            .unwrap();
-        let content = create_test_content_with_words(&[
-            ("高", JapaneseLevel::N1),
-            ("高い", JapaneseLevel::N5),
-        ]);
-
-        // Act
-        user.recalculate_jlpt_progress(&content);
-
-        // Assert
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        let n1 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N1)
-            .unwrap();
-        assert_eq!(n5.words.learned, 1, "canonical level of the family");
-        assert_eq!(n1.words.learned, 1, "own surface level");
-    }
-
-    /// Вариант из старой таблицы (唄 → 歌) считается в уровне канона, хотя
-    /// собственной поверхности в списках нет.
-    #[test]
-    fn card_under_a_legacy_variant_counts_in_the_canonical_level() {
-        // Arrange
-        let mut user = User::new(
-            "test@example.com".to_string(),
-            NativeLanguage::Russian,
-            None,
-        );
-        let study_card = user.create_card(create_test_vocab_card("唄")).unwrap();
-        user.knowledge_set_mut()
-            .mark_card_as_known(*study_card.card_id())
-            .unwrap();
-        let content = create_test_content_with_words(&[("歌", JapaneseLevel::N5)]);
-
-        // Act
-        user.recalculate_jlpt_progress(&content);
-
-        // Assert
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.words.learned, 1);
-    }
-
-    /// Поверхность, лежащая в двух уровнях, даёт только первый: 一 в N5 и
-    /// N3 считается один раз, в N5.
-    #[test]
-    fn card_surface_in_several_levels_counts_in_the_first_level_only() {
-        // Arrange
-        let mut user = User::new(
-            "test@example.com".to_string(),
-            NativeLanguage::Russian,
-            None,
-        );
-        let study_card = user.create_card(create_test_vocab_card("一")).unwrap();
-        user.knowledge_set_mut()
-            .mark_card_as_known(*study_card.card_id())
-            .unwrap();
-        let content =
-            create_test_content_with_words(&[("一", JapaneseLevel::N5), ("一", JapaneseLevel::N3)]);
-
-        // Act
-        user.recalculate_jlpt_progress(&content);
-
-        // Assert
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        let n3 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N3)
-            .unwrap();
-        assert_eq!(n5.words.learned, 1);
-        assert_eq!(n3.words.learned, 0, "later level of the same surface");
-    }
-
-    /// `projected` считает те же уровни, что и `learned`.
-    #[test]
-    fn projected_counts_the_same_family_levels() {
-        // Arrange
-        let mut user = User::new(
-            "test@example.com".to_string(),
-            NativeLanguage::Russian,
-            None,
-        );
-        let study_card = user.create_card(create_test_vocab_card("酸い")).unwrap();
-        user.rate_card(
-            *study_card.card_id(),
-            Rating::Good,
-            RateMode::StandardLesson,
-            RatingContext::Explicit,
-        )
-        .unwrap();
-        let content = create_test_content_with_words(&[("酸", JapaneseLevel::N1)]);
-
-        // Act
-        user.recalculate_jlpt_progress(&content);
-
-        // Assert
-        let n1 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N1)
-            .unwrap();
-        assert_eq!(n1.words.projected, 1);
-        assert_eq!(n1.words.learned, 0);
-    }
-
-    /// Тотал уровня считает идентичности, а не поверхности: 青 и 青い —
-    /// один слот списка.
-    #[test]
-    fn word_totals_count_checked_identities() {
-        // Arrange
-        let mut user = User::new(
-            "test@example.com".to_string(),
-            NativeLanguage::Russian,
-            None,
-        );
-        let content = create_test_content_with_words(&[
-            ("青", JapaneseLevel::N5),
-            ("青い", JapaneseLevel::N5),
-            ("犬", JapaneseLevel::N5),
-        ]);
-
-        // Act
-        user.recalculate_jlpt_progress(&content);
-
-        // Assert
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.words.total, 2);
-    }
-
-    /// Пример-карты не дают слову уровень: несколько примеров одного
-    /// слова не должны накачивать `learned` выше тотала уровня.
-    #[test]
-    fn example_cards_do_not_add_word_levels() {
-        // Arrange
-        let mut user = User::new(
-            "test@example.com".to_string(),
-            NativeLanguage::Russian,
-            None,
-        );
-        for sentence_id in 1..=3 {
-            let study_card = user
-                .create_card(Card::Example(crate::domain::ExampleCard::new(
-                    "猫",
-                    sentence_id,
-                )))
-                .unwrap();
-            user.knowledge_set_mut()
-                .mark_card_as_known(*study_card.card_id())
-                .unwrap();
-        }
-        let content = create_test_content_with_words(&[("猫", JapaneseLevel::N5)]);
-
-        // Act
-        user.recalculate_jlpt_progress(&content);
-
-        // Assert
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        assert_eq!(n5.words.learned, 0, "examples are not word slots");
-        assert_eq!(n5.words.total, 1);
-    }
-
-    /// Словарная карта семьи и её пример дают уровню одну единицу: пример
-    /// не второй счёт, семья — один слот в каждом своём уровне.
-    #[test]
-    fn family_word_and_its_example_count_once_in_a_level() {
-        // Arrange
-        let mut user = User::new(
-            "test@example.com".to_string(),
-            NativeLanguage::Russian,
-            None,
-        );
-        let vocab = user.create_card(create_test_vocab_card("弱い")).unwrap();
-        user.knowledge_set_mut()
-            .mark_card_as_known(*vocab.card_id())
-            .unwrap();
         let example = user
-            .create_card(Card::Example(crate::domain::ExampleCard::new("弱い", 7)))
+            .create_card(Card::Example(crate::domain::ExampleCard::new("茶色い", 7)))
             .unwrap();
         user.knowledge_set_mut()
             .mark_card_as_known(*example.card_id())
             .unwrap();
-        let content = create_test_content_with_words(&[
-            ("弱い", JapaneseLevel::N5),
-            ("弱", JapaneseLevel::N1),
-        ]);
 
         // Act
-        user.recalculate_jlpt_progress(&content);
+        user.recalculate_step_progress(&content);
+        let words = user.step_progress().counts(ProgressCategory::Words);
 
-        // Assert
-        let n5 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap();
-        let n1 = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N1)
-            .unwrap();
-        assert_eq!(n5.words.learned, 1, "the family has one slot in N5");
-        assert_eq!(n5.words.total, 1);
-        assert_eq!(n1.words.learned, 1, "and one slot in N1");
-        assert_eq!(n1.words.total, 1);
+        // Assert — слот слова принадлежит словарной карте.
+        assert_eq!(words.learned[Step::B1_1.index()], 0);
+        assert_eq!(words.projected[Step::B1_1.index()], 0);
     }
 }
 

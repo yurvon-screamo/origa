@@ -45,7 +45,7 @@ pub use lesson::{
     refresh_phrase_views,
 };
 pub use lesson_builder::{MAX_LESSON_SIZE, NewCardPolicy};
-pub(crate) use lesson_builder::{distribute_new_cards, jlpt_sort_key};
+pub(crate) use lesson_builder::{distribute_new_cards, step_sort_key};
 pub use new_cards_horizon::{
     NewCardsHorizon, due_debt_count, hand_fits_due_queue, is_due_debt, new_cards_horizon,
 };
@@ -69,7 +69,7 @@ use ulid::Ulid;
 use chrono::Utc;
 
 use crate::domain::{
-    DailyBudget, JlptContent, NativeLanguage, OrigaError, RateMode, Rating, RatingContext,
+    DailyBudget, NativeLanguage, OrigaError, RateMode, Rating, RatingContext, StepContent,
     local_day, srs::rate_memory,
 };
 
@@ -483,7 +483,7 @@ impl KnowledgeSet {
     pub fn cards_to_lesson_with_policy(
         &self,
         budget: DailyBudget,
-        jlpt_content: &JlptContent,
+        step_content: &StepContent,
         native_language: NativeLanguage,
         new_card_policy: NewCardPolicy,
         randomizer: &mut LessonRandomizer,
@@ -491,7 +491,7 @@ impl KnowledgeSet {
         let core = lesson_builder::build_lesson_core(
             self,
             budget.new_cards_per_day(),
-            jlpt_content,
+            step_content,
             native_language,
             new_card_policy,
             randomizer,

@@ -4,13 +4,13 @@ use super::slots::*;
 use super::spacing::*;
 use super::*;
 use crate::corpus::real_dictionaries_or_skip;
-use crate::domain::DailyBudget;
 use crate::domain::RateMode;
 use crate::domain::RatingContext;
 use crate::domain::knowledge::LessonCardView;
 use crate::domain::knowledge::{GrammarRuleCard, KanjiCard, PhraseCard, VocabularyCard};
 use crate::domain::memory::Rating;
 use crate::domain::value_objects::Question;
+use crate::domain::{DailyBudget, Step};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rstest::rstest;
@@ -858,7 +858,7 @@ fn phrases_never_duplicated_in_lesson() {
 
     let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -908,7 +908,7 @@ fn phrases_merged_into_core_no_tail_zone() {
 
     let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -997,7 +997,7 @@ fn new_phrases_respect_anchored_plus_tail_combined_ceiling() {
 
     let lesson = ks.cards_to_lesson_with_policy(
         budget,
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1077,7 +1077,7 @@ fn first_lesson_new_anchored_phrases_reach_allowance_bound() {
     let budget = DailyBudget::with_daily_cards(2);
     let lesson = ks.cards_to_lesson_with_policy(
         budget,
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1126,7 +1126,7 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
     let budget = DailyBudget::with_daily_cards(1);
     let lesson1 = ks.cards_to_lesson_with_policy(
         budget,
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1168,7 +1168,7 @@ fn second_lesson_same_day_receives_fresh_phrase_allowance() {
 
     let lesson2 = ks.cards_to_lesson_with_policy(
         budget,
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1816,27 +1816,20 @@ fn compute_type_slots_phase2_fallback_to_vocabulary_when_grammar_capped() {
 /// split for N4(∞) yields the expected 7V+1K+1G there.
 #[test]
 fn distribute_new_cards_overflows_leftover_to_next_jlpt_group() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["n5w1", "n5w2", "n5w3"]
-            .into_iter()
-            .map(|s| s.to_string())
-            .collect(),
-    );
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N4,
-        (0..30).map(|i| format!("n4w{i}")).collect::<HashSet<_>>(),
-    );
-    jlpt_content.kanji_by_level.insert(
-        JapaneseLevel::N4,
-        (0..10).map(|i| format!("n4k{i}")).collect::<HashSet<_>>(),
-    );
+    let mut step_content = StepContent::new();
+    for item in ["n5w1", "n5w2", "n5w3"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_word(item.as_ref(), Step::A1_1);
+    }
+    for item in (0..30).map(|i| format!("n4w{i}")).collect::<HashSet<_>>() {
+        step_content.insert_word(item.as_ref(), Step::A2_1);
+    }
+    for item in (0..10).map(|i| format!("n4k{i}")).collect::<HashSet<_>>() {
+        step_content.insert_kanji(item.as_ref(), Step::A2_1);
+    }
     let gids: Vec<Ulid> = (0..5).map(|_| Ulid::new()).collect();
-    jlpt_content.grammar_by_level.insert(
-        JapaneseLevel::N4,
-        gids.iter().map(|u| u.to_string()).collect::<HashSet<_>>(),
-    );
+    for item in gids.iter().map(|u| u.to_string()).collect::<HashSet<_>>() {
+        step_content.insert_grammar(item.as_ref(), Step::A2_1);
+    }
 
     let mut ks = KnowledgeSet::new();
     // N5 group: 3 vocab only.
@@ -1858,7 +1851,7 @@ fn distribute_new_cards_overflows_leftover_to_next_jlpt_group() {
 
     let all_cards: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect::<Vec<_>>();
     let mut rng = StdRng::seed_from_u64(0);
-    let distributed = distribute_new_cards(all_cards, &jlpt_content, 9, &mut rng);
+    let distributed = distribute_new_cards(all_cards, &step_content, 9, &mut rng);
     assert_eq!(distributed.len(), 9, "must return exactly `allowed` cards");
 
     // Tally per type using the underlying StudyCard.
@@ -1884,24 +1877,20 @@ fn distribute_new_cards_overflows_leftover_to_next_jlpt_group() {
 /// first group alone can fill `allowed`, the second group is untouched.
 #[test]
 fn distribute_new_cards_consumes_first_jlpt_group_when_sufficient() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        (0..30).map(|i| format!("n5w{i}")).collect::<HashSet<_>>(),
-    );
-    jlpt_content.kanji_by_level.insert(
-        JapaneseLevel::N5,
-        (0..10).map(|i| format!("n5k{i}")).collect::<HashSet<_>>(),
-    );
+    let mut step_content = StepContent::new();
+    for item in (0..30).map(|i| format!("n5w{i}")).collect::<HashSet<_>>() {
+        step_content.insert_word(item.as_ref(), Step::A1_1);
+    }
+    for item in (0..10).map(|i| format!("n5k{i}")).collect::<HashSet<_>>() {
+        step_content.insert_kanji(item.as_ref(), Step::A1_1);
+    }
     let gids: Vec<Ulid> = (0..5).map(|_| Ulid::new()).collect();
-    jlpt_content.grammar_by_level.insert(
-        JapaneseLevel::N5,
-        gids.iter().map(|u| u.to_string()).collect::<HashSet<_>>(),
-    );
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N4,
-        ["n4w1"].into_iter().map(|s| s.to_string()).collect(),
-    );
+    for item in gids.iter().map(|u| u.to_string()).collect::<HashSet<_>>() {
+        step_content.insert_grammar(item.as_ref(), Step::A1_1);
+    }
+    for item in ["n4w1"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_word(item.as_ref(), Step::A2_1);
+    }
 
     let mut ks = KnowledgeSet::new();
     for i in 0..30 {
@@ -1919,7 +1908,7 @@ fn distribute_new_cards_consumes_first_jlpt_group_when_sufficient() {
 
     let all_cards: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect::<Vec<_>>();
     let mut rng = StdRng::seed_from_u64(0);
-    let distributed = distribute_new_cards(all_cards, &jlpt_content, 9, &mut rng);
+    let distributed = distribute_new_cards(all_cards, &step_content, 9, &mut rng);
     assert_eq!(distributed.len(), 9);
 
     // N4 card must NOT appear — N5 alone satisfied `allowed`.
@@ -1935,23 +1924,21 @@ fn grammar_appears_in_lesson_at_medium_load() {
     // Before the fix this returned 8V + 1K + 0G (grammar starved).
     // After: 7V + 1K + 1G exactly (deterministic per matrix row "medium").
     let mut ks = KnowledgeSet::new();
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        (0..30).map(|i| format!("vocab{i}")).collect::<HashSet<_>>(),
-    );
-    jlpt_content.kanji_by_level.insert(
-        JapaneseLevel::N5,
-        (0..10).map(|i| format!("kanji{i}")).collect::<HashSet<_>>(),
-    );
+    let mut step_content = StepContent::new();
+    for item in (0..30).map(|i| format!("vocab{i}")).collect::<HashSet<_>>() {
+        step_content.insert_word(item.as_ref(), Step::A1_1);
+    }
+    for item in (0..10).map(|i| format!("kanji{i}")).collect::<HashSet<_>>() {
+        step_content.insert_kanji(item.as_ref(), Step::A1_1);
+    }
     let grammar_ids: Vec<Ulid> = (0..5).map(|_| Ulid::new()).collect();
-    jlpt_content.grammar_by_level.insert(
-        JapaneseLevel::N5,
-        grammar_ids
-            .iter()
-            .map(|u| u.to_string())
-            .collect::<HashSet<_>>(),
-    );
+    for item in grammar_ids
+        .iter()
+        .map(|u| u.to_string())
+        .collect::<HashSet<_>>()
+    {
+        step_content.insert_grammar(item.as_ref(), Step::A1_1);
+    }
 
     for i in 0..30 {
         ks.create_card(vocab_card(&format!("vocab{i}"))).unwrap();
@@ -1967,7 +1954,7 @@ fn grammar_appears_in_lesson_at_medium_load() {
 
     let lesson = ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(9),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -2037,7 +2024,7 @@ fn lesson_card_ids(lesson: &LessonData) -> Vec<Ulid> {
 fn build_lesson(ks: &KnowledgeSet, policy: NewCardPolicy) -> LessonData {
     ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(22),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         policy,
         &mut LessonRandomizer::from_seed(42),
@@ -2528,7 +2515,7 @@ fn ghost_phrase_card_places_after_content_words() {
 #[test]
 fn counter_binds_slot_waits_for_the_seed_day_then_arrives() {
     crate::dictionary::counters::tests::init_test_counters();
-    let content = crate::domain::JlptContent::new();
+    let content = crate::domain::StepContent::new();
 
     let build = |seed_days_from_now: i64| {
         let mut user = crate::domain::User::new(
@@ -2616,7 +2603,7 @@ fn new_counter_goes_to_the_hand_not_the_review_pool() {
 
     let lesson = user.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
-        &crate::domain::JlptContent::new(),
+        &crate::domain::StepContent::new(),
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2648,7 +2635,7 @@ fn known_counter_stays_out_of_the_lesson() {
 
     let lesson = user.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
-        &crate::domain::JlptContent::new(),
+        &crate::domain::StepContent::new(),
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2681,7 +2668,7 @@ fn favorite_known_counter_does_not_return_as_semantic_show() {
 
     let lesson = user.knowledge_set().cards_to_lesson_with_policy(
         crate::domain::DailyBudget::with_daily_cards(10),
-        &crate::domain::JlptContent::new(),
+        &crate::domain::StepContent::new(),
         crate::domain::NativeLanguage::Russian,
         crate::domain::NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -2712,12 +2699,10 @@ fn counter_cards_enter_the_acquaintance_distribution() {
         user.create_card(crate::domain::Card::Counter(counter))
             .unwrap();
     }
-    let mut content = crate::domain::JlptContent::new();
-    content
-        .counters_by_level
-        .entry(crate::domain::JapaneseLevel::N5)
-        .or_default()
-        .extend(["本".to_string(), "人".to_string(), "日".to_string()]);
+    let mut content = crate::domain::StepContent::new();
+    for suffix in ["本", "人", "日"] {
+        content.insert_word(suffix, Step::A1_1);
+    }
 
     let pool: Vec<(&ulid::Ulid, &crate::domain::StudyCard)> =
         user.knowledge_set().study_cards().iter().collect();
@@ -2856,7 +2841,7 @@ fn hard_vocab_set(insert_reversed: bool) -> KnowledgeSet {
 pub(super) fn seeded_lesson(ks: &KnowledgeSet, seed: u64) -> LessonData {
     ks.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(22),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(seed),

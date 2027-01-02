@@ -9,7 +9,6 @@ mod daily_load_selector;
 mod delete_callback;
 mod grouped_grid;
 mod grouping;
-mod jlpt_filter;
 pub mod lazy_card_details;
 mod list_scroll;
 mod list_ui_state;
@@ -27,6 +26,7 @@ mod search_matching_tests;
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 // WASM test module: its helpers sit outside `#[test]` bodies, which clippy.toml exempts
 mod shared_wasm_tests;
+mod step_filter;
 mod toggle_favorite_callback;
 
 pub use card_answer_helper::{
@@ -44,8 +44,7 @@ pub use daily_load_list::DailyLoadList;
 pub use daily_load_selector::DailyLoadSelector;
 pub use delete_callback::{DeleteRequest, create_delete_callback};
 pub use grouped_grid::GroupedGrid;
-pub use grouping::{LevelIndex, ListGrouping, order_cards_by_group};
-pub use jlpt_filter::{JlptCounts, JlptFilter, JlptFilterBtn, jlpt_level_idx};
+pub use grouping::{ListGrouping, StepIndex, order_cards_by_group};
 pub use lazy_card_details::{
     BackfillState, LazyDetailHooks, create_search_backfill_effect, create_visible_slice_loader,
 };
@@ -59,4 +58,6 @@ pub use resource_download_consent::{ResourceDownloadConsent, is_resource_downloa
 pub(crate) use search_matching::{
     default_card_matches, kanji_search_matcher, readings_match, vocabulary_search_matcher,
 };
+pub use step_filter::OTHER_RANK;
+pub use step_filter::{StepCounts, StepFilter, StepFilterBtn};
 pub use toggle_favorite_callback::create_toggle_favorite_callback;

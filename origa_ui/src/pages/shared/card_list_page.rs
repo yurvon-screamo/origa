@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use super::{
     CardCounts, CardStatus, DEFAULT_VISIBLE_COUNT, DeleteRequest, Filter, FilterBtn, FirstRunGuard,
-    GroupedGrid, JlptCounts, JlptFilter, JlptFilterBtn, LevelIndex, ListGrouping, ListPage,
-    ListUiStore, LoadMoreButton, create_delete_callback, create_mark_as_known_callback,
+    GroupedGrid, ListGrouping, ListPage, ListUiStore, LoadMoreButton, StepCounts, StepFilter,
+    StepFilterBtn, StepIndex, create_delete_callback, create_mark_as_known_callback,
     create_toggle_favorite_callback, default_card_matches, jlpt_level_idx, order_cards_by_group,
     restore_scroll_when_ready, track_scroll_while_authenticated,
 };
 use crate::i18n::use_i18n;
-use crate::loaders::get_jlpt_content;
+use crate::loaders::get_step_content;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
     Input, LoadingOverlay, Text, TextSize, ToastContainer, ToastData, TypographyVariant,
@@ -245,23 +245,23 @@ where
     let empty_state_cta_flat = StoredValue::new(empty_state_cta.clone());
     let empty_state_cta_grouped = StoredValue::new(empty_state_cta);
     let filter = slot.status;
-    let jlpt_filter = slot.jlpt;
+    let step_filter = slot.step;
     let visible_count = slot.visible_count;
 
-    // Build the card_id -> JLPT level lookup once when grouping is enabled.
+    // Build the card_id -> step lookup once when grouping is enabled.
     // Computed only when `all_cards` changes — NOT on every filter/search tick.
     // For `ListGrouping::Flat` we skip the work entirely (empty map).
-    let level_index: Memo<LevelIndex> = match grouping {
+    let step_index: Memo<StepIndex> = match grouping {
         ListGrouping::Flat => Memo::new(move |_| HashMap::new()),
-        ListGrouping::ByJlptLevel { card_type } => Memo::new(move |_| {
-            let content = get_jlpt_content();
+        ListGrouping::ByStep { card_type } => Memo::new(move |_| {
+            let content = get_step_content();
             all_cards
                 .get()
                 .iter()
                 .map(|card| {
                     (
                         *card.card_id(),
-                        content.find_level(&card.card().content_key(), card_type),
+                        content.step_of(&card.card().content_key(), card_type),
                     )
                 })
                 .collect()
@@ -271,8 +271,8 @@ where
     let filtered_cards = Memo::new(move |_| {
         let query = search.get().trim().to_lowercase();
         let current_filter = filter.get();
-        let current_jlpt = jlpt_filter.get();
-        let index = level_index.get();
+        let current_step = step_filter.get();
+        let index = step_index.get();
         let lang = native_lang.get();
 
         let mut cards: Vec<_> = all_cards
@@ -286,19 +286,19 @@ where
                     };
                 let matches_filter =
                     current_filter.matches(CardStatus::from_study_card(card), card.is_favorite());
-                // JLPT axis — AND with status + search. For Flat pages
-                // `level_index` is empty, so `index.get(...)` is None and
-                // `JlptFilter::All` (default) still matches via the All arm.
-                let card_level = index.get(card.card_id()).and_then(|l| *l);
-                let matches_jlpt = current_jlpt.matches(card_level);
-                matches_search && matches_filter && matches_jlpt
+                // Step axis — AND with status + search. For Flat pages
+                // `step_index` is empty, so `index.get(...)` is None and
+                // `StepFilter::All` (default) still matches via the All arm.
+                let card_step = index.get(card.card_id()).and_then(|l| *l);
+                let matches_step = current_step.matches(card_step);
+                matches_search && matches_filter && matches_step
             })
             .collect();
 
         match grouping {
-            ListGrouping::ByJlptLevel { .. } => {
+            ListGrouping::ByStep { .. } => {
                 // `index` was captured once above; reuse it for sort instead
-                // of calling `level_index.get()` again inside this branch.
+                // of calling `step_index.get()` again inside this branch.
                 cards = order_cards_by_group(&cards, &index);
             },
             // Flat pages render in stable card-id order; grouped pages
@@ -310,12 +310,12 @@ where
         cards
     });
 
-    let jlpt_counts = Memo::new(move |_| {
-        let index = level_index.get();
-        let mut counts = JlptCounts::default();
+    let step_counts = Memo::new(move |_| {
+        let index = step_index.get();
+        let mut counts = StepCounts::default();
         for card in all_cards.get().iter() {
             match index.get(card.card_id()).and_then(|l| *l) {
-                Some(level) => counts.by_level[jlpt_level_idx(level)] += 1,
+                Some(step) => counts.by_step[step.index()] += 1,
                 None => counts.other += 1,
             }
             counts.total += 1;
@@ -331,7 +331,7 @@ where
     Effect::new(move |_| {
         let _ = search.get();
         let _ = filter.get();
-        let _ = jlpt_filter.get();
+        let _ = step_filter.get();
         if visible_count_reset.should_run() {
             visible_count.set(DEFAULT_VISIBLE_COUNT);
         }
@@ -417,7 +417,7 @@ where
                     <FilterBtn filter=Filter::Favorite count=move || counts.get().favorite active=filter test_id=format!("{test_id_prefix}-filter-favorite") />
                 </div>
 
-                {matches!(grouping, ListGrouping::ByJlptLevel { .. }).then(|| {
+                {matches!(grouping, ListGrouping::ByStep { .. }).then(|| {
                     view! {
                         <div>
                             <Text size=TextSize::Small variant=TypographyVariant::Muted>
@@ -425,40 +425,39 @@ where
                             </Text>
                         </div>
                         <div class="flex flex-wrap gap-2 mt-2">
-                            <JlptFilterBtn
-                                filter=JlptFilter::All
-                                count=move || jlpt_counts.get().total
-                                active=jlpt_filter
-                                test_id=format!("{test_id_prefix}-filter-jlpt-all")
+                            <StepFilterBtn
+                                filter=StepFilter::All
+                                count=move || step_counts.get().total
+                                active=step_filter
+                                test_id=format!("{test_id_prefix}-filter-step-all")
                             />
+                            // Only the steps present in this list get a chip:
+                            // an empty axis must not grow sixteen dead buttons.
                             <For
-                                each=|| JapaneseLevel::ALL.to_vec()
-                                key=|level: &JapaneseLevel| *level
-                                children=move |level| {
-                                    let counts_for_btn = jlpt_counts;
+                                each=move || Step::ALL.into_iter().filter(|step| step_counts.with(|c| c.step_count(*step) > 0)).collect::<Vec<_>>()
+                                key=|step: &Step| *step
+                                children=move |step| {
+                                    let counts_for_btn = step_counts;
                                     view! {
-                                        <JlptFilterBtn
-                                            filter=JlptFilter::Level(level)
-                                            count=move || counts_for_btn.get().level_count(level)
-                                            active=jlpt_filter
+                                        <StepFilterBtn
+                                            filter=StepFilter::Step(step)
+                                            count=move || counts_for_btn.get().step_count(step)
+                                            active=step_filter
                                             test_id=format!(
-                                                "{test_id_prefix}-filter-jlpt-{}",
-                                                level.code().to_lowercase()
+                                                "{test_id_prefix}-filter-step-{}",
+                                                step.to_string().to_lowercase()
                                             )
                                         />
                                     }
                                 }
                             />
-                            // "No level" is an impossible state for
-                            // JLPT-indexed content (every kanji/grammar
-                            // card has a level); the chip renders only
-                            // when levelless cards actually exist.
-                            <Show when=move || { jlpt_counts.get().other > 0 }>
-                                <JlptFilterBtn
-                                    filter=JlptFilter::Other
-                                    count=move || jlpt_counts.get().other
-                                    active=jlpt_filter
-                                    test_id=format!("{test_id_prefix}-filter-jlpt-other")
+                            // Excluded and stepless cards.
+                            <Show when=move || { step_counts.get().other > 0 }>
+                                <StepFilterBtn
+                                    filter=StepFilter::Other
+                                    count=move || step_counts.get().other
+                                    active=step_filter
+                                    test_id=format!("{test_id_prefix}-filter-step-other")
                                 />
                             </Show>
                         </div>

@@ -4,7 +4,7 @@ use ulid::Ulid;
 
 use crate::domain::RatingContext;
 use crate::domain::{
-    JlptContent, NativeLanguage, NewCardPolicy, OrigaError, RateMode, Rating, User,
+    NativeLanguage, NewCardPolicy, OrigaError, RateMode, Rating, StepContent, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_user_with_vocab_cards};
@@ -19,7 +19,7 @@ async fn select_cards_to_lesson_returns_cards() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -40,7 +40,7 @@ async fn select_cards_to_lesson_returns_empty_for_empty_knowledge_set() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -88,7 +88,7 @@ async fn full_lesson_cycle_updates_history() {
     let cards = select_use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await

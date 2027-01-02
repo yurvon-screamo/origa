@@ -511,7 +511,7 @@ fn the_minor_slot_of_a_new_card_group_keeps_its_type_for_the_same_seed() {
             let all: Vec<(&Ulid, &StudyCard)> = ks.study_cards().iter().collect();
             let mut picks: Vec<Ulid> = super::distribute_new_cards(
                 all,
-                &JlptContent::new(),
+                &StepContent::new(),
                 3,
                 &mut LessonRandomizer::from_seed(seed),
             )

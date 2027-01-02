@@ -15,7 +15,7 @@ use super::*;
 pub(crate) fn build_lesson_core(
     knowledge_set: &KnowledgeSet,
     daily_new_limit: usize,
-    jlpt_content: &JlptContent,
+    step_content: &StepContent,
     native_language: NativeLanguage,
     policy: NewCardPolicy,
     randomizer: &mut LessonRandomizer,
@@ -59,7 +59,7 @@ pub(crate) fn build_lesson_core(
             &mut selected_cards,
             &favorite_ids,
             daily_new_limit.saturating_sub(knowledge_set.new_cards_studied_today()),
-            jlpt_content,
+            step_content,
             randomizer,
             now,
         );
@@ -199,7 +199,7 @@ pub(super) fn collect_core_new_cards<'a, R: rand::Rng>(
     selected_cards: &mut Vec<(&'a Ulid, &'a StudyCard)>,
     favorite_ids: &HashSet<Ulid>,
     daily_new_remaining: usize,
-    jlpt_content: &JlptContent,
+    step_content: &StepContent,
     rng: &mut R,
     now: DateTime<Utc>,
 ) {
@@ -231,7 +231,7 @@ pub(super) fn collect_core_new_cards<'a, R: rand::Rng>(
         return;
     }
 
-    let distributed = distribute_new_cards(new_core_cards, jlpt_content, allowed, rng);
+    let distributed = distribute_new_cards(new_core_cards, step_content, allowed, rng);
     selected_cards.extend(distributed);
 }
 

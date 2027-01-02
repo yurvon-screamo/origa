@@ -4,8 +4,8 @@
 use crate::domain::RatingContext;
 use crate::domain::local_day::{first_review_due, local_offset};
 use crate::domain::{
-    Card, DailyBudget, JlptContent, LessonRandomizer, NativeLanguage, NewCardPolicy, OrigaError,
-    RateMode, Rating, User,
+    Card, DailyBudget, LessonRandomizer, NativeLanguage, NewCardPolicy, OrigaError, RateMode,
+    Rating, StepContent, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_test_vocab_card};
@@ -72,11 +72,11 @@ async fn no_current_user_returns_current_user_not_exist() {
     let repo = InMemoryUserRepository::new();
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let result = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await;
 
     // Assert
@@ -94,11 +94,11 @@ async fn select_returns_none_when_pool_is_empty() {
     let repo = InMemoryUserRepository::with_user(user);
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap();
 
@@ -112,11 +112,11 @@ async fn select_takes_full_hand_up_to_max_size() {
     let repo = InMemoryUserRepository::with_user(user_with_new_vocab_cards(20));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -159,11 +159,11 @@ async fn small_daily_remainder_still_takes_full_hand_then_stops() {
     let repo = InMemoryUserRepository::with_user(user);
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act: рука — полная, из 7 карт, несмотря на остаток лимита 2
     let first_hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -177,7 +177,7 @@ async fn small_daily_remainder_still_takes_full_hand_then_stops() {
 
     // Assert: лимит исчерпан (12 + 7 ≥ 14) — второй руки нет
     let second_hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap();
     assert_eq!(second_hand, None, "после исчерпания лимита рук нет");
@@ -189,11 +189,11 @@ async fn select_balanced_pool_splits_hand_by_card_type_weights() {
     let repo = InMemoryUserRepository::with_user(user_with_new_cards(20, 5, 5));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -210,11 +210,11 @@ async fn select_exhausted_vocab_takes_all_words_and_fills_rest() {
     let repo = InMemoryUserRepository::with_user(user_with_new_cards(2, 10, 10));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -232,11 +232,11 @@ async fn select_pool_without_words_fills_hand_with_kanji_and_grammar() {
     let repo = InMemoryUserRepository::with_user(user_with_new_cards(0, 10, 10));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -287,11 +287,11 @@ async fn select_takes_hand_when_due_tail_fits_lesson_capacity() {
     let repo = InMemoryUserRepository::with_user(user);
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap();
 
@@ -321,11 +321,11 @@ async fn select_defers_hand_when_due_queue_is_deep() {
     let repo = InMemoryUserRepository::with_user(user);
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap();
 
@@ -357,7 +357,7 @@ async fn select_hand(user: User) -> Option<Vec<Ulid>> {
     let repo = InMemoryUserRepository::with_user(user);
     SelectAcquaintanceHandUseCase::new(&repo)
         .execute(
-            &crate::domain::JlptContent::new(),
+            &crate::domain::StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -446,11 +446,11 @@ async fn select_keeps_hand_when_only_due_phrases_are_pending() {
     let repo = InMemoryUserRepository::with_user(user);
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap();
 
@@ -465,9 +465,9 @@ async fn completed_hand_seeds_first_review_at_four_am_next_day_and_spends_limit_
     let repo = InMemoryUserRepository::with_user(user_with_new_vocab_cards(5));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
     let card_ids = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -521,9 +521,9 @@ async fn interrupted_hand_leaves_repository_state_identical() {
     // нет по построению (Select ничего не сохраняет)
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -564,9 +564,9 @@ async fn mark_known_during_presentation_skips_daily_limit() {
     // Assert: карта известна, лимит не потрачен, рука собирается из остатка
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -595,9 +595,9 @@ async fn complete_skips_known_cards_and_charges_only_seeded() {
     let repo = InMemoryUserRepository::with_user(user_with_new_vocab_cards(3));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
     let card_ids = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -638,9 +638,9 @@ async fn rating_a_seeded_card_tomorrow_keeps_fsrs_evolution_normal() {
     let repo = InMemoryUserRepository::with_user(user_with_new_vocab_cards(1));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
     let card_ids = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -709,19 +709,19 @@ fn favorited_unknown_card_never_enters_exclude_review_but_enters_inject() {
 
     let budget = DailyBudget::from_load(*user.daily_load());
     let lang = *user.native_language();
-    let jlpt_content = JlptContent::new();
+    let step_content = StepContent::new();
 
     // Act
     let inject = user.knowledge_set().cards_to_lesson_with_policy(
         budget,
-        &jlpt_content,
+        &step_content,
         lang,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
     );
     let exclude = user.knowledge_set().cards_to_lesson_with_policy(
         budget,
-        &jlpt_content,
+        &step_content,
         lang,
         NewCardPolicy::Exclude,
         &mut LessonRandomizer::from_seed(42),
@@ -752,9 +752,9 @@ async fn replacement_takes_top_new_card_excluding_hand() {
     let repo = InMemoryUserRepository::with_user(user_with_new_vocab_cards(3));
     let select = SelectAcquaintanceHandUseCase::new(&repo);
     let mut acquaintance_randomizer = LessonRandomizer::from_seed(42);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
     let hand = select
-        .execute(&jlpt_content, &mut acquaintance_randomizer)
+        .execute(&step_content, &mut acquaintance_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -762,12 +762,12 @@ async fn replacement_takes_top_new_card_excluding_hand() {
 
     // Act: исключаем всю руку — пул пуст
     let take = crate::use_cases::TakeAcquaintanceReplacementUseCase::new(&repo);
-    let none = take.execute(&jlpt_content, &hand).await.unwrap();
+    let none = take.execute(&step_content, &hand).await.unwrap();
     assert!(none.is_none(), "пул вне руки пуст");
 
     // Исключаем часть руки — возвращается оставшаяся карта
     let (taken, card_type) = take
-        .execute(&jlpt_content, &hand[..1])
+        .execute(&step_content, &hand[..1])
         .await
         .unwrap()
         .unwrap();
@@ -786,10 +786,10 @@ async fn replacement_skips_known_and_phrase_cards() {
     user.mark_card_as_known(known_id).unwrap();
     let repo = InMemoryUserRepository::with_user(user);
     let take = crate::use_cases::TakeAcquaintanceReplacementUseCase::new(&repo);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act / Assert: известных новых карт в пуле нет
-    assert!(take.execute(&jlpt_content, &[]).await.unwrap().is_none());
+    assert!(take.execute(&step_content, &[]).await.unwrap().is_none());
     let _ = known_id;
 }
 
@@ -799,20 +799,20 @@ async fn replacement_skips_known_and_phrase_cards() {
 async fn same_seed_selects_the_same_hand_twice() {
     // Arrange: один юзер, два репозитория-клона
     let user = user_with_new_vocab_cards(20);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let first_repo = InMemoryUserRepository::with_user(user.clone());
     let mut first_randomizer = LessonRandomizer::from_seed(7);
     let first_hand = SelectAcquaintanceHandUseCase::new(&first_repo)
-        .execute(&jlpt_content, &mut first_randomizer)
+        .execute(&step_content, &mut first_randomizer)
         .await
         .unwrap()
         .unwrap();
     let second_repo = InMemoryUserRepository::with_user(user);
     let mut second_randomizer = LessonRandomizer::from_seed(7);
     let second_hand = SelectAcquaintanceHandUseCase::new(&second_repo)
-        .execute(&jlpt_content, &mut second_randomizer)
+        .execute(&step_content, &mut second_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -827,20 +827,20 @@ async fn same_seed_selects_the_same_hand_twice() {
 async fn different_seeds_select_different_hands() {
     // Arrange
     let user = user_with_new_vocab_cards(20);
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let seven_repo = InMemoryUserRepository::with_user(user.clone());
     let mut seven_randomizer = LessonRandomizer::from_seed(7);
     let hand_seven = SelectAcquaintanceHandUseCase::new(&seven_repo)
-        .execute(&jlpt_content, &mut seven_randomizer)
+        .execute(&step_content, &mut seven_randomizer)
         .await
         .unwrap()
         .unwrap();
     let eight_repo = InMemoryUserRepository::with_user(user);
     let mut eight_randomizer = LessonRandomizer::from_seed(8);
     let hand_eight = SelectAcquaintanceHandUseCase::new(&eight_repo)
-        .execute(&jlpt_content, &mut eight_randomizer)
+        .execute(&step_content, &mut eight_randomizer)
         .await
         .unwrap()
         .unwrap();
@@ -877,20 +877,20 @@ async fn same_cards_select_the_same_hand_whatever_the_map_walk() {
             .study_cards_mut_for_test()
             .insert(*card_id, study_card.clone());
     }
-    let jlpt_content = crate::domain::JlptContent::new();
+    let step_content = crate::domain::StepContent::new();
 
     // Act
     let forward_repo = InMemoryUserRepository::with_user(user);
     let mut forward_randomizer = LessonRandomizer::from_seed(7);
     let forward_hand = SelectAcquaintanceHandUseCase::new(&forward_repo)
-        .execute(&jlpt_content, &mut forward_randomizer)
+        .execute(&step_content, &mut forward_randomizer)
         .await
         .unwrap()
         .unwrap();
     let reversed_repo = InMemoryUserRepository::with_user(reversed_user);
     let mut reversed_randomizer = LessonRandomizer::from_seed(7);
     let reversed_hand = SelectAcquaintanceHandUseCase::new(&reversed_repo)
-        .execute(&jlpt_content, &mut reversed_randomizer)
+        .execute(&step_content, &mut reversed_randomizer)
         .await
         .unwrap()
         .unwrap();

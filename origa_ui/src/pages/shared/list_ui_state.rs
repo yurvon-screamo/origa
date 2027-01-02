@@ -7,7 +7,7 @@
 //! context in `app.rs` and lives as long as the session; a logout resets it
 //! so state never crosses users.
 
-use super::{Filter, JlptFilter};
+use super::{Filter, StepFilter};
 use leptos::prelude::*;
 
 /// Initial value of the rendered card slice, restored to it whenever the
@@ -31,7 +31,7 @@ pub enum ListPage {
 pub struct ListUiSlot {
     pub search: RwSignal<String>,
     pub status: RwSignal<Filter>,
-    pub jlpt: RwSignal<JlptFilter>,
+    pub step: RwSignal<StepFilter>,
     pub visible_count: RwSignal<usize>,
     /// Non-reactive on purpose: written by the window scroll tracker as the
     /// user scrolls (`list_scroll.rs`), read once on mount — a reactive
@@ -74,7 +74,7 @@ impl ListUiStore {
         ListUiSlot {
             search: RwSignal::new(String::new()),
             status: RwSignal::new(Filter::All),
-            jlpt: RwSignal::new(JlptFilter::All),
+            step: RwSignal::new(StepFilter::All),
             visible_count: RwSignal::new(DEFAULT_VISIBLE_COUNT),
             scroll_y: StoredValue::new(0.0),
         }
@@ -106,7 +106,7 @@ impl ListUiStore {
         ] {
             slot.search.set(String::new());
             slot.status.set(Filter::All);
-            slot.jlpt.set(JlptFilter::All);
+            slot.step.set(StepFilter::All);
             slot.visible_count.set(DEFAULT_VISIBLE_COUNT);
             slot.scroll_y.set_value(0.0);
         }

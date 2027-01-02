@@ -1,4 +1,4 @@
-use crate::domain::{JlptContent, OrigaError};
+use crate::domain::{OrigaError, StepContent};
 use crate::traits::UserRepository;
 use tracing::{debug, info, warn};
 use ulid::Ulid;
@@ -7,7 +7,7 @@ use ulid::Ulid;
 /// пользователя на весь остаток очереди скоринга.
 ///
 /// Отличается от одиночного [`super::MarkCardAsKnownUseCase`]: карта с
-/// не новой памятью пропускается, а при переданном `JlptContent` прогресс
+/// не новой памятью пропускается, а при переданном `StepContent` прогресс
 /// JLPT пересчитывается до сохранения.
 #[derive(Clone)]
 pub struct MarkCardsAsKnownUseCase<'a, R: UserRepository> {
@@ -24,7 +24,7 @@ impl<'a, R: UserRepository> MarkCardsAsKnownUseCase<'a, R> {
     pub async fn execute(
         &self,
         card_ids: &[Ulid],
-        jlpt: Option<&JlptContent>,
+        steps: Option<&StepContent>,
     ) -> Result<usize, OrigaError> {
         let mut user = self
             .repository
@@ -50,8 +50,8 @@ impl<'a, R: UserRepository> MarkCardsAsKnownUseCase<'a, R> {
             }
         }
 
-        if let Some(content) = jlpt {
-            user.recalculate_jlpt_progress(content);
+        if let Some(content) = steps {
+            user.recalculate_step_progress(content);
         }
 
         self.repository.save(&user).await?;

@@ -106,6 +106,8 @@ impl Step {
         Step::C2,
     ];
 
+    /// Число ступеней шкалы.
+    pub const N: usize = 16;
     pub const FIRST: Step = Step::A1_1;
     pub const LAST: Step = Step::C2;
 

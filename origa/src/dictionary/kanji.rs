@@ -375,6 +375,10 @@ impl KanjiDatabase {
             .collect()
     }
 
+    pub fn all_kanji_info(&self) -> impl Iterator<Item = &KanjiInfo> {
+        self.kanji_map.values()
+    }
+
     pub fn all_kanji(&self) -> Vec<char> {
         self.kanji_map.values().map(|info| info.kanji).collect()
     }

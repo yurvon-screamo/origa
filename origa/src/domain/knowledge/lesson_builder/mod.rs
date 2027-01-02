@@ -7,7 +7,7 @@ use ulid::Ulid;
 
 use super::lesson::{LessonCard, LessonData, LessonRandomizer, LessonViewGenerator};
 use super::{Card, CardType, KnowledgeSet, StudyCard};
-use crate::domain::{JapaneseLevel, JlptContent, NativeLanguage};
+use crate::domain::{NativeLanguage, StepContent};
 
 const MIN_LESSON_SIZE: usize = 15;
 
@@ -35,7 +35,7 @@ pub(crate) use phrases::add_phrases;
 pub use policy::NewCardPolicy;
 pub(crate) use policy::excluded_by_new_card_policy;
 pub(crate) use selection::build_lesson_core;
-pub(crate) use slots::{distribute_new_cards, jlpt_sort_key};
+pub(crate) use slots::{distribute_new_cards, step_sort_key};
 pub(crate) use spacing::redistribute_core_for_spacing;
 pub(crate) use triad::expand_kanji_triads;
 

@@ -3,7 +3,7 @@ use ulid::Ulid;
 
 use crate::domain::RatingContext;
 use crate::domain::{
-    JlptContent, NativeLanguage, NewCardPolicy, OrigaError, RateMode, Rating, User,
+    NativeLanguage, NewCardPolicy, OrigaError, RateMode, Rating, StepContent, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_user_with_vocab_cards};
@@ -39,7 +39,7 @@ async fn select_cards_to_lesson_includes_high_difficulty_cards() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -57,7 +57,7 @@ async fn select_cards_to_lesson_includes_new_cards() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -78,7 +78,7 @@ async fn select_cards_to_lesson_returns_empty_for_empty_knowledge_set() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -139,7 +139,7 @@ async fn full_short_term_cycle_processes_all_cards() {
     let cards = select_use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -222,7 +222,7 @@ async fn padding_cards_are_marked_as_short_term() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await

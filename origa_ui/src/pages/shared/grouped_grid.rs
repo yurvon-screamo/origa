@@ -3,12 +3,13 @@ use std::collections::HashMap;
 use crate::i18n::{I18nContext, Locale, use_i18n};
 use crate::ui_components::{Heading, HeadingLevel};
 use leptos::prelude::*;
-use origa::domain::{JapaneseLevel, StudyCard};
+use origa::domain::{Step, StudyCard};
 
-use super::grouping::{LevelIndex, group_rank};
+use super::OTHER_RANK;
+use super::grouping::{StepIndex, group_rank};
 
-/// Renders a list of study cards split into JLPT-level groups (N5 first,
-/// "Other" last). Each group has a `Heading` followed by a grid of cards.
+/// Renders a list of study cards split into step groups (A1-1 first,
+/// "Other" last; uwuwu#3164). Each group has a `Heading` followed by a grid of cards.
 ///
 /// Takes `cards` and `level_index` as `Memo`s so a favorite-toggle + reload
 /// cycle that produces a new `cards` snapshot re-runs `bucket_by_group` and
@@ -23,7 +24,7 @@ use super::grouping::{LevelIndex, group_rank};
 #[component]
 pub fn GroupedGrid<F>(
     cards: Memo<Vec<StudyCard>>,
-    level_index: Memo<LevelIndex>,
+    step_index: Memo<StepIndex>,
     grid_classes: &'static str,
     test_id_prefix: &'static str,
     render_card: F,
@@ -37,12 +38,12 @@ where
     // changes. The downstream `<For>` over GROUP_ORDER is itself reactive on
     // `buckets`, so each group's section re-renders only when its bucket
     // contents change (keyed by card_id + is_favorite).
-    let buckets = Memo::new(move |_| bucket_by_group(cards.get().as_slice(), &level_index.get()));
+    let buckets = Memo::new(move |_| bucket_by_group(cards.get().as_slice(), &step_index.get()));
 
     view! {
         <For
             each=move || GROUP_ORDER.into_iter()
-            key=|group| group.testid_suffix
+            key=|group| group.rank
             children=move |group| {
                 let bucket_for_group = Memo::new(move |_| {
                     buckets.with(|b| b[group.rank as usize].clone())
@@ -108,15 +109,15 @@ where
 
 fn bucket_by_group(
     cards: &[StudyCard],
-    level_index: &HashMap<ulid::Ulid, Option<JapaneseLevel>>,
+    step_index: &HashMap<ulid::Ulid, Option<Step>>,
 ) -> Vec<Vec<StudyCard>> {
-    let mut buckets: Vec<Vec<StudyCard>> = (0..6).map(|_| Vec::new()).collect();
+    let mut buckets: Vec<Vec<StudyCard>> = (0..=OTHER_RANK).map(|_| Vec::new()).collect();
     for card in cards {
-        // group_rank is documented to return 0..=5; clamp defensively.
-        let idx = level_index
+        // group_rank is documented to return 0..=16; clamp defensively.
+        let idx = step_index
             .get(card.card_id())
-            .map_or(5usize, |l| group_rank(l) as usize)
-            .min(5);
+            .map_or(OTHER_RANK, group_rank)
+            .min(OTHER_RANK);
         buckets[idx].push(card.clone());
     }
     buckets
@@ -124,7 +125,7 @@ fn bucket_by_group(
 
 #[derive(Clone, Copy)]
 enum GroupKind {
-    Level(JapaneseLevel),
+    Step(Step),
     Other,
 }
 
@@ -138,7 +139,7 @@ struct GroupMeta {
 impl GroupMeta {
     fn label(&self, i18n: &I18nContext<Locale>) -> String {
         match self.kind {
-            GroupKind::Level(level) => format!("JLPT {}", level.code()),
+            GroupKind::Step(step) => step.to_string(),
             GroupKind::Other => i18n
                 .get_keys()
                 .shared()
@@ -151,34 +152,90 @@ impl GroupMeta {
 
 // Static ordering: N5 -> N4 -> N3 -> N2 -> N1 -> Other
 // Match `group_rank` in `grouping.rs` exactly.
-const GROUP_ORDER: [GroupMeta; 6] = [
+/// Sixteen step groups in scale order, then Other.
+const GROUP_ORDER: [GroupMeta; Step::N + 1] = [
     GroupMeta {
         rank: 0,
-        kind: GroupKind::Level(JapaneseLevel::N5),
-        testid_suffix: "N5",
+        kind: GroupKind::Step(Step::A1_1),
+        testid_suffix: "a1-1",
     },
     GroupMeta {
         rank: 1,
-        kind: GroupKind::Level(JapaneseLevel::N4),
-        testid_suffix: "N4",
+        kind: GroupKind::Step(Step::A1_2),
+        testid_suffix: "a1-2",
     },
     GroupMeta {
         rank: 2,
-        kind: GroupKind::Level(JapaneseLevel::N3),
-        testid_suffix: "N3",
+        kind: GroupKind::Step(Step::A1_3),
+        testid_suffix: "a1-3",
     },
     GroupMeta {
         rank: 3,
-        kind: GroupKind::Level(JapaneseLevel::N2),
-        testid_suffix: "N2",
+        kind: GroupKind::Step(Step::A2_1),
+        testid_suffix: "a2-1",
     },
     GroupMeta {
         rank: 4,
-        kind: GroupKind::Level(JapaneseLevel::N1),
-        testid_suffix: "N1",
+        kind: GroupKind::Step(Step::A2_2),
+        testid_suffix: "a2-2",
     },
     GroupMeta {
         rank: 5,
+        kind: GroupKind::Step(Step::A2_3),
+        testid_suffix: "a2-3",
+    },
+    GroupMeta {
+        rank: 6,
+        kind: GroupKind::Step(Step::B1_1),
+        testid_suffix: "b1-1",
+    },
+    GroupMeta {
+        rank: 7,
+        kind: GroupKind::Step(Step::B1_2),
+        testid_suffix: "b1-2",
+    },
+    GroupMeta {
+        rank: 8,
+        kind: GroupKind::Step(Step::B1_3),
+        testid_suffix: "b1-3",
+    },
+    GroupMeta {
+        rank: 9,
+        kind: GroupKind::Step(Step::B2_1),
+        testid_suffix: "b2-1",
+    },
+    GroupMeta {
+        rank: 10,
+        kind: GroupKind::Step(Step::B2_2),
+        testid_suffix: "b2-2",
+    },
+    GroupMeta {
+        rank: 11,
+        kind: GroupKind::Step(Step::B2_3),
+        testid_suffix: "b2-3",
+    },
+    GroupMeta {
+        rank: 12,
+        kind: GroupKind::Step(Step::C1_1),
+        testid_suffix: "c1-1",
+    },
+    GroupMeta {
+        rank: 13,
+        kind: GroupKind::Step(Step::C1_2),
+        testid_suffix: "c1-2",
+    },
+    GroupMeta {
+        rank: 14,
+        kind: GroupKind::Step(Step::C1_3),
+        testid_suffix: "c1-3",
+    },
+    GroupMeta {
+        rank: 15,
+        kind: GroupKind::Step(Step::C2),
+        testid_suffix: "c2",
+    },
+    GroupMeta {
+        rank: 16,
         kind: GroupKind::Other,
         testid_suffix: "other",
     },
