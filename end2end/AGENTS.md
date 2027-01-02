@@ -330,6 +330,14 @@ Before `npm test` (all projects) run `npm run bdd:gen`: the BDD project expects 
 - Dead step detection: after a step is removed from a `.feature`, grep `bdd/steps/` for unconsumed definitions. `bddgen` and ESLint do not catch orphans.
 - Shared logic lives in `helpers/`. Steps import from there: one source of truth.
 
+### Red run of the «flake outside the delta» class
+
+Order of operations before any analysis (uwuwu#3579):
+
+1. Save the failed job's log into the task (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`). GitHub serves job logs for a limited time; after a `410` there is nothing to analyse.
+2. Only then `gh run rerun --failed <run>`. The rerun overwrites `blob-report-<group>`; the blob report of the failed leg survives as the artifact `e2e-failed-attempt-<attempt>-<group>` (30 days). Its `report.jsonl` carries `onStepBegin`/`onStepEnd` with step durations.
+3. Do not close the analysis with «no data» while either of the two is still reachable.
+
 ## Rules
 
 - Headless by default. `test:headed` and `test:ui` are for debugging.
