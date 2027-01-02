@@ -1,9 +1,6 @@
 {
   "command": "qlty smells --all --json --no-snippets",
   "files": {
-    ".github/scripts/android_build_retry.py": 58,
-    ".github/scripts/check_lightweight_delta.py": 97,
-    ".opencode/factory/factory.ts": 143,
     "end2end/bdd/steps/counter.steps.ts": 69,
     "end2end/bdd/steps/home.steps.ts": 50,
     "end2end/bdd/steps/kbd_hints.steps.ts": 94,
@@ -48,7 +45,6 @@
     "scripts/_cdn_s3.py": 92,
     "scripts/_format_map_check.py": 54,
     "scripts/_store_screenshots_contract.py": 240,
-    "scripts/audit_color_roles.py": 60,
     "scripts/audit_kanji_readings.py": 189,
     "scripts/build_examples.py": 165,
     "scripts/build_kanji_ids.py": 52,
