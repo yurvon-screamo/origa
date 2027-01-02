@@ -75,7 +75,7 @@ jobs:
               env:
                   TAG: ${{ inputs.tag }}
               run: |
-                  if ! printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || printf '%s' "$TAG" | grep -q '..'; then
+                  if [[ ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "$TAG" == *".."* ]]; then
                       echo "::error::unsafe tag '$TAG'"
                       exit 1
                   fi
@@ -119,7 +119,7 @@ jobs:
               env:
                   ROLLBACK_TAG: ${{ inputs.rollback_tag }}
               run: |
-                  if ! printf '%s' "$ROLLBACK_TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || printf '%s' "$ROLLBACK_TAG" | grep -q '..'; then
+                  if [[ ! "$ROLLBACK_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "$ROLLBACK_TAG" == *".."* ]]; then
                       echo "::error::unsafe rollback_tag '$ROLLBACK_TAG'"
                       exit 1
                   fi

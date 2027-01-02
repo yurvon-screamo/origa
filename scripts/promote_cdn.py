@@ -104,28 +104,6 @@ class Transport(Protocol):
 
     def prod_get(self, key: str) -> bytes: ...
 
-    def prod_hash(self, key: str) -> str:
-        def once_public() -> str:
-            hasher = hashlib.sha256()
-            with self._get_stream(f"{self._prod_base}/{_quote(key)}") as stream:
-                while chunk := stream.read(DOWNLOAD_CHUNK):
-                    hasher.update(chunk)
-            return hasher.hexdigest()
-
-        if self._prod is None:
-            return once_public()
-        prod = self._prod
-
-        def once_boto() -> str:
-            hasher = hashlib.sha256()
-            response = prod.get_object(Bucket=PROD_BUCKET, Key=key)  # type: ignore[attr-defined]
-            with response["Body"] as body:
-                while chunk := body.read(DOWNLOAD_CHUNK):
-                    hasher.update(chunk)
-            return hasher.hexdigest()
-
-        return _retrying(f"prod hash {key}", once_boto)  # type: ignore[return-value]
-
     def copy_to_prod(self, key: str, cache_control: str) -> None: ...
 
     def prod_put_bytes(self, key: str, data: bytes, cache_control: str) -> None: ...
@@ -536,6 +514,28 @@ class LiveTransport:
             raise PromotionError(f"prod GET {key}: {code}") from exc
         with response["Body"] as body:
             return self._read_bounded(body, f"prod GET {key}")
+
+    def prod_hash(self, key: str) -> str:
+        def once_public() -> str:
+            hasher = hashlib.sha256()
+            with self._get_stream(f"{self._prod_base}/{_quote(key)}") as stream:
+                while chunk := stream.read(DOWNLOAD_CHUNK):
+                    hasher.update(chunk)
+            return hasher.hexdigest()
+
+        if self._prod is None:
+            return once_public()
+        prod = self._prod
+
+        def once_boto() -> str:
+            hasher = hashlib.sha256()
+            response = prod.get_object(Bucket=PROD_BUCKET, Key=key)  # type: ignore[attr-defined]
+            with response["Body"] as body:
+                while chunk := body.read(DOWNLOAD_CHUNK):
+                    hasher.update(chunk)
+            return hasher.hexdigest()
+
+        return _retrying(f"prod hash {key}", once_boto)  # type: ignore[return-value]
 
     def copy_to_prod(self, key: str, cache_control: str) -> None:
         prod = self._require_prod()
