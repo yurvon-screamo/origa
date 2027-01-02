@@ -36,7 +36,6 @@
     "origa_ui/src/pages/words/anki_import_stage.rs": 63,
     "origa_ui/src/repository/cdn_provider.rs": 50,
     "origa_ui/src/routes.rs": 82,
-    "origa_ui/src/sentry.rs": 67,
     "origa_ui/src/ui_components/markdown.rs": 91,
     "origa_ui/src/ui_components/modal.rs": 59,
     "origa_ui/src/ui_components/multi_line_chart.rs": 64,
