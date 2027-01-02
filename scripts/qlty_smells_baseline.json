@@ -46,7 +46,6 @@
     "scripts/build_examples.py": 165,
     "scripts/rebuild_pitch_index.py": 188,
     "scripts/store_screenshots.py": 78,
-    "scripts/subset_fonts.py": 81,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
     "tauri/scripts/check_release_dex.py": 50,
     "translator/scripts/judge_calibration.py": 63,
