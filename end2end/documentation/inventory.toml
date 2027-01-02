@@ -314,12 +314,12 @@ lessonSeed = { seed = 11, expect = { kind = "quiz", withinCards = 55 }, note = "
 
 [[scenarios]]
 id = "lesson-yesno-result"
-title = "Урок: результат да/нет-квиза и разворот карточки"
+title = "Урок: результат квиза кандзи и разворот карточки"
 route = "/lesson"
 locale = "ru-RU"
 preset = "due-corpus"
 feature = "lesson"
-lessonSeed = { seed = 3, expect = { kind = "yesno", withinCards = 10 }, note = "the kanji hand deals a random view mix; this seed puts yesno and the single-select quiz ahead of the writing card, so both result frames land" }
+lessonSeed = { seed = 3, expect = { kind = "quiz", withinCards = 10 }, note = "the kanji hand deals a random view mix; this seed puts the single-select quiz ahead of the writing card, so both result frames land (kanji yes/no removed from the product in 6896e7c89 — former yesno goals dropped, uwuwu#3493)" }
 
 [[scenarios]]
 id = "lists-empty"
@@ -1077,9 +1077,9 @@ feature = "lesson"
 id = "variation:lesson-yesno-result"
 kind = "variation"
 route = "/lesson"
-source = "YesNoResult"
+source = "QuizFullCardExpand"
 scenario = "lesson-yesno-result"
-screens = ["yesno-result", "yesno-result-expanded", "quiz-result", "quiz-result-expanded"]
+screens = ["quiz-result", "quiz-result-expanded"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"

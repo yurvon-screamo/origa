@@ -381,17 +381,17 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
   },
   "lesson-yesno-result": {
     "id": "lesson-yesno-result",
-    "title": "Урок: результат да/нет-квиза и разворот карточки",
+    "title": "Урок: результат квиза кандзи и разворот карточки",
     "route": "/lesson",
     "locale": "ru-RU",
     "preset": "due-corpus",
     "lessonSeed": {
       "seed": 3,
       "expect": {
-        "kind": "yesno",
+        "kind": "quiz",
         "withinCards": 10
       },
-      "note": "the kanji hand deals a random view mix; this seed puts yesno and the single-select quiz ahead of the writing card, so both result frames land"
+      "note": "the kanji hand deals a random view mix; this seed puts the single-select quiz ahead of the writing card, so both result frames land (kanji yes/no removed from the product in 6896e7c89 — former yesno goals dropped, uwuwu#3493)"
     }
   },
   "lists-empty": {
@@ -1355,11 +1355,9 @@ export const inventory: CoverageRow[] = [
     "id": "variation:lesson-yesno-result",
     "kind": "variation",
     "route": "/lesson",
-    "source": "YesNoResult",
+    "source": "QuizFullCardExpand",
     "scenario": "lesson-yesno-result",
     "screens": [
-      "yesno-result",
-      "yesno-result-expanded",
       "quiz-result",
       "quiz-result-expanded"
     ],
@@ -2841,11 +2839,9 @@ export const states: InventoryState[] = [
     "id": "variation:lesson-yesno-result",
     "kind": "variation",
     "route": "/lesson",
-    "source": "YesNoResult",
+    "source": "QuizFullCardExpand",
     "scenario": "lesson-yesno-result",
     "screens": [
-      "yesno-result",
-      "yesno-result-expanded",
       "quiz-result",
       "quiz-result-expanded"
     ],
