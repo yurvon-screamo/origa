@@ -422,7 +422,16 @@ pub async fn list_sets(
     let next = super::tools::next_cursor(offset + limit, total);
     let sets: Vec<Value> = sets.into_iter().skip(offset).take(limit).collect();
     Ok(ok(
-        json!({ "sets": sets, "total": total, "next_cursor": next }),
+        json!({
+            "sets": sets,
+            "total": total,
+            // The loaded catalogue size and how many sets the user has
+            // imported (not only loaded ones) read side by side, so the
+            // two numbers stop looking contradictory (task #3582 slice 4).
+            "loaded_total": total,
+            "imported_count": imported.len(),
+            "next_cursor": next,
+        }),
         &snapshot.snapshot_at,
     ))
 }
@@ -564,18 +573,23 @@ pub async fn error_breakdown(
         })
         .collect();
     let total: usize = groups.values().map(|(count, ..)| *count).sum();
+    let lapses_total: u32 = groups.values().map(|(_, lapses, _)| *lapses).sum();
+    let share = |part: f64, whole: f64| if whole == 0.0 { 0.0 } else { part / whole };
     let out: Vec<Value> = groups
         .into_iter()
         .map(|(key, (count, lapses, examples))| {
             json!({
                 "key": key, "count": count, "lapses": lapses,
-                "share": if total == 0 { 0.0 } else { count as f64 / total as f64 },
+                // Two named shares replace the old ambiguous `share`
+                // (task #3582 slice 4, breaking): of cards and of lapses.
+                "cards_share": share(count as f64, total as f64),
+                "lapses_share": share(lapses as f64, lapses_total as f64),
                 "examples": examples,
             })
         })
         .collect();
     Ok(ok(
-        json!({ "group_by": group_by, "groups": out }),
+        json!({ "group_by": group_by, "groups": out, "lapses_total": lapses_total }),
         &snapshot.snapshot_at,
     ))
 }

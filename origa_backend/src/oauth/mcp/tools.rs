@@ -411,7 +411,8 @@ async fn execute(
                 .filter(|card| kind.is_none() || kind == Some(card_kind(card.card())))
                 .filter(|card| matches_status(card, status))
                 .collect();
-            let next = next_cursor(offset + limit, cards.len());
+            let total = cards.len();
+            let next = next_cursor(offset + limit, total);
             let page_cards: Vec<&StudyCard> = cards.into_iter().skip(offset).take(limit).collect();
             crate::dictionary::ensure_chunks(&app.dictionary_source, &page_cards).await;
             let items: Vec<Value> = page_cards
@@ -419,7 +420,12 @@ async fn execute(
                 .map(|card| card_json(card, &lang))
                 .collect();
             Ok(ok(
-                json!({ "cards": items, "next_cursor": next }),
+                json!({
+                    "cards": items,
+                    "total": total,
+                    "status_definitions": status_definitions(),
+                    "next_cursor": next,
+                }),
                 &snapshot.snapshot_at,
             ))
         },
@@ -634,45 +640,153 @@ pub fn in_period(arguments: &Value, item_date: chrono::NaiveDate) -> bool {
     within("from").unwrap_or(true) && within("to").unwrap_or(true)
 }
 
+/// Cards per kind over all study cards, phrases included: the same source
+/// `get_insights` counts from, so the numbers agree across tools (task
+/// #3582 slice 4).
+pub fn cards_by_kind(user: &User) -> std::collections::BTreeMap<&'static str, usize> {
+    let mut by_kind: std::collections::BTreeMap<&'static str, usize> = Default::default();
+    for card in user.knowledge_set().study_cards().values() {
+        *by_kind.entry(card_kind(card.card())).or_default() += 1;
+    }
+    by_kind
+}
+
+fn daily_load_name(load: DailyLoad) -> &'static str {
+    match load {
+        DailyLoad::Minimal => "minimal",
+        DailyLoad::Light => "light",
+        DailyLoad::Medium => "medium",
+        DailyLoad::Hard => "hard",
+        DailyLoad::Heavy => "heavy",
+        DailyLoad::Maximum => "maximum",
+    }
+}
+
 fn profile(user: &User) -> Value {
     let totals = user.knowledge_set().study_totals();
+    let by_kind = cards_by_kind(user);
+    let including_phrases: usize = by_kind.values().sum();
+    let mut imported: Vec<&String> = user.imported_sets().iter().collect();
+    imported.sort();
     json!({
         "level": format!("{:?}", user.current_japanese_level()),
         "native_language": format!("{:?}", user.native_language()),
         "daily_load": i32::from(*user.daily_load()),
+        "daily_load_name": daily_load_name(*user.daily_load()),
+        "new_cards_per_day": user.daily_load().new_cards_per_day(),
+        // `cards_total` keeps the domain semantics (phrases excluded);
+        // the inclusive number and the per-kind split name the coverage.
         "cards_total": totals.total,
+        "cards_total_including_phrases": including_phrases,
+        "cards_by_kind": by_kind,
         "cards_new_remaining": totals.new_remaining,
         "imported_sets": user.imported_sets().len(),
+        "imported_set_ids": imported,
     })
+}
+
+/// One aggregated UTC day of review history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DayRow {
+    day: chrono::NaiveDate,
+    good: usize,
+    again: usize,
+    new: u32,
+}
+
+/// Aggregates raw (day, good, again, new) items into one row per UTC day,
+/// newest first (task #3582 slice 4): a synced history can carry several
+/// items for one day, and the stored per-item total is not trusted, so
+/// `reviews` is always good + again at the call site. When `fill` names a
+/// period, missing days inside it appear as zero rows. The fill is capped
+/// at about ten years of days so a pathological period cannot build an
+/// unbounded vec.
+fn aggregate_days(
+    items: impl IntoIterator<Item = (chrono::NaiveDate, usize, usize, u32)>,
+    fill: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
+) -> Vec<DayRow> {
+    let mut by_day: std::collections::BTreeMap<chrono::NaiveDate, DayRow> = Default::default();
+    for (day, good, again, new) in items {
+        let row = by_day.entry(day).or_insert(DayRow {
+            day,
+            good: 0,
+            again: 0,
+            new: 0,
+        });
+        row.good += good;
+        row.again += again;
+        row.new += new;
+    }
+    if let Some((from, to)) = fill {
+        let span = (to - from).num_days();
+        if span >= 0 && span <= 3662 {
+            let mut day = from;
+            while day <= to {
+                by_day.entry(day).or_insert(DayRow {
+                    day,
+                    good: 0,
+                    again: 0,
+                    new: 0,
+                });
+                day += chrono::Duration::days(1);
+            }
+        }
+    }
+    by_day.into_values().rev().collect()
 }
 
 fn stats(user: &User, arguments: &Value, limit: usize, offset: usize) -> Value {
     let totals: StudyTotals = user.knowledge_set().study_totals();
-    let history: Vec<&_> = user
-        .knowledge_set()
-        .lesson_history()
+    let by_kind = cards_by_kind(user);
+    let including_phrases: usize = by_kind.values().sum();
+    let fill = arguments.get("period").and_then(|period| {
+        let parse = |bound: &str| {
+            period
+                .get(bound)
+                .and_then(Value::as_str)
+                .and_then(|day| chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok())
+        };
+        Some((parse("from")?, parse("to")?))
+    });
+    let rows = aggregate_days(
+        user.knowledge_set()
+            .lesson_history()
+            .iter()
+            .filter(|item| in_period(arguments, item.timestamp().date_naive()))
+            .map(|item| {
+                (
+                    item.timestamp().date_naive(),
+                    item.positive_ratings(),
+                    item.negative_ratings(),
+                    item.new_cards_studied_today(),
+                )
+            }),
+        fill,
+    );
+    let days: Vec<Value> = rows
         .iter()
-        .filter(|item| in_period(arguments, item.timestamp().date_naive()))
-        .collect();
-    let days: Vec<Value> = history
-        .iter()
-        .rev()
         .skip(offset)
         .take(limit)
-        .map(|item| {
+        .map(|row| {
             json!({
-                "day": item.timestamp().date_naive().to_string(),
-                "reviews": item.total_ratings(),
-                "good": item.positive_ratings(),
-                "again": item.negative_ratings(),
-                "new": item.new_cards_studied_today(),
+                "day": row.day.to_string(),
+                "reviews": row.good + row.again,
+                "good": row.good,
+                "again": row.again,
+                "new": row.new,
             })
         })
         .collect();
-    let next = next_cursor(offset + limit, history.len());
+    let next = next_cursor(offset + limit, rows.len());
     json!({
-        "totals": { "cards": totals.total, "new_remaining": totals.new_remaining },
+        "totals": {
+            "cards": totals.total,
+            "cards_total_including_phrases": including_phrases,
+            "cards_by_kind": by_kind,
+            "new_remaining": totals.new_remaining,
+        },
         "days": days,
+        "day_boundary": "utc",
         "next_cursor": next,
     })
 }
@@ -740,6 +854,21 @@ fn queue_buckets<'a>(
 
 fn all_cards(user: &User) -> impl Iterator<Item = &StudyCard> {
     user.knowledge_set().study_cards().values()
+}
+
+/// Definitions of the `status` filter values, exactly the enum
+/// `matches_status` implements (task #3582 slice 4). Definitions of
+/// values outside the filter (young, mature) live in `get_error_breakdown`,
+/// whose reason grouping defines them.
+fn status_definitions() -> Value {
+    json!({
+        "all": "no status filter",
+        "new": "new card, never reviewed",
+        "learning": "reviewed but not yet known",
+        "learned": "known card",
+        "hard": "lapses >= 1",
+        "leech": "lapses >= 3",
+    })
 }
 
 fn matches_status(card: &StudyCard, status: &str) -> bool {
@@ -901,6 +1030,36 @@ mod tests {
         assert!(!is_playable_card(&json!({ "front": "猫", "back": "" })));
         assert!(!is_playable_card(&json!({ "front": "猫", "back": "猫" })));
         assert!(!is_playable_card(&json!({})));
+    }
+
+    #[test]
+    fn aggregate_days_sums_duplicate_days_and_fills_the_period() {
+        let day = |d: u32| chrono::NaiveDate::from_ymd_opt(2027, 1, d).expect("date");
+        let rows = aggregate_days(
+            [(day(1), 2, 1, 3), (day(1), 3, 2, 1), (day(3), 0, 1, 0)],
+            Some((day(1), day(3))),
+        );
+        assert_eq!(rows.len(), 3);
+        // Newest first; the duplicated day is one summed row.
+        assert_eq!(rows[0].day, day(3));
+        assert_eq!(
+            rows[1],
+            DayRow {
+                day: day(2),
+                good: 0,
+                again: 0,
+                new: 0
+            }
+        );
+        assert_eq!(
+            rows[2],
+            DayRow {
+                day: day(1),
+                good: 5,
+                again: 3,
+                new: 4
+            }
+        );
     }
 
     #[test]

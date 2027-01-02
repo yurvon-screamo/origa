@@ -1519,3 +1519,291 @@ async fn due_queue_buckets_and_excludes_new_by_default() {
         "{yesterday_q}"
     );
 }
+/// Slice 4 (items 8, 9, 14): profile and set numbers name their coverage
+/// and agree with insights.
+#[tokio::test]
+async fn profile_names_coverage_and_set_counts() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let phrase_id = origa::dictionary::phrase::iter_index_entries()
+        .expect("phrase index")
+        .next()
+        .expect("phrase")
+        .id()
+        .clone();
+    let lang = origa::domain::NativeLanguage::English;
+    let (ks, _) = knowledge_set_json(
+        lang,
+        vec![
+            origa::domain::Card::Vocabulary(
+                origa::domain::VocabularyCard::from_known_word("猫", &lang).expect("word"),
+            ),
+            origa::domain::Card::Vocabulary(
+                origa::domain::VocabularyCard::from_known_word("犬", &lang).expect("word"),
+            ),
+            origa::domain::Card::Phrase(origa::domain::PhraseCard::new(phrase_id)),
+        ],
+    );
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks, 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "rw-token",
+        "read review write",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let profile = mcp_tool(&router, "rw-token", "get_profile", json!({})).await;
+    let data = &profile["data"];
+    assert_eq!(
+        data["cards_total"], 2,
+        "cards_total excludes phrases: {profile}"
+    );
+    assert_eq!(data["cards_total_including_phrases"], 3, "{profile}");
+    assert_eq!(data["cards_by_kind"]["vocabulary"], 2, "{profile}");
+    assert_eq!(data["cards_by_kind"]["phrase"], 1, "{profile}");
+    assert_eq!(data["daily_load_name"], "light", "{profile}");
+    assert_eq!(data["new_cards_per_day"], 14, "{profile}");
+    assert_eq!(data["imported_set_ids"], json!([]), "{profile}");
+
+    let insights = mcp_tool(&router, "rw-token", "get_insights", json!({})).await;
+    let accuracy = insights["data"]["accuracy"].as_array().expect("accuracy");
+    let vocab = accuracy
+        .iter()
+        .find(|a| a["kind"] == "vocabulary")
+        .expect("vocab accuracy");
+    assert_eq!(
+        vocab["cards"], 2,
+        "insights and profile count the same: {insights}"
+    );
+
+    let imported = mcp_tool(
+        &router,
+        "rw-token",
+        "import_set",
+        json!({ "set_id": "jlpt_n5" }),
+    )
+    .await;
+    assert_eq!(imported["ok"], true, "{imported}");
+    let profile = mcp_tool(&router, "rw-token", "get_profile", json!({})).await;
+    assert_eq!(
+        profile["data"]["imported_set_ids"],
+        json!(["jlpt_n5"]),
+        "{profile}"
+    );
+    assert_eq!(profile["data"]["imported_sets"], 1, "{profile}");
+
+    let sets = mcp_tool(&router, "rw-token", "list_sets", json!({})).await;
+    assert_eq!(
+        sets["data"]["loaded_total"], sets["data"]["total"],
+        "{sets}"
+    );
+    assert_eq!(sets["data"]["imported_count"], 1, "{sets}");
+}
+/// Slice 4 (items 11, 22): daily history aggregates by UTC day, reviews
+/// always equals good + again, period gaps are zero-filled.
+#[tokio::test]
+async fn stats_aggregates_by_utc_day_and_fills_gaps() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let lang = origa::domain::NativeLanguage::English;
+    let (ks_json, _) = knowledge_set_json(
+        lang,
+        vec![origa::domain::Card::Vocabulary(
+            origa::domain::VocabularyCard::from_known_word("猫", &lang).expect("word"),
+        )],
+    );
+    let mut ks: Value = serde_json::from_str(&ks_json).expect("ks");
+    let item = |ts: &str, good: usize, again: usize, new: u32| {
+        json!({
+            "timestamp": ts, "avg_stability": null, "avg_difficulty": null,
+            "total_words": 0, "new_words": 0, "known_words": 0, "in_progress_words": 0,
+            "high_difficulty_words": 0, "new_cards_studied_today": new,
+            "phrase_cards_studied_today": 0, "lessons_completed": 1,
+            "positive_ratings": good, "negative_ratings": again, "total_ratings": 999
+        })
+    };
+    ks["lesson_history"] = json!([
+        item("2027-01-01T01:00:00+00:00", 2, 1, 3),
+        item("2027-01-01T23:00:00+00:00", 3, 2, 1),
+    ]);
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks.to_string(), 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let stats = mcp_tool(
+        &router,
+        "r-token",
+        "get_stats",
+        json!({ "period": { "from": "2026-12-31", "to": "2027-01-02" } }),
+    )
+    .await;
+    let data = &stats["data"];
+    assert_eq!(data["day_boundary"], "utc", "{stats}");
+    let days = data["days"].as_array().expect("days");
+    assert_eq!(days.len(), 3, "gaps zero-filled: {stats}");
+    assert_eq!(days[0]["day"], "2027-01-02", "newest first: {stats}");
+    assert_eq!(days[1]["day"], "2027-01-01", "{stats}");
+    assert_eq!(days[1]["good"], 5, "one row per day, summed: {stats}");
+    assert_eq!(days[1]["again"], 3, "{stats}");
+    assert_eq!(
+        days[1]["reviews"], 8,
+        "reviews = good + again, stored total ignored: {stats}"
+    );
+    assert_eq!(days[1]["new"], 4, "{stats}");
+    assert_eq!(days[2]["reviews"], 0, "{stats}");
+    assert_eq!(
+        data["totals"]["cards_total_including_phrases"], 1,
+        "{stats}"
+    );
+    assert_eq!(data["totals"]["cards_by_kind"]["vocabulary"], 1, "{stats}");
+}
+/// Slice 4 (items 12, 13): error shares name their base; status
+/// definitions mirror the material filter enum.
+#[tokio::test]
+async fn error_breakdown_shares_and_status_definitions() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let lang = origa::domain::NativeLanguage::English;
+    let phrase_ids: Vec<_> = origa::dictionary::phrase::iter_index_entries()
+        .expect("phrase index")
+        .take(6)
+        .map(|e| *e.id())
+        .collect();
+    let mut cards: Vec<origa::domain::Card> = ["猫", "犬", "鳥", "魚"]
+        .into_iter()
+        .map(|w| {
+            origa::domain::Card::Vocabulary(
+                origa::domain::VocabularyCard::from_known_word(w, &lang).expect("word"),
+            )
+        })
+        .collect();
+    cards.extend(
+        phrase_ids
+            .into_iter()
+            .map(|id| origa::domain::Card::Phrase(origa::domain::PhraseCard::new(id))),
+    );
+    let (mut ks, _) = knowledge_set_json(lang, cards);
+    for w in ["猫", "犬", "鳥", "魚"] {
+        ks = set_lapses(&ks, w, 3);
+    }
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks, 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app_with_source(
+        &url,
+        mock_state,
+        origa_backend::dictionary::Source::Dir(dir.clone().into()),
+    )
+    .await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let breakdown = mcp_tool(
+        &router,
+        "r-token",
+        "get_error_breakdown",
+        json!({ "group_by": "card_kind" }),
+    )
+    .await;
+    let data = &breakdown["data"];
+    assert_eq!(data["lapses_total"], 12, "{breakdown}");
+    let groups = data["groups"].as_array().expect("groups");
+    for group in groups {
+        assert!(group.get("share").is_none(), "share removed: {group}");
+    }
+    let phrase = groups
+        .iter()
+        .find(|g| g["key"] == "phrase")
+        .expect("phrase group");
+    assert_eq!(phrase["count"], 6, "{phrase}");
+    assert!(
+        (phrase["cards_share"].as_f64().expect("cards_share") - 0.6).abs() < 1e-9,
+        "{phrase}"
+    );
+    assert_eq!(phrase["lapses_share"], 0.0, "{phrase}");
+    let vocab = groups
+        .iter()
+        .find(|g| g["key"] == "vocabulary")
+        .expect("vocab group");
+    assert_eq!(vocab["lapses_share"], 1.0, "{vocab}");
+
+    let material = mcp_tool(
+        &router,
+        "r-token",
+        "get_user_material",
+        json!({ "kind": "vocabulary", "limit": 1 }),
+    )
+    .await;
+    assert_eq!(
+        material["data"]["total"], 4,
+        "total after filters, before paging: {material}"
+    );
+    let defs = material["data"]["status_definitions"]
+        .as_object()
+        .expect("definitions");
+    let mut keys: Vec<&str> = defs.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        ["all", "hard", "learned", "learning", "leech", "new"],
+        "{material}"
+    );
+    assert!(
+        defs["hard"].as_str().expect("hard def").contains("lapses"),
+        "{material}"
+    );
+    assert!(
+        defs["leech"]
+            .as_str()
+            .expect("leech def")
+            .contains("lapses"),
+        "{material}"
+    );
+}
