@@ -262,30 +262,6 @@ export interface CdnSource {
  * The URL is compiled into the bundle (`build.rs` → `rustc-env`), so it is a
  * build-time decision.
  */
-/**
- * Serve the staged dist fonts through the local corpus when the corpus
- * carries none (uwuwu#3589): a fresh materialized corpus has no
- * `fonts/` directory, the bundle's @font-face points at this CDN base,
- * and every face 404s — frames silently fall back to serif. The dist
- * build stages the same woff2 set under `public/fonts/`, so a symlink
- * closes the hole at its root instead of guarding the symptom. A real
- * `fonts/` directory is never touched; returns whether a link was made.
- */
-export function ensureCorpusFontsLink(
-  cacheDir: string | null,
-  distFontsDir: string,
-): boolean {
-  if (cacheDir === null) return false;
-  const link = join(cacheDir, "fonts");
-  if (existsSync(link) || !existsSync(distFontsDir)) return false;
-  try {
-    symlinkSync(distFontsDir, link, "dir");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function resolveCdnSource(
   env: NodeJS.ProcessEnv = process.env,
 ): CdnSource {
@@ -303,6 +279,39 @@ export function resolveCdnSource(
     cacheDir: null,
     serveLocally: false,
   };
+}
+
+/**
+ * Serve the staged dist fonts through the local corpus when the corpus
+ * carries none (uwuwu#3589): a fresh materialized corpus has no
+ * `fonts/` directory, the bundle's @font-face points at this CDN base,
+ * and every face 404s — frames silently fall back to serif. The dist
+ * build stages the same woff2 set under `public/fonts/`, so a symlink
+ * closes the hole at its root instead of guarding the symptom. A real
+ * `fonts/` directory is never touched; returns whether a link was made.
+ *
+ * The link is never cleaned up: it points into one worktree's dist, so
+ * after that worktree is removed it dangles — harmless, `origa_ui/build.rs`
+ * then registers no fonts exactly as it did for a fontless corpus.
+ * A failed link is logged with both paths: the capture would otherwise
+ * die later inside the font settle without naming this cause.
+ */
+export function ensureCorpusFontsLink(
+  cacheDir: string | null,
+  distFontsDir: string,
+): boolean {
+  if (cacheDir === null) return false;
+  const link = join(cacheDir, "fonts");
+  if (existsSync(link) || !existsSync(distFontsDir)) return false;
+  try {
+    symlinkSync(distFontsDir, link, "dir");
+    return true;
+  } catch (error) {
+    console.error(
+      `fonts link failed: ${link} -> ${distFontsDir}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return false;
+  }
 }
 
 /**

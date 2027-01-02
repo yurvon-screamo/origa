@@ -146,8 +146,22 @@ test("a webfont settle failure produces a negative entry without a frame", async
     commit: "abc123",
     markerTimeout: 50,
   });
-  const entry = await sink.shot("home", { marker: "home-page" });
+  const reported: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => {
+    reported.push(args.map(String).join(" "));
+  };
+  let entry;
+  try {
+    entry = await sink.shot("home", { marker: "home-page" });
+  } finally {
+    console.error = originalError;
+  }
   assert.equal(entry.file, "");
+  // The failure names the scenario, the frame and the viewport, so a
+  // capture log line alone is enough to find the broken frame.
+  assert.equal(reported.length, 1);
+  assert.match(reported[0], /home\/home \[desktop\]: webfonts not ready/u);
 });
 
 test("a marker below the fold produces a negative entry", async () => {
