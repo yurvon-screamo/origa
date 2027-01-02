@@ -2,7 +2,7 @@
   "id": "app-store/iphone-grammar-ru",
   "store": "app-store",
   "file": "app-store/iphone-grammar--ru.png",
-  "sha256": "b501b2bd4b7ae39b176596b3a0d629f41259d3247b5fe933a69b55a6b150e097",
+  "sha256": "d7f7fb696254251c7d216f0fc9af661f1768abfeddc619cc01b0e36b0f4e5f9c",
   "bytes": 211546,
   "width": 390,
   "height": 844,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "app-store-iphone-ru",
   "proof": "stamped",
-  "capturedAt": "2027-01-02T06:44:31.955Z",
-  "commit": "af1ed5a2fa6c2977f491d16083e6bca423d8db45"
+  "capturedAt": "2027-01-02T07:05:00.523Z",
+  "commit": "52e448d4c38b9524cb207ba480ad0724f8851bef"
 }
