@@ -643,11 +643,37 @@ fn level_coverage(user: &User, level: JapaneseLevel) -> (usize, usize, Vec<Strin
             .is_some_and(|(_, card)| card.memory().is_known_card());
         if is_known {
             known += 1;
-        } else if gaps.len() < 20 {
+        } else {
+            // All gaps; callers page them with an explicit total instead
+            // of a silent cap (task #3582 slice 5).
             gaps.push(word.clone());
         }
     }
     (known, total, gaps)
+}
+
+/// Minutes per day behind each daily load: the upper bounds of the
+/// `load_for_minutes` bands in `tools.rs` (Maximum has no upper bound;
+/// 90 is the accepted value). The forecast projects at the minutes of
+/// the user's current load so forecast and load plan share one formula.
+fn minutes_for_load(load: origa::domain::DailyLoad) -> u64 {
+    use origa::domain::DailyLoad;
+    match load {
+        DailyLoad::Minimal => 10,
+        DailyLoad::Light => 20,
+        DailyLoad::Medium => 35,
+        DailyLoad::Hard => 50,
+        DailyLoad::Heavy => 70,
+        DailyLoad::Maximum => 90,
+    }
+}
+
+/// New cards per day and total days for `remaining` words at `minutes`
+/// per day, at 2 minutes per new card. The single day formula behind
+/// `get_readiness_forecast` and `get_load_plan`.
+fn days_for_minutes(remaining: usize, minutes: u64) -> (usize, usize) {
+    let per_day = ((minutes / 2) as usize).max(1);
+    (per_day, remaining.div_ceil(per_day))
 }
 
 fn remaining_to(user: &User, target: JapaneseLevel) -> usize {
@@ -668,15 +694,23 @@ pub async fn readiness_forecast(
     let target = parse_level(arguments)?;
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let user = &snapshot.user;
+    let gaps_offset = arguments
+        .get("gaps_cursor")
+        .and_then(Value::as_str)
+        .and_then(|c| c.parse::<usize>().ok())
+        .unwrap_or(0);
     let mut coverage = Vec::new();
     let mut remaining = 0usize;
     for level in levels_up_to(target) {
         let (known, total, gaps) = level_coverage(user, level);
         remaining += total - known;
+        let gaps_total = gaps.len();
+        let gaps_page: Vec<String> = gaps.into_iter().skip(gaps_offset).take(20).collect();
         coverage.push(json!({
             "level": format!("{level:?}"), "known": known, "total": total,
             "pct": if total == 0 { 100.0 } else { known as f64 * 100.0 / total as f64 },
-            "gaps": gaps,
+            "gaps_total": gaps_total,
+            "gaps": gaps_page,
         }));
     }
     let history = user.knowledge_set().lesson_history();
@@ -687,23 +721,25 @@ pub async fn readiness_forecast(
         .map(|item| item.total_ratings())
         .sum();
     let pace_per_day = recent_reviews as f64 / 7.0;
-    let projected_ready_date = if pace_per_day > 0.0 && remaining > 0 {
-        let days = (remaining as f64 / pace_per_day).ceil() as i64;
-        Some(
-            (chrono::Utc::now() + chrono::Duration::days(days))
-                .date_naive()
-                .to_string(),
-        )
-    } else {
-        None
-    };
+    // One day formula with the load plan (task #3582 slice 5): the
+    // projection runs at the minutes of the user's current daily load,
+    // not at the recent review pace (kept informational only).
+    let assumed_minutes = minutes_for_load(*user.daily_load());
+    let (_, days_required) = days_for_minutes(remaining, assumed_minutes);
+    let projected_ready_date = (chrono::Utc::now().date_naive()
+        + chrono::Duration::days(days_required as i64))
+    .to_string();
     Ok(ok(
         json!({
             "target": format!("{target:?}"),
             "coverage": coverage,
             "remaining_words": remaining,
             "reviews_per_day_recent": (pace_per_day * 10.0).round() / 10.0,
+            "assumed_minutes_per_day": assumed_minutes,
+            "days_required": days_required,
+            "basis": "2 minutes per new card at the current daily load",
             "projected_ready_date": projected_ready_date,
+            "day_boundary": "utc",
         }),
         &snapshot.snapshot_at,
     ))
@@ -717,8 +753,7 @@ pub async fn load_plan(store: &LearningStore, subject: &str, arguments: &Value) 
         .ok_or_else(|| invalid("minutes_per_day is required"))? as usize;
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let remaining = remaining_to(&snapshot.user, target);
-    let per_day = (minutes / 2).max(1);
-    let days = remaining.div_ceil(per_day);
+    let (per_day, days) = days_for_minutes(remaining, minutes as u64);
     Ok(ok(
         json!({
             "target": format!("{target:?}"),
@@ -726,6 +761,7 @@ pub async fn load_plan(store: &LearningStore, subject: &str, arguments: &Value) 
             "daily_new_cards": per_day,
             "days_required": days,
             "assumption": "2 minutes per new card",
+            "day_boundary": "utc",
         }),
         &snapshot.snapshot_at,
     ))
@@ -1057,4 +1093,28 @@ pub async fn situation_set(
         json!({ "situation": situation, "items": items }),
         &snapshot.snapshot_at,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use origa::domain::DailyLoad;
+
+    #[test]
+    fn minutes_for_load_pins_the_upper_band_bounds() {
+        assert_eq!(minutes_for_load(DailyLoad::Minimal), 10);
+        assert_eq!(minutes_for_load(DailyLoad::Light), 20);
+        assert_eq!(minutes_for_load(DailyLoad::Medium), 35);
+        assert_eq!(minutes_for_load(DailyLoad::Hard), 50);
+        assert_eq!(minutes_for_load(DailyLoad::Heavy), 70);
+        assert_eq!(minutes_for_load(DailyLoad::Maximum), 90);
+    }
+
+    #[test]
+    fn days_for_minutes_matches_the_load_plan_arithmetic() {
+        // 1487 words at 20 minutes a day: 10 new cards a day, 149 days.
+        assert_eq!(days_for_minutes(1487, 20), (10, 149));
+        assert_eq!(days_for_minutes(0, 20), (10, 0));
+        assert_eq!(days_for_minutes(5, 1), (1, 5));
+    }
 }

@@ -1807,3 +1807,97 @@ async fn error_breakdown_shares_and_status_definitions() {
         "{material}"
     );
 }
+/// Slice 5 (items 10, 21): forecast and load plan share one day formula;
+/// gaps page by cursor with a named total.
+#[tokio::test]
+async fn forecast_and_load_plan_agree_on_days() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row()),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    // stored daily_load 1 is Light, fixed at 20 minutes in the plan table.
+    let forecast = mcp_tool(
+        &router,
+        "r-token",
+        "get_readiness_forecast",
+        json!({ "target_jlpt": "N5" }),
+    )
+    .await;
+    let plan = mcp_tool(
+        &router,
+        "r-token",
+        "get_load_plan",
+        json!({ "target_jlpt": "N5", "minutes_per_day": 20 }),
+    )
+    .await;
+    assert_eq!(forecast["ok"], true, "{forecast}");
+    assert_eq!(plan["ok"], true, "{plan}");
+    assert_eq!(
+        forecast["data"]["assumed_minutes_per_day"], 20,
+        "{forecast}"
+    );
+    assert_eq!(
+        forecast["data"]["days_required"], plan["data"]["days_required"],
+        "one formula: {forecast} vs {plan}"
+    );
+    let days = plan["data"]["days_required"].as_u64().expect("days");
+    let expected_date =
+        (chrono::Utc::now().date_naive() + chrono::Duration::days(days as i64)).to_string();
+    assert_eq!(
+        forecast["data"]["projected_ready_date"], expected_date,
+        "{forecast}"
+    );
+    assert!(
+        forecast["data"]["basis"]
+            .as_str()
+            .is_some_and(|b| !b.is_empty()),
+        "{forecast}"
+    );
+    assert_eq!(forecast["data"]["day_boundary"], "utc", "{forecast}");
+
+    let page1 = mcp_tool(
+        &router,
+        "r-token",
+        "get_readiness_forecast",
+        json!({ "target_jlpt": "N5" }),
+    )
+    .await;
+    let n5 = page1["data"]["coverage"].as_array().expect("coverage")[0].clone();
+    assert!(
+        n5["gaps_total"].as_u64().expect("gaps_total") > 20,
+        "gaps not silently capped: {n5}"
+    );
+    let page2 = mcp_tool(
+        &router,
+        "r-token",
+        "get_readiness_forecast",
+        json!({ "target_jlpt": "N5", "gaps_cursor": "20" }),
+    )
+    .await;
+    let n5_page2 = page2["data"]["coverage"].as_array().expect("coverage")[0].clone();
+    assert_eq!(n5_page2["gaps_total"], n5["gaps_total"], "{page2}");
+    assert_ne!(
+        n5_page2["gaps"][0], n5["gaps"][0],
+        "second gaps page differs: {page2}"
+    );
+}

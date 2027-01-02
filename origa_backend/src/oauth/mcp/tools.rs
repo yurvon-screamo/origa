@@ -171,8 +171,8 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_readiness_forecast",
             "read",
-            "JLPT coverage up to a target level, recent pace and a projected ready date.",
-            json!({"type":"object","properties":{"target_jlpt":level},"required":["target_jlpt"]}),
+            "JLPT coverage up to a target level with a projected ready date at the current daily load (see `assumed_minutes_per_day`); gaps page by `gaps_cursor`.",
+            json!({"type":"object","properties":{"target_jlpt":level,"gaps_cursor":{"type":"string"}},"required":["target_jlpt"]}),
         ),
         (
             "check_text_coverage",
