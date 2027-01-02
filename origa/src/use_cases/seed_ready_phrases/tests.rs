@@ -7,6 +7,7 @@ use crate::dictionary::phrase::init_phrase_index;
 use crate::dictionary::phrase::is_phrases_loaded;
 use crate::domain::{GrammarRuleCard, NativeLanguage, PhraseCard, User, VocabularyCard};
 use std::sync::{Once, OnceLock};
+use ulid::Ulid;
 
 static INIT: Once = Once::new();
 
