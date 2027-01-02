@@ -1,6 +1,6 @@
 """Frame-deletion guard for the store-screenshot contract (uwuwu#2863).
 
-Extracted from ``_store_screenshots_contract`` so the claim matching of
+Extracted from the store-screenshots contract modules so the claim matching of
 documentation frames lives in one small module next to the contract
 that consumes it. The store carrier stays absolutely undeletable; a
 documentation PNG may be deleted only when no live inventory state and

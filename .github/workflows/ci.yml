@@ -438,7 +438,16 @@ jobs:
                           - docs/store-screenshots/**
                           - end2end/documentation/**
                           - scripts/store_screenshots.py
-                          - scripts/_store_screenshots_contract.py
+                          - scripts/_store_screenshots_catalog.py
+                          - scripts/_store_screenshots_frames.py
+                          - scripts/_store_screenshots_manifest.py
+                          - scripts/_store_screenshots_proof_gate.py
+                          - scripts/_store_screenshots_reproducibility.py
+                          - scripts/_store_screenshots_slot_checks.py
+                          - scripts/_store_screenshots_slotless_checks.py
+                          - scripts/_store_screenshots_base_movement.py
+                          - scripts/_store_screenshots_descriptor.py
+                          - scripts/_store_screenshots_import_closure.py
                           - scripts/tests/test_store_screenshots.py
                           # Every module the gate imports (proof, deletion,
                           # git, png). The gate step still runs for these

@@ -32,27 +32,22 @@ from typing import Sequence
 
 from copy import deepcopy
 
-from _store_screenshots_contract import (
-    MANIFEST_RELPATH,
-    PROOFS_DIR,
-    STORE_DIR,
+from _store_screenshots_catalog import load_catalog, validate
+from _store_screenshots_deletion import MANIFEST_RELPATH, PROOFS_DIR, STORE_DIR
+from _store_screenshots_frames import frame_image_path, read_shot
+from _store_screenshots_manifest import (
     base_manifest_entries,
     fragment_relpath,
-    frame_image_path,
     manifest_fragment_paths,
-    read_shot,
-    load_catalog,
-    png_size,
-    proof_issues,
     read_json,
     read_manifest_entries,
-    reproducibility_issues,
     sha256_of,
-    validate,
     write_json,
 )
 from _store_screenshots_git import git_show_bytes, head_commit
-from _store_screenshots_png import pixel_digest, read_proof
+from _store_screenshots_png import pixel_digest, png_size, read_proof
+from _store_screenshots_proof_gate import proof_issues
+from _store_screenshots_reproducibility import reproducibility_issues
 from _store_screenshots_proof import read_proof_file, redundant_proofs
 
 

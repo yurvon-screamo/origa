@@ -12,7 +12,7 @@ const BARREL_LEAVES = new Set([
   `${PRESET_DIR}/index.ts`,
   `${PRESET_DIR}/registry.ts`,
 ]);
-// Fallback copy of SHARED_INPUTS from scripts/_store_screenshots_contract.py,
+// Fallback copy of SHARED_INPUTS from scripts/_store_screenshots_import_closure.py,
 // used when that file is not under the tree being digested (fixtures).
 // inventory.generated.ts is deliberately absent here and in importClosure:
 // it is a pure projection of inventory.toml (a carrier) through
@@ -43,7 +43,10 @@ const INVENTORY_TOML = "end2end/documentation/inventory.toml";
 
 /** Shared harness starts, read from the store contract when it is present. */
 export async function sharedInputs(root: string): Promise<string[]> {
-  const text = await readText(root, "scripts/_store_screenshots_contract.py");
+  const text = await readText(
+    root,
+    "scripts/_store_screenshots_import_closure.py",
+  );
   const block = text?.match(/SHARED_INPUTS[^=]*=\s*\(([^)]*)\)/)?.[1];
   if (!block) return SHARED_FALLBACK;
   const names = [...block.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!);
