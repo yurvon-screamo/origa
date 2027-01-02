@@ -9700,6 +9700,70 @@ mod cascade_dispose_hunt {
         assert_no_task_panic("phrase card answer swap + dispose");
     }
 
+    /// uwuwu#3590: `！？` between clauses is one sentence ending. The
+    /// result side must not render a lone `？` block between the clause
+    /// and the target word.
+    #[wasm_bindgen_test]
+    async fn phrase_card_consecutive_terminators_stay_one_sentence() {
+        let wrapper = create_wrapper();
+        let _handle = crate::test_support::mount_disposable(&wrapper, || {
+            provide_i18n();
+            provide_context(lesson_context());
+            view! {
+                <crate::pages::lesson::phrase_card::PhraseCardView
+                    card_type=crate::pages::lesson::card_type::CardType::Phrase
+                    audio_file="none.opus".to_string()
+                    options=vec![
+                        origa::domain::QuizOption::new("Есть ли кто-нибудь?".to_string(), true, None),
+                    ]
+                    show_result=Signal::from(true)
+                    selected_option=None
+                    on_select_option=Callback::new(|_| {})
+                    on_dont_know=Callback::new(|_| {})
+                    dont_know_selected=false
+                    phrase_text=Some("い、いるのか！？相手".to_string())
+                    known_kanji=Signal::derive(HashSet::new)
+                    waiting_for_next=Signal::from(false)
+                    on_next_card=Callback::new(|_| {})
+                />
+            }
+            .into_any()
+        });
+        for _ in 0..10 {
+            tick().await;
+        }
+        let html = wrapper.inner_html();
+        let translation = wrapper
+            .query_selector("[data-testid=\"phrase-translation\"]")
+            .unwrap()
+            .expect("phrase translation renders on the result side");
+        let sentence_box = translation
+            .parent_element()
+            .expect("translation sits in the sentence box");
+        let sentences = sentence_box
+            .first_element_child()
+            .expect("sentences container");
+        let children = sentences.children();
+        let texts: Vec<String> = (0..children.length())
+            .filter_map(|i| children.item(i))
+            .map(|node| node.text_content().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            texts.len(),
+            2,
+            "?！？ must stay inside the first sentence: {texts:?}; DOM: {html}"
+        );
+        // The unit count is the pin: pre-fix the splitter produced
+        // three units ("い、いるのか！", "？", "相手") and each rendered
+        // its own block line. Token text itself stays in the dictionary
+        // loading phase in this harness; the grouping helper's own
+        // host test pins the merged strings.
+        assert!(
+            !texts.iter().any(|t| t.trim() == "？"),
+            "no lone question-mark sentence unit: {texts:?}"
+        );
+    }
+
     /// Direct QuizCardView: select (answer swap + option speech) with
     /// minimal ticks, then dispose while speech/tokenizer work may
     /// still be pending.
