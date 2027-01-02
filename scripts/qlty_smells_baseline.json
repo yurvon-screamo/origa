@@ -34,7 +34,6 @@
     "origa_ui/src/pages/onboarding/onboarding_actions.rs": 52,
     "origa_ui/src/pages/onboarding/progress/parsers.rs": 61,
     "origa_ui/src/pages/words/anki_import_stage.rs": 63,
-    "origa_ui/src/repository/cdn_provider.rs": 50,
     "origa_ui/src/routes.rs": 82,
     "origa_ui/src/ui_components/markdown.rs": 91,
     "origa_ui/src/ui_components/modal.rs": 59,
