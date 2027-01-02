@@ -22,7 +22,6 @@
     "origa/src/domain/knowledge/lesson_builder/tests.rs": 145,
     "origa/src/domain/knowledge/mod.rs": 60,
     "origa/src/domain/knowledge/tests.rs": 92,
-    "origa/src/use_cases/analyze_text_for_cards.rs": 54,
     "origa/src/use_cases/seed_ready_phrases.rs": 95,
     "origa_backend/src/oauth/mcp/extended.rs": 78,
     "origa_backend/src/oauth/routes.rs": 50,
