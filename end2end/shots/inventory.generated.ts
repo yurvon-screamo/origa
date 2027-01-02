@@ -349,12 +349,12 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "due-hard-words",
     "lessonSeed": {
-      "seed": 11,
+      "seed": 1,
       "expect": {
         "kind": "yesno",
         "withinCards": 8
       },
-      "note": "seed 11 deals yesno on card 1 and all four framed kinds (yesno, example, normal, quiz) within 8 cards on desktop and mobile (measured, uwuwu#2863); the walk frames the first card of each kind only; quiz-8 and example-5 card content is not seed-stable between captures — changed verdicts on them are capture noise, not UI drift (review round 3)"
+      "note": "seed 1 deals quiz on card 2, yesno on card 3, normal on card 4 and example on card 5 within 8 cards on desktop and mobile (re-pinned 2027-01-02, uwuwu#3493: the seed-11 hand drifted on clean master 9de91e0da — no yesno within 8); the walk frames the first card of each kind only; quiz-2 and example-5 card content is not seed-stable between captures — changed verdicts on them are capture noise, not UI drift (review round 3)"
     }
   },
   "lesson-unification": {
@@ -1505,7 +1505,7 @@ export const inventory: CoverageRow[] = [
     "source": "quiz-option",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-quiz-8"
+      "review-body-quiz-2"
     ],
     "viewports": [
       "desktop",
@@ -1520,7 +1520,7 @@ export const inventory: CoverageRow[] = [
     "source": "lesson-show-answer-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-normal-7"
+      "review-body-normal-4"
     ],
     "viewports": [
       "desktop",
@@ -1535,7 +1535,7 @@ export const inventory: CoverageRow[] = [
     "source": "yesno-yes-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-yesno-1"
+      "review-body-yesno-3"
     ],
     "viewports": [
       "desktop",
@@ -3000,20 +3000,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-review-body--review-body-example-5--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--desktop-05cbe114.png",
-        "uploadedSha256": "05cbe114a7248fa9c081f39048eef44c865a18e13b92f38c4997eb48b8108445",
-        "uploadedAt": "2026-12-22T04:08:53.866Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-example-5--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--mobile-b56b86aa.png",
-        "uploadedSha256": "b56b86aaec2095ab488d6fb3b76fbbd315170078d48bbb12b7bf819f061061cc",
-        "uploadedAt": "2026-12-22T04:08:59.608Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-review-body-quiz",
@@ -3022,7 +3009,7 @@ export const states: InventoryState[] = [
     "source": "quiz-option",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-quiz-8"
+      "review-body-quiz-2"
     ],
     "viewports": [
       "desktop",
@@ -3030,20 +3017,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-review-body--review-body-quiz-8--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--desktop-e43333f3.png",
-        "uploadedSha256": "e43333f3a6c8fe48619cdd467b63564258719935ce2fde045b207c637c4f8298",
-        "uploadedAt": "2026-12-22T04:08:57.230Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-quiz-8--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--mobile-c1189ae1.png",
-        "uploadedSha256": "c1189ae1cbfb61c8a50330cb0839de47059ea152495046841b85af73c1c9e763",
-        "uploadedAt": "2026-12-22T04:09:01.858Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-review-body-normal",
@@ -3052,7 +3026,7 @@ export const states: InventoryState[] = [
     "source": "lesson-show-answer-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-normal-7"
+      "review-body-normal-4"
     ],
     "viewports": [
       "desktop",
@@ -3060,20 +3034,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-review-body--review-body-normal-7--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--desktop-9cba2a16.png",
-        "uploadedSha256": "9cba2a16aa005b7e8b27e1593e80c36155d7f2dae14ccf6f01c4a4f1bcd0bdf6",
-        "uploadedAt": "2026-12-22T04:08:55.522Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-normal-7--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--mobile-05d8fac7.png",
-        "uploadedSha256": "05d8fac793be0f0d43b6f0fe139654a12f2ad6c8d163ac4601f8c5c61cb14ea4",
-        "uploadedAt": "2026-12-22T04:09:00.799Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-review-body-yesno",
@@ -3082,7 +3043,7 @@ export const states: InventoryState[] = [
     "source": "yesno-yes-btn",
     "scenario": "lesson-review-body",
     "screens": [
-      "review-body-yesno-1"
+      "review-body-yesno-3"
     ],
     "viewports": [
       "desktop",
@@ -3090,20 +3051,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-review-body--review-body-yesno-1--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--desktop-db84efb4.png",
-        "uploadedSha256": "db84efb41c06516e2f843cfe49d6e4efb065b858abe528c34fb18a917befa323",
-        "uploadedAt": "2026-12-22T04:08:52.409Z"
-      },
-      {
-        "frame": "lesson-review-body--review-body-yesno-1--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--mobile-e4a17faf.png",
-        "uploadedSha256": "e4a17faf771d9cb7d095d8ccf82883b87f971f3a93992ee18f4e7c8454f007a2",
-        "uploadedAt": "2026-12-22T04:08:58.590Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:lesson-review-body-audio-recall",
@@ -3525,46 +3473,6 @@ export const publishedByFrame: Record<
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png",
     "uploadedSha256": "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489",
     "uploadedAt": "2026-12-22T04:08:39.043Z"
-  },
-  "lesson-review-body--review-body-example-5--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--desktop-05cbe114.png",
-    "uploadedSha256": "05cbe114a7248fa9c081f39048eef44c865a18e13b92f38c4997eb48b8108445",
-    "uploadedAt": "2026-12-22T04:08:53.866Z"
-  },
-  "lesson-review-body--review-body-example-5--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-example-5--mobile-b56b86aa.png",
-    "uploadedSha256": "b56b86aaec2095ab488d6fb3b76fbbd315170078d48bbb12b7bf819f061061cc",
-    "uploadedAt": "2026-12-22T04:08:59.608Z"
-  },
-  "lesson-review-body--review-body-quiz-8--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--desktop-e43333f3.png",
-    "uploadedSha256": "e43333f3a6c8fe48619cdd467b63564258719935ce2fde045b207c637c4f8298",
-    "uploadedAt": "2026-12-22T04:08:57.230Z"
-  },
-  "lesson-review-body--review-body-quiz-8--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-quiz-8--mobile-c1189ae1.png",
-    "uploadedSha256": "c1189ae1cbfb61c8a50330cb0839de47059ea152495046841b85af73c1c9e763",
-    "uploadedAt": "2026-12-22T04:09:01.858Z"
-  },
-  "lesson-review-body--review-body-normal-7--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--desktop-9cba2a16.png",
-    "uploadedSha256": "9cba2a16aa005b7e8b27e1593e80c36155d7f2dae14ccf6f01c4a4f1bcd0bdf6",
-    "uploadedAt": "2026-12-22T04:08:55.522Z"
-  },
-  "lesson-review-body--review-body-normal-7--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-normal-7--mobile-05d8fac7.png",
-    "uploadedSha256": "05d8fac793be0f0d43b6f0fe139654a12f2ad6c8d163ac4601f8c5c61cb14ea4",
-    "uploadedAt": "2026-12-22T04:09:00.799Z"
-  },
-  "lesson-review-body--review-body-yesno-1--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--desktop-db84efb4.png",
-    "uploadedSha256": "db84efb41c06516e2f843cfe49d6e4efb065b858abe528c34fb18a917befa323",
-    "uploadedAt": "2026-12-22T04:08:52.409Z"
-  },
-  "lesson-review-body--review-body-yesno-1--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-review-body--review-body-yesno-1--mobile-e4a17faf.png",
-    "uploadedSha256": "e4a17faf771d9cb7d095d8ccf82883b87f971f3a93992ee18f4e7c8454f007a2",
-    "uploadedAt": "2026-12-22T04:08:58.590Z"
   },
   "lesson-grammar-mutated--grammar-mutated-front--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--desktop-8494fd3b.png",
