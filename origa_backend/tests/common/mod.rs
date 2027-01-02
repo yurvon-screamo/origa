@@ -75,6 +75,39 @@ mod helper_tests {
         assert!(!mock_issued("not-a-jwt"));
     }
 
+    #[tokio::test]
+    async fn login_pair_reads_the_mock_pair() {
+        use axum::routing::post;
+        use axum::{Json, Router};
+        let payload = serde_json::json!({ "sub": "u1", "exp": 4102444800_i64, "provider": 0 });
+        let token = format!(
+            "e30.{}.c2ln",
+            origa_backend::trailbase::jwt::encode_base64url(
+                serde_json::to_string(&payload).expect("payload").as_bytes()
+            )
+        );
+        let router = Router::new().route(
+            "/api/auth/v1/login",
+            post(|| async move {
+                Json(serde_json::json!({
+                    "auth_token": token.clone(),
+                    "refresh_token": "refresh-1"
+                }))
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("port");
+        let base = format!("http://{}", listener.local_addr().expect("addr"));
+        tokio::spawn(async move {
+            axum::serve(listener, router).await.expect("mock serves");
+        });
+        let trailbase = origa_backend::trailbase::TrailBase::new(&base);
+        let session = login_pair(&trailbase, "probe@example.org", "pw").await;
+        assert_eq!(session.claims.sub, "u1");
+        assert_eq!(session.refresh_token.as_deref(), Some("refresh-1"));
+    }
+
     #[test]
     fn bearer_of_reads_the_authorization_header() {
         let mut headers = axum::http::HeaderMap::new();
