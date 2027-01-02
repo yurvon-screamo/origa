@@ -1406,12 +1406,21 @@ async fn due_queue_buckets_and_excludes_new_by_default() {
             origa::domain::VocabularyCard::from_known_word("行く", &lang).expect("word"),
         ))
         .expect("backlog card");
+    let older_backlog_card = user
+        .create_card(origa::domain::Card::Vocabulary(
+            origa::domain::VocabularyCard::from_known_word("帰る", &lang).expect("word"),
+        ))
+        .expect("older backlog card");
     let _new_card = user
         .create_card(origa::domain::Card::Vocabulary(
             origa::domain::VocabularyCard::from_known_word("猫", &lang).expect("word"),
         ))
         .expect("new card");
-    for id in [today_card.card_id(), backlog_card.card_id()] {
+    for id in [
+        today_card.card_id(),
+        backlog_card.card_id(),
+        older_backlog_card.card_id(),
+    ] {
         user.rate_card(
             *id,
             origa::domain::Rating::Again,
@@ -1425,6 +1434,8 @@ async fn due_queue_buckets_and_excludes_new_by_default() {
     let yesterday = today - chrono::Duration::days(1);
     ks = set_due_date(&ks, "食べる", &format!("{today}T01:00:00+00:00"));
     ks = set_due_date(&ks, "行く", &format!("{yesterday}T01:00:00+00:00"));
+    let older = today - chrono::Duration::days(60);
+    ks = set_due_date(&ks, "帰る", &format!("{older}T01:00:00+00:00"));
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row_with_knowledge_set(ks, 0)),
         fail_patches: Default::default(),
@@ -1451,13 +1462,14 @@ async fn due_queue_buckets_and_excludes_new_by_default() {
         .collect();
     assert_eq!(
         fronts,
-        ["食べる", "行く"],
-        "due today before backlog, no new: {queue}"
+        ["食べる", "帰る", "行く"],
+        "due today first, then backlog most overdue first, no new: {queue}"
     );
     assert_eq!(data["cards"][0]["queue_bucket"], "due_today", "{queue}");
     assert_eq!(data["cards"][1]["queue_bucket"], "backlog", "{queue}");
+    assert_eq!(data["cards"][2]["queue_bucket"], "backlog", "{queue}");
     assert_eq!(data["due_today_count"], 1, "{queue}");
-    assert_eq!(data["backlog_count"], 1, "{queue}");
+    assert_eq!(data["backlog_count"], 2, "{queue}");
     assert_eq!(data["new_count"], 1, "{queue}");
     assert_eq!(data["unplayable_skipped"], 0, "{queue}");
     assert_eq!(data["day_boundary"], "utc", "{queue}");
@@ -1475,9 +1487,9 @@ async fn due_queue_buckets_and_excludes_new_by_default() {
         .iter()
         .map(|c| c["front"].as_str().expect("front"))
         .collect();
-    assert_eq!(fronts, ["食べる", "行く", "猫"], "{with_new}");
+    assert_eq!(fronts, ["食べる", "帰る", "行く", "猫"], "{with_new}");
     assert_eq!(
-        with_new["data"]["cards"][2]["queue_bucket"], "new",
+        with_new["data"]["cards"][3]["queue_bucket"], "new",
         "{with_new}"
     );
 
@@ -1510,11 +1522,15 @@ async fn due_queue_buckets_and_excludes_new_by_default() {
         .collect();
     assert_eq!(
         fronts,
-        ["行く"],
+        ["行く", "帰る"],
         "the requested day scopes the queue: {yesterday_q}"
     );
     assert_eq!(
         yesterday_q["data"]["cards"][0]["queue_bucket"], "due_today",
+        "{yesterday_q}"
+    );
+    assert_eq!(
+        yesterday_q["data"]["cards"][1]["queue_bucket"], "backlog",
         "{yesterday_q}"
     );
 }
@@ -1706,7 +1722,7 @@ async fn error_breakdown_shares_and_status_definitions() {
         .take(6)
         .map(|e| *e.id())
         .collect();
-    let mut cards: Vec<origa::domain::Card> = ["猫", "犬", "鳥", "魚"]
+    let mut cards: Vec<origa::domain::Card> = ["猫", "犬", "鳥", "魚", "馬"]
         .into_iter()
         .map(|w| {
             origa::domain::Card::Vocabulary(
@@ -1723,6 +1739,7 @@ async fn error_breakdown_shares_and_status_definitions() {
     for w in ["猫", "犬", "鳥", "魚"] {
         ks = set_lapses(&ks, w, 3);
     }
+    ks = set_lapses(&ks, "馬", 1);
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row_with_knowledge_set(ks, 0)),
         fail_patches: Default::default(),
@@ -1751,7 +1768,7 @@ async fn error_breakdown_shares_and_status_definitions() {
     )
     .await;
     let data = &breakdown["data"];
-    assert_eq!(data["lapses_total"], 12, "{breakdown}");
+    assert_eq!(data["lapses_total"], 13, "{breakdown}");
     let groups = data["groups"].as_array().expect("groups");
     for group in groups {
         assert!(group.get("share").is_none(), "share removed: {group}");
@@ -1762,7 +1779,7 @@ async fn error_breakdown_shares_and_status_definitions() {
         .expect("phrase group");
     assert_eq!(phrase["count"], 6, "{phrase}");
     assert!(
-        (phrase["cards_share"].as_f64().expect("cards_share") - 0.6).abs() < 1e-9,
+        (phrase["cards_share"].as_f64().expect("cards_share") - 6.0 / 11.0).abs() < 1e-9,
         "{phrase}"
     );
     assert_eq!(phrase["lapses_share"], 0.0, "{phrase}");
@@ -1780,7 +1797,7 @@ async fn error_breakdown_shares_and_status_definitions() {
     )
     .await;
     assert_eq!(
-        material["data"]["total"], 4,
+        material["data"]["total"], 5,
         "total after filters, before paging: {material}"
     );
     let defs = material["data"]["status_definitions"]
@@ -1803,6 +1820,45 @@ async fn error_breakdown_shares_and_status_definitions() {
             .expect("leech def")
             .contains("lapses"),
         "{material}"
+    );
+
+    // The filter behind the definitions (item 13): four cards at
+    // lapses=3 are leeches, the lapses=1 card is hard but not leech,
+    // and phrase cards without lapses match neither.
+    let leech = mcp_tool(
+        &router,
+        "r-token",
+        "get_user_material",
+        json!({ "kind": "vocabulary", "status": "leech" }),
+    )
+    .await;
+    assert_eq!(leech["data"]["total"], 4, "lapses >= 3 only: {leech}");
+    let hard = mcp_tool(
+        &router,
+        "r-token",
+        "get_user_material",
+        json!({ "kind": "vocabulary", "status": "hard" }),
+    )
+    .await;
+    assert_eq!(hard["data"]["total"], 5, "lapses >= 1: {hard}");
+    let hard_phrases = mcp_tool(
+        &router,
+        "r-token",
+        "get_user_material",
+        json!({ "kind": "phrase", "status": "hard" }),
+    )
+    .await;
+    assert_eq!(
+        hard_phrases["data"]["total"], 0,
+        "no lapses, no hard cards: {hard_phrases}"
+    );
+    assert_eq!(
+        hard_phrases["data"]["cards"]
+            .as_array()
+            .expect("cards")
+            .len(),
+        0,
+        "{hard_phrases}"
     );
 }
 /// Slice 5 (items 10, 21): forecast and load plan share one day formula;
@@ -2000,6 +2056,19 @@ async fn text_tools_honest_contracts() {
         proposals.iter().all(|p| p["surface"] != "東京"),
         "proper nouns excluded by default: {mined}"
     );
+    let cat_kanji = proposals
+        .iter()
+        .find(|p| p["kind"] == "kanji" && p["surface"] == "猫")
+        .expect("kanji candidate proposed");
+    assert!(
+        cat_kanji["on_readings"].is_array(),
+        "kanji candidate carries the on readings field: {mined}"
+    );
+    assert_eq!(
+        cat_kanji["kun_readings"],
+        json!(["ねこ"]),
+        "kanji candidate carries kun readings: {mined}"
+    );
     let mined_all = mcp_tool(
         &router,
         "r-token",
@@ -2069,7 +2138,13 @@ async fn situation_matches_by_exact_word() {
     };
     let (ks, _) = knowledge_set_json(
         origa::domain::NativeLanguage::English,
-        vec![vocab("医者"), vocab("病院"), vocab("医者さん"), vocab("猫")],
+        vec![
+            vocab("医者"),
+            vocab("病院"),
+            vocab("医者さん"),
+            vocab("猫"),
+            vocab("好き"),
+        ],
     );
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row_with_knowledge_set(ks, 0)),
@@ -2113,11 +2188,29 @@ async fn situation_matches_by_exact_word() {
         assert!(!matched.is_empty(), "{item}");
     }
 
-    let custom = mcp_tool(
+    // A card whose surface is a word form tokenized from the custom
+    // text matches even though it is no situation keyword.
+    let custom_hit = mcp_tool(
         &router,
         "r-token",
         "get_situation_set",
         json!({ "situation": "custom", "custom_text": "鳥が好き" }),
+    )
+    .await;
+    let hit_items = custom_hit["data"]["items"].as_array().expect("items");
+    assert_eq!(hit_items.len(), 1, "custom word form hit: {custom_hit}");
+    assert_eq!(hit_items[0]["front"], "好き", "{custom_hit}");
+    assert_eq!(
+        hit_items[0]["matched_keywords"],
+        json!(["好き"]),
+        "{custom_hit}"
+    );
+
+    let custom = mcp_tool(
+        &router,
+        "r-token",
+        "get_situation_set",
+        json!({ "situation": "custom", "custom_text": "空が青い" }),
     )
     .await;
     assert_eq!(
@@ -2436,9 +2529,10 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
         card["memory_history"]["current_state"]["next_review_date"] =
             json!(format!("{today}T{hour}:00:00+00:00"));
     }
+    // A path that does not exist: chunk fetches fail the same way, and
+    // no directory is left behind even when an assert panics.
     let empty = std::env::temp_dir().join(format!("origa-3582-nochunks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&empty);
-    std::fs::create_dir_all(&empty).expect("empty source dir");
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row_with_knowledge_set(ks.to_string(), 0)),
         fail_patches: Default::default(),
@@ -2446,7 +2540,7 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
     let (router, host) = app_with_source(
         &url,
         mock_state,
-        origa_backend::dictionary::Source::Dir(empty.clone()),
+        origa_backend::dictionary::Source::Dir(empty),
     )
     .await;
     let client_id = register_client(&router).await;
@@ -2479,5 +2573,4 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
         "raw today cards minus skipped: {queue}"
     );
     assert_eq!(data["backlog_count"], 0, "{queue}");
-    let _ = std::fs::remove_dir_all(&empty);
 }
