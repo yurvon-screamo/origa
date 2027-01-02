@@ -1901,3 +1901,151 @@ async fn forecast_and_load_plan_agree_on_days() {
         "second gaps page differs: {page2}"
     );
 }
+/// Slice 6 (items 15, 16, 17): coverage denominators are words and kanji
+/// separately; writing checks are honest; mined words carry readings,
+/// translations and occurrences, proper nouns out by default.
+#[tokio::test]
+async fn text_tools_honest_contracts() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let lang = origa::domain::NativeLanguage::English;
+    let mut user = origa::domain::User::new("probe@example.org".to_string(), lang, None);
+    let known = user
+        .create_card(origa::domain::Card::Vocabulary(
+            origa::domain::VocabularyCard::from_known_word("食べる", &lang).expect("word"),
+        ))
+        .expect("known card");
+    user.mark_card_as_known(*known.card_id())
+        .expect("marks known");
+    let ks = serde_json::to_string(user.knowledge_set()).expect("ks");
+
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks.clone(), 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    // 食べる known as a word; its kanji are not kanji cards.
+    let coverage = mcp_tool(
+        &router,
+        "r-token",
+        "check_text_coverage",
+        json!({ "text": "食べる猫" }),
+    )
+    .await;
+    let data = &coverage["data"];
+    assert_eq!(data["coverage_pct"], 50.0, "words only: {coverage}");
+    assert_eq!(
+        data["word_tokens_total"].as_u64().expect("word total"),
+        (data["known_words"].as_array().expect("known").len()
+            + data["unknown_words"].as_array().expect("unknown").len()) as u64,
+        "{coverage}"
+    );
+    assert_eq!(
+        data["kanji_coverage_pct"], 0.0,
+        "kanji separate: {coverage}"
+    );
+    assert_eq!(
+        data["distinct_kanji_total"].as_u64().expect("kanji total"),
+        (data["known_kanji"].as_array().expect("known kanji").len()
+            + data["unknown_kanji"]
+                .as_array()
+                .expect("unknown kanji")
+                .len()) as u64,
+        "{coverage}"
+    );
+
+    let mined = mcp_tool(
+        &router,
+        "r-token",
+        "mine_text",
+        json!({ "text": "猫は猫は猫、東京東京" }),
+    )
+    .await;
+    let proposals = mined["data"]["proposals"].as_array().expect("proposals");
+    let cat = proposals
+        .iter()
+        .find(|p| p["surface"] == "猫")
+        .expect("cat proposed");
+    assert_eq!(
+        proposals[0]["surface"], "猫",
+        "most occurrences first: {mined}"
+    );
+    assert_eq!(cat["occurrences"], 3, "{mined}");
+    assert!(
+        cat["reading"].as_str().is_some_and(|r| !r.is_empty()),
+        "{mined}"
+    );
+    assert!(
+        cat["translations"]
+            .as_array()
+            .is_some_and(|t| !t.is_empty()),
+        "{mined}"
+    );
+    assert!(
+        proposals.iter().all(|p| p["surface"] != "東京"),
+        "proper nouns excluded by default: {mined}"
+    );
+    let mined_all = mcp_tool(
+        &router,
+        "r-token",
+        "mine_text",
+        json!({ "text": "猫は猫は猫、東京東京", "include_proper_nouns": true }),
+    )
+    .await;
+    assert!(
+        mined_all["data"]["proposals"]
+            .as_array()
+            .expect("proposals")
+            .iter()
+            .any(|p| p["surface"] == "東京"),
+        "proper nouns on request: {mined_all}"
+    );
+
+    // A Russian account: the writing note is Russian and the scope named.
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks, 1)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+    let writing = mcp_tool(
+        &router,
+        "r-token",
+        "check_writing",
+        json!({ "text": "私は猫です" }),
+    )
+    .await;
+    assert_eq!(writing["data"]["scope"], "unknown_words_only", "{writing}");
+    assert!(
+        writing["data"]["level_note"]
+            .as_str()
+            .expect("note")
+            .contains("Грамматика"),
+        "level_note on the user's language: {writing}"
+    );
+}

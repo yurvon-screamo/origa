@@ -183,13 +183,13 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "mine_text",
             "read",
-            "Unknown words of a text proposed as new cards; writes nothing; pages by `cursor`.",
-            json!({"type":"object","properties":{"text":{"type":"string"},"limit":page["limit"],"cursor":page["cursor"]},"required":["text"]}),
+            "Unknown words of a text proposed as new cards, most frequent first, with readings and translations; proper nouns only with `include_proper_nouns=true`; writes nothing; pages by `cursor`.",
+            json!({"type":"object","properties":{"text":{"type":"string"},"include_proper_nouns":{"type":"boolean","default":false},"limit":page["limit"],"cursor":page["cursor"]},"required":["text"]}),
         ),
         (
             "check_writing",
             "read",
-            "Unknown words in the user's writing proposed as cards.",
+            "Unknown words in the user's writing proposed as cards (scope `unknown_words_only`; grammar is not checked).",
             json!({"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}),
         ),
         (
@@ -988,7 +988,7 @@ pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Valu
 }
 
 /// The hiragana reading of a word from the loaded furigana dictionary.
-fn word_reading(word: &str) -> Option<String> {
+pub(crate) fn word_reading(word: &str) -> Option<String> {
     origa::dictionary::furigana_dict::get_furigana_dict()?
         .lookup_word(word)
         .into_iter()
