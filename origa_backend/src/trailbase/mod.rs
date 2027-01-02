@@ -26,20 +26,6 @@ pub fn http_client(timeout: Duration) -> reqwest::Client {
             })
 }
 
-/// The full source chain of a transport error, joined by ": ". The
-/// top-level Display of a reqwest error hides the root cause (DNS,
-/// connect, TLS), which is exactly what a failed live deploy needs.
-pub fn error_chain(err: &dyn std::error::Error) -> String {
-    let mut out = err.to_string();
-    let mut source = err.source();
-    while let Some(cause) = source {
-        out.push_str(": ");
-        out.push_str(&cause.to_string());
-        source = cause.source();
-    }
-    out
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum TrailBaseError {
     #[error("TrailBase is unreachable: {0}")]
@@ -115,7 +101,7 @@ impl TrailBase {
             }))
             .send()
             .await
-            .map_err(|e| TrailBaseError::Transport(error_chain(&e)))?;
+            .map_err(|e| TrailBaseError::Transport(crate::errors::error_chain(&e)))?;
         checked(response).await.map(|_| ())
     }
 
@@ -168,7 +154,7 @@ impl TrailBase {
             .json(&body)
             .send()
             .await
-            .map_err(|e| TrailBaseError::Transport(error_chain(&e)))?;
+            .map_err(|e| TrailBaseError::Transport(crate::errors::error_chain(&e)))?;
         let payload = checked(response).await?;
         let tokens: TokenResponse =
             serde_json::from_str(&payload).map_err(|e| TrailBaseError::Decode(e.to_string()))?;
@@ -202,7 +188,7 @@ impl TrailBase {
         let response = request
             .send()
             .await
-            .map_err(|e| TrailBaseError::Transport(error_chain(&e)))?;
+            .map_err(|e| TrailBaseError::Transport(crate::errors::error_chain(&e)))?;
         let payload = checked(response).await?;
         serde_json::from_str(&payload).map_err(|e| TrailBaseError::Decode(e.to_string()))
     }
@@ -219,7 +205,7 @@ async fn checked(response: reqwest::Response) -> Result<String, TrailBaseError> 
     let body = response
         .text()
         .await
-        .map_err(|e| TrailBaseError::Transport(error_chain(&e)))?;
+        .map_err(|e| TrailBaseError::Transport(crate::errors::error_chain(&e)))?;
     if (200..300).contains(&status) {
         return Ok(body);
     }

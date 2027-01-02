@@ -115,17 +115,11 @@ impl Source {
             Self::Http { client, base } => {
                 let url = format!("{base}/{path}");
                 let response = client.get(&url).send().await.map_err(|e| {
-                    DictionaryError::Transport(format!(
-                        "{url}: {}",
-                        crate::trailbase::error_chain(&e)
-                    ))
+                    DictionaryError::Transport(format!("{url}: {}", crate::errors::error_chain(&e)))
                 })?;
                 let status = response.status();
                 let body = response.bytes().await.map_err(|e| {
-                    DictionaryError::Transport(format!(
-                        "{url}: {}",
-                        crate::trailbase::error_chain(&e)
-                    ))
+                    DictionaryError::Transport(format!("{url}: {}", crate::errors::error_chain(&e)))
                 })?;
                 if !status.is_success() {
                     return Err(DictionaryError::Missing(

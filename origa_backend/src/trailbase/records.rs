@@ -133,12 +133,12 @@ impl<'a> Records<'a> {
         let response = request
             .send()
             .await
-            .map_err(|e| TrailBaseError::Transport(super::error_chain(&e)))?;
+            .map_err(|e| TrailBaseError::Transport(crate::errors::error_chain(&e)))?;
         let status = response.status().as_u16();
         let text = response
             .text()
             .await
-            .map_err(|e| TrailBaseError::Transport(super::error_chain(&e)))?;
+            .map_err(|e| TrailBaseError::Transport(crate::errors::error_chain(&e)))?;
         if (200..300).contains(&status) {
             return Ok(text);
         }
