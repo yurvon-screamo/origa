@@ -574,6 +574,92 @@ async fn kanji_constructor_draws_placed_tiles_in_the_shape_of_the_kanji() {
     assert_eq!(stroke_count(), 1);
 }
 
+/// Parses `left/top/width/height` of a zone's `style` into percentages.
+fn zone_frame_percent(wrapper: &web_sys::Element, zone: usize) -> [f32; 4] {
+    let style = wrapper
+        .query_selector(&format!("[data-testid='kanji-constructor-zone-{zone}']"))
+        .unwrap()
+        .unwrap_or_else(|| panic!("zone {zone} present"))
+        .unchecked_into::<web_sys::HtmlElement>()
+        .get_attribute("style")
+        .unwrap_or_default();
+    let value = |key: &str| -> f32 {
+        let start = style
+            .find(&format!("{key}:"))
+            .unwrap_or_else(|| panic!("{key} in the zone style: {style}"));
+        let rest = &style[start + key.len() + 1..];
+        let end = rest
+            .find('%')
+            .unwrap_or_else(|| panic!("% after {key}: {style}"));
+        rest[..end]
+            .parse::<f32>()
+            .unwrap_or_else(|_| panic!("a number after {key}: {style}"))
+    };
+    [value("left"), value("top"), value("width"), value("height")]
+}
+
+/// uwuwu #3481 (US-1): every zone sits on the frame of its tile in the
+/// shape of 語 — 言 on the left over the full height, 五 top right, 口
+/// bottom right — not in a row of equal boxes. The frame is read from the
+/// `style` the browser positions the zone by, in percent of the canvas.
+#[wasm_bindgen_test]
+async fn kanji_constructor_zones_sit_on_the_frames_of_the_tiles() {
+    let wrapper = create_wrapper();
+    let writing = language_writing_card();
+    mount_with_i18n(&wrapper, move || {
+        view! {
+            <super::kanji_constructor_card::KanjiConstructorCardView
+                writing=writing
+                show_result=Signal::from(false)
+                on_submit_placement=Callback::new(|_: Vec<Option<usize>>| ())
+            />
+        }
+        .into_any()
+    });
+    tick().await;
+
+    let scale = 100.0 / 109.0;
+    // Frames of the fixture tiles, in canvas units: 言, 五, 口.
+    let expected = [
+        [12.0, 15.0, 35.0, 78.0],
+        [46.0, 15.0, 51.0, 44.0],
+        [52.0, 67.0, 35.0, 29.0],
+    ];
+    for (zone, frame) in expected.iter().enumerate() {
+        let got = zone_frame_percent(&wrapper, zone);
+        for (axis, (g, e)) in got.iter().zip(frame.iter()).enumerate() {
+            assert!(
+                (g - e * scale).abs() <= 0.05,
+                "zone {zone} axis {axis}: {g}% against the tile frame {}%",
+                e * scale
+            );
+        }
+    }
+
+    let left = zone_frame_percent(&wrapper, 0);
+    let top = zone_frame_percent(&wrapper, 1);
+    let bottom = zone_frame_percent(&wrapper, 2);
+    // 言 ends in the left half of the canvas, both right-hand tiles
+    // start past its middle; 言 runs lower than 五.
+    assert!(left[0] + left[2] <= 45.0, "言 ends in the left half");
+    assert!(top[0] >= 40.0, "五 starts past the middle");
+    assert!(bottom[0] >= 40.0, "口 starts past the middle");
+    assert!(left[1] + left[3] > top[1] + top[3], "言 runs below 五");
+    // 五 sits above 口 on the right.
+    assert!(top[1] + top[3] <= bottom[1], "五 ends where 口 starts");
+    assert!(
+        (top[0] - bottom[0]).abs() <= 6.0,
+        "五 and 口 share the right column"
+    );
+    // Not a row of equal boxes: the three frames differ.
+    assert_ne!(left, top);
+    assert_ne!(top, bottom);
+    assert!(
+        left[3] > bottom[3] * 2.0,
+        "言 is more than twice as tall as 口"
+    );
+}
+
 /// uwuwu #3481 (US-1): after a failed check the canvas shows the right
 /// tiles in every zone, the wrong zones are framed red and the error line
 /// names the learner's placement; a fully correct run frames green and
