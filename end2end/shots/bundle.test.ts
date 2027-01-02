@@ -3,11 +3,10 @@ import { mock, test } from "node:test";
 
 import {
   bakedEndpoints,
-  chunksOf,
   detectBakedEndpoints,
-  scanBundle,
   verifyBakedUrls,
-} from "./bundle.ts";
+} from "./bundle-endpoints.ts";
+import { chunksOf, scanBundle } from "./bundle-scan.ts";
 
 const INDEX =
   '<html><script src="origa_ui-abc123.js"></script>' +

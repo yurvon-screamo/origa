@@ -2,7 +2,7 @@ import type { Browser } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { detectBakedEndpoints, type BakedEndpoints } from "./bundle.ts";
+import { detectBakedEndpoints, type BakedEndpoints } from "./bundle-endpoints.ts";
 import {
   APP_PORT,
   derivedE2ePorts,

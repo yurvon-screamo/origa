@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
 
-import type { BakedEndpoints } from "./bundle.ts";
+import type { BakedEndpoints } from "./bundle-endpoints.ts";
 import type { ViewportTag } from "./viewports.ts";
 
 /**
