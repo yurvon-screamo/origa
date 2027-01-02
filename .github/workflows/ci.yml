@@ -127,8 +127,6 @@ permissions:
 # leaves nothing to analyse. The blob report of a failed leg survives the
 # rerun by itself as `e2e-failed-attempt-<attempt>-<group>` (30 days);
 # the job log does not, hence the order: log first, rerun second.
-# After a rerun the run keeps `blob-report-<group>` of EVERY attempt:
-# e2e-report downloads the newest artifact per name, never a pattern.
 #
 # Adding a job: add a run_* output to `changes`, wire the job's if, add
 # the job to check.needs AND a gate() assertion line. Always-on guards
@@ -2630,30 +2628,11 @@ jobs:
               run: npx playwright install --with-deps chromium
               working-directory: end2end
 
-            # One artifact per leg, the newest one (uwuwu#3579): after
-            # `gh run rerun --failed` the run keeps the blob-report-<group>
-            # of every attempt, and a pattern download would merge the
-            # failed attempt into the current report. Artifact ids grow
-            # with creation time, so the highest id per name is current.
             - name: Download all blob reports
-              env:
-                  GH_TOKEN: ${{ github.token }}
-              run: |
-                  set -euo pipefail
-                  mkdir -p end2end/all-blob-reports
-                  gh api --paginate \
-                    "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" \
-                    | jq -r '.artifacts[] | select(.name | startswith("blob-report-")) | "\(.id) \(.name)"' \
-                    | sort -k1,1n \
-                    | awk '{ latest[$2] = $1 } END { for (name in latest) print latest[name], name }' \
-                    | while read -r id name; do
-                        dir="end2end/all-blob-reports/$name"
-                        mkdir -p "$dir"
-                        gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > "$dir/blob.zip"
-                        unzip -q -o "$dir/blob.zip" -d "$dir"
-                        rm -f "$dir/blob.zip"
-                        echo "blob report: $name (artifact $id)"
-                      done
+              uses: actions/download-artifact@v8
+              with:
+                  pattern: blob-report-*
+                  path: end2end/all-blob-reports/
 
             - name: Flatten blob reports
               working-directory: end2end/all-blob-reports
