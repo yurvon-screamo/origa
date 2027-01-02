@@ -620,7 +620,7 @@ pub fn TranslatorText(
                             }.into_any()
                         } else {
                             view! {
-                                <span class="token-plain">{surface}</span>
+                                <span class="token-plain">{surface_view}</span>
                             }.into_any()
                         }
                     }

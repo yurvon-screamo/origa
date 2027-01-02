@@ -9753,15 +9753,19 @@ mod cascade_dispose_hunt {
             2,
             "?！？ must stay inside the first sentence: {texts:?}; DOM: {html}"
         );
-        // The unit count is the pin: pre-fix the splitter produced
-        // three units ("い、いるのか！", "？", "相手") and each rendered
-        // its own block line. Token text itself stays in the dictionary
-        // loading phase in this harness; the grouping helper's own
-        // host test pins the merged strings.
+        // The unit count is the pin for mechanism 1: pre-fix the
+        // splitter produced three units ("い、いるのか！", "？", "相手")
+        // and each rendered its own block line.
         assert!(
             !texts.iter().any(|t| t.trim() == "？"),
             "no lone question-mark sentence unit: {texts:?}"
         );
+
+        // Mechanism 2 (punctuation glue inside TranslatorText) is
+        // pinned at render level in
+        // `component_token_surface_wasm_tests::trailing_punctuation_rides_the_previous_token_at_any_width`:
+        // this harness has no tokenizer dictionary within the render
+        // budget, so token spans never appear here.
     }
 
     /// Direct QuizCardView: select (answer swap + option speech) with
