@@ -13,9 +13,27 @@
 mod build_config;
 
 use build_config::{
-    DEFAULT_UMAMI_DEV_WEBSITE_ID, DEFAULT_UMAMI_WEBSITE_ID, resolve_cdn, resolve_trailbase,
-    resolve_umami, umami_default_website_id,
+    DEFAULT_UMAMI_DEV_WEBSITE_ID, DEFAULT_UMAMI_WEBSITE_ID, resolve_api, resolve_cdn,
+    resolve_trailbase, resolve_umami, umami_default_website_id,
 };
+
+#[test]
+fn api_uses_production_default_when_unset() {
+    assert_eq!(resolve_api(None), "https://api.origa.jp");
+}
+
+#[test]
+fn api_uses_production_default_when_empty() {
+    assert_eq!(resolve_api(Some("")), "https://api.origa.jp");
+}
+
+#[test]
+fn api_uses_explicit_value_when_set() {
+    assert_eq!(
+        resolve_api(Some("http://127.0.0.1:8787")),
+        "http://127.0.0.1:8787"
+    );
+}
 
 #[test]
 fn trailbase_uses_production_default_when_unset() {

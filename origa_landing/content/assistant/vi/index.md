@@ -36,4 +36,4 @@ Chatbot chỉ nhận những gì bạn chấp thuận trên trang đồng ý: đ
 
 ## Thu hồi quyền truy cập
 
-[Trang kết nối](https://api.origa.jp/oauth/connections) liệt kê mọi ứng dụng đã kết nối. Thu hồi kết nối yêu cầu xác nhận; sau khi xác nhận, token của chatbot ngừng hoạt động ngay lập tức.
+[Trang kết nối](https://app.origa.jp/connections) liệt kê mọi ứng dụng đã kết nối. Thu hồi kết nối yêu cầu xác nhận; sau khi xác nhận, token của chatbot ngừng hoạt động ngay lập tức.

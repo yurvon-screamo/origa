@@ -42,6 +42,7 @@ fn main() {
     );
     let cdn_region = option_env!("ORIGA_CDN_REGION").unwrap_or("auto");
     let trailbase = build_config::resolve_trailbase(env::var("TRAILBASE_URL").ok().as_deref());
+    let api_url = build_config::resolve_api(env::var("ORIGA_API_URL").ok().as_deref());
 
     println!("cargo:rustc-env=ORIGA_VERSION={}", version);
     println!("cargo:rustc-env=ORIGA_COMMIT={}", commit);
@@ -50,6 +51,7 @@ fn main() {
     println!("cargo:rustc-env=ORIGA_CDN_BASE_URL={}", cdn_base_url);
     println!("cargo:rustc-env=ORIGA_CDN_REGION={}", cdn_region);
     println!("cargo:rustc-env=TRAILBASE_URL={}", trailbase);
+    println!("cargo:rustc-env=ORIGA_API_URL={}", api_url);
 
     // Sentry env vars for the WASM frontend. Single `SENTRY_DSN` from CI is
     // emitted under the crate-scoped name `SENTRY_DSN_UI` (distinguishes from
@@ -100,6 +102,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=ORIGA_CDN_BASE_URL");
     println!("cargo:rerun-if-env-changed=ORIGA_CDN_REGION");
     println!("cargo:rerun-if-env-changed=TRAILBASE_URL");
+    println!("cargo:rerun-if-env-changed=ORIGA_API_URL");
     println!("cargo:rerun-if-env-changed=SENTRY_DSN");
     println!("cargo:rerun-if-env-changed=SENTRY_ENVIRONMENT");
     println!("cargo:rerun-if-changed=build_config.rs");

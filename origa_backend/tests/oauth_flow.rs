@@ -12,7 +12,8 @@ mod jwt_helper;
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use axum::routing::post;
+use axum::response::IntoResponse;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::test_database_url;
 use http_body_util::BodyExt;
@@ -23,7 +24,6 @@ use origa_backend::http::AppState;
 use origa_backend::learning::LearningStore;
 use origa_backend::oauth::store::PgStorage;
 use origa_backend::secrets::Cipher;
-use origa_backend::sessions::SessionStore;
 use origa_backend::trailbase::TrailBase;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -32,16 +32,41 @@ use tower::ServiceExt;
 const SUB: &str = "A2rIWFcSTym4bqxjoG0H2Q==";
 const ISSUER: &str = "http://127.0.0.1:8787";
 
+fn pair() -> Value {
+    json!({
+        "auth_token": access_token(SUB, "probe@example.org"),
+        "refresh_token": "refresh-1"
+    })
+}
+
 async fn mock_trailbase() -> TrailBase {
-    let router = Router::new().route(
-        "/api/auth/v1/login",
-        post(|| async move {
-            Json(json!({
-                "auth_token": access_token(SUB, "probe@example.org"),
-                "refresh_token": "refresh-1"
-            }))
-        }),
-    );
+    let refresh = move |Json(body): Json<Value>| {
+        let pair = pair();
+        async move {
+            if body.get("refresh_token").and_then(Value::as_str) == Some("refresh-1") {
+                Json(pair).into_response()
+            } else {
+                StatusCode::UNAUTHORIZED.into_response()
+            }
+        }
+    };
+    // The records read is the backend's access-token validation probe
+    // (no refresh spend): the mock refuses tokens it did not issue.
+    let records = get(|headers: axum::http::HeaderMap| async move {
+        match common::bearer_of(&headers) {
+            Some(token) if common::mock_issued(&token) => {
+                Json(json!({ "records": [] })).into_response()
+            },
+            _ => StatusCode::UNAUTHORIZED.into_response(),
+        }
+    });
+    let router = Router::new()
+        .route(
+            "/api/auth/v1/login",
+            post(|| async move { Json(pair()).into_response() }),
+        )
+        .route("/api/auth/v1/refresh", post(refresh))
+        .route("/api/records/v1/domain_user", records);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("port");
@@ -58,21 +83,28 @@ async fn app(url: &str) -> Router {
         .expect("migrations");
     let db = db::Db::new(db::pool(url).expect("pool"));
     let trailbase = mock_trailbase().await;
-    let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
     let config = origa_backend::config::Config {
         listen_addr: "127.0.0.1:0".into(),
         database_url: url.into(),
         api_url: ISSUER.into(),
+        app_url: "http://127.0.0.1:1420".into(),
         trailbase_url: "http://127.0.0.1:9".into(),
+        trailbase_service_email: Some("service@example.org".into()),
+        trailbase_service_password: Some("service-pw".into()),
         cdn_base_url: "https://cdn.example.org".into(),
         cdn_dir: None,
         secret_key: "test-key".into(),
         token_pepper: "test-pepper".into(),
         migration_lock_key: 7_316_500_004,
     };
-    let host = origa_backend::oauth::build(&config, &db, trailbase.clone(), sessions.clone())
+    let host = origa_backend::oauth::build(&config, &db, trailbase.clone())
         .await
         .expect("oauth build");
+    let sessions = origa_backend::sessions::ServiceSessions::new(
+        trailbase.clone(),
+        Some("service@example.org".into()),
+        Some("service-pw".into()),
+    );
     let state = Arc::new(AppState {
         db,
         trailbase: trailbase.clone(),
@@ -93,7 +125,18 @@ async fn call(
 ) -> (StatusCode, axum::http::HeaderMap, String) {
     let mut builder = Request::builder().method(method).uri(uri);
     if let Some(cookie) = cookie {
-        builder = builder.header("cookie", cookie);
+        if let Some(header) = cookie.strip_prefix("authorization=") {
+            // "authorization=<v>\n<cookie>" sends both headers.
+            let (auth, cookie_line) = header.split_once('\n').unwrap_or((header, ""));
+            builder = builder.header("authorization", auth);
+            if !cookie_line.is_empty() {
+                builder = builder.header("cookie", cookie_line);
+            }
+        } else if let Some(header) = cookie.strip_prefix("origin=") {
+            builder = builder.header("origin", header);
+        } else {
+            builder = builder.header("cookie", cookie);
+        }
     }
     let request = match body {
         Some((content_type, payload)) => builder
@@ -212,19 +255,40 @@ async fn full_flow_and_persistence() {
         .expect("client_id")
         .to_string();
 
-    // Password login through the backend page.
+    // The cross-origin bridge: the application posts the TrailBase pair
+    // it just received; the backend validates it at TrailBase, plants
+    // its session cookie and navigates to the authorize URI.
+    let (verifier, challenge) = pkce();
+    let authorize_uri = format!(
+        "/authorize?response_type=code&client_id={client_id}\
+         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
+         &scope=read+review&code_challenge={challenge}&code_challenge_method=S256\
+         &resource={ISSUER}%2Fmcp&state=xyz"
+    );
+    let absolute_authorize = format!("{ISSUER}{authorize_uri}");
     let (status, headers, body) = call(
         &router,
         Method::POST,
-        "/oauth/login",
+        "/oauth/session",
         None,
         Some((
             "application/x-www-form-urlencoded",
-            "email=probe%40example.org&password=pw&next=%2Foauth%2Fconnections".to_string(),
+            format!(
+                "auth_token={}&next={}",
+                access_token(SUB, "probe@example.org"),
+                urlencoding(&absolute_authorize)
+            ),
         )),
     )
     .await;
-    assert_eq!(status, StatusCode::SEE_OTHER, "login: {body}");
+    assert_eq!(status, StatusCode::SEE_OTHER, "bridge: {body}");
+    let bridge_location = headers["location"].to_str().expect("bridge location");
+    assert!(
+        bridge_location.starts_with(&format!(
+            "{ISSUER}/authorize?response_type=code&client_id={client_id}"
+        )) && bridge_location.contains("state=xyz"),
+        "the bridge returns to the authorize URI (form-decoded): {bridge_location}"
+    );
     let set_cookie = headers
         .get("set-cookie")
         .and_then(|v| v.to_str().ok())
@@ -237,15 +301,50 @@ async fn full_flow_and_persistence() {
         .to_string();
     assert!(sid_cookie.starts_with("origa_session="));
 
-    // Authorize: first hit renders the consent page.
-    let (verifier, challenge) = pkce();
-    let authorize_uri = format!(
-        "/authorize?response_type=code&client_id={client_id}\
-         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
-         &scope=read+review&code_challenge={challenge}&code_challenge_method=S256\
-         &resource={ISSUER}%2Fmcp&state=xyz"
+    // A forged refresh token plants no cookie and lands back on the
+    // application login.
+    let (status, headers, _body) = call(
+        &router,
+        Method::POST,
+        "/oauth/session",
+        None,
+        Some((
+            "application/x-www-form-urlencoded",
+            "auth_token=x&next=%2Fauthorize".to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "forged bridge redirects");
+    assert_eq!(
+        headers["location"].to_str().expect("location"),
+        "http://127.0.0.1:1420/login"
     );
-    let (status, _, body) = call(
+    assert!(headers.get("set-cookie").is_none(), "no cookie planted");
+
+    // Login CSRF: a form POST from a foreign Origin plants nothing.
+    let (status, headers, _body) = call(
+        &router,
+        Method::POST,
+        "/oauth/session",
+        Some("origin=https://evil.example.org"),
+        Some((
+            "application/x-www-form-urlencoded",
+            format!(
+                "auth_token={}&next=%2Fauthorize",
+                access_token(SUB, "probe@example.org")
+            ),
+        )),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "foreign origin bridge refused"
+    );
+    assert!(headers.get("set-cookie").is_none(), "no cookie planted");
+
+    // Authorize: first hit redirects to the application's consent screen.
+    let (status, headers, body) = call(
         &router,
         Method::GET,
         &authorize_uri,
@@ -253,37 +352,95 @@ async fn full_flow_and_persistence() {
         None,
     )
     .await;
-    assert_eq!(status, StatusCode::OK, "consent page: {body}");
+    assert_eq!(status, StatusCode::SEE_OTHER, "consent redirect: {body}");
+    let consent_location = headers["location"].to_str().expect("location").to_string();
     assert!(
-        body.contains(&client_id),
-        "consent names the client: {body}"
+        consent_location.starts_with("http://127.0.0.1:1420/consent?"),
+        "consent lives in the application: {consent_location}"
     );
-    let csrf = body
-        .split("name=\"csrf\" value=\"")
-        .nth(1)
-        .and_then(|rest| rest.split('"').next())
-        .expect("csrf in the consent page")
-        .to_string();
+    assert!(
+        consent_location.contains(&format!("client_id={client_id}")),
+        "consent names the client: {consent_location}"
+    );
+    assert!(
+        consent_location.contains("Test%20Bot"),
+        "consent shows the registered name: {consent_location}"
+    );
+    assert!(
+        consent_location.contains("return_to=%2Fauthorize"),
+        "consent carries the return target: {consent_location}"
+    );
 
-    // Approve and remember: redirect back with a code.
-    let form = format!(
-        "csrf={csrf}&client_id={client_id}&scope=read+review\
-         &return_to={}&decision=remember",
-        urlencoding(&authorize_uri)
-    );
-    let (status, headers, body) = call(
+    // A forged-bearer consent call is refused; nothing is recorded.
+    let forged = format!("{}AAAA", access_token(SUB, "probe@example.org"));
+    let (status, _headers, body) = call(
         &router,
         Method::POST,
         "/oauth/consent",
-        Some(&sid_cookie),
-        Some(("application/x-www-form-urlencoded", form)),
+        Some(&format!("authorization=Bearer {forged}")),
+        Some((
+            "application/json",
+            json!({ "client_id": client_id, "scope": "read review",
+                    "decision": "remember" })
+            .to_string(),
+        )),
     )
     .await;
-    assert_eq!(status, StatusCode::SEE_OTHER, "consent submit: {body}");
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "forged consent: {body}");
+
+    // A valid token of ANOTHER account: the cookie session is SUB, so
+    // the answer is refused as a subject mismatch instead of looping.
+    let (status, _headers, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/consent",
+        Some(&format!(
+            "authorization=Bearer {}\n{}",
+            access_token("other-user", "other@example.org"),
+            sid_cookie
+        )),
+        Some((
+            "application/json",
+            json!({ "client_id": client_id, "scope": "read review",
+                    "decision": "remember" })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "subject mismatch refused: {status} {body}"
+    );
+
+    // Approve and remember via the JSON consent call (Bearer pair).
+    let (status, _headers, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/consent",
+        Some(&format!(
+            "authorization=Bearer {}",
+            access_token(SUB, "probe@example.org")
+        )),
+        Some((
+            "application/json",
+            json!({ "client_id": client_id, "scope": "read review",
+                    "decision": "remember" })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "consent submit: {body}");
+
     // The browser returns to /authorize, which now mints the code.
-    let back = headers["location"].to_str().expect("location").to_string();
-    let back = back.replace(' ', "+");
-    let (status, headers, body) = call(&router, Method::GET, &back, Some(&sid_cookie), None).await;
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
     assert!(
         status.is_redirection(),
         "authorize after consent: {status} {body}"
@@ -489,16 +646,144 @@ fn urlencoding(value: &str) -> String {
 }
 
 /// The server instructions and the prompts are the landing canon, in the
-/// language of the request; the pages of the host render from the same canon.
+/// language of the request.
 #[tokio::test]
 async fn instructions_follow_the_language_of_the_request() {
     assert!(
-        origa_backend::oauth::mcp::instructions(origa_backend::oauth::pages::Lang::Ru)
+        origa_backend::oauth::mcp::instructions(origa_backend::oauth::lang::Lang::Ru)
             .contains("Сначала читайте")
     );
     assert!(
-        origa_backend::oauth::mcp::instructions(origa_backend::oauth::pages::Lang::En)
+        origa_backend::oauth::mcp::instructions(origa_backend::oauth::lang::Lang::En)
             .contains("Read first")
+    );
+}
+
+/// CORS: the application's origin is answered exactly, a foreign origin
+/// gets no allow-origin (task origa#3581, C2).
+#[tokio::test]
+async fn cors_answers_only_the_application_origin() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let router = app(&url).await;
+    for (origin, allowed) in [
+        ("http://127.0.0.1:1420", true),
+        ("https://evil.example.org", false),
+    ] {
+        let request = Request::builder()
+            .method(Method::OPTIONS)
+            .uri("/oauth/consent")
+            .header("origin", origin)
+            .header("access-control-request-method", "POST")
+            .header(
+                "access-control-request-headers",
+                "authorization,content-type",
+            )
+            .body(Body::empty())
+            .expect("request builds");
+        let response = router
+            .clone()
+            .oneshot(request)
+            .await
+            .expect("service answers");
+        let acao = response.headers().get("access-control-allow-origin");
+        if allowed {
+            assert_eq!(
+                acao.and_then(|v| v.to_str().ok()),
+                Some(origin),
+                "the application origin is answered exactly"
+            );
+        } else {
+            // tower-http echoes the configured origin rather than the
+            // request's; either way a foreign origin is never answered.
+            assert_ne!(
+                acao.and_then(|v| v.to_str().ok()),
+                Some(origin),
+                "a foreign origin is never answered: {acao:?}"
+            );
+        }
+    }
+}
+
+/// An expired authorization code is refused at the token endpoint with
+/// invalid_grant (the window of task origa#3581 C5: the library default
+/// TTL was 60 s; the host now grants 600 s, the mechanism is this pin).
+#[tokio::test]
+async fn expired_authorization_code_is_refused() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let router = app(&url).await;
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/register",
+        None,
+        Some((
+            "application/json",
+            json!({
+                "client_name": "Expiry Bot",
+                "redirect_uris": ["https://client.example.org/callback"],
+                "grant_types": ["authorization_code", "refresh_token"],
+                "response_types": ["code"],
+                "scope": "read",
+                "token_endpoint_auth_method": "none"
+            })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "register: {body}");
+    let registered: Value = serde_json::from_str(&body).expect("register json");
+    let client_id = registered["client_id"]
+        .as_str()
+        .expect("client_id")
+        .to_string();
+
+    let (verifier, challenge) = pkce();
+    let db = db::Db::new(db::pool(&url).expect("pool"));
+    use oauth_as::Storage;
+    let storage = PgStorage::open(&db, Cipher::new("test-key"))
+        .await
+        .expect("storage");
+    let now = std::time::SystemTime::now();
+    storage
+        .put_authorization_code(AuthorizationCodeRecord::new(
+            "expired-code",
+            oauth_as::ClientId::new(client_id.clone()),
+            "https://client.example.org/callback",
+            oauth_as::ScopeSet::from_tokens(["read"]).expect("scopes"),
+            SUB,
+            &challenge,
+            now - std::time::Duration::from_secs(3600),
+        ))
+        .await
+        .expect("put expired code");
+
+    let token_form = format!(
+        "grant_type=authorization_code&code=expired-code\
+         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
+         &client_id={client_id}&code_verifier={verifier}&resource={ISSUER}%2Fmcp"
+    );
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/token",
+        None,
+        Some(("application/x-www-form-urlencoded", token_form)),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "expired code refused: {body}"
+    );
+    assert!(
+        body.contains("invalid_grant"),
+        "invalid_grant named: {body}"
     );
 }
 
@@ -732,5 +1017,164 @@ async fn volatile_records_across_restarts() {
             .await
             .expect("get")
             .is_none()
+    );
+}
+
+#[tokio::test]
+async fn denied_consent_returns_access_denied_and_consumes_the_approval() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let router = app(&url).await;
+
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/register",
+        None,
+        Some((
+            "application/json",
+            json!({
+                "client_name": "Deny Bot",
+                "redirect_uris": ["https://client.example.org/callback"],
+                "grant_types": ["authorization_code", "refresh_token"],
+                "response_types": ["code"],
+                "scope": "read review",
+                "token_endpoint_auth_method": "none"
+            })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "register: {body}");
+    let registered: Value = serde_json::from_str(&body).expect("register json");
+    let client_id = registered["client_id"]
+        .as_str()
+        .expect("client_id")
+        .to_string();
+
+    let (_, challenge) = pkce();
+    let authorize_uri = format!(
+        "/authorize?response_type=code&client_id={client_id}\
+         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
+         &scope=read+review&code_challenge={challenge}&code_challenge_method=S256\
+         &resource={ISSUER}%2Fmcp&state=xyz"
+    );
+    let absolute_authorize = format!("{ISSUER}{authorize_uri}");
+    let (status, headers, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/session",
+        None,
+        Some((
+            "application/x-www-form-urlencoded",
+            format!(
+                "auth_token={}&next={}",
+                access_token(SUB, "probe@example.org"),
+                urlencoding(&absolute_authorize)
+            ),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "bridge: {body}");
+    let set_cookie = headers
+        .get("set-cookie")
+        .and_then(|v| v.to_str().ok())
+        .expect("session cookie")
+        .to_string();
+    let sid_cookie = set_cookie
+        .split(';')
+        .next()
+        .expect("cookie pair")
+        .to_string();
+
+    // First authorize: the application consent screen.
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "consent redirect: {body}");
+    assert!(
+        headers["location"]
+            .to_str()
+            .expect("location")
+            .starts_with("http://127.0.0.1:1420/consent?"),
+        "consent lives in the application"
+    );
+
+    // The user presses Deny: the JSON consent call records it.
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/consent",
+        Some(&format!(
+            "authorization=Bearer {}",
+            access_token(SUB, "probe@example.org")
+        )),
+        Some((
+            "application/json",
+            json!({ "client_id": client_id, "scope": "read review",
+                    "decision": "deny" })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "deny submit: {body}");
+
+    // Back on /authorize the denial is consumed: the client callback
+    // receives the OAuth error, never a code.
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::FOUND,
+        "authorize after deny: {status} {body}"
+    );
+    let location = headers["location"].to_str().expect("location").to_string();
+    assert!(
+        location.starts_with("https://client.example.org/callback?"),
+        "error redirect: {location}"
+    );
+    assert!(
+        location.contains("error=access_denied"),
+        "denial surfaces as access_denied: {location}"
+    );
+    assert!(
+        location.contains("state=xyz"),
+        "state round-trips: {location}"
+    );
+    assert!(
+        !location.split('&').any(|part| part.starts_with("code=")),
+        "no code on denial: {location}"
+    );
+
+    // The denial was one-shot: a fresh authorize asks again instead of
+    // replaying the error or the code.
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "second prompt: {body}");
+    assert!(
+        headers["location"]
+            .to_str()
+            .expect("location")
+            .starts_with("http://127.0.0.1:1420/consent?"),
+        "the one-shot denial was consumed"
     );
 }

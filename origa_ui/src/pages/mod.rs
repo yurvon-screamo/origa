@@ -1,3 +1,5 @@
+pub mod access_connections;
+pub mod access_consent;
 pub mod counters;
 pub mod examples;
 pub mod grammar;
@@ -14,6 +16,8 @@ pub mod sets;
 pub mod shared;
 pub mod words;
 
+pub use access_connections::AccessConnections;
+pub use access_consent::AccessConsent;
 pub use counters::{Counters, CountersDetail};
 pub use examples::Examples;
 pub use grammar::Grammar;
