@@ -28,7 +28,6 @@
     "origa_backend/src/oauth/mcp/extended.rs": 78,
     "origa_backend/src/oauth/routes.rs": 50,
     "origa_landing/build.rs": 61,
-    "origa_ui/src/pages/onboarding/onboarding_actions.rs": 52,
     "origa_ui/src/pages/onboarding/progress/parsers.rs": 61,
     "scripts/_format_map_check.py": 54,
     "scripts/store_screenshots.py": 78,
