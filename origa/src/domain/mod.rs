@@ -8,11 +8,9 @@ pub(crate) mod grammar;
 pub(crate) mod import_preview;
 pub mod insights;
 mod japanese;
-mod jft_cando;
 mod jlpt_content;
 pub(crate) mod jlpt_content_index;
 mod jlpt_content_store;
-mod jlpt_progress;
 mod knowledge;
 pub mod local_day;
 pub(crate) mod ready_phrases;
@@ -24,6 +22,11 @@ mod score_content;
 mod serde_utils;
 mod srs;
 mod stats;
+mod step;
+mod step_content;
+mod step_content_store;
+mod step_progress;
+mod step_sets;
 pub(crate) mod tokenizer;
 mod user;
 mod user_wire;
@@ -52,17 +55,8 @@ pub use import_preview::{
 };
 pub use japanese::{JapaneseChar, JapaneseText};
 pub use japanese::{hiragana_to_katakana, katakana_to_hiragana, split_japanese_sentences};
-pub use jft_cando::{
-    BandCoverage, CandoEntry, JftBand, JftCandoCatalog, JftCandoLevel, JftCoverage,
-};
 pub use jlpt_content::{JlptContent, JlptContentError};
-pub use jlpt_content_store::{
-    jlpt_content_or_default, loaded_jlpt_content, recalculate_jlpt_progress,
-    recalculate_jlpt_progress_if_loaded, set_jlpt_content,
-};
-pub use jlpt_progress::{
-    CategoryCounts, CategoryProgress, JlptProgress, LevelProgressDetail, ProgressUpdate,
-};
+pub use jlpt_content_store::{jlpt_content_or_default, loaded_jlpt_content, set_jlpt_content};
 pub use knowledge::NewCardPolicy;
 /// Kanji component rules (uwuwu #3481): look-alikes and the parts that
 /// tell them apart.
@@ -83,7 +77,7 @@ pub use knowledge::{
     estimate_completion_date, find_vocabulary_card_by_word, install_precompute_for_cards,
     keeps_in_batch, refresh_phrase_views, scan_duplicate_cards, variants_of, word_key,
 };
-pub(crate) use knowledge::{CreateFromTextResult, distribute_new_cards, jlpt_sort_key};
+pub(crate) use knowledge::{CreateFromTextResult, distribute_new_cards, step_sort_key};
 pub use knowledge::{
     ExampleCandidate, count_unknown_words, deck_vocabulary_words, due_debt_count,
     hand_fits_due_queue, is_due_debt, new_cards_horizon, pick_easiest_example,
@@ -94,6 +88,20 @@ pub use onboarding_level::{
 pub use onboarding_scoring::scoring_queue;
 pub use ready_phrases::ready_phrases_for_word;
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
+pub use step::{Band, Step, Tier};
+pub use step_content::{StepCategory, StepContent, issue_priority};
+pub use step_content_store::{
+    loaded_step_content, recalculate_step_progress, recalculate_step_progress_if_loaded,
+    set_step_content, step_content_or_default,
+};
+pub use step_progress::{
+    CategoryProgress, ProgressCategory, STEP_PROGRESS_VERSION, StepCounts, StepProgress,
+    StepProgressData,
+};
+pub use step_sets::{
+    STEP_SET_MAX_WORDS, STEP_SET_TYPE, StepSet, parts_for_words, split_step_sets, step_set_id,
+    step_set_ids, step_set_json, step_set_meta, with_step_type,
+};
 pub use user_wire::{
     UserRow, canonical_id_from_trailbase_id, redact as redact_id, user_to_json, uuid_to_ulid,
 };

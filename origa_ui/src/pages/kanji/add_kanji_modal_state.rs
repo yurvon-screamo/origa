@@ -1,15 +1,15 @@
 use crate::repository::HybridUserRepository;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use origa::dictionary::kanji::{KanjiInfo, get_kanji_list, sort_by_difficulty};
-use origa::domain::{Card, JapaneseLevel};
+use origa::dictionary::kanji::{KanjiInfo, get_kanji_by_step, sort_by_difficulty};
+use origa::domain::{Card, Step};
 use origa::traits::UserRepository;
 use std::collections::HashSet;
 use tracing::error;
 
 #[derive(Clone)]
 pub struct ModalState {
-    pub selected_level: RwSignal<JapaneseLevel>,
+    pub selected_step: RwSignal<Step>,
     pub available_kanji: RwSignal<Vec<&'static KanjiInfo>>,
     pub selected_kanji: RwSignal<HashSet<String>>,
     pub is_loading_kanji: RwSignal<bool>,
@@ -36,7 +36,7 @@ impl ModalState {
         });
 
         Self {
-            selected_level: RwSignal::new(JapaneseLevel::N5),
+            selected_step: RwSignal::new(Step::A1_1),
             available_kanji: RwSignal::new(Vec::new()),
             selected_kanji,
             is_loading_kanji: RwSignal::new(false),
@@ -49,7 +49,7 @@ impl ModalState {
     }
 
     pub fn load_kanji(&self) {
-        let level = self.selected_level.get();
+        let step = self.selected_step.get();
         let repository = self.repository.clone();
         let available_kanji = self.available_kanji;
         let is_loading = self.is_loading_kanji;
@@ -79,7 +79,7 @@ impl ModalState {
                         .collect();
 
                     let kanji_list: Vec<&'static KanjiInfo> = {
-                        let mut list: Vec<&'static KanjiInfo> = get_kanji_list(&level)
+                        let mut list: Vec<&'static KanjiInfo> = get_kanji_by_step(step)
                             .into_iter()
                             .filter(|kanji_info| {
                                 !learned_kanji.contains(&kanji_info.kanji().to_string())
@@ -118,8 +118,8 @@ impl ModalState {
         });
     }
 
-    pub fn select_level(&self, level: JapaneseLevel) {
-        self.selected_level.set(level);
+    pub fn select_step(&self, step: Step) {
+        self.selected_step.set(step);
         self.selected_kanji.set(HashSet::new());
         self.search_query.set(String::new());
         self.load_kanji();

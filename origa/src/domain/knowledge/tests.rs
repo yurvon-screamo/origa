@@ -1,11 +1,10 @@
 use super::lesson_builder::MAX_LESSON_SIZE;
 use super::*;
 use crate::domain::DailyBudget;
-use crate::domain::JapaneseLevel;
-use crate::domain::JlptContent;
 use crate::domain::NativeLanguage;
 use crate::domain::memory::{KNOWN_CARD_STABILITY_THRESHOLD, MemoryState};
 use crate::domain::value_objects::Question;
+use crate::domain::{Step, StepContent};
 
 fn create_vocab_card(word: &str) -> Card {
     Card::Vocabulary(VocabularyCard::new(
@@ -96,7 +95,7 @@ fn cards_to_lesson_includes_favorite_cards() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -134,7 +133,7 @@ fn cards_to_lesson_includes_high_difficulty_cards() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -578,7 +577,7 @@ fn recalculate_daily_stats_preserves_new_cards_on_create_card() {
 
     let lesson_cards = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -631,19 +630,10 @@ fn recalculate_daily_stats_preserves_new_cards_on_delete_card() {
 
 #[test]
 fn new_cards_sorted_by_jlpt_level() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["食べる".to_string()].into_iter().collect(),
-    );
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N4,
-        ["走る".to_string()].into_iter().collect(),
-    );
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N3,
-        ["挑戦する".to_string()].into_iter().collect(),
-    );
+    let mut step_content = StepContent::new();
+    step_content.insert_word("食べる", Step::A1_1);
+    step_content.insert_word("走る", Step::A2_1);
+    step_content.insert_word("挑戦する", Step::B1_1);
 
     let mut knowledge_set = KnowledgeSet::new();
     let study_chousen = knowledge_set
@@ -658,7 +648,7 @@ fn new_cards_sorted_by_jlpt_level() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(2),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -680,11 +670,8 @@ fn new_cards_sorted_by_jlpt_level() {
 
 #[test]
 fn new_cards_unknown_level_go_last() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["食べる".to_string()].into_iter().collect(),
-    );
+    let mut step_content = StepContent::new();
+    step_content.insert_word("食べる", Step::A1_1);
 
     let mut knowledge_set = KnowledgeSet::new();
     let study_michigo = knowledge_set
@@ -696,7 +683,7 @@ fn new_cards_unknown_level_go_last() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -714,18 +701,10 @@ fn new_cards_unknown_level_go_last() {
 
 #[test]
 fn new_cards_jlpt_sort_does_not_affect_other_categories() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["食べる".to_string()].into_iter().collect(),
-    );
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N4,
-        ["走る".to_string()].into_iter().collect(),
-    );
-    jlpt_content
-        .kanji_by_level
-        .insert(JapaneseLevel::N5, ["日".to_string()].into_iter().collect());
+    let mut step_content = StepContent::new();
+    step_content.insert_word("食べる", Step::A1_1);
+    step_content.insert_word("走る", Step::A2_1);
+    step_content.insert_kanji("日", Step::A1_1);
 
     let mut knowledge_set = KnowledgeSet::new();
     let study_taberu = knowledge_set
@@ -752,7 +731,7 @@ fn new_cards_jlpt_sort_does_not_affect_other_categories() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -777,24 +756,19 @@ fn new_cards_interleaved_by_type_within_jlpt_level() {
     let grammar_rule_id_1 = Ulid::new();
     let grammar_rule_id_2 = Ulid::new();
 
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["w1", "w2", "w3", "w4", "w5", "w6"]
-            .into_iter()
-            .map(|s| s.to_string())
-            .collect(),
-    );
-    jlpt_content.kanji_by_level.insert(
-        JapaneseLevel::N5,
-        ["k1", "k2"].into_iter().map(|s| s.to_string()).collect(),
-    );
-    jlpt_content.grammar_by_level.insert(
-        JapaneseLevel::N5,
-        [grammar_rule_id_1.to_string(), grammar_rule_id_2.to_string()]
-            .into_iter()
-            .collect(),
-    );
+    let mut step_content = StepContent::new();
+    for item in ["w1", "w2", "w3", "w4", "w5", "w6"]
+        .into_iter()
+        .map(|s| s.to_string())
+    {
+        step_content.insert_word(item.as_ref(), Step::A1_1);
+    }
+    for item in ["k1", "k2"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_kanji(item.as_ref(), Step::A1_1);
+    }
+    for item in [grammar_rule_id_1.to_string(), grammar_rule_id_2.to_string()].into_iter() {
+        step_content.insert_grammar(item.as_ref(), Step::A1_1);
+    }
 
     let mut knowledge_set = KnowledgeSet::new();
     for word in ["w1", "w2", "w3", "w4", "w5", "w6"] {
@@ -819,7 +793,7 @@ fn new_cards_interleaved_by_type_within_jlpt_level() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(15),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -858,14 +832,13 @@ fn new_cards_interleaved_by_type_within_jlpt_level() {
 
 #[test]
 fn new_cards_interleave_handles_missing_type() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["w1", "w2", "w3", "w4", "w5"]
-            .into_iter()
-            .map(|s| s.to_string())
-            .collect(),
-    );
+    let mut step_content = StepContent::new();
+    for item in ["w1", "w2", "w3", "w4", "w5"]
+        .into_iter()
+        .map(|s| s.to_string())
+    {
+        step_content.insert_word(item.as_ref(), Step::A1_1);
+    }
 
     let mut knowledge_set = KnowledgeSet::new();
     for word in ["w1", "w2", "w3", "w4", "w5"] {
@@ -874,7 +847,7 @@ fn new_cards_interleave_handles_missing_type() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -889,29 +862,19 @@ fn new_cards_interleave_handles_missing_type() {
 
 #[test]
 fn new_cards_interleave_across_jlpt_levels() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["n5w1", "n5w2", "n5w3"]
-            .into_iter()
-            .map(|s| s.to_string())
-            .collect(),
-    );
-    jlpt_content.kanji_by_level.insert(
-        JapaneseLevel::N5,
-        ["n5k1"].into_iter().map(|s| s.to_string()).collect(),
-    );
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N4,
-        ["n4w1", "n4w2", "n4w3"]
-            .into_iter()
-            .map(|s| s.to_string())
-            .collect(),
-    );
-    jlpt_content.kanji_by_level.insert(
-        JapaneseLevel::N4,
-        ["n4k1"].into_iter().map(|s| s.to_string()).collect(),
-    );
+    let mut step_content = StepContent::new();
+    for item in ["n5w1", "n5w2", "n5w3"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_word(item.as_ref(), Step::A1_1);
+    }
+    for item in ["n5k1"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_kanji(item.as_ref(), Step::A1_1);
+    }
+    for item in ["n4w1", "n4w2", "n4w3"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_word(item.as_ref(), Step::A2_1);
+    }
+    for item in ["n4k1"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_kanji(item.as_ref(), Step::A2_1);
+    }
 
     let mut knowledge_set = KnowledgeSet::new();
     for word in ["n5w1", "n5w2", "n5w3"] {
@@ -929,7 +892,7 @@ fn new_cards_interleave_across_jlpt_levels() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(4),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -978,18 +941,16 @@ fn new_cards_interleave_across_jlpt_levels() {
 
 #[test]
 fn new_cards_interleave_preserves_jlpt_priority() {
-    let mut jlpt_content = JlptContent::new();
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N5,
-        ["n5w1"].into_iter().map(|s| s.to_string()).collect(),
-    );
-    jlpt_content.words_by_level.insert(
-        JapaneseLevel::N4,
-        ["n4w1", "n4w2", "n4w3", "n4w4", "n4w5"]
-            .into_iter()
-            .map(|s| s.to_string())
-            .collect(),
-    );
+    let mut step_content = StepContent::new();
+    for item in ["n5w1"].into_iter().map(|s| s.to_string()) {
+        step_content.insert_word(item.as_ref(), Step::A1_1);
+    }
+    for item in ["n4w1", "n4w2", "n4w3", "n4w4", "n4w5"]
+        .into_iter()
+        .map(|s| s.to_string())
+    {
+        step_content.insert_word(item.as_ref(), Step::A2_1);
+    }
 
     let mut knowledge_set = KnowledgeSet::new();
     let study_n5 = knowledge_set
@@ -1001,7 +962,7 @@ fn new_cards_interleave_preserves_jlpt_priority() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(3),
-        &jlpt_content,
+        &step_content,
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1062,7 +1023,7 @@ fn phrase_new_cards_limited() {
     // Four phrases are available, so the cap must be the binding constraint.
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(1),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1129,7 +1090,7 @@ fn phrase_new_cards_zero_when_limit_below_ratio() {
     // DailyBudget::with_daily_cards(0) → new_phrases_per_lesson = 0
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(0),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1206,7 +1167,7 @@ fn limited_types_still_respect_daily_limit() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1248,7 +1209,7 @@ fn lesson_size_respects_max_limit() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(100),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1282,7 +1243,7 @@ fn high_difficulty_cards_respect_max_lesson_size() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1340,7 +1301,7 @@ fn phrases_added_after_core_cards_learning() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1391,7 +1352,7 @@ fn phrases_added_after_core_cards_review() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(5),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1443,7 +1404,7 @@ fn onboarding_scoring_does_not_consume_daily_limit() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(15),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1480,7 +1441,7 @@ fn favorite_card_appears_once_when_due_high_difficulty() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1515,7 +1476,7 @@ fn favorite_card_appears_once_when_new() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),
@@ -1552,7 +1513,7 @@ fn favorite_card_appears_once_when_due_known() {
 
     let result = knowledge_set.cards_to_lesson_with_policy(
         DailyBudget::with_daily_cards(10),
-        &JlptContent::new(),
+        &StepContent::new(),
         NativeLanguage::Russian,
         NewCardPolicy::Inject,
         &mut LessonRandomizer::from_seed(42),

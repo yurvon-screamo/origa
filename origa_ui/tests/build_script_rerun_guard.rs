@@ -156,11 +156,22 @@ fn watched_well_known_children(content: &str) -> BTreeSet<String> {
 }
 
 fn expected_well_known_children(base_dir: &Path) -> BTreeSet<String> {
-    WELL_KNOWN_CHILDREN
+    let mut expected: BTreeSet<String> = WELL_KNOWN_CHILDREN
         .iter()
         .filter(|child| base_dir.join(child).exists())
         .map(|child| (*child).to_owned())
-        .collect()
+        .collect();
+    // Origa step sets (uwuwu#3164): flat `step_*.json` files beside the
+    // output, watched per file by `collect_step_metas` in build.rs.
+    if let Ok(entries) = std::fs::read_dir(base_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("step_") && name.ends_with(".json") {
+                expected.insert(name);
+            }
+        }
+    }
+    expected
 }
 
 fn set_difference<'a>(

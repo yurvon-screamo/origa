@@ -3130,10 +3130,11 @@ async fn lesson_complete_screen_buttons_queue_lesson_finish_with_props() {
             if signed_in {
                 assert_eq!(
                     keys,
-                    ["device", "jlpt", "locale", "platform"],
+                    ["device", "jlpt", "locale", "platform", "step"],
                     "{test_id} signed-in: lesson_finish property keys"
                 );
                 assert_eq!(props["jlpt"], "N5", "{test_id}: the domain's current level");
+                assert_eq!(props["step"], "A1-1", "{test_id}: the Origa step");
             } else {
                 assert_eq!(
                     keys,

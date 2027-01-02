@@ -11,7 +11,7 @@ use serde::Deserialize as _;
 use sha2::{Digest as _, Sha256};
 use ulid::Ulid;
 
-use crate::domain::{JapaneseLevel, NativeLanguage};
+use crate::domain::{JapaneseLevel, NativeLanguage, Step};
 
 pub static COUNTERS: OnceLock<Vec<CounterEntry>> = OnceLock::new();
 
@@ -219,6 +219,22 @@ pub fn counters_up_to_level(level: JapaneseLevel) -> Vec<&'static CounterEntry> 
         Some(counters) => counters
             .iter()
             .filter(|entry| entry.level <= level)
+            .collect(),
+        None => Vec::new(),
+    }
+}
+
+/// Записи ступеней не выше выбранной (uwuwu#3164): суффикс — единица
+/// таблицы слов, ступень суффикса берётся из загруженной таблицы ступеней.
+/// Семантика прежнего `counters_up_to_level`: дровер добавляет «до ступени».
+pub fn counters_up_to_step(step: Step) -> Vec<&'static CounterEntry> {
+    match COUNTERS.get() {
+        Some(counters) => counters
+            .iter()
+            .filter(|entry| {
+                crate::dictionary::vocabulary::word_steps::identity_step(&entry.suffix)
+                    .is_some_and(|entry_step| entry_step.index() <= step.index())
+            })
             .collect(),
         None => Vec::new(),
     }

@@ -1,4 +1,4 @@
-use crate::domain::{Card, CardType, JlptContent, OrigaError};
+use crate::domain::{Card, CardType, OrigaError, StepContent};
 use crate::traits::UserRepository;
 use std::collections::HashSet;
 use tracing::debug;
@@ -23,7 +23,7 @@ impl<'a, R: UserRepository> TakeAcquaintanceReplacementUseCase<'a, R> {
 
     pub async fn execute(
         &self,
-        jlpt_content: &JlptContent,
+        step_content: &StepContent,
         exclude: &[Ulid],
     ) -> Result<Option<(Ulid, CardType)>, OrigaError> {
         let user = self
@@ -44,7 +44,7 @@ impl<'a, R: UserRepository> TakeAcquaintanceReplacementUseCase<'a, R> {
             })
             .map(|(card_id, study_card)| {
                 let card_type = CardType::from(study_card.card());
-                let priority = crate::domain::jlpt_sort_key(study_card.card(), jlpt_content);
+                let priority = crate::domain::step_sort_key(study_card.card(), step_content);
                 (priority, *card_id, card_type)
             })
             // Семантика «верхушки» как у SelectAcquaintanceHandUseCase:

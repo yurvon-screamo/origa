@@ -2,8 +2,8 @@ use chrono::{Duration, Utc};
 use ulid::Ulid;
 
 use crate::domain::{
-    Card, GhostRung, GhostState, GrammarRuleCard, JlptContent, NativeLanguage, RateMode, Rating,
-    RatingContext, User,
+    Card, GhostRung, GhostState, GrammarRuleCard, NativeLanguage, RateMode, Rating, RatingContext,
+    StepContent, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_test_vocab_card};
@@ -405,7 +405,7 @@ async fn select_cards_to_lesson_includes_open_ghost_hand() {
     let lesson = crate::use_cases::SelectCardsToLessonUseCase::new(&repo)
         .execute(
             crate::domain::NewCardPolicy::Exclude,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut crate::domain::LessonRandomizer::from_seed(42),
         )
         .await

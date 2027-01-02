@@ -53,7 +53,9 @@ pub fn id_to_set_type(id: &str) -> SetType {
         }
     }
 
-    if id.starts_with("jlpt_") {
+    if id.starts_with("step_") {
+        super::step_sets::STEP_SET_TYPE.to_string()
+    } else if id.starts_with("jlpt_") {
         "Jlpt".to_string()
     } else if id.starts_with("migii_") {
         "Migii".to_string()

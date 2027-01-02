@@ -1,5 +1,5 @@
 use super::skip_onboarding::current_user;
-use crate::domain::{DailyLoad, JlptContent, OrigaError};
+use crate::domain::{DailyLoad, OrigaError, StepContent};
 use crate::traits::UserRepository;
 use tracing::info;
 
@@ -18,13 +18,13 @@ impl<'a, R: UserRepository> SaveOnboardingLoadUseCase<'a, R> {
     pub async fn execute(
         &self,
         daily_load: DailyLoad,
-        jlpt: Option<&JlptContent>,
+        steps: Option<&StepContent>,
     ) -> Result<(), OrigaError> {
         let mut user = current_user(self.repository).await?;
 
         user.set_daily_load(daily_load);
-        if let Some(content) = jlpt {
-            user.recalculate_jlpt_progress(content);
+        if let Some(content) = steps {
+            user.recalculate_step_progress(content);
         }
 
         self.repository.save_sync(&user).await?;

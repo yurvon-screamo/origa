@@ -1,5 +1,5 @@
 use crate::domain::{
-    DailyBudget, JlptContent, LessonData, LessonRandomizer, NewCardPolicy, OrigaError,
+    DailyBudget, LessonData, LessonRandomizer, NewCardPolicy, OrigaError, StepContent,
 };
 use crate::traits::UserRepository;
 use tracing::{debug, info};
@@ -20,7 +20,7 @@ impl<'a, R: UserRepository> SelectCardsToLessonUseCase<'a, R> {
     pub async fn execute(
         &self,
         new_card_policy: NewCardPolicy,
-        jlpt_content: &JlptContent,
+        step_content: &StepContent,
         randomizer: &mut LessonRandomizer,
     ) -> Result<LessonData, OrigaError> {
         let user = self
@@ -35,7 +35,7 @@ impl<'a, R: UserRepository> SelectCardsToLessonUseCase<'a, R> {
         let native_language = *user.native_language();
         let lesson_data = user.knowledge_set().cards_to_lesson_with_policy(
             budget,
-            jlpt_content,
+            step_content,
             native_language,
             new_card_policy,
             randomizer,

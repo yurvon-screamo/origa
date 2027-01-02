@@ -6,7 +6,6 @@ mod dictionary_verified_fetch_wasm_tests;
 pub mod example_loader;
 pub mod furigana_dict_loader;
 pub mod grammar_precompute_loader;
-pub mod jft_cando_loader;
 pub mod jlpt_content_loader;
 #[cfg(all(target_arch = "wasm32", test))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
@@ -21,6 +20,7 @@ pub mod phrase_data_loader;
 pub mod phrase_loader;
 pub mod pitch_audio_loader;
 pub mod precache_loader;
+pub mod step_content_loader;
 // The browser-only recovery task; on the host build only its tests exist.
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod recovery;
@@ -31,8 +31,8 @@ pub mod whisper_model_loader;
 pub mod word_creation;
 pub mod word_identity_scan;
 
-pub use jft_cando_loader::JftCandoLoaderImpl;
 pub use ocr_model_loader::ModelLoader;
-pub use origa::domain::jlpt_content_or_default as get_jlpt_content;
-pub use origa::domain::loaded_jlpt_content;
+pub use origa::domain::loaded_step_content;
+pub use origa::domain::step_content_or_default as get_step_content;
+pub use step_content_loader::load_step_content;
 pub use well_known_set_loader::WellKnownSetLoaderImpl;

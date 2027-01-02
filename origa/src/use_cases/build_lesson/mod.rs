@@ -11,9 +11,9 @@ use tracing::{debug, warn};
 
 use crate::dictionary::example::get_word_example_refs;
 use crate::domain::{
-    Card, ExampleCandidate, JlptContent, LessonCard, LessonCardView, LessonData, LessonRandomizer,
-    NativeLanguage, NewCardPolicy, OrigaError, User, count_unknown_words, deck_vocabulary_words,
-    pick_easiest_example, refresh_phrase_views,
+    Card, ExampleCandidate, LessonCard, LessonCardView, LessonData, LessonRandomizer,
+    NativeLanguage, NewCardPolicy, OrigaError, StepContent, User, count_unknown_words,
+    deck_vocabulary_words, pick_easiest_example, refresh_phrase_views,
 };
 use crate::traits::{LessonContentSource, UserRepository};
 use crate::use_cases::SelectCardsToLessonUseCase;
@@ -40,7 +40,7 @@ impl<'a, R: UserRepository, C: LessonContentSource> BuildLessonUseCase<'a, R, C>
     pub async fn execute(
         &self,
         policy: NewCardPolicy,
-        content: &JlptContent,
+        content: &StepContent,
         randomizer: &mut LessonRandomizer,
         native_language: NativeLanguage,
     ) -> Result<BuiltLesson, OrigaError> {

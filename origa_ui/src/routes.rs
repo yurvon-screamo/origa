@@ -432,6 +432,13 @@ pub(crate) async fn run_startup_pipeline(
         tracing::debug!("Failed to load jlpt_content: {e}");
     }
 
+    // Phase C-2: step content (uwuwu#3164) — the word steps table joined
+    // with the loaded kanji and grammar. A failure leaves the saved level
+    // on screen and skips recalculation (NFT-3104-12 contract).
+    if let Err(e) = load_with_retry(crate::loaders::load_step_content, 1).await {
+        tracing::debug!("Failed to load step content: {e}");
+    }
+
     // Phase D: post-load data seeding (BEFORE signaling completion).
     // uwuwu #3447: kanji companion cards are gone — adding a kanji creates
     // the kanji card only; word reading is checked by deck words.

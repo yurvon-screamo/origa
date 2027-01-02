@@ -2,8 +2,8 @@
   "id": "microsoft-store/desktop-home-ru",
   "store": "microsoft-store",
   "file": "microsoft-store/desktop-home--ru.png",
-  "sha256": "4953aa7efbad143dc90de2b225b5c3a4be37c968acbffa06bf6dc72ea94c9fad",
-  "bytes": 367656,
+  "sha256": "83d06f47257145eea64346a2a81aba7d2aaeef52bf2417c18570349e359e9492",
+  "bytes": 311594,
   "width": 1280,
   "height": 800,
   "frame": "home--home--desktop--ru-RU",
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2027-01-02T11:05:17.912Z",
-  "commit": "e4d8c1762ebc601ecfdadf5d2a08e77fd8ed52ca"
+  "capturedAt": "2027-01-02T19:59:07.564Z",
+  "commit": "bfef9255ec4b91e4b21e49020f9f9ee4c9a57e8e"
 }

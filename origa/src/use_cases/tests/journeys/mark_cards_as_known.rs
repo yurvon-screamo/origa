@@ -1,18 +1,16 @@
 use ulid::Ulid;
 
 use crate::domain::{
-    DailyLoad, JapaneseLevel, JlptContent, NativeLanguage, OrigaError, RateMode, Rating,
-    RatingContext, User,
+    DailyLoad, NativeLanguage, OrigaError, ProgressCategory, RateMode, Rating, RatingContext, Step,
+    StepContent, User,
 };
 use crate::traits::UserRepository;
 use crate::use_cases::tests::fixtures::{InMemoryUserRepository, create_test_vocab_card};
 use crate::use_cases::{MarkCardsAsKnownUseCase, SaveOnboardingLoadUseCase, SkipOnboardingUseCase};
 
-fn jlpt_with(word: &str) -> JlptContent {
-    let mut content = JlptContent::new();
-    content
-        .words_by_level
-        .insert(JapaneseLevel::N5, [word.to_string()].into_iter().collect());
+fn jlpt_with(word: &str) -> StepContent {
+    let mut content = StepContent::new();
+    content.insert_word(word, Step::A1_1);
     content
 }
 
@@ -73,18 +71,16 @@ async fn batch_recalculates_jlpt_progress_before_save() {
     use_case.execute(&ids[..1], Some(&content)).await.unwrap();
 
     let saved = repo.get_current_user().await.unwrap().unwrap();
-    let detail = saved
-        .jlpt_progress()
-        .level_progress(JapaneseLevel::N5)
-        .expect("N5 progress");
+    let detail = saved.step_progress().counts(ProgressCategory::Words);
     assert_eq!(
-        detail.words.learned, 1,
+        detail.learned[Step::A1_1.index()],
+        1,
         "the known word is counted after the batch"
     );
 }
 
 #[tokio::test]
-async fn batch_without_jlpt_content_leaves_progress_alone() {
+async fn batch_without_step_content_leaves_progress_alone() {
     let (user, ids) = user_with_four_cards();
     let repo = InMemoryUserRepository::with_user(user);
     let use_case = MarkCardsAsKnownUseCase::new(&repo);
@@ -94,11 +90,9 @@ async fn batch_without_jlpt_content_leaves_progress_alone() {
     let saved = repo.get_current_user().await.unwrap().unwrap();
     assert_eq!(
         saved
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap()
-            .words
-            .learned,
+            .step_progress()
+            .counts(ProgressCategory::Words)
+            .learned[Step::A1_1.index()],
         0
     );
 }
@@ -149,11 +143,8 @@ async fn save_onboarding_load_recalculates_progress_with_content() {
 
     let saved = repo.get_current_user().await.unwrap().unwrap();
     assert_eq!(saved.daily_load(), &DailyLoad::Heavy);
-    let detail = saved
-        .jlpt_progress()
-        .level_progress(JapaneseLevel::N5)
-        .unwrap();
-    assert_eq!(detail.words.learned, 1);
+    let detail = saved.step_progress().counts(ProgressCategory::Words);
+    assert_eq!(detail.learned[Step::A1_1.index()], 1);
     assert!(!saved.is_set_imported(crate::domain::ONBOARDING_SKIPPED_KEY));
 }
 
@@ -214,11 +205,9 @@ async fn save_onboarding_load_without_content_keeps_progress() {
     assert_eq!(saved.daily_load(), &DailyLoad::Minimal);
     assert_eq!(
         saved
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N5)
-            .unwrap()
-            .words
-            .learned,
+            .step_progress()
+            .counts(ProgressCategory::Words)
+            .learned[Step::A1_1.index()],
         0
     );
 }

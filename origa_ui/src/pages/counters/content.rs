@@ -31,7 +31,7 @@ pub fn CountersContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     card_list_view(
         ctx,
         ListPage::Counters,
-        ListGrouping::ByJlptLevel {
+        ListGrouping::ByStep {
             card_type: CardType::Counter,
         },
         config,

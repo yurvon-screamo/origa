@@ -250,7 +250,7 @@ pub fn LessonContent() -> impl IntoView {
             let mut hand_randomizer = lesson_query
                 .with_value(|query| super::lesson_seed::lesson_acquaintance_randomizer(query));
 
-            let jlpt_content = crate::loaders::get_jlpt_content();
+            let step_content = crate::loaders::get_step_content();
 
             // Рука знакомства — только нормальный урок: спец-режим практики
             // грамматики строится по конкретному правилу и новые карты
@@ -268,7 +268,7 @@ pub fn LessonContent() -> impl IntoView {
             } else {
                 let select_hand = SelectAcquaintanceHandUseCase::new(&repo);
                 let hand_selection = select_hand
-                    .execute(jlpt_content, &mut hand_randomizer)
+                    .execute(step_content, &mut hand_randomizer)
                     .await;
                 match hand_selection {
                     Ok(Some(ids)) if !ids.is_empty() => match repo.get_current_user().await {
@@ -348,7 +348,7 @@ pub fn LessonContent() -> impl IntoView {
             let built_lesson = BuildLessonUseCase::new(&repo, &LoaderLessonContentSource)
                 .execute(
                     new_card_policy,
-                    jlpt_content,
+                    step_content,
                     &mut lesson_randomizer,
                     native_language.get_untracked(),
                 )

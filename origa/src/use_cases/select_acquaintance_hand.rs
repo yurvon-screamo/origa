@@ -1,6 +1,6 @@
 use crate::dictionary::kanji::kanji_difficulty_key;
 use crate::domain::{
-    Card, CardType, HAND_MAX_SIZE, JlptContent, LessonRandomizer, OrigaError, StudyCard,
+    Card, CardType, HAND_MAX_SIZE, LessonRandomizer, OrigaError, StepContent, StudyCard,
     due_debt_count, hand_fits_due_queue,
 };
 use crate::traits::UserRepository;
@@ -39,7 +39,7 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
     /// возвращается верхушкой пула.
     pub async fn execute(
         &self,
-        jlpt_content: &JlptContent,
+        step_content: &StepContent,
         randomizer: &mut LessonRandomizer,
     ) -> Result<Option<Vec<Ulid>>, OrigaError> {
         let user = self
@@ -105,7 +105,7 @@ impl<'a, R: UserRepository> SelectAcquaintanceHandUseCase<'a, R> {
             .collect();
 
         let selected =
-            crate::domain::distribute_new_cards(new_cards, jlpt_content, hand_size, randomizer);
+            crate::domain::distribute_new_cards(new_cards, step_content, hand_size, randomizer);
         if selected.is_empty() {
             return Ok(None);
         }

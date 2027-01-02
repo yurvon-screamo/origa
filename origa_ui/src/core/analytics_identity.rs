@@ -14,15 +14,16 @@ use crate::core::{analytics, platform};
 use crate::i18n::{I18nContext, Locale, locale_code};
 use crate::store::AuthStore;
 use leptos::prelude::*;
-use origa::domain::{JapaneseLevel, User};
+use origa::domain::{JapaneseLevel, Step, User};
 
 /// Session data of `identify`, sent at the moment of the call: exactly
-/// `locale`, `jlpt` (the domain's current level, N5 until the user picks
-/// one) and `platform`.
+/// `locale`, `jlpt` (the reference mapping of the current step, kept for
+/// dashboard continuity), `step` (the Origa step, uwuwu#3164) and `platform`.
 pub(crate) fn session_props(user: &User, locale: &str) -> Vec<(&'static str, String)> {
     vec![
         ("locale", locale.to_string()),
         ("jlpt", user.current_japanese_level().code().to_string()),
+        ("step", user.current_step().to_string()),
         ("platform", platform::platform_name()),
     ]
 }
@@ -35,10 +36,12 @@ pub(crate) fn identify_user(user: &User, locale: &str) {
     analytics::identify(&user.id().to_string(), &props);
 }
 
-/// `locale`, `device`, `platform` and, when the level is known, `jlpt`.
+/// `locale`, `device`, `platform`, the reference `jlpt` of the level and
+/// the Origa `step` when either is known.
 pub(crate) fn event_props(
     locale: &str,
     jlpt: Option<JapaneseLevel>,
+    step: Option<Step>,
 ) -> Vec<(&'static str, String)> {
     let mut props = vec![
         ("locale", locale.to_string()),
@@ -48,12 +51,20 @@ pub(crate) fn event_props(
     if let Some(level) = jlpt {
         props.push(("jlpt", level.code().to_string()));
     }
+    if let Some(step) = step {
+        props.push(("step", step.to_string()));
+    }
     props
 }
 
 /// Tracks `name` with [`event_props`].
-pub(crate) fn track_user_event(name: &str, locale: &str, jlpt: Option<JapaneseLevel>) {
-    let props = event_props(locale, jlpt);
+pub(crate) fn track_user_event(
+    name: &str,
+    locale: &str,
+    jlpt: Option<JapaneseLevel>,
+    step: Option<Step>,
+) {
+    let props = event_props(locale, jlpt, step);
     let props: Vec<(&str, &str)> = props.iter().map(|(k, v)| (*k, v.as_str())).collect();
     analytics::track_event(name, &props);
 }
@@ -61,7 +72,7 @@ pub(crate) fn track_user_event(name: &str, locale: &str, jlpt: Option<JapaneseLe
 /// One app-level effect (mounted in `App`): a user appearing, their level
 /// changing or the interface language changing calls [`identify_user`]
 /// with the tracked locale, so session data never goes stale against the
-/// events. A repeated signal write carrying the same (id, level, locale)
+/// events. A repeated signal write carrying the same (id, step, locale)
 /// triple (the session refresh right after login) does not re-send. The
 /// user leaving after a sent identify reloads the document, because the
 /// tracker cannot forget a Distinct ID; the session is already cleared
@@ -72,18 +83,14 @@ pub(crate) fn install_identity_effect(auth_store: AuthStore, i18n: I18nContext<L
         let locale = locale_code(&i18n.get_locale());
         let identified = auth_store.user.with(|user| {
             user.as_ref()
-                .map(|user| (user.id(), user.current_japanese_level()))
+                .map(|user| (user.id(), user.current_step().to_string()))
         });
         match identified {
             Some((_, level)) => {
                 let Some(user) = auth_store.user.get_untracked() else {
                     return;
                 };
-                let sent = (
-                    user.id().to_string(),
-                    level.code().to_string(),
-                    locale.to_string(),
-                );
+                let sent = (user.id().to_string(), level, locale.to_string());
                 if last_sent.get_value() != Some(sent.clone()) {
                     identify_user(&user, locale);
                     last_sent.set_value(Some(sent));
@@ -141,7 +148,7 @@ mod wasm_tests {
     use origa::domain::NativeLanguage;
 
     #[wasm_bindgen_test::wasm_bindgen_test]
-    fn session_props_carry_exactly_locale_jlpt_platform() {
+    fn session_props_carry_locale_jlpt_step_platform() {
         let user = User::new(
             "person@origa.local".to_string(),
             NativeLanguage::English,
@@ -149,14 +156,15 @@ mod wasm_tests {
         );
         let props = session_props(&user, "ru");
         let keys: Vec<&str> = props.iter().map(|(key, _)| *key).collect();
-        assert_eq!(keys, ["locale", "jlpt", "platform"]);
+        assert_eq!(keys, ["locale", "jlpt", "step", "platform"]);
         assert_eq!(props[0].1, "ru");
         assert_eq!(props[1].1, user.current_japanese_level().code());
+        assert_eq!(props[2].1, user.current_step().to_string());
         // `platform_name()` reads the live `navigator`, which the async
         // `device_ai` tests of the same `core::` group override across their
         // `.await` points. No `.await` separates the two reads, so the prop
         // is pinned to what the function returns at this very tick instead
         // of to a fixed identifier (uwuwu#3216).
-        assert_eq!(props[2].1, platform::platform_name());
+        assert_eq!(props[3].1, platform::platform_name());
     }
 }

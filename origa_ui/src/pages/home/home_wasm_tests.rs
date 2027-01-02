@@ -1,5 +1,5 @@
 //! WASM render tests for `pages/home` components: `WelcomeCard`,
-//! `JlptProgressCard`, `JlptSkeleton`, `CategoryProgressGrid`,
+//! `StepProgressCard`, `LevelSkeleton`,
 //! `AccuracyChartCard`, `StudiedTodayList`, `TodayOverviewCard`.
 
 #![cfg(all(target_arch = "wasm32", test))]
@@ -11,11 +11,9 @@ use leptos::task::tick;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 
-use crate::pages::home::category_grid::CategoryProgressGrid;
 use crate::pages::home::dashboard_stats::{CompletionForecast, RecentlyStudiedItem};
 use crate::pages::home::{
-    JftReadinessCard, JlptProgressCard, JlptSkeleton, StudiedTodayList, TodayOverviewCard,
-    WelcomeCard,
+    LevelSkeleton, StepProgressCard, StudiedTodayList, TodayOverviewCard, WelcomeCard,
 };
 use crate::test_support::{
     arm_task_panic_detector, assert_no_task_panic, create_wrapper, mount_with_i18n,
@@ -103,271 +101,156 @@ async fn welcome_card_button_responds_to_locale() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// JlptProgressCard
+// StepProgressCard
 // ═══════════════════════════════════════════════════════════════════════
 
+fn step_progress(learned: &[u32], total: u32) -> origa::domain::StepProgress {
+    use origa::domain::StepCounts;
+    let mut words = StepCounts::zeros();
+    words.total = vec![total; origa::domain::Step::N];
+    for (index, &value) in learned.iter().enumerate() {
+        words.learned[index] = value;
+    }
+    origa::domain::StepProgress::from_counts(words.clone(), words.clone(), words)
+}
+
 #[wasm_bindgen_test]
-async fn jlpt_progress_card_shows_current_level_stamp() {
+async fn step_progress_card_shows_the_band_stamp_and_the_reference_level() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
-        let progress = origa::domain::JlptProgress::new();
-        view! {
-            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp1" />
-        }
-        .into_any()
+        view! { <StepProgressCard step_progress=Signal::from(step_progress(&[], 10)) test_id="sp1" /> }.into_any()
     });
     tick().await;
 
     let stamp = wrapper
-        .query_selector("[data-testid=\"jp1-stamp\"]")
+        .query_selector("[data-testid=\"sp1-band-stamp\"]")
         .unwrap()
         .unwrap()
         .text_content()
         .unwrap();
-    assert!(stamp.contains("JLPT"), "stamp must render; got: {stamp}");
+    assert_eq!(stamp.trim(), "A1", "a fresh user starts in band A1");
+    let band = wrapper
+        .query_selector("[data-testid=\"sp1-band\"]")
+        .unwrap()
+        .unwrap()
+        .text_content()
+        .unwrap();
+    assert!(
+        band.contains("N5"),
+        "the reference JLPT mapping stays readable; got: {band}"
+    );
 }
 
 #[wasm_bindgen_test]
-async fn jlpt_progress_card_percentage_renders() {
+async fn step_progress_card_renders_three_band_tracks_and_three_categories() {
     let wrapper = create_wrapper();
     mount_with_i18n(&wrapper, || {
-        let progress = origa::domain::JlptProgress::new();
-        view! {
-            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp2" />
-        }
-        .into_any()
+        view! { <StepProgressCard step_progress=Signal::from(step_progress(&[], 10)) test_id="sp2" /> }.into_any()
     });
     tick().await;
 
-    let pct = wrapper
-        .query_selector("[data-testid=\"jp2-pct\"]")
+    for index in 0..3 {
+        assert!(
+            wrapper
+                .query_selector(&format!("[data-testid=\"sp2-band-track-{index}\"]"))
+                .unwrap()
+                .is_some(),
+            "band track {index} must render"
+        );
+    }
+    for category in ["words", "kanji", "grammar"] {
+        let row = wrapper
+            .query_selector(&format!("[data-testid=\"sp2-{category}\"]"))
+            .unwrap()
+            .unwrap()
+            .text_content()
+            .unwrap();
+        assert!(
+            row.contains("0%"),
+            "{category} row shows a percent; got: {row}"
+        );
+    }
+    assert!(
+        wrapper
+            .query_selector("[data-testid=\"sp2-counters\"]")
+            .unwrap()
+            .is_none(),
+        "counters are not a separate row (owner's decision)"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn step_progress_card_fills_the_current_band_track_from_progress() {
+    // 40 % of A1-1 learned: the first track holds 80 % of its threshold.
+    let wrapper = create_wrapper();
+    mount_with_i18n(&wrapper, || {
+        view! { <StepProgressCard step_progress=Signal::from(step_progress(&[4], 10)) test_id="sp3" /> }.into_any()
+    });
+    tick().await;
+
+    let fill = wrapper
+        .query_selector("[data-testid=\"sp3-band-track-0\"] .progress-fill-layered")
+        .unwrap()
+        .unwrap()
+        .get_attribute("style")
+        .unwrap_or_default();
+    assert!(
+        fill.contains("80%"),
+        "first track is 80 % full; got: {fill}"
+    );
+    let later = wrapper
+        .query_selector("[data-testid=\"sp3-band-track-2\"] .progress-fill-layered")
+        .unwrap()
+        .unwrap()
+        .get_attribute("style")
+        .unwrap_or_default();
+    assert!(
+        later.contains("0%"),
+        "future tiers stay empty; got: {later}"
+    );
+    let words = wrapper
+        .query_selector("[data-testid=\"sp3-words\"]")
         .unwrap()
         .unwrap()
         .text_content()
         .unwrap();
-    assert!(pct.contains('%'), "percentage must render; got: {pct}");
+    assert!(
+        words.contains("80%"),
+        "the words row shows the share of the threshold; got: {words}"
+    );
 }
 
 #[wasm_bindgen_test]
-async fn jlpt_progress_card_toggle_expands_categories() {
+async fn step_progress_card_prints_no_absolute_counts() {
+    // Owner's word: absolute numbers confuse and scare — only the step
+    // and the percent are shown.
     let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let progress = origa::domain::JlptProgress::new();
-        view! {
-            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp3" />
-        }
-        .into_any()
+    mount_with_i18n(&wrapper, || {
+        view! { <StepProgressCard step_progress=Signal::from(step_progress(&[10, 3], 10)) test_id="sp4" /> }.into_any()
     });
     tick().await;
 
-    // Collapsed by default: the category matrix is absent.
-    let grid_before = wrapper.query_selector("[data-testid=\"jp3-expanded\"]");
-    assert!(
-        grid_before.is_ok_and(|g| g.is_none()),
-        "matrix must not render while collapsed"
-    );
-
-    let toggle = wrapper
-        .query_selector("[data-testid=\"jp3-toggle\"]")
+    let text = wrapper
+        .query_selector("[data-testid=\"sp4\"]")
         .unwrap()
         .unwrap()
-        .dyn_into::<web_sys::HtmlElement>()
+        .text_content()
         .unwrap();
-    toggle.click();
-    tick().await;
-
-    let section = wrapper.query_selector("[data-testid=\"jp3-categories\"]");
     assert!(
-        section.is_ok_and(|p| p.is_some()),
-        "categories section must render"
+        !text.contains('/'),
+        "no «learned / total» figure; got: {text}"
     );
-
-    // All four category tiles render inside the expanded matrix.
-    for tile in ["kanji", "words", "grammar", "counters"] {
-        let tile_node = wrapper.query_selector(&format!("[data-testid=\"jp3-expanded-{tile}\"]"));
-        assert!(
-            tile_node.is_ok_and(|t| t.is_some()),
-            "{tile} tile must render in the expanded matrix"
-        );
-    }
-}
-
-#[wasm_bindgen_test]
-async fn jlpt_progress_card_aria_expanded_toggles_explicit_values() {
-    let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let progress = origa::domain::JlptProgress::new();
-        view! {
-            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-aria" />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let toggle = || {
-        wrapper
-            .query_selector("[data-testid=\"jp-aria-toggle\"]")
-            .unwrap()
-            .unwrap()
-            .dyn_into::<web_sys::HtmlElement>()
-            .unwrap()
-    };
-
-    // ARIA requires explicit "true"/"false": a presence-only attribute
-    // (empty value) reads as undefined to screen readers.
-    let collapsed = toggle().get_attribute("aria-expanded");
-    assert_eq!(
-        collapsed.as_deref(),
-        Some("false"),
-        "collapsed toggle must carry aria-expanded=\"false\"; got: {collapsed:?}"
-    );
-
-    toggle().click();
-    tick().await;
-
-    let expanded = toggle().get_attribute("aria-expanded");
-    assert_eq!(
-        expanded.as_deref(),
-        Some("true"),
-        "expanded toggle must carry aria-expanded=\"true\"; got: {expanded:?}"
-    );
-}
-
-#[wasm_bindgen_test]
-async fn jlpt_progress_card_arrow_rotates_when_expanded() {
-    use leptos_icons::Icon;
-
-    let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let progress = origa::domain::JlptProgress::new();
-        view! {
-            <div>
-                <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-arrow" />
-                <div data-testid="ref-jp-chevron">
-                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
-                </div>
-            </div>
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let arrow = || {
-        wrapper
-            .query_selector("[data-testid=\"jp-arrow-toggle\"] span[aria-hidden=\"true\"]")
-            .unwrap()
-            .unwrap()
-            .dyn_into::<web_sys::HtmlElement>()
-            .unwrap()
-    };
-    let glyph_svg = arrow()
-        .query_selector("svg")
-        .expect("query ok")
-        .expect("JLPT progress arrow must render the LuChevronDown svg");
-    let reference_svg = wrapper
-        .query_selector("[data-testid=\"ref-jp-chevron\"] svg")
-        .expect("query ok")
-        .expect("reference LuChevronDown svg");
-    assert_eq!(
-        glyph_svg.inner_html(),
-        reference_svg.inner_html(),
-        "JLPT progress arrow must use the LuChevronDown glyph, not a text triangle"
-    );
-    let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
-    assert!(
-        collapsed_style.contains("rotate(0deg)"),
-        "collapsed arrow must not be rotated; got: {collapsed_style}"
-    );
-
-    let toggle = wrapper
-        .query_selector("[data-testid=\"jp-arrow-toggle\"]")
-        .unwrap()
-        .unwrap()
-        .dyn_into::<web_sys::HtmlElement>()
-        .unwrap();
-    toggle.click();
-    tick().await;
-
-    let expanded_style = arrow().get_attribute("style").unwrap_or_default();
-    assert!(
-        expanded_style.contains("rotate(180deg)"),
-        "expanded arrow must rotate 180deg; got: {expanded_style}"
-    );
-}
-
-#[wasm_bindgen_test]
-async fn stats_section_arrow_rotates_when_expanded() {
-    use crate::pages::home::StatsSection;
-    use leptos_icons::Icon;
-
-    let wrapper = create_wrapper();
-    let _unmount = leptos::mount::mount_to(wrapper.clone().unchecked_into(), move || {
-        provide_i18n();
-        view! {
-            <div>
-                <StatsSection test_id="ss-arrow">
-                    <p>"inner content"</p>
-                </StatsSection>
-                <div data-testid="ref-ss-chevron">
-                    <Icon icon=icondata::LuChevronDown width="1em" height="1em" />
-                </div>
-            </div>
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let arrow = || {
-        wrapper
-            .query_selector("[data-testid=\"ss-arrow-toggle\"] span[aria-hidden=\"true\"]")
-            .unwrap()
-            .unwrap()
-            .dyn_into::<web_sys::HtmlElement>()
-            .unwrap()
-    };
-    let glyph_svg = arrow()
-        .query_selector("svg")
-        .expect("query ok")
-        .expect("stats section arrow must render the LuChevronDown svg");
-    let reference_svg = wrapper
-        .query_selector("[data-testid=\"ref-ss-chevron\"] svg")
-        .expect("query ok")
-        .expect("reference LuChevronDown svg");
-    assert_eq!(
-        glyph_svg.inner_html(),
-        reference_svg.inner_html(),
-        "stats section arrow must use the LuChevronDown glyph, not a text triangle"
-    );
-    let collapsed_style = arrow().get_attribute("style").unwrap_or_default();
-    assert!(
-        collapsed_style.contains("rotate(0deg)"),
-        "collapsed arrow must not be rotated; got: {collapsed_style}"
-    );
-
-    let toggle = wrapper
-        .query_selector("[data-testid=\"ss-arrow-toggle\"]")
-        .unwrap()
-        .unwrap()
-        .dyn_into::<web_sys::HtmlElement>()
-        .unwrap();
-    toggle.click();
-    tick().await;
-
-    let expanded_style = arrow().get_attribute("style").unwrap_or_default();
-    assert!(
-        expanded_style.contains("rotate(180deg)"),
-        "expanded arrow must rotate 180deg; got: {expanded_style}"
-    );
+    assert!(text.contains("N5"), "reference level stays; got: {text}");
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// JlptSkeleton
+// LevelSkeleton
 // ═══════════════════════════════════════════════════════════════════════
 
 #[wasm_bindgen_test]
-async fn jlpt_skeleton_renders_skeleton_block() {
+async fn level_skeleton_renders_skeleton_block() {
     let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || view! { <JlptSkeleton /> }.into_any());
+    mount_with_i18n(&wrapper, || view! { <LevelSkeleton /> }.into_any());
     tick().await;
 
     let blocks = wrapper
@@ -375,265 +258,6 @@ async fn jlpt_skeleton_renders_skeleton_block() {
         .unwrap()
         .length();
     assert!(blocks > 0, "skeleton must render placeholder blocks");
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// CategoryProgressGrid
-// ═══════════════════════════════════════════════════════════════════════
-
-#[wasm_bindgen_test]
-async fn category_progress_grid_renders_three_linked_tiles() {
-    let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let progress = origa::domain::CategoryProgress::new();
-        let (p1, p2, p3) = (progress.clone(), progress.clone(), progress);
-        view! {
-            <CategoryProgressGrid
-                kanji_progress=Signal::from(p1)
-                words_progress=Signal::from(p2)
-                grammar_progress=Signal::from(p3)
-                test_id="cg1"
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let grid = wrapper
-        .query_selector("[data-testid=\"cg1\"]")
-        .unwrap()
-        .unwrap();
-    for section in ["kanji", "words", "grammar"] {
-        let tile = grid.query_selector(&format!("[data-testid=\"cg1-{section}\"]"));
-        assert!(
-            tile.is_ok_and(|t| t.is_some()),
-            "{section} tile must render"
-        );
-    }
-}
-
-#[wasm_bindgen_test]
-async fn category_progress_grid_shows_percentage_per_tile() {
-    let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let progress = origa::domain::CategoryProgress {
-            learned: 5,
-            projected: 5,
-            total: 10,
-        };
-        view! {
-            <CategoryProgressGrid
-                kanji_progress=Signal::from(progress)
-                words_progress=Signal::from(origa::domain::CategoryProgress::new())
-                grammar_progress=Signal::from(origa::domain::CategoryProgress::new())
-                test_id="cg2"
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let kanji = wrapper
-        .query_selector("[data-testid=\"cg2-kanji\"]")
-        .unwrap()
-        .unwrap();
-    let text = kanji.text_content().unwrap();
-    assert!(
-        text.contains("5 / 10"),
-        "5 of 10 learned must show the ratio; got: {text}"
-    );
-}
-
-/// uwuwu#2128: UI prints the counter ratio it receives verbatim. The
-/// binding-to-progress path is covered by the domain integration test.
-#[wasm_bindgen_test]
-async fn jlpt_progress_card_expands_and_prints_counter_learned_over_total() {
-    let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let mut update = origa::domain::ProgressUpdate::default();
-        update
-            .learned
-            .counters
-            .insert(origa::domain::JapaneseLevel::N5, 4);
-        update
-            .total
-            .counters
-            .insert(origa::domain::JapaneseLevel::N5, 14);
-        let mut progress = origa::domain::JlptProgress::new();
-        progress.recalculate(update);
-        view! {
-            <JlptProgressCard jlpt_progress=Signal::from(progress) test_id="jp-counters" />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let toggle = wrapper
-        .query_selector("[data-testid=\"jp-counters-toggle\"]")
-        .unwrap()
-        .unwrap()
-        .dyn_into::<web_sys::HtmlElement>()
-        .unwrap();
-    toggle.click();
-    tick().await;
-
-    let tile = wrapper
-        .query_selector("[data-testid=\"jp-counters-expanded-counters\"]")
-        .unwrap()
-        .unwrap();
-    let text = tile.text_content().unwrap();
-    assert!(
-        text.contains("4 / 14"),
-        "counter tile must print learned / total; got: {text}"
-    );
-}
-
-#[wasm_bindgen_test]
-async fn category_progress_grid_tiles_keep_navigation_targets() {
-    // The tile is a navigational link first (issue #415): if a refactor
-    // ever drops the <A href> or retargets a section, this must fail —
-    // the presence-only tests above cannot see a lost href.
-    let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let progress = origa::domain::CategoryProgress::new();
-        let (p1, p2, p3, p4) = (
-            progress.clone(),
-            progress.clone(),
-            progress.clone(),
-            progress,
-        );
-        view! {
-            <CategoryProgressGrid
-                kanji_progress=Signal::from(p1)
-                words_progress=Signal::from(p2)
-                grammar_progress=Signal::from(p3)
-                counters_progress=Signal::from(p4)
-                test_id="cg3"
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let grid = wrapper
-        .query_selector("[data-testid=\"cg3\"]")
-        .unwrap()
-        .unwrap();
-    for (section, href) in [
-        ("kanji", "/kanji"),
-        ("words", "/words"),
-        ("grammar", "/grammar"),
-        ("counters", "/counters"),
-    ] {
-        // The <A> is the tile's parent (the test id sits on the inner
-        // div), so the link is matched from outside in.
-        let link = grid.query_selector(&format!(
-            "a[href=\"{href}\"] [data-testid=\"cg3-{section}\"]"
-        ));
-        assert!(
-            link.is_ok_and(|l| l.is_some()),
-            "{section} tile must keep its {href} link target"
-        );
-    }
-}
-
-#[wasm_bindgen_test]
-async fn category_tiles_use_nav_route_icons() {
-    // uwuwu#2647 slice 1: каждая плитка рендерит тот же глиф, что
-    // NavRoute::icon() её маршрута (сверка с nav_config, не с литералами).
-    use crate::ui_components::NavRoute;
-    use leptos_icons::Icon;
-
-    let wrapper = create_wrapper();
-    let _mount = mount_with_router(&wrapper, || {
-        let progress = origa::domain::CategoryProgress::new();
-        let (p1, p2, p3, p4) = (
-            progress.clone(),
-            progress.clone(),
-            progress.clone(),
-            progress,
-        );
-        view! {
-            <div>
-                <CategoryProgressGrid
-                    kanji_progress=Signal::from(p1)
-                    words_progress=Signal::from(p2)
-                    grammar_progress=Signal::from(p3)
-                    counters_progress=Signal::from(p4)
-                    test_id="cg-icons"
-                />
-                <div data-testid="ref-kanji">
-                    <Icon icon=NavRoute::Kanji.icon() width="18" height="18" />
-                </div>
-                <div data-testid="ref-words">
-                    <Icon icon=NavRoute::Words.icon() width="18" height="18" />
-                </div>
-                <div data-testid="ref-grammar">
-                    <Icon icon=NavRoute::Grammar.icon() width="18" height="18" />
-                </div>
-                <div data-testid="ref-counters">
-                    <Icon icon=NavRoute::Counters.icon() width="18" height="18" />
-                </div>
-            </div>
-        }
-        .into_any()
-    });
-    tick().await;
-
-    for (section, route) in [
-        ("kanji", NavRoute::Kanji),
-        ("words", NavRoute::Words),
-        ("grammar", NavRoute::Grammar),
-        ("counters", NavRoute::Counters),
-    ] {
-        let tile = wrapper
-            .query_selector(&format!("[data-testid=\"cg-icons-{section}\"]"))
-            .unwrap()
-            .unwrap_or_else(|| panic!("{section} tile must render"));
-        let tile_svg = tile
-            .query_selector("svg")
-            .unwrap()
-            .unwrap_or_else(|| panic!("{section} tile must render an icon svg"));
-        let reference = wrapper
-            .query_selector(&format!("[data-testid=\"ref-{section}\"]"))
-            .unwrap()
-            .unwrap();
-        let ref_svg = reference.query_selector("svg").unwrap().unwrap();
-        assert_eq!(
-            tile_svg.inner_html(),
-            ref_svg.inner_html(),
-            "{section} tile icon must be NavRoute::{route:?}.icon()",
-        );
-    }
-}
-
-#[wasm_bindgen_test]
-async fn jft_badge_tag_is_default_level() {
-    // #2647 slice 5: the JFT stamp sits at the same light level as the
-    // neighbouring JLPT tag — not the Filled black level.
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <JftReadinessCard
-                coverage=Signal::derive(|| readiness_fixture_coverage("mine_1"))
-                test_id="jft-pin"
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    let tag = wrapper
-        .query_selector("[data-testid=\"jft-pin-stamp\"]")
-        .unwrap()
-        .unwrap();
-    let class = tag.get_attribute("class").unwrap_or_default();
-    for colored in ["tag-filled", "tag-olive", "tag-terracotta", "tag-sage"] {
-        assert!(
-            !class.contains(colored),
-            "JFT badge must be Default level; got class: {class}"
-        );
-    }
 }
 
 #[wasm_bindgen_test]
@@ -996,110 +620,6 @@ async fn studied_today_list_renders_no_caption() {
             .query_selector("[data-testid=\"home-studied-today-caption\"]")
             .is_ok_and(|el| el.is_none()),
         "the studied-today caption is removed"
-    );
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-// JftReadinessCard
-// ═══════════════════════════════════════════════════════════════════════
-
-/// A minimal catalog fixture: one Can-do per band, lesson ids mirroring the
-/// CDN set-id shape. Renders three rows with known numbers.
-fn readiness_fixture_coverage(imported: &str) -> origa::domain::JftCoverage {
-    let json = format!(
-        r#"{{"version": 1, "can_dos": [
-            {{"id": 1, "level": "A1", "band": "A1", "lesson": "{imported}"}},
-            {{"id": 2, "level": "A2", "band": "A2.1", "lesson": "other_1"}},
-            {{"id": 3, "level": "A2", "band": "A2", "lesson": "other_2"}}
-        ]}}"#
-    );
-    origa::domain::JftCandoCatalog::parse(&json)
-        .expect("fixture parses")
-        .coverage(&HashSet::from([imported.to_string()]))
-}
-
-#[wasm_bindgen_test]
-async fn jft_readiness_card_renders_single_current_band_bar() {
-    let wrapper = create_wrapper();
-    mount_with_i18n(&wrapper, || {
-        view! {
-            <JftReadinessCard
-                coverage=Signal::derive(|| readiness_fixture_coverage("mine_1"))
-                test_id="jft1"
-            />
-        }
-        .into_any()
-    });
-    tick().await;
-
-    // The fixture imports the single A1 Can-do: A1 is cleared (100% ≥ 90),
-    // so the tracker shows the next band in the course path — A2.1 at 0%.
-    let stamp = wrapper
-        .query_selector("[data-testid=\"jft1-stamp\"]")
-        .unwrap()
-        .unwrap()
-        .text_content()
-        .unwrap();
-    assert!(stamp.contains("JFT-Basic A2.1"), "stamp text; got: {stamp}");
-
-    let pct = wrapper
-        .query_selector("[data-testid=\"jft1-pct\"]")
-        .unwrap()
-        .unwrap()
-        .text_content()
-        .unwrap();
-    assert!(pct.contains("0%"), "current band percentage; got: {pct}");
-
-    // Exactly one progress row: the per-band rows are gone by design.
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"jft1-progress\"]")
-            .is_ok_and(|el| el.is_some()),
-        "the single progress row must render"
-    );
-    assert!(
-        !wrapper.inner_html().contains("home-jft-band-"),
-        "no per-band rows must remain"
-    );
-}
-
-#[wasm_bindgen_test]
-async fn jft_readiness_card_visibility_tracks_coverage_signal() {
-    // The home page wraps the card in <Show when=coverage.is_some()>; the
-    // same gate must hide the card for None (offline catalog, no imports)
-    // and reveal it once a coverage lands.
-    let wrapper = create_wrapper();
-    let coverage: RwSignal<Option<origa::domain::JftCoverage>> = RwSignal::new(None);
-    mount_with_i18n(&wrapper, move || {
-        view! {
-            <Show when=move || coverage.get().is_some()>
-                <JftReadinessCard
-                    coverage=Signal::derive(move || {
-                        coverage.get().expect("guarded by the enclosing Show")
-                    })
-                    test_id="jft2"
-                />
-            </Show>
-        }
-        .into_any()
-    });
-    tick().await;
-
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"jft2\"]")
-            .is_ok_and(|el| el.is_none()),
-        "card must be hidden while coverage is None"
-    );
-
-    coverage.set(Some(readiness_fixture_coverage("mine_1")));
-    tick().await;
-
-    assert!(
-        wrapper
-            .query_selector("[data-testid=\"jft2\"]")
-            .is_ok_and(|el| el.is_some()),
-        "card must render once coverage arrives"
     );
 }
 

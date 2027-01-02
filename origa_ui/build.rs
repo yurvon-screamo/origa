@@ -337,6 +337,7 @@ fn generate_well_known_meta() {
 
     let mut meta_list: Vec<WellKnownMeta> = Vec::new();
     collect_jlpt_metas(&base_dir, &mut meta_list);
+    collect_step_metas(&base_dir, &mut meta_list);
     collect_migii_metas(&base_dir, &mut meta_list);
     for kind in &DIR_KINDS {
         collect_dir_metas(&base_dir, kind, &mut meta_list);
@@ -438,6 +439,35 @@ fn collect_jlpt_metas(base_dir: &Path, meta_list: &mut Vec<WellKnownMeta>) {
             let mut data = load_json(&path);
             meta_list.push(extract_meta(&mut data, set_id, "Jlpt", level));
         }
+    }
+}
+
+/// Collect meta for the Origa step sets (uwuwu#3164): flat `step_*.json`
+/// next to the output file, written by `utils build-step-sets`. The set id
+/// is the file stem, the reference `level` comes from the file itself.
+fn collect_step_metas(base_dir: &Path, meta_list: &mut Vec<WellKnownMeta>) {
+    let Ok(entries) = std::fs::read_dir(base_dir) else {
+        return;
+    };
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("step_") && name.ends_with(".json"))
+        })
+        .collect();
+    files.sort();
+    for path in files {
+        println!("cargo:rerun-if-changed={}", path.display());
+        let set_id = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("step");
+        let mut data = load_json(&path);
+        let level = data.level.clone();
+        meta_list.push(extract_meta(&mut data, set_id, "Step", &level));
     }
 }
 

@@ -33,7 +33,7 @@ pub fn GrammarContent(refresh_trigger: RwSignal<u32>) -> impl IntoView {
     card_list_view(
         ctx,
         ListPage::Grammar,
-        ListGrouping::ByJlptLevel {
+        ListGrouping::ByStep {
             card_type: CardType::Grammar,
         },
         config,

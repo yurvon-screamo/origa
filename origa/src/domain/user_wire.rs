@@ -328,7 +328,7 @@ impl UserRow {
 
 pub fn user_to_json(user: &User, trailbase_id: &str) -> Result<serde_json::Value, OrigaError> {
     let jlpt_progress_json =
-        serde_json::to_string(user.jlpt_progress()).map_err(|e| OrigaError::RepositoryError {
+        serde_json::to_string(user.step_progress()).map_err(|e| OrigaError::RepositoryError {
             reason: format!("jlpt_progress encode failed: {e}"),
         })?;
     let knowledge_set_wire = knowledge_set_codec::encode(user.knowledge_set())?;

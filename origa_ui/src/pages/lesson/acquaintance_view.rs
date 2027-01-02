@@ -903,9 +903,9 @@ fn ActionBar(ctx: AcquaintanceContext) -> impl IntoView {
                     .as_ref()
                     .map(|hand| hand.presentation_order())
                     .unwrap_or_default();
-                let jlpt_content = crate::loaders::get_jlpt_content();
+                let step_content = crate::loaders::get_step_content();
                 let replacement = match TakeAcquaintanceReplacementUseCase::new(&repo)
-                    .execute(jlpt_content, &exclude)
+                    .execute(step_content, &exclude)
                     .await
                 {
                     Ok(replacement) => replacement,

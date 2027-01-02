@@ -962,7 +962,6 @@ def test_dynamic_family_paths_keep_release_updated_tier():
         "well_known_set/duolingo/n3/duolingo_en_n3_1.json",
         "well_known_set/migii/n1/migii_jlpt_n1_1.json",
         "well_known_set/jlpt_n5.json",
-        "well_known_set/irodori_cando.json",
         "well_known_set/well_known_types_meta.json",
     ]
     for path in family_files:

@@ -1,7 +1,8 @@
-//! uwuwu#2128 — приёмка пользовательского пути «полоса счётных суффиксов
-//! в профиле». Тест идёт через публичный API `User` и собственный реестр
-//! счётчиков: 14 суффиксов N4, у каждого 11 связок — те же числа, что в
-//! симптоме «3/14», но без зависимости от продового корпуса.
+//! uwuwu#2128 — приёмка пользовательского пути «счётные суффиксы в
+//! профиле»; после uwuwu#3164 суффиксы входят в категорию слов. Тест идёт
+//! через публичный API `User` и собственный реестр счётчиков: 14 суффиксов
+//! N4, у каждого 11 связок — те же числа, что в симптоме «3/14», но без
+//! зависимости от продового корпуса.
 //!
 //! Слой: интеграция (домен + загрузчик реестра). Внутренние хуки
 //! (`bindings_mut`, `study_cards_mut_for_test`) здесь недоступны намеренно:
@@ -16,10 +17,14 @@ use std::sync::Once;
 
 use origa::dictionary::counters::init_counters;
 use origa::domain::{
-    Card, CounterBindingMemory, CounterCard, JapaneseLevel, JlptContent, NativeLanguage, User,
+    Card, CounterBindingMemory, CounterCard, NativeLanguage, ProgressCategory, Step, StepContent,
+    User,
 };
 
 static REGISTRY: Once = Once::new();
+
+/// Ступень суффиксов фикстуры (уровень N4 → полоса A2).
+const COUNTER_STEP: Step = Step::A2_1;
 
 /// Собственный реестр в формате `counters.json`: 14 суффиксов уровня N4,
 /// у каждого 11 ячеек. Один вызов на процесс — `COUNTERS` — это `OnceLock`.
@@ -54,17 +59,14 @@ fn init_fixture() {
     });
 }
 
-/// Контент профиля ровно с 14 суффиксов N4 собственной фикстуры.
-fn n4_content() -> JlptContent {
-    let mut content = JlptContent::new();
-    let set = content
-        .counters_by_level
-        .entry(JapaneseLevel::N4)
-        .or_default();
+/// Контент профиля ровно с 14 суффиксами собственной фикстуры: суффикс —
+/// единица таблицы слов, счётчики входят в категорию слов (uwuwu#3164).
+fn n4_content() -> StepContent {
+    let mut content = StepContent::new();
     for suffix in [
         "度", "足", "通", "番", "皿", "羽", "枚", "回", "匹", "冊", "台", "頭", "着", "杯",
     ] {
-        set.insert(suffix.to_string());
+        content.insert_word(suffix, COUNTER_STEP);
     }
     content
 }
@@ -110,15 +112,15 @@ fn card_with_one_unknown_binding(suffix: &str, orphan: bool) -> CounterCard {
     serde_json::from_value(value).unwrap()
 }
 
+/// `(выучено, в работе, всего)` суффиксов в категории слов (всего — из
+/// сохранённых тоталов прогресса).
 fn counters_at_n4(user: &User) -> (usize, usize, usize) {
-    let progress = user
-        .jlpt_progress()
-        .level_progress(JapaneseLevel::N4)
-        .expect("N4 level present");
+    let words = user.step_progress().counts(ProgressCategory::Words);
+    let index = COUNTER_STEP.index();
     (
-        progress.counters.learned,
-        progress.counters.projected,
-        progress.counters.total,
+        words.learned[index] as usize,
+        words.projected[index] as usize,
+        words.total[index] as usize,
     )
 }
 
@@ -142,7 +144,7 @@ fn profile_counter_progress_grows_from_three_to_four_of_fourteen() {
     let content = n4_content();
 
     // Act 1 — заход на главную до окончания связок.
-    user.recalculate_jlpt_progress(&content);
+    user.recalculate_step_progress(&content);
     let (learned_before, projected_before, total) = counters_at_n4(&user);
     println!(
         "PROFILE tile before: counters {learned_before} / {total} (projected {projected_before})"
@@ -163,7 +165,7 @@ fn profile_counter_progress_grows_from_three_to_four_of_fourteen() {
             .is_some_and(|study| study.memory().is_new()),
         "семантика карты не менялась: рост обязан прийти от связок"
     );
-    user.recalculate_jlpt_progress(&content);
+    user.recalculate_step_progress(&content);
     let (learned_after, projected_after, total_after) = counters_at_n4(&user);
     println!(
         "PROFILE tile after:  counters {learned_after} / {total_after} (projected {projected_after})"
@@ -189,7 +191,7 @@ fn partially_known_bindings_keep_suffix_out_of_learned() {
         .unwrap();
 
     // Act — пересчёт после частичной обученности связок.
-    user.recalculate_jlpt_progress(&n4_content());
+    user.recalculate_step_progress(&n4_content());
 
     // Assert — не все ячейки известны: суффикс остаётся только «в работе».
     // Тест ловит ослабление правила до «известна хотя бы одна связка».
@@ -210,7 +212,7 @@ fn new_orphan_binding_keeps_suffix_out_of_learned() {
         .unwrap();
 
     // Act — пересчёт прогресса.
-    user.recalculate_jlpt_progress(&n4_content());
+    user.recalculate_step_progress(&n4_content());
 
     // Assert — сирота — обычная ячейка: суффикс остаётся «в работе».
     assert_eq!(counters_at_n4(&user), (0, 1, 14));
@@ -232,7 +234,7 @@ fn one_rated_binding_moves_suffix_into_in_flight_not_into_learned() {
     // Act — реальная оценка одной связки через пользовательский путь.
     user.rate_counter_binding(*card.card_id(), 1, origa::domain::Rating::Good)
         .unwrap();
-    user.recalculate_jlpt_progress(&n4_content());
+    user.recalculate_step_progress(&n4_content());
 
     // Assert — числитель не вырос, «призрачный» слой появился.
     let (learned, projected, total) = counters_at_n4(&user);
@@ -279,7 +281,7 @@ fn every_binding_rated_once_stays_out_of_learned_until_known_threshold() {
             "precondition: every binding rated but below the known threshold"
         );
     }
-    user.recalculate_jlpt_progress(&n4_content());
+    user.recalculate_step_progress(&n4_content());
 
     // Assert — все связки оценены, но порог не пройден:
     // числитель не растёт, суффикс в «работе».
@@ -301,7 +303,7 @@ fn mark_as_known_keeps_growing_counter_learned() {
 
     // Act — существующий путь «Знаю» и пересчёт.
     user.mark_card_as_known(*card.card_id()).unwrap();
-    user.recalculate_jlpt_progress(&n4_content());
+    user.recalculate_step_progress(&n4_content());
 
     // Assert — обратная совместимость: числитель растёт и без цикла связок.
     assert_eq!(counters_at_n4(&user), (1, 0, 14));
@@ -325,9 +327,9 @@ fn repeated_home_visits_do_not_double_count_the_counter() {
     let content = n4_content();
 
     // Act — три возврата на главную подряд.
-    user.recalculate_jlpt_progress(&content);
-    user.recalculate_jlpt_progress(&content);
-    user.recalculate_jlpt_progress(&content);
+    user.recalculate_step_progress(&content);
+    user.recalculate_step_progress(&content);
+    user.recalculate_step_progress(&content);
 
     // Assert — счётчик не удваивается, «в работе» остаётся пустым.
     assert_eq!(counters_at_n4(&user), (4, 0, 14));
@@ -347,19 +349,13 @@ fn empty_progress_content_does_not_break_recalculation() {
         .unwrap();
 
     // Act — пересчёт без всяких записей в контенте и повтор с контентом.
-    user.recalculate_jlpt_progress(&JlptContent::new());
-    let empty = {
-        let level = user
-            .jlpt_progress()
-            .level_progress(JapaneseLevel::N4)
-            .unwrap();
-        (level.counters.learned, level.counters.total)
-    };
-    user.recalculate_jlpt_progress(&n4_content());
+    user.recalculate_step_progress(&StepContent::new());
+    let empty = counters_at_n4(&user);
+    user.recalculate_step_progress(&n4_content());
 
     // Assert — пустой контент не падает и не оставляет призрачных чисел;
     // после возврата контента счётчик восстанавливается.
-    assert_eq!(empty, (0, 0));
+    assert_eq!(empty, (0, 0, 0));
     assert_eq!(counters_at_n4(&user), (1, 0, 14));
 }
 
@@ -387,27 +383,20 @@ fn other_categories_stay_on_card_memory_after_counter_change() {
     user.mark_card_as_known(*known_word.card_id()).unwrap();
 
     let mut content = n4_content();
-    content
-        .words_by_level
-        .entry(JapaneseLevel::N4)
-        .or_default()
-        .insert("猫".to_string());
+    content.insert_word("猫", COUNTER_STEP);
 
     // Act
-    user.recalculate_jlpt_progress(&content);
+    user.recalculate_step_progress(&content);
 
     // Assert — суффикс в своей полосе, слово — в полосе слов, общий процент
     // по-прежнему не включает счётчики.
-    let n4 = user
-        .jlpt_progress()
-        .level_progress(JapaneseLevel::N4)
-        .unwrap();
-    assert_eq!(n4.counters.learned, 1);
-    assert_eq!(n4.counters.total, 14);
-    assert_eq!(n4.words.learned, 1);
-    assert_eq!(n4.words.projected, 0);
-    // Общий процент — среднее трёх категорий без счётчиков и без их
-    // «призрачного» слоя: 100% слов / 3 = 33.33%, а не 1/14.
-    assert!((n4.overall_percentage() - 100.0 / 3.0).abs() < 0.01);
-    assert!((n4.overall_projected_percentage() - 100.0 / 3.0).abs() < 0.01);
+    let words = user.step_progress().counts(ProgressCategory::Words);
+    let index = COUNTER_STEP.index();
+    assert_eq!((words.learned[index], words.total[index]), (2, 15));
+    assert_eq!(words.projected[index], 0);
+    assert_eq!(
+        user.current_step(),
+        Step::A1_1,
+        "кандзи и грамматика держат уровень"
+    );
 }

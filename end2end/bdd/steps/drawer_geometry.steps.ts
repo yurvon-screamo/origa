@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { Then } from "../fixtures";
+import { Then, When } from "../fixtures";
 import {
   measureDrawer,
   type DrawerGeometry,
@@ -100,6 +100,14 @@ Then(
     ).toEqual([]);
   },
 );
+
+When("выбирает ступень C1-1 в дровере суффиксов", async ({ page }) => {
+  await page.getByTestId("counters-level-c1-1").click();
+  await page
+    .locator('[data-testid="counters-drawer-item"]')
+    .first()
+    .waitFor({ state: "visible", timeout: 10_000 });
+});
 
 Then("подписи тайлов つ и 個 различны и не обрезаны", async ({ page }) => {
   const labels = await page.evaluate(() => {

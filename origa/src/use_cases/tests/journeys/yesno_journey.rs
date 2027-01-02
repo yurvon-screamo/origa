@@ -5,7 +5,7 @@ use crate::domain::RatingContext;
 use crate::domain::User;
 use crate::domain::value_objects::Question;
 use crate::domain::{
-    Card, CardAnswer, JlptContent, LessonRandomizer, NativeLanguage, RateMode, Rating,
+    Card, CardAnswer, LessonRandomizer, NativeLanguage, RateMode, Rating, StepContent,
     VocabularyCard, YesNoCard,
 };
 use crate::traits::UserRepository;
@@ -56,7 +56,7 @@ async fn yesno_journey_correct_answer_results_in_good_rating() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -120,7 +120,7 @@ async fn yesno_journey_wrong_answer_results_in_again_rating() {
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -246,7 +246,7 @@ async fn yesno_journey_transition_to_next_card_after_rating() {
     let cards = select_use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await
@@ -299,7 +299,7 @@ async fn yesno_journey_all_rating_cases(
     let cards = use_case
         .execute(
             NewCardPolicy::Inject,
-            &JlptContent::new(),
+            &StepContent::new(),
             &mut LessonRandomizer::from_seed(42),
         )
         .await

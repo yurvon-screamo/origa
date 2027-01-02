@@ -3,7 +3,7 @@ use std::{collections::HashMap, sync::OnceLock};
 use serde::{Deserialize, Serialize, de};
 use tracing::debug;
 
-use crate::domain::{JapaneseLevel, NativeLanguage, OrigaError};
+use crate::domain::{JapaneseLevel, NativeLanguage, OrigaError, Step};
 
 fn deserialize_string_or_vec<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
@@ -64,6 +64,13 @@ pub fn get_kanji_info(kanji: &str) -> Result<&'static KanjiInfo, OrigaError> {
         reason: "Kanji dictionary not loaded".to_string(),
     })?
     .get_kanji_info(kanji)
+}
+
+/// Кандзи ступени Origa; пусто, пока словарь не загружен или не размечен.
+pub fn get_kanji_by_step(step: Step) -> Vec<&'static KanjiInfo> {
+    KANJI_DICTIONARY
+        .get()
+        .map_or_else(Vec::new, |db| db.get_kanji_by_step(step))
 }
 
 pub fn get_kanji_list(level: &JapaneseLevel) -> Vec<&'static KanjiInfo> {
@@ -161,6 +168,9 @@ impl PopularWord {
 pub struct KanjiInfo {
     kanji: char,
     jlpt: JapaneseLevel,
+    /// Ступень Origa (uwuwu#3164): поле `step` корпуса, `None` у корпуса
+    /// без разметки.
+    step: Option<Step>,
     used_in: u32,
     description_ru: Vec<String>,
     description_en: Vec<String>,
@@ -187,6 +197,10 @@ impl KanjiInfo {
 
     pub fn jlpt(&self) -> &JapaneseLevel {
         &self.jlpt
+    }
+
+    pub fn step(&self) -> Option<Step> {
+        self.step
     }
 
     pub fn used_in(&self) -> u32 {
@@ -333,6 +347,7 @@ impl KanjiDatabase {
                     KanjiInfo {
                         kanji: kanji_char,
                         jlpt,
+                        step: k.step,
                         used_in: k.used_in,
                         description_ru: k.description_ru,
                         description_en: k.description_en,
@@ -367,6 +382,18 @@ impl KanjiDatabase {
             .collect()
     }
 
+    pub fn all_kanji_info(&self) -> impl Iterator<Item = &KanjiInfo> {
+        self.kanji_map.values()
+    }
+
+    /// Кандзи ступени Origa (uwuwu#3164) из размеченного корпуса.
+    pub fn get_kanji_by_step(&self, step: Step) -> Vec<&KanjiInfo> {
+        self.kanji_map
+            .values()
+            .filter(|info| info.step() == Some(step))
+            .collect()
+    }
+
     pub fn all_kanji(&self) -> Vec<char> {
         self.kanji_map.values().map(|info| info.kanji).collect()
     }
@@ -376,6 +403,8 @@ impl KanjiDatabase {
 struct KanjiStoredType {
     kanji: String,
     jlpt: String,
+    #[serde(default)]
+    step: Option<Step>,
     used_in: u32,
     #[serde(default, deserialize_with = "deserialize_string_or_vec")]
     description_ru: Vec<String>,
@@ -899,6 +928,7 @@ mod tests {
         KanjiInfo {
             kanji,
             jlpt: JapaneseLevel::N5,
+            step: None,
             used_in,
             description_ru: vec!["test".to_string()],
             description_en: vec!["test".to_string()],
@@ -958,6 +988,7 @@ mod tests {
         KanjiInfo {
             kanji: '生',
             jlpt: JapaneseLevel::N5,
+            step: None,
             used_in: 1526,
             description_ru: vec!["жизнь".to_string()],
             description_en: vec!["life".to_string()],
@@ -1165,5 +1196,63 @@ mod tests_ko_vi_fallback {
                 .any(|w| w.translation() == "Перевод не найден"),
             "KO fallback must not leak the Russian string"
         );
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::*;
+
+    fn entry(step_field: &str) -> String {
+        format!(
+            r#"{{"kanji":[{{"kanji":"本","jlpt":"N5",{step_field}"used_in":10,
+                "description_ru":["книга"],"description_en":["book"],
+                "popular_words":["本"],"on_readings":["ホン"],"kun_readings":["もと"]}}]}}"#
+        )
+    }
+
+    #[test]
+    fn kanji_step_reads_the_marked_corpus_field() {
+        let db = KanjiDatabase::from_json(&entry(r#""step":"A1-2","#)).expect("marked json");
+        assert_eq!(
+            db.get_kanji_info("本").expect("entry").step(),
+            Some(Step::A1_2)
+        );
+        // JLPT stays readable next to the step.
+        assert_eq!(
+            db.get_kanji_info("本").expect("entry").jlpt(),
+            &JapaneseLevel::N5
+        );
+    }
+
+    #[test]
+    fn kanji_step_is_none_for_a_corpus_without_marking() {
+        let db = KanjiDatabase::from_json(&entry("")).expect("unmarked json");
+        assert_eq!(db.get_kanji_info("本").expect("entry").step(), None);
+    }
+
+    /// Released clients deserialize `kanji.json` with the previous struct:
+    /// it has no `step` field and serde ignores unknown fields, so the
+    /// marked file opens in the old app (LV-3164-9).
+    #[test]
+    fn previous_kanji_shape_reads_the_marked_file() {
+        #[derive(Deserialize)]
+        struct PreviousEntry {
+            jlpt: String,
+            used_in: u32,
+        }
+        #[derive(Deserialize)]
+        struct PreviousFile {
+            kanji: Vec<PreviousEntry>,
+        }
+        let file: PreviousFile = serde_json::from_str(&entry(r#""step":"A1-2","#))
+            .expect("released shape reads the marked file");
+        assert_eq!(file.kanji[0].jlpt, "N5");
+        assert_eq!(file.kanji[0].used_in, 10);
+    }
+
+    #[test]
+    fn kanji_step_rejects_an_unknown_step_name() {
+        assert!(KanjiDatabase::from_json(&entry(r#""step":"N5","#)).is_err());
     }
 }

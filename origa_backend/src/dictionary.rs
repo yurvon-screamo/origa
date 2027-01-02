@@ -12,9 +12,11 @@ use origa::dictionary::furigana_dict::init_furigana_dict;
 use origa::dictionary::grammar::{GrammarData, init_grammar};
 use origa::dictionary::kanji::{KanjiData, init_kanji};
 use origa::dictionary::kanji_components::init_kanji_components;
+use origa::dictionary::vocabulary::word_steps::WordStepTable;
 use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 use origa::domain::{
-    JapaneseLevel, JlptContent, StudyCard, jlpt_set_id, resolve_set_path, set_jlpt_content,
+    JapaneseLevel, JlptContent, StepContent, StudyCard, jlpt_set_id, resolve_set_path,
+    set_jlpt_content, set_step_content,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -620,6 +622,31 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     content.index_counters();
     set_jlpt_content(content);
     let _ = SET_WORDS.set(loaded_sets_map);
+
+    // Step content (uwuwu#3164): the word steps table joined with the kanji
+    // and grammar installed above. An older corpus without the table or
+    // the marking leaves the step content empty; MCP tools read JLPT.
+    match text("dictionary/word_steps.json") {
+        Ok(json) => match WordStepTable::parse(&json) {
+            Ok(words) => {
+                let content = StepContent::from_dictionaries(
+                    &words,
+                    origa::dictionary::kanji::KANJI_DICTIONARY.get(),
+                    origa::dictionary::grammar::GRAMMAR_RULES
+                        .get()
+                        .into_iter()
+                        .flatten(),
+                );
+                tracing::info!(
+                    words = content.total_identities(origa::domain::StepCategory::Words),
+                    "step content loaded"
+                );
+                set_step_content(content);
+            },
+            Err(e) => tracing::warn!("word_steps.json not parsed, step content empty: {e}"),
+        },
+        Err(e) => tracing::warn!("word_steps.json not read, step content empty: {e}"),
+    }
 
     // Phrase and example indexes (task #3582 slice 2): best-effort, the
     // pinned dictionaries above are the hard gate. Detail chunks load

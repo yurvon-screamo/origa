@@ -112,9 +112,9 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "locale": "ru-RU",
     "preset": "onboarded-history"
   },
-  "home-jlpt-details": {
-    "id": "home-jlpt-details",
-    "title": "JLPT-карточка: раскрытая матрица категорий",
+  "home-level": {
+    "id": "home-level",
+    "title": "Карточка уровня: полоса, трети и категории",
     "route": "/home",
     "locale": "ru-RU",
     "preset": "onboarded"
@@ -132,13 +132,6 @@ export const descriptors: Record<string, ScenarioDescriptor> = {
     "route": "/home",
     "locale": "ru-RU",
     "preset": "studied-today-examples"
-  },
-  "jft-card": {
-    "id": "jft-card",
-    "title": "Карточка готовности JFT-Basic",
-    "route": "/home",
-    "locale": "ru-RU",
-    "preset": "irodori-nyuumon"
   },
   "kanji": {
     "id": "kanji",
@@ -813,13 +806,13 @@ export const inventory: CoverageRow[] = [
     "status": "covered"
   },
   {
-    "id": "variation:home-jlpt",
+    "id": "variation:home-level",
     "kind": "variation",
     "route": "/home",
-    "source": "home-jlpt-progress",
-    "scenario": "home-jlpt-details",
+    "source": "home-level-progress",
+    "scenario": "home-level",
     "screens": [
-      "home-jlpt-details"
+      "home-level"
     ],
     "viewports": [
       "desktop",
@@ -851,36 +844,6 @@ export const inventory: CoverageRow[] = [
     "scenario": "home-studied-examples",
     "screens": [
       "studied-examples"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
-    "id": "variation:home-jft",
-    "kind": "variation",
-    "route": "/home",
-    "source": "home-jft-readiness",
-    "scenario": "jft-card",
-    "screens": [
-      "home-jft"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered"
-  },
-  {
-    "id": "variation:sets-jft-badge",
-    "kind": "variation",
-    "route": "/sets",
-    "source": "Sets",
-    "scenario": "jft-card",
-    "screens": [
-      "sets-jft-badge"
     ],
     "viewports": [
       "desktop",
@@ -2186,13 +2149,13 @@ export const states: InventoryState[] = [
     "published": []
   },
   {
-    "id": "variation:home-jlpt",
+    "id": "variation:home-level",
     "kind": "variation",
     "route": "/home",
-    "source": "home-jlpt-progress",
-    "scenario": "home-jlpt-details",
+    "source": "home-level-progress",
+    "scenario": "home-level",
     "screens": [
-      "home-jlpt-details"
+      "home-level"
     ],
     "viewports": [
       "desktop",
@@ -2235,40 +2198,6 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "home",
-    "published": []
-  },
-  {
-    "id": "variation:home-jft",
-    "kind": "variation",
-    "route": "/home",
-    "source": "home-jft-readiness",
-    "scenario": "jft-card",
-    "screens": [
-      "home-jft"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "home",
-    "published": []
-  },
-  {
-    "id": "variation:sets-jft-badge",
-    "kind": "variation",
-    "route": "/sets",
-    "source": "Sets",
-    "scenario": "jft-card",
-    "screens": [
-      "sets-jft-badge"
-    ],
-    "viewports": [
-      "desktop",
-      "mobile"
-    ],
-    "status": "covered",
-    "feature": "sets",
     "published": []
   },
   {
@@ -3612,10 +3541,9 @@ export const scenarioFeatures: Record<string, string> = {
   "grammar-page": "grammar",
   "home": "home",
   "home-accuracy-chart": "home",
-  "home-jlpt-details": "home",
+  "home-level": "home",
   "home-new-cards": "home",
   "home-studied-examples": "home",
-  "jft-card": "capture",
   "kanji": "kanji",
   "kanji-detail": "kanji",
   "lesson-acquaintance-grammar": "lesson",

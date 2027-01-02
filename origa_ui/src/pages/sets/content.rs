@@ -1,14 +1,15 @@
 use super::filters::{ImportFilter, LevelFilter, TypeFilter, available_set_types};
 use super::import_set_preview_modal::ImportSetPreviewModal;
 use super::sets_level_group::SetsLevelGroup;
+use super::sets_type_group::SetsTypeGroup;
 use super::types::{SetInfo, set_info_from_meta};
 use crate::i18n::{format_set_count, t, use_i18n};
 use crate::loaders::WellKnownSetLoaderImpl;
 use crate::pages::shared::LoadMoreButton;
 use crate::repository::HybridUserRepository;
 use crate::ui_components::{
-    Button, ButtonVariant, FilterTag, Input, Spinner, Text, TextSize, ToastContainer, ToastData,
-    TypographyVariant,
+    Button, ButtonVariant, FilterTag, Heading, HeadingLevel, Input, Spinner, Text, TextSize,
+    ToastContainer, ToastData, TypographyVariant,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -159,6 +160,23 @@ pub fn SetsContent() -> impl IntoView {
             .take(visible_count.get())
             .collect::<Vec<_>>()
     });
+    // Step sets are split out of the JLPT band groups.
+    let step_sets = Memo::new(move |_| {
+        visible_sets.with(|sets| {
+            sets.iter()
+                .filter(|s| s.set_type == "Step")
+                .cloned()
+                .collect()
+        })
+    });
+    let band_sets = Memo::new(move |_| {
+        visible_sets.with(|sets| {
+            sets.iter()
+                .filter(|s| s.set_type != "Step")
+                .cloned()
+                .collect()
+        })
+    });
 
     let on_import = Callback::new(move |(set_id, title): (String, String)| {
         preview_set_ids.set(vec![set_id.clone()]);
@@ -180,6 +198,9 @@ pub fn SetsContent() -> impl IntoView {
     });
 
     let known_kanji_clone = known_kanji.get();
+    // The step section sits inside a `Show` child (an `FnOnce` view): it
+    // reads the set through a `StoredValue`.
+    let known_kanji_stored = StoredValue::new(known_kanji_clone.clone());
 
     view! {
         <div class="sets-page">
@@ -376,9 +397,30 @@ pub fn SetsContent() -> impl IntoView {
                     </Show>
                 </div>
 
+                // Step sets (uwuwu#3164) get their own section above the JLPT
+                // bands: their `level` is only the reference mapping.
+                <Show when=move || !step_sets.with(Vec::is_empty)>
+                    <div class="sets-group mb-6" data-testid="sets-step-section">
+                        <Heading
+                            level=Signal::derive(|| HeadingLevel::H3)
+                            class=Signal::derive(|| "mb-4".to_string())
+                        >
+                            {i18n.get_keys().sets().steps_section().inner().to_string()}
+                        </Heading>
+                        <SetsTypeGroup
+                            set_type="Step".to_string()
+                            sets_for_level=step_sets
+                            type_filter=type_filter
+                            known_kanji=known_kanji_stored.get_value()
+                            on_import=on_import
+                            selected_sets=selected_sets
+                            on_toggle_select=on_toggle_select
+                        />
+                    </div>
+                </Show>
                 <SetsLevelGroup
                     level=JapaneseLevel::N5
-                    sets=visible_sets
+                    sets=band_sets
                     type_filter=type_filter
                     known_kanji=known_kanji_clone.clone()
                     on_import=on_import
@@ -387,7 +429,7 @@ pub fn SetsContent() -> impl IntoView {
                 />
                 <SetsLevelGroup
                     level=JapaneseLevel::N4
-                    sets=visible_sets
+                    sets=band_sets
                     type_filter=type_filter
                     known_kanji=known_kanji_clone.clone()
                     on_import=on_import
@@ -396,7 +438,7 @@ pub fn SetsContent() -> impl IntoView {
                 />
                 <SetsLevelGroup
                     level=JapaneseLevel::N3
-                    sets=visible_sets
+                    sets=band_sets
                     type_filter=type_filter
                     known_kanji=known_kanji_clone.clone()
                     on_import=on_import
@@ -405,7 +447,7 @@ pub fn SetsContent() -> impl IntoView {
                 />
                 <SetsLevelGroup
                     level=JapaneseLevel::N2
-                    sets=visible_sets
+                    sets=band_sets
                     type_filter=type_filter
                     known_kanji=known_kanji_clone.clone()
                     on_import=on_import
@@ -414,7 +456,7 @@ pub fn SetsContent() -> impl IntoView {
                 />
                 <SetsLevelGroup
                     level=JapaneseLevel::N1
-                    sets=visible_sets
+                    sets=band_sets
                     type_filter=type_filter
                     known_kanji=known_kanji_clone.clone()
                     on_import=on_import
