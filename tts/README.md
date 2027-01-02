@@ -220,7 +220,7 @@ python3 /path/to/repo/tts/record_opus_sha256.py \
 /path/to/repo/scripts/.venv/bin/python /path/to/repo/tts/deploy_counter_audio.py \
   --manifest out/final/manifest.json --opus-dir opus-final --dry-run
 /path/to/repo/scripts/.venv/bin/python /path/to/repo/tts/deploy_counter_audio.py \
-  --manifest out/final/manifest.json --opus-dir opus-final   # profile origa-t3; boto3 lives in the scripts venv (uv sync)
+  --manifest out/final/manifest.json --opus-dir opus-final   # dev bucket by default, env dev keys from uwuwu secrets (or ORIGA_CDN_PROFILE=<profile>); boto3 lives in the scripts venv (uv sync)
 ```
 
 Verify HEAD of all 840 paths from `counter_audio_path`: 200 and

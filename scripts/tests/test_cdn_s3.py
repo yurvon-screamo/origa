@@ -18,9 +18,8 @@ import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pytest
-
 import _cdn_s3
+import pytest
 from _cdn_s3 import (
     MULTIPART_THRESHOLD_BYTES,
     SYNC_REASON_FORCE,
@@ -538,13 +537,25 @@ def test_env_credentials_take_precedence_over_profile(monkeypatch, _fresh_client
     assert _FakeSession.profile_name is None
 
 
-def test_local_profile_used_when_no_env_credentials(monkeypatch, _fresh_client):
+def test_explicit_profile_used_when_no_env_credentials(monkeypatch, _fresh_client):
+    # R-4 (uwuwu #3578): no default profile on factory machines — the laptop
+    # fallback must be named via ORIGA_CDN_PROFILE.
     monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
+    monkeypatch.setenv("ORIGA_CDN_PROFILE", "origa-t3")
     _cdn_s3._s3_upload_client()
 
-    assert _FakeSession.profile_name == _cdn_s3.S3_PROFILE
-    kwargs = _FakeSession.client_kwargs
-    assert kwargs["endpoint_url"] == _cdn_s3.S3_ENDPOINT
+    assert _FakeSession.profile_name == "origa-t3"
+
+
+def test_no_credentials_route_fails_loud_with_hint(monkeypatch, _fresh_client, capsys):
+    monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
+    monkeypatch.delenv("ORIGA_CDN_PROFILE", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        _cdn_s3._s3_upload_client()
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert "TIGRIS_ACCESS_KEY_ID" in err
+    assert "ORIGA_CDN_PROFILE" in err
 
 
 # ---------------------------------------------------------------------------
@@ -768,17 +779,83 @@ def test_download_object_streams_body_and_returns_sha256(
     assert digest == hashlib.sha256(payload).hexdigest()
 
 
-def test_bucket_follows_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The bucket is an input, not a constant: the old-account bucket stays
-    reachable for the fallback name through ``ORIGA_CDN_BUCKET``."""
+def _reload_with_env(monkeypatch: pytest.MonkeyPatch) -> None:
     import importlib
 
-    monkeypatch.setenv("ORIGA_CDN_BUCKET", "origa")
-    reloaded = importlib.reload(_cdn_s3)
-    assert reloaded.S3_BUCKET == "origa"
-    assert reloaded.s3_uri("manifest.json") == "s3://origa/manifest.json"
-    monkeypatch.delenv("ORIGA_CDN_BUCKET")
-    monkeypatch.setenv("ORIGA_CDN_BUCKET", "")
-    reloaded = importlib.reload(_cdn_s3)
-    assert reloaded.S3_BUCKET == "origa-content"
     importlib.reload(_cdn_s3)
+
+
+def test_bucket_follows_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Explicit ``ORIGA_CDN_BUCKET`` wins (the old-account bucket stays
+    reachable through it); empty counts as unset (ADR-024)."""
+    monkeypatch.setenv("ORIGA_CDN_BUCKET", "origa")
+    _reload_with_env(monkeypatch)
+    assert _cdn_s3.S3_BUCKET == "origa"
+    assert _cdn_s3.s3_uri("manifest.json") == "s3://origa/manifest.json"
+    monkeypatch.setenv("ORIGA_CDN_BUCKET", "")
+    _reload_with_env(monkeypatch)
+    assert _cdn_s3.S3_BUCKET == "dev-origa-content"
+    monkeypatch.delenv("ORIGA_CDN_BUCKET", raising=False)
+    _reload_with_env(monkeypatch)
+
+
+def test_default_target_is_dev(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Agent scripts default to dev (uwuwu #3578 R-1/R-4): no env, no prod."""
+    monkeypatch.delenv("ORIGA_CDN_BUCKET", raising=False)
+    monkeypatch.delenv("ORIGA_CDN_TARGET", raising=False)
+    _reload_with_env(monkeypatch)
+    assert _cdn_s3.S3_BUCKET == _cdn_s3.DEV_BUCKET
+    monkeypatch.delenv("ORIGA_CDN_TARGET", raising=False)
+    _reload_with_env(monkeypatch)
+
+
+def test_target_env_selects_prod(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ORIGA_CDN_BUCKET", raising=False)
+    monkeypatch.setenv("ORIGA_CDN_TARGET", "prod")
+    _reload_with_env(monkeypatch)
+    assert _cdn_s3.S3_BUCKET == _cdn_s3.PROD_BUCKET
+    monkeypatch.delenv("ORIGA_CDN_TARGET", raising=False)
+    _reload_with_env(monkeypatch)
+
+
+def test_unknown_target_fails_loud(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ORIGA_CDN_BUCKET", raising=False)
+    monkeypatch.setenv("ORIGA_CDN_TARGET", "staging")
+    with pytest.raises(ValueError, match="staging"):
+        _cdn_s3.resolve_bucket()
+    monkeypatch.delenv("ORIGA_CDN_TARGET", raising=False)
+
+
+def test_prod_write_refused_without_both_envs(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """A prod-bucket upload without TARGET=prod + PROD_OK=1 never reaches
+    the client (uwuwu #3578 slice 1)."""
+    local = tmp_path / "x.json"
+    local.write_text("{}")
+    monkeypatch.setattr(_cdn_s3, "S3_BUCKET", _cdn_s3.PROD_BUCKET)
+    monkeypatch.delenv("ORIGA_CDN_TARGET", raising=False)
+    monkeypatch.delenv("ORIGA_CDN_PROD_OK", raising=False)
+    fake = _FakeUploadClient()
+    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: fake)
+
+    with pytest.raises(SystemExit) as exc:
+        upload_file(local, "grammar/x.json", "no-cache", dry_run=False)
+
+    assert exc.value.code == 1
+    assert fake.calls == []
+    assert "ORIGA_CDN_PROD_OK" in capsys.readouterr().err
+
+
+def test_prod_write_allowed_with_both_envs(tmp_path, monkeypatch) -> None:
+    local = tmp_path / "x.json"
+    local.write_text("{}")
+    monkeypatch.setattr(_cdn_s3, "S3_BUCKET", _cdn_s3.PROD_BUCKET)
+    monkeypatch.setenv("ORIGA_CDN_TARGET", "prod")
+    monkeypatch.setenv("ORIGA_CDN_PROD_OK", "1")
+    fake = _FakeUploadClient()
+    monkeypatch.setattr(_cdn_s3, "_s3_upload_client", lambda: fake)
+
+    upload_file(local, "grammar/x.json", "no-cache", dry_run=False)
+
+    assert len(fake.calls) == 1

@@ -1,4 +1,7 @@
-"""Production reads, path safety and atomic writes for the corpus materializer.
+"""Target-bucket reads, path safety and atomic writes for the corpus materializer.
+
+The target is the shared transport bucket (dev by default, uwuwu #3578;
+``ORIGA_CDN_TARGET=prod`` reads the production snapshot explicitly).
 
 All temporary files live in ``.materialize-tmp/`` at the corpus root. That
 directory is outside every ``SYNC_DIR``, so a killed download cannot leave a
@@ -26,11 +29,11 @@ STAGING_DIR_NAME: Final = ".materialize-tmp"
 
 
 class MaterializationError(Exception):
-    """Production state or a local path cannot be trusted; stop the run."""
+    """Target state or a local path cannot be trusted; stop the run."""
 
 
-class ProductionStore(Protocol):
-    """Production reads only — no uploads, no local state."""
+class TargetStore(Protocol):
+    """Target-bucket reads only — no uploads, no local state."""
 
     def manifest(self) -> dict[str, object]: ...
 
@@ -39,13 +42,13 @@ class ProductionStore(Protocol):
     def download(self, key: str, target: Path) -> str: ...
 
 
-class S3ProductionStore:
-    """Production via the shared S3 transport (profile/env credential contract)."""
+class S3TargetStore:
+    """The target bucket via the shared S3 transport (credential contract in _cdn_s3)."""
 
     def manifest(self) -> dict[str, object]:
         manifest = _cdn_s3.download_remote_manifest(False)
         if manifest is None:
-            raise MaterializationError("production manifest.json is unavailable")
+            raise MaterializationError("target manifest.json is unavailable")
         return manifest
 
     def object_sizes(self, prefix: str) -> dict[str, int]:
@@ -95,7 +98,7 @@ def sha256_file(path: Path) -> str:
 
 
 def download_to_temp(
-    store: ProductionStore, corpus: Path, key: str
+    store: TargetStore, corpus: Path, key: str
 ) -> tuple[Path, str]:
     """Return a fresh temp file and its digest; the caller owns the file."""
     directory = staging_dir(corpus)
@@ -120,7 +123,7 @@ def commit_download(temp_path: Path, target: Path) -> None:
 
 
 def iter_batch(
-    store: ProductionStore, corpus: Path, entries: list[tuple[str, Path]]
+    store: TargetStore, corpus: Path, entries: list[tuple[str, Path]]
 ) -> Iterator[tuple[str, Path, Path, str]]:
     """Yield (key, target, temp, digest) as downloads finish.
 
@@ -171,7 +174,7 @@ def commit_batch(
         try:
             if expected is not None and digest != expected[key]:
                 raise MaterializationError(
-                    f"{key}: production sha256 {expected[key]}, downloaded {digest}"
+                    f"{key}: target sha256 {expected[key]}, downloaded {digest}"
                 )
             if exact and target.is_file() and sha256_file(target) == digest:
                 kept += 1
@@ -184,7 +187,7 @@ def commit_batch(
 
 
 def write_manifest(corpus: Path, manifest: dict[str, object]) -> None:
-    """Keep the local manifest in step with the production target list."""
+    """Keep the local manifest in step with the target bucket list."""
     payload = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     staging_dir(corpus).mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(prefix=".materialize-", dir=staging_dir(corpus))

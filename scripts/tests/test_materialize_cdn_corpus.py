@@ -280,7 +280,7 @@ def test_main_cleans_staging_leftovers(
     monkeypatch.setattr(
         materialize_cdn_corpus._cdn_corpus, "corpus_dir", lambda: corpus
     )
-    monkeypatch.setattr(materialize_cdn_corpus, "S3ProductionStore", lambda: store)
+    monkeypatch.setattr(materialize_cdn_corpus, "S3TargetStore", lambda: store)
     directory = staging_dir(corpus)
     directory.mkdir()
     leftover = directory / ".materialize-old"
@@ -349,7 +349,7 @@ def test_main_dry_run_then_write_materializes_partial_corpus(
     monkeypatch.setattr(
         materialize_cdn_corpus._cdn_corpus, "corpus_dir", lambda: corpus
     )
-    monkeypatch.setattr(materialize_cdn_corpus, "S3ProductionStore", lambda: store)
+    monkeypatch.setattr(materialize_cdn_corpus, "S3TargetStore", lambda: store)
 
     assert materialize_cdn_corpus.main(["--dry-run"]) == 0
     preview = capsys.readouterr().out
@@ -501,7 +501,7 @@ def test_main_reports_failure_and_returns_error_code(
         materialize_cdn_corpus._cdn_corpus, "corpus_dir", lambda: corpus
     )
     monkeypatch.setattr(
-        materialize_cdn_corpus, "S3ProductionStore", lambda: BrokenStore({})
+        materialize_cdn_corpus, "S3TargetStore", lambda: BrokenStore({})
     )
 
     assert materialize_cdn_corpus.main([]) == 1

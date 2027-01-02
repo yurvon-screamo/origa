@@ -34,12 +34,92 @@ if TYPE_CHECKING:
     from boto3.s3.transfer import TransferConfig
     from botocore.client import BaseClient
 
-# The main CDN bucket. `origa-content` (account of 2026-12-30) serves
-# `s3.origa.jp`; the lost-account bucket `origa` keeps serving the old name
-# `s3.origa.uwuwu.net` through CloudFront and is reached with the explicit
-# override ``ORIGA_CDN_BUCKET=origa`` and the old keys.
-S3_BUCKET = os.environ.get("ORIGA_CDN_BUCKET", "origa-content") or "origa-content"
-S3_PROFILE = "origa-t3"
+# Two buckets (uwuwu #3578): agents write only to the dev bucket
+# ``dev-origa-content`` (public at https://dev-origa-content.t3.tigrisbucket.io,
+# no custom DNS); ``origa-content`` is production behind ``s3.origa.jp`` and
+# is written exclusively by the CI promotion job (``promote_cdn.py``, which
+# owns its own boto3 client and never goes through this transport — so the
+# prod-write guard below cannot block a release). The lost-account bucket
+# ``origa`` stays reachable only through the explicit ``ORIGA_CDN_BUCKET``
+# override.
+DEV_BUCKET = "dev-origa-content"
+PROD_BUCKET = "origa-content"
+TARGET_BUCKETS = {"dev": DEV_BUCKET, "prod": PROD_BUCKET}
+
+
+def _env(name: str) -> str:
+    # ADR-024: an empty env value counts as unset.
+    return os.environ.get(name) or ""
+
+
+def resolve_bucket(default_target: str = "dev") -> str:
+    """Bucket for this process: explicit override, else ``ORIGA_CDN_TARGET``,
+    else the script-family default (dev for every agent-facing script)."""
+    explicit = _env("ORIGA_CDN_BUCKET")
+    if explicit:
+        return explicit
+    target = _env("ORIGA_CDN_TARGET")
+    if target:
+        if target not in TARGET_BUCKETS:
+            raise ValueError(
+                f"ORIGA_CDN_TARGET={target!r} is neither 'dev' nor 'prod'"
+            )
+        return TARGET_BUCKETS[target]
+    if default_target not in TARGET_BUCKETS:
+        raise ValueError(f"unknown CDN target {default_target!r}")
+    return TARGET_BUCKETS[default_target]
+
+
+S3_BUCKET = resolve_bucket()
+# No default profile on factory machines (R-4, uwuwu #3578): the agent route
+# is env credentials from the uwuwu secrets; a profile is the owner-laptop
+# fallback and must be named explicitly via ORIGA_CDN_PROFILE.
+S3_PROFILE = _env("ORIGA_CDN_PROFILE")
+
+
+def credentials_hint() -> str:
+    return (
+        "no CDN credentials route: export AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY "
+        "from the uwuwu secrets (project origa: TIGRIS_ACCESS_KEY_ID / "
+        "TIGRIS_SECRET_ACCESS_KEY, the dev key) or set "
+        "ORIGA_CDN_PROFILE=<profile> (owner laptop fallback)"
+    )
+
+
+def _aws_profile_args() -> list[str]:
+    """``--profile`` args for the aws CLI, or fail loud when no route exists."""
+    if _env("AWS_ACCESS_KEY_ID"):
+        return []
+    profile = _env("ORIGA_CDN_PROFILE")
+    if profile:
+        return ["--profile", profile]
+    print(f"ERROR: {credentials_hint()}", file=sys.stderr)
+    sys.exit(1)
+
+
+def _guard_prod_write(operation: str) -> None:
+    """Refuse an agent write to production without both explicit envs.
+
+    The bucket alone is not consent: ``ORIGA_CDN_BUCKET=origa-content`` (the
+    emergency override) still needs ``ORIGA_CDN_TARGET=prod`` plus
+    ``ORIGA_CDN_PROD_OK=1``. Reads are never guarded.
+    """
+    if S3_BUCKET != PROD_BUCKET:
+        return
+    if _env("ORIGA_CDN_TARGET") == "prod" and _env("ORIGA_CDN_PROD_OK") == "1":
+        print(
+            f"WARNING: {operation} writes to the PRODUCTION bucket "
+            f"{PROD_BUCKET} (explicit ORIGA_CDN_TARGET=prod)",
+            file=sys.stderr,
+        )
+        return
+    print(
+        f"ERROR: refusing {operation} to production bucket {PROD_BUCKET}: "
+        "agents write to dev by default; a deliberate prod write requires "
+        "ORIGA_CDN_TARGET=prod and ORIGA_CDN_PROD_OK=1",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 S3_ENDPOINT = "https://t3.storage.dev"
 DOWNLOAD_CHUNK_SIZE = 64 * 1024
 
@@ -108,8 +188,7 @@ def download_remote_manifest(dry_run: bool) -> dict[str, object] | None:
                     "cp",
                     s3_uri("manifest.json"),
                     str(tmp_path),
-                    "--profile",
-                    S3_PROFILE,
+                    *_aws_profile_args(),
                     "--endpoint-url",
                     S3_ENDPOINT,
                 ]
@@ -175,8 +254,7 @@ def _list_key_page(
         "list-objects-v2",
         "--bucket",
         S3_BUCKET,
-        "--profile",
-        S3_PROFILE,
+        *_aws_profile_args(),
         "--endpoint-url",
         S3_ENDPOINT,
     ]
@@ -237,8 +315,7 @@ def head_object(key: str) -> ObjectMetadata | None:
             S3_BUCKET,
             "--key",
             key,
-            "--profile",
-            S3_PROFILE,
+            *_aws_profile_args(),
             "--endpoint-url",
             S3_ENDPOINT,
         ]
@@ -316,8 +393,7 @@ def copy_object_cache_control(key: str, target_cc: str, dry_run: bool) -> bool:
         key,
         "--copy-source",
         f"{S3_BUCKET}/{key}",
-        "--profile",
-        S3_PROFILE,
+        *_aws_profile_args(),
         "--endpoint-url",
         S3_ENDPOINT,
         "--metadata-directive",
@@ -327,6 +403,7 @@ def copy_object_cache_control(key: str, target_cc: str, dry_run: bool) -> bool:
     ]
     if dry_run:
         return True
+    _guard_prod_write(f"copy-object {key}")
     result = run_aws_raw(args)
     if result.returncode != 0:
         print(f"  ERROR: copy-object failed for {key}", file=sys.stderr)
@@ -394,14 +471,11 @@ _transfer_configs: dict[int, "TransferConfig"] = {}
 def _s3_upload_client() -> BaseClient:
     """Return the shared boto3 S3 client used by every upload path.
 
-    Credential-source contract: explicit environment credentials
-    (``AWS_ACCESS_KEY_ID`` set) take precedence over the local ``[origa-t3]``
-    profile for ALL scripts built on this transport (``deploy_cdn.py``).
-    CI exports scoped keys through the environment; operator machines keep
-    the profile in ~/.aws/credentials and export nothing, so each side gets
-    the credentials it owns. Exporting env credentials on an operator machine
-    deliberately overrides the profile — useful for testing, but be aware the
-    deploy then runs as that principal.
+    Credential-source contract (R-4, uwuwu #3578): explicit environment
+    credentials (``AWS_ACCESS_KEY_ID`` set, from the uwuwu secrets) win;
+    otherwise ``ORIGA_CDN_PROFILE`` names the owner-laptop fallback profile;
+    with neither route the call fails loud instead of silently picking a
+    machine-local profile.
 
     boto3 stays imported lazily so refresh_cache_control.py — which only uses
     the aws-CLI helpers and never uploads — does not require boto3 to be
@@ -419,10 +493,13 @@ def _s3_upload_client() -> BaseClient:
             sys.exit(1)
         from botocore.client import Config as BotoConfig
 
-        if os.environ.get("AWS_ACCESS_KEY_ID"):
+        if _env("AWS_ACCESS_KEY_ID"):
             session = boto3.Session()
+        elif _env("ORIGA_CDN_PROFILE"):
+            session = boto3.Session(profile_name=_env("ORIGA_CDN_PROFILE"))
         else:
-            session = boto3.Session(profile_name=S3_PROFILE)
+            print(f"ERROR: {credentials_hint()}", file=sys.stderr)
+            sys.exit(1)
         _s3_client = session.client(
             "s3",
             endpoint_url=S3_ENDPOINT,
@@ -508,6 +585,8 @@ def upload_file(
     """
     size = local_path.stat().st_size
     content_type = content_type_for(local_path)
+    if not dry_run:
+        _guard_prod_write(f"upload {key}")
     if dry_run:
         print(
             f"  [DRY-RUN] boto3 upload {local_path.name} -> {s3_uri(key)} "
@@ -688,6 +767,7 @@ def sync_directory(
     """
     if dry_run:
         return
+    _guard_prod_write(f"sync {prefix}/")
     import time as _time
 
     if plan is None:

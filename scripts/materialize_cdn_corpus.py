@@ -1,6 +1,8 @@
-"""Bring a partial local CDN corpus up to production without a full seed.
+"""Bring a partial local CDN corpus up to the target bucket without a full seed.
 
-Production ``manifest.json`` is the target list: every versioned file is
+The target bucket is dev by default (``ORIGA_CDN_TARGET=prod`` reads the
+production snapshot explicitly, uwuwu #3578) and its ``manifest.json`` is
+the target list: every versioned file is
 SHA-checked against it and downloaded only when missing or stale. Downloads
 land in a staging directory at the corpus root — outside every sync dir, so
 an interrupted run cannot leak a partial object into the next deploy — and
@@ -34,10 +36,11 @@ from pathlib import Path
 from typing import Final
 
 import _cdn_corpus
+import _cdn_s3
 from _cdn_materialize_io import (
     MaterializationError,
-    ProductionStore,
-    S3ProductionStore,
+    S3TargetStore,
+    TargetStore,
     clean_staging,
     commit_batch,
     iter_batch,
@@ -56,7 +59,7 @@ EXACT_SYNC_DIRS: Final = frozenset({"phrases/data"})
 
 
 def materialize_versioned_files(
-    store: ProductionStore, corpus: Path, dry_run: bool
+    store: TargetStore, corpus: Path, dry_run: bool
 ) -> tuple[int, int]:
     """Verify each manifest file; fetch only mismatches. Returns (kept, fetched)."""
     manifest = store.manifest()
@@ -69,7 +72,7 @@ def materialize_versioned_files(
             for key, digest in files.items()
         )
     ):
-        raise MaterializationError("production manifest has no valid 'files' map")
+        raise MaterializationError("target manifest has no valid 'files' map")
 
     kept = 0
     pending: list[tuple[str, Path]] = []
@@ -92,9 +95,9 @@ def materialize_versioned_files(
 
 
 def materialize_sync_dir(
-    store: ProductionStore, corpus: Path, prefix: str, dry_run: bool
+    store: TargetStore, corpus: Path, prefix: str, dry_run: bool
 ) -> tuple[int, int, list[str]]:
-    """Reconcile one sync dir with production. Returns (kept, fetched, stale)."""
+    """Reconcile one sync dir with the target bucket. Returns (kept, fetched, stale)."""
     prefix = prefix.strip("/")
     if not prefix:
         raise MaterializationError("empty sync dir prefix")
@@ -147,10 +150,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     corpus = _cdn_corpus.corpus_dir()
-    store = S3ProductionStore()
+    store = S3TargetStore()
     sync_dirs = args.sync_dir or list(DEFAULT_SYNC_DIRS)
     mode = "DRY-RUN" if args.dry_run else "WRITE"
-    print(f"Corpus: {corpus} ({mode})", flush=True)
+    print(f"Corpus: {corpus} ({mode}); target bucket: {_cdn_s3.S3_BUCKET}", flush=True)
 
     try:
         if not args.dry_run:
@@ -169,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{prefix}: {dir_kept} kept, {dir_fetched} {label}", flush=True)
             for key in stale:
                 print(
-                    f"  WARNING: local-only {key} (not in production; left in place)",
+                    f"  WARNING: local-only {key} (not in target bucket; left in place)",
                     flush=True,
                 )
     except Exception as exc:
