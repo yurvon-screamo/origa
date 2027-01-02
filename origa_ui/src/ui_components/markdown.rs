@@ -20,7 +20,7 @@ pub enum MarkdownVariant {
 /// Terminal punctuation that must never start a visual line. Chromium's
 /// emergency word-break ignores kinsoku rules (UAX #14 LB13), so a wrapped
 /// line can start with "," / ";" / "!" / "、" — gluing is required.
-const TRAILING_PUNCT: &str = "、。，．，．；：！？;:,.!?…»」』）)]";
+pub(crate) const TRAILING_PUNCT: &str = "、。，．，．；：！？;:,.!?…»」』）)]";
 
 /// Wraps every [word char + trailing punctuation run] cluster in a
 /// `<span class="markdown-no-break">` so the browser treats it as an

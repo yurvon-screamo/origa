@@ -15,6 +15,38 @@ use origa::domain::{
 };
 use origa::traits::UserRepository;
 
+use crate::ui_components::markdown::TRAILING_PUNCT;
+
+/// A token made solely of trailing punctuation (、！？…): it must never
+/// start a visual line, and Chromium's emergency word-break happily
+/// breaks before it anyway (the same class `glue_trailing_punctuation`
+/// fixes on the MarkdownText path, uwuwu#3590).
+fn is_trailing_punctuation_token(surface: &str) -> bool {
+    !surface.is_empty() && surface.chars().all(|c| TRAILING_PUNCT.contains(c))
+}
+
+/// The run of punctuation-only tokens right after `idx`, glued onto
+/// that token's display surface.
+fn trailing_punctuation_run(tokens: &[TokenTranslation], idx: usize) -> String {
+    tokens
+        .get(idx + 1..)
+        .unwrap_or(&[])
+        .iter()
+        .take_while(|t| is_trailing_punctuation_token(&t.surface_form))
+        .map(|t| t.surface_form.clone())
+        .collect()
+}
+
+/// Whether token `idx` is rendered empty because its surface already
+/// rides on the previous token. A leading punctuation token has no
+/// predecessor and stays visible.
+fn is_glued_away(tokens: &[TokenTranslation], idx: usize) -> bool {
+    idx > 0
+        && tokens
+            .get(idx)
+            .is_some_and(|t| is_trailing_punctuation_token(&t.surface_form))
+}
+
 use crate::feedback::{FeedbackCategory, FeedbackContext, FeedbackSource, FeedbackSubject};
 use crate::i18n::{t, use_i18n};
 use crate::loaders::dictionary::ensure_tokenizer_loaded;
@@ -379,6 +411,15 @@ pub fn TranslatorText(
                     key=|(idx, _)| *idx
                     children=move |(idx, token): (usize, TokenTranslation)| {
                         let surface = token.surface_form.clone();
+                        // Trailing punctuation rides on the previous
+                        // token (uwuwu#3590): its own span renders empty,
+                        // the glyphs show at the end of the previous
+                        // token's surface, so no line can start with it.
+                        let all_tokens = translations.get_untracked();
+                        if is_glued_away(&all_tokens, idx) {
+                            return view! { <span class="token-plain"></span> }.into_any();
+                        }
+                        let trailing = trailing_punctuation_run(&all_tokens, idx);
                         // Owner norm 29.11 (uwuwu#1783): ruby renders
                         // katakana on every surface, including this token
                         // path that bypasses FuriganaSegment.
@@ -394,15 +435,18 @@ pub fn TranslatorText(
                         let surface_view = if has_kanji {
                             let rt_class = furigana_rt_class(&surface, &reading);
                             view! {
-                                <ruby class="furigana-ruby">
-                                    {surface.clone()}
-                                    <rp>"("</rp>
-                                    <rt class=rt_class>{reading.clone()}</rt>
-                                    <rp>")"</rp>
-                                </ruby>
+                                <span>
+                                    <ruby class="furigana-ruby">
+                                        {surface.clone()}
+                                        <rp>"("</rp>
+                                        <rt class=rt_class>{reading.clone()}</rt>
+                                        <rp>")"</rp>
+                                    </ruby>
+                                    {trailing.clone()}
+                                </span>
                             }.into_any()
                         } else {
-                            view! { <span>{surface.clone()}</span> }.into_any()
+                            view! { <span>{format!("{surface}{trailing}")}</span> }.into_any()
                         };
 
                         // Store fields for the popup closure
@@ -742,7 +786,7 @@ fn TokenPopup(
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::{add_word_target, token_has_popup};
+    use super::{add_word_target, is_glued_away, token_has_popup, trailing_punctuation_run};
     use origa::domain::{PartOfSpeech, TokenTranslation, VERIFIED_PARTICLE_SURFACES};
 
     fn token(pos: PartOfSpeech, surface: &str, base: &str, translation: &str) -> TokenTranslation {
@@ -770,6 +814,40 @@ mod tests {
     fn add_word_target_falls_back_to_surface() {
         assert_eq!(add_word_target("", "食べた"), "食べた");
         assert_eq!(add_word_target("  ", "魚"), "魚");
+    }
+
+    /// uwuwu#3590: in `い、いるのか！？相手` the punctuation tokens are
+    /// glued onto the preceding word's display surface, never rendered
+    /// as their own breakable units.
+    #[test]
+    fn trailing_punctuation_glues_to_the_previous_token() {
+        let tokens = vec![
+            token(PartOfSpeech::Interjection, "い", "い", ""),
+            token(PartOfSpeech::Symbol, "、", "、", ""),
+            token(PartOfSpeech::Verb, "いるのか", "いる", ""),
+            token(PartOfSpeech::Symbol, "！", "！", ""),
+            token(PartOfSpeech::Symbol, "？", "？", ""),
+            token(PartOfSpeech::Noun, "相手", "相手", ""),
+        ];
+        assert_eq!(trailing_punctuation_run(&tokens, 0), "、");
+        assert_eq!(trailing_punctuation_run(&tokens, 2), "！？");
+        assert_eq!(trailing_punctuation_run(&tokens, 5), "");
+        assert!(is_glued_away(&tokens, 1));
+        assert!(is_glued_away(&tokens, 3));
+        assert!(is_glued_away(&tokens, 4));
+        assert!(!is_glued_away(&tokens, 0));
+        assert!(!is_glued_away(&tokens, 2));
+        assert!(!is_glued_away(&tokens, 5));
+    }
+
+    #[test]
+    fn leading_punctuation_token_stays_visible() {
+        let tokens = vec![
+            token(PartOfSpeech::Symbol, "。", "。", ""),
+            token(PartOfSpeech::Noun, "あ", "あ", ""),
+        ];
+        assert!(!is_glued_away(&tokens, 0));
+        assert_eq!(trailing_punctuation_run(&tokens, 0), "");
     }
 
     #[test]
