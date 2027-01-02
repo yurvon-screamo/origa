@@ -11,7 +11,9 @@
 
 use super::Caller;
 use crate::learning::LearningError;
-use origa::domain::{DailyLoad, RateMode, Rating, RatingContext, StudyCard, StudyTotals, User};
+use origa::domain::{
+    Card, DailyLoad, RateMode, Rating, RatingContext, StudyCard, StudyTotals, User,
+};
 use serde_json::{Value, json};
 use ulid::Ulid;
 
@@ -683,16 +685,20 @@ pub fn card_kind(card: &origa::domain::Card) -> &'static str {
 }
 
 /// A card as the bot needs it: `front` and `back` in the user's language,
-/// FSRS status and due time (plan, appendix A).
+/// FSRS status and due time (plan, appendix A). Kind-specific fields ride
+/// along (task #3582 slice 1): vocabulary translations as a list with the
+/// furigana reading, kanji on/kun readings, every counter binding,
+/// grammar examples, the example card's word. `back` stays the joined
+/// string for compatibility.
 pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Value {
     let front = card
         .card()
         .question(lang)
         .map(|q| q.text().to_string())
         .unwrap_or_default();
-    let back = card
-        .card()
-        .answer(lang)
+    let answer = card.card().answer(lang).ok();
+    let back = answer
+        .as_ref()
         .map(|a| a.text_projection())
         .unwrap_or_default();
     let status = if card.is_new() {
@@ -702,7 +708,7 @@ pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Valu
     } else {
         "learning"
     };
-    json!({
+    let mut value = json!({
         "id": card.card_id().to_string(),
         "kind": card_kind(card.card()),
         "front": front,
@@ -714,7 +720,81 @@ pub fn card_json(card: &StudyCard, lang: &origa::domain::NativeLanguage) -> Valu
         "is_new": card.is_new(),
         "lapses": card.memory().lapses(),
         "reps": card.memory().reps(),
-    })
+    });
+    if let Some(answer) = &answer {
+        value["answers"] = json!(
+            answer
+                .translations()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+        );
+        if let Some(description) = answer.description() {
+            value["description"] = json!(description);
+        }
+    }
+    match card.card() {
+        Card::Vocabulary(vocab) => {
+            if let Some(reading) = word_reading(vocab.word().text()) {
+                value["reading"] = json!(reading);
+            }
+        },
+        Card::Kanji(kanji) => {
+            if let Ok(info) = origa::dictionary::kanji::get_kanji_info(kanji.kanji().text()) {
+                value["on_readings"] = json!(info.on_readings());
+                value["kun_readings"] = json!(info.kun_readings());
+            }
+        },
+        Card::Counter(counter) => {
+            if let Some(entry) = origa::dictionary::counters::get_counter(counter.suffix()) {
+                value["readings"] = json!(
+                    entry
+                        .readings()
+                        .iter()
+                        .map(|r| json!({ "number": r.number(), "reading": r.reading() }))
+                        .collect::<Vec<_>>()
+                );
+            }
+        },
+        Card::Grammar(grammar) => {
+            if let Ok(examples) = grammar.examples(lang) {
+                let text = examples.text_projection();
+                if !text.is_empty() {
+                    value["examples"] = json!(text);
+                }
+            }
+        },
+        Card::Example(example) => {
+            value["word"] = json!(example.word());
+            if let Some(detail) =
+                origa::dictionary::example::get_cached_example_detail(example.sentence_id())
+            {
+                value["front"] = json!(detail.text);
+                value["back"] = json!(detail.translation(lang).unwrap_or_default());
+            }
+        },
+        Card::Phrase(_) => {},
+    }
+    value
+}
+
+/// The hiragana reading of a word from the loaded furigana dictionary.
+fn word_reading(word: &str) -> Option<String> {
+    origa::dictionary::furigana_dict::get_furigana_dict()?
+        .lookup_word(word)
+        .into_iter()
+        .next()
+        .map(|entry| entry.reading)
+        .filter(|reading| !reading.is_empty())
+}
+
+/// Whether a projected card can be shown to the user: both sides present
+/// and different (task #3582 slice 1). An example card without its detail
+/// projects the word on both sides and fails here.
+pub fn is_playable_card(value: &Value) -> bool {
+    let front = value["front"].as_str().unwrap_or_default();
+    let back = value["back"].as_str().unwrap_or_default();
+    !front.trim().is_empty() && !back.trim().is_empty() && front != back
 }
 
 #[cfg(test)]
@@ -732,6 +812,15 @@ mod tests {
     fn next_cursor_is_null_at_the_end() {
         assert_eq!(next_cursor(50, 120), json!("50"));
         assert_eq!(next_cursor(120, 120), Value::Null);
+    }
+
+    #[test]
+    fn playable_needs_both_sides_present_and_different() {
+        assert!(is_playable_card(&json!({ "front": "猫", "back": "cat" })));
+        assert!(!is_playable_card(&json!({ "front": "", "back": "cat" })));
+        assert!(!is_playable_card(&json!({ "front": "猫", "back": "" })));
+        assert!(!is_playable_card(&json!({ "front": "猫", "back": "猫" })));
+        assert!(!is_playable_card(&json!({})));
     }
 
     #[test]

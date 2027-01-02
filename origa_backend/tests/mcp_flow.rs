@@ -124,7 +124,118 @@ fn stored_row() -> Value {
     })
 }
 
+/// A stored row with a domain-built knowledge set (task #3582 contract
+/// tests seed phrase/example cards and history through the domain types).
+fn stored_row_with_knowledge_set(knowledge_set: String, native_language: i32) -> Value {
+    json!({
+        "id": 7,
+        "trailbase_id": SUB,
+        "username": "probe",
+        "email": "probe@example.org",
+        "native_language": native_language,
+        "knowledge_set": knowledge_set,
+        "updated_at": "2026-12-31T00:00:00+00:00",
+        "imported_sets": "[]",
+        "daily_load": 1
+    })
+}
+
+/// The local corpus directory, the same resolution the material test used.
+fn local_corpus_dir() -> Option<String> {
+    std::env::var("ORIGA_CDN_DIR")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| {
+            let home = std::env::var("HOME").ok()?;
+            let candidate = std::path::Path::new(&home).join("origa-cdn");
+            candidate
+                .join("manifest.json")
+                .exists()
+                .then(|| candidate.to_string_lossy().into_owned())
+        })
+}
+
+/// Dictionary globals install once per process; every corpus test in this
+/// binary shares the single load.
+async fn ensure_dictionary(dir: &str) {
+    static LOADED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+    LOADED
+        .get_or_init(|| async {
+            origa_backend::dictionary::load(&origa_backend::dictionary::Source::Dir(dir.into()))
+                .await
+                .expect("dictionary loads");
+        })
+        .await;
+}
+
+/// One MCP tool call; returns the structuredContent (`ok`/`data` or error).
+async fn mcp_tool(router: &Router, token: &str, name: &str, arguments: Value) -> Value {
+    let (_, body) = call(
+        router,
+        "/mcp",
+        Some(token),
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": name, "arguments": arguments } }),
+    )
+    .await;
+    body["result"]["structuredContent"].clone()
+}
+
+/// Builds a user with `cards` and serializes its knowledge set for seeding.
+fn knowledge_set_json(
+    lang: origa::domain::NativeLanguage,
+    cards: Vec<origa::domain::Card>,
+) -> (String, Vec<origa::domain::StudyCard>) {
+    let mut user = origa::domain::User::new("probe@example.org".to_string(), lang, None);
+    let mut created = Vec::new();
+    for card in cards {
+        created.push(user.create_card(card).expect("card creates"));
+    }
+    (
+        serde_json::to_string(user.knowledge_set()).expect("knowledge set serializes"),
+        created,
+    )
+}
+
+/// Finds a serialized study card by its vocabulary word surface.
+fn card_value_mut<'a>(ks: &'a mut Value, word: &str) -> &'a mut Value {
+    let cards = ks["study_cards"]
+        .as_object_mut()
+        .expect("study_cards is an object map");
+    cards
+        .values_mut()
+        .find(|card| card["card"]["Vocabulary"]["word"]["text"] == word)
+        .unwrap_or_else(|| panic!("no card with word {word}"))
+}
+
+/// Sets one card's `next_review_date` in a serialized knowledge set.
+fn set_due_date(ks_json: &str, word: &str, due_at_rfc3339: &str) -> String {
+    let mut ks: Value = serde_json::from_str(ks_json).expect("ks parses");
+    card_value_mut(&mut ks, word)["memory_history"]["current_state"]["next_review_date"] =
+        json!(due_at_rfc3339);
+    ks.to_string()
+}
+
+/// Sets one card's lapses in a serialized knowledge set.
+fn set_lapses(ks_json: &str, word: &str, lapses: u32) -> String {
+    let mut ks: Value = serde_json::from_str(ks_json).expect("ks parses");
+    card_value_mut(&mut ks, word)["memory_history"]["lapses"] = json!(lapses);
+    ks.to_string()
+}
+
 async fn app(url: &str, mock_state: Arc<Mutex<MockState>>) -> (Router, Arc<oauth::HostState>) {
+    app_with_source(
+        url,
+        mock_state,
+        origa_backend::dictionary::Source::http("https://cdn.example.org"),
+    )
+    .await
+}
+
+async fn app_with_source(
+    url: &str,
+    mock_state: Arc<Mutex<MockState>>,
+    dictionary_source: origa_backend::dictionary::Source,
+) -> (Router, Arc<oauth::HostState>) {
     db::migrations::migrate(url, 7_316_500_005)
         .await
         .expect("migrations");
@@ -156,7 +267,7 @@ async fn app(url: &str, mock_state: Arc<Mutex<MockState>>) -> (Router, Arc<oauth
         sessions: sessions.clone(),
         learning: LearningStore::new(trailbase, sessions),
         oauth: host.clone(),
-        dictionary_source: origa_backend::dictionary::Source::http("https://cdn.example.org"),
+        dictionary_source,
     });
     (build_router(state), host)
 }
@@ -746,9 +857,7 @@ async fn material_of_every_kind_and_card_fields() {
         eprintln!("[skip] local corpus not found");
         return;
     };
-    origa_backend::dictionary::load(&origa_backend::dictionary::Source::Dir(dir.into()))
-        .await
-        .expect("dictionary loads");
+    ensure_dictionary(&dir).await;
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row()),
         fail_patches: Default::default(),
@@ -1026,5 +1135,144 @@ async fn material_of_every_kind_and_card_fields() {
     assert_eq!(
         body["result"]["structuredContent"]["error"]["retry"], false,
         "{body}"
+    );
+}
+/// Slice 1 (items 6, 7): the card projection carries readings, translation
+/// lists, kanji readings, counter readings and grammar examples.
+#[tokio::test]
+async fn card_projection_carries_readings_and_translation_lists() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row()),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "rw-token",
+        "read review write",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    // A word with at least two English translations in the corpus.
+    let lang = origa::domain::NativeLanguage::English;
+    let word = ["食べる", "見る", "行く", "話す", "手", "大きい", "猫"]
+        .into_iter()
+        .find(|w| {
+            origa::dictionary::vocabulary::get_translations(w, &lang).is_some_and(|t| t.len() >= 2)
+        })
+        .expect("a corpus word with two translations");
+    let expected =
+        origa::dictionary::vocabulary::get_translations(word, &lang).expect("translations");
+    let created = mcp_tool(
+        &router,
+        "rw-token",
+        "add_material",
+        json!({ "items": [
+            { "kind": "vocabulary", "surface": word },
+            { "kind": "kanji", "surface": "日" },
+            { "kind": "counter", "surface": "つ" },
+        ] }),
+    )
+    .await;
+    assert_eq!(created["ok"], true, "{created}");
+    let cards = created["data"]["created"]
+        .as_array()
+        .expect("created")
+        .clone();
+    assert_eq!(cards.len(), 3, "{created}");
+
+    let vocab = cards
+        .iter()
+        .find(|c| c["kind"] == "vocabulary")
+        .expect("vocab");
+    let answers: Vec<String> = vocab["answers"]
+        .as_array()
+        .expect("answers is a list")
+        .iter()
+        .map(|a| a.as_str().expect("answer text").to_string())
+        .collect();
+    assert_eq!(
+        answers, expected,
+        "answers mirrors the dictionary list: {vocab}"
+    );
+    assert_eq!(vocab["back"], answers.join(", "), "{vocab}");
+    assert!(
+        vocab["reading"].as_str().is_some_and(|r| !r.is_empty()),
+        "vocabulary reading present: {vocab}"
+    );
+
+    let kanji = cards.iter().find(|c| c["kind"] == "kanji").expect("kanji");
+    let on: Vec<&str> = kanji["on_readings"]
+        .as_array()
+        .expect("on_readings")
+        .iter()
+        .map(|v| v.as_str().expect("on"))
+        .collect();
+    let kun: Vec<&str> = kanji["kun_readings"]
+        .as_array()
+        .expect("kun_readings")
+        .iter()
+        .map(|v| v.as_str().expect("kun"))
+        .collect();
+    assert!(
+        on.iter().any(|r| r.contains("ニチ")),
+        "on readings of 日: {kanji}"
+    );
+    assert!(
+        kun.iter().any(|r| r.contains("ひ")),
+        "kun readings of 日: {kanji}"
+    );
+
+    let counter = cards
+        .iter()
+        .find(|c| c["kind"] == "counter")
+        .expect("counter");
+    let readings = counter["readings"].as_array().expect("counter readings");
+    assert!(
+        readings.len() >= 5,
+        "counter bindings listed whole: {counter}"
+    );
+    assert!(
+        readings
+            .iter()
+            .any(|r| r["number"] == 1 && r["reading"] == "ひとつ"),
+        "{counter}"
+    );
+
+    // Grammar cards carry the rule examples.
+    let rule = origa::dictionary::grammar::iter_grammar_rules()
+        .next()
+        .expect("a grammar rule");
+    let created = mcp_tool(
+        &router,
+        "rw-token",
+        "add_material",
+        json!({ "items": [{ "kind": "grammar", "grammar_rule_id": rule.rule_id().to_string() }] }),
+    )
+    .await;
+    let grammar = &created["data"]["created"][0];
+    assert_eq!(
+        created["data"]["created"]
+            .as_array()
+            .expect("created")
+            .len(),
+        1,
+        "{created}"
+    );
+    assert!(
+        grammar["examples"].as_str().is_some_and(|e| !e.is_empty()),
+        "grammar examples present: {grammar}"
     );
 }
