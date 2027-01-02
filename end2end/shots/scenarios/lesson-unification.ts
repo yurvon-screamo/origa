@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotSink } from "../types.ts";
-import { clickFirstVisible } from "./review-body.ts";
+import { clickFirstVisible } from "./review-body-detection.ts";
 
 /** Presentation slides to click through before the training takes over. */
 const PRESENTATION_BUDGET = 12;

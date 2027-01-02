@@ -10,7 +10,7 @@ import {
   requiredPin,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { detectKind } from "./review-body.ts";
+import { detectKind } from "./review-body-detection.ts";
 import { waitForAppReady } from "./simple-page.ts";
 
 /**

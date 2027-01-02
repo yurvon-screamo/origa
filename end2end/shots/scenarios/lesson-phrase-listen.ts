@@ -12,12 +12,8 @@ import {
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotSink } from "../types.ts";
-import {
-  ADVANCES,
-  REVEALS,
-  clickFirstVisible,
-  settledKind,
-} from "./review-body.ts";
+import { ADVANCES, REVEALS } from "./review-body.ts";
+import { clickFirstVisible, settledKind } from "./review-body-detection.ts";
 
 /**
  * A phrase card in the listen mode — the audio player is the

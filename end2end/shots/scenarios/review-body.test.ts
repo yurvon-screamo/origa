@@ -3,12 +3,12 @@ import { test } from "node:test";
 
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
+import { captureReviewBody } from "./review-body.ts";
 import {
-  captureReviewBody,
   clickFirstVisible,
   detectKind,
   detectKindNow,
-} from "./review-body.ts";
+} from "./review-body-detection.ts";
 import { lessonReviewBodyScenario } from "./lesson-review-body.ts";
 import { requiredPin, type LessonKind } from "../pin.ts";
 import type { ShotContext, ShotSink } from "../types.ts";

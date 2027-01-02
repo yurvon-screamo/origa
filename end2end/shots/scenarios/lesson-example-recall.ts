@@ -9,7 +9,7 @@ import {
   type LessonKind,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { detectKind } from "./review-body.ts";
+import { detectKind } from "./review-body-detection.ts";
 
 /**
  * The example recall card (#528): the sentence question, the reveal and

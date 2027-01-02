@@ -4,7 +4,8 @@ import { waitForVisible } from "../../helpers/wait.ts";
 import { descriptors } from "../inventory.generated.ts";
 import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { ADVANCES, isVisible } from "./review-body.ts";
+import { ADVANCES } from "./review-body.ts";
+import { isVisible } from "./review-body-detection.ts";
 import { walkPinnedHand } from "./lesson-view-walk.ts";
 
 /** Both sides of the card are goals: a miss is a drift, not a shorter walk. */

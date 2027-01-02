@@ -9,7 +9,7 @@ import {
   requiredPin,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { detectKind } from "./review-body.ts";
+import { detectKind } from "./review-body-detection.ts";
 
 /**
  * The GrammarQuiz review view: a due grammar rule asks for the

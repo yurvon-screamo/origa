@@ -4,7 +4,8 @@ import { descriptors } from "../inventory.generated.ts";
 import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
 import type { ShotSink } from "../types.ts";
-import { ADVANCES, isVisible } from "./review-body.ts";
+import { ADVANCES } from "./review-body.ts";
+import { isVisible } from "./review-body-detection.ts";
 import { walkPinnedHand } from "./lesson-view-walk.ts";
 
 /**

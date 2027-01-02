@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import type { LessonKind } from "../pin.ts";
-import { QUESTION_MARKERS } from "./review-body.ts";
+import { QUESTION_MARKERS } from "./review-body-detection.ts";
 
 /**
  * One card of a fake lesson hand.
