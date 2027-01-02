@@ -1,6 +1,7 @@
 use crate::repository::HybridUserRepository;
 use leptos::{prelude::*, task::spawn_local};
 use origa::dictionary::grammar::{CommonMistake, NuanceNote};
+use origa::dictionary::kanji_components::StrokeTile;
 use origa::domain::{AcquaintanceHand, AcquaintanceSubphase, LessonRandomizer, NativeLanguage};
 use origa::use_cases::CompleteAcquaintanceHandUseCase;
 use rand::RngCore;
@@ -9,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use ulid::Ulid;
 
 use super::grammar_example::grammar_training_front_text;
-use super::kanji_card_details::RadicalDisplay;
+use super::kanji_card_details::ComponentDisplay;
 use crate::ui_components::ReadingItem;
 
 /// Аудио-фронт тренировки: живёт ТОЛЬКО в подфазе «яп→рус» (Forward) —
@@ -169,11 +170,11 @@ pub enum AcquaintanceSlideData {
         card_id: Ulid,
         kanji: String,
         name: String,
-        /// Constructor zones (uwuwu #3447): the direct children of the
-        /// kanji structure root, each flattened to its component texts —
-        /// the same zones the constructor step asks for.
-        zones: Vec<Vec<String>>,
-        radicals: Option<Vec<RadicalDisplay>>,
+        /// Constructor zones (uwuwu #3481): the kanji's stroke tiles —
+        /// the same zones the constructor step asks for; empty for a kanji
+        /// without a constructor.
+        zones: Vec<StrokeTile>,
+        components: Option<Vec<ComponentDisplay>>,
         example_words: Option<Vec<(String, String)>>,
         on_readings: Option<Vec<ReadingItem>>,
         kun_readings: Option<Vec<ReadingItem>>,
@@ -598,8 +599,8 @@ mod slide_audio_tests {
             card_id: Ulid::new(),
             kanji: "読".to_string(),
             name: "читать".to_string(),
-            zones: vec![vec!["言".to_string()], vec!["吾".to_string()]],
-            radicals: None,
+            zones: Vec::new(),
+            components: None,
             example_words: None,
             on_readings: None,
             kun_readings: None,

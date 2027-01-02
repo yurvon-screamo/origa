@@ -108,7 +108,8 @@
   },
   "legal": {
     "privacy_policy": "개인정보 처리방침",
-    "terms_of_service": "서비스 이용약관"
+    "terms_of_service": "서비스 이용약관",
+    "data_sources": "데이터 출처"
   },
   "onboarding": {
     "steps": {

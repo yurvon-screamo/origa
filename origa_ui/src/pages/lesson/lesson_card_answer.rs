@@ -1,7 +1,7 @@
 use super::counter_readings_table::{CounterReadingsTable, rows_for_suffix};
 use super::details_toggle::LessonDetailsToggle;
 use super::grammar_details_expand::GrammarDetailsExpand;
-use super::kanji_card_details::{KanjiCardDetails, RadicalDisplay};
+use super::kanji_card_details::{ComponentDisplay, KanjiCardDetails};
 use super::word_example_line::WordExampleLine;
 use crate::i18n::*;
 use crate::ui_components::{
@@ -31,7 +31,7 @@ pub fn LessonCardAnswer(
     is_counter: bool,
     on_readings: Option<Vec<crate::ui_components::ReadingItem>>,
     kun_readings: Option<Vec<crate::ui_components::ReadingItem>>,
-    radicals: Option<Vec<RadicalDisplay>>,
+    components: Option<Vec<ComponentDisplay>>,
     example_words: Option<Vec<(String, String)>>,
     grammar_info: Option<GrammarInfo>,
     #[prop(into)] known_kanji: Signal<HashSet<char>>,
@@ -44,7 +44,7 @@ pub fn LessonCardAnswer(
     let answer_description_stored = StoredValue::new(answer_description);
     let on_readings_stored = StoredValue::new(on_readings);
     let kun_readings_stored = StoredValue::new(kun_readings);
-    let radicals_stored = StoredValue::new(radicals);
+    let components_stored = StoredValue::new(components);
     let examples_stored = StoredValue::new(example_words);
     let grammar_info_stored = StoredValue::new(grammar_info);
     // Only meaningful when grammar_info contains a rule_id — controls "More details" expand
@@ -211,7 +211,7 @@ pub fn LessonCardAnswer(
                         <KanjiCardDetails
                             kanji=question.get_value()
                             name=answer.get_value()
-                            radicals=radicals_stored.get_value()
+                            components=components_stored.get_value()
                             example_words=examples_stored.get_value()
                             on_readings=on_readings_stored.get_value()
                             kun_readings=kun_readings_stored.get_value()

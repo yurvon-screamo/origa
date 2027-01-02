@@ -108,7 +108,8 @@
   },
   "legal": {
     "privacy_policy": "Политика конфиденциальности",
-    "terms_of_service": "Условия использования"
+    "terms_of_service": "Условия использования",
+    "data_sources": "Источники данных"
   },
   "onboarding": {
     "steps": {

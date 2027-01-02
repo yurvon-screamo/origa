@@ -9,7 +9,7 @@ use super::kanji_card_data::extract_kanji_card_data;
 use super::kanji_card_details::KanjiCardDetails;
 
 /// The full-card expand on a quiz result: from the result the learner
-/// unfolds the complete kanji card (readings, meaning, radicals,
+/// unfolds the complete kanji card (readings, meaning, components,
 /// writing, examples — the canonical [`KanjiCardDetails`]) or the
 /// complete grammar rule ([`GrammarDetailsExpand`]).
 ///
@@ -21,7 +21,7 @@ use super::kanji_card_details::KanjiCardDetails;
 ///
 /// Kanji composition (plan §2): canonical mount as-is — readings and
 /// the «Значение» row are always visible, the internal
-/// `kanji-details-toggle` unfolds radicals/writing/examples; no outer
+/// `kanji-details-toggle` unfolds components/writing/examples; no outer
 /// toggle. The «Значение» row carries the SAME `card.answer` text the
 /// result previously echoed through a dedicated name box — the box is
 /// superseded, the duplicate is avoided by construction. An empty name
@@ -52,7 +52,7 @@ pub fn QuizFullCardExpand(
                 <KanjiCardDetails
                     kanji=symbol
                     name=name
-                    radicals=data.radicals
+                    components=data.components
                     example_words=data.example_words
                     on_readings=data.on_readings
                     kun_readings=data.kun_readings

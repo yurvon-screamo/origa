@@ -8,7 +8,7 @@
 //!
 //! Wire encodings: furigana and the legacy phrase v2 index are raw
 //! `header + payload`; vocabulary and pitch are deflate-wrapped whole
-//! (`DEFLATED_RKYV_SCHEMA_VERSION`, uwuwu #1484); grammar/kanji/radicals
+//! (`DEFLATED_RKYV_SCHEMA_VERSION`, uwuwu #1484); grammar/kanji/radicals/components
 //! and the phrase bundles are deflated-JSON blobs whose payload is the
 //! source JSON verbatim (uwuwu #1451 pattern).
 //!
@@ -50,10 +50,13 @@ const GRAMMAR_V3_SOURCE: &str = "grammar/grammar_v3.json";
 const GRAMMAR_V3_BLOB: &str = "grammar/grammar_v3.rkyv";
 const KANJI_SOURCE: &str = "dictionary/kanji.json";
 const KANJI_BLOB: &str = "dictionary/kanji.rkyv";
+/// The radicals blob outlives its reader: while uwuwu #3489 holds, the
+/// manifest carries both objects for the released clients and `master`
+/// that still read them (owner's decision of 02.01.2027).
 const RADICALS_SOURCE: &str = "dictionary/radicals.json";
 const RADICALS_BLOB: &str = "dictionary/radicals.rkyv";
-const KANJI_IDS_SOURCE: &str = "dictionary/kanji_ids.json";
-const KANJI_IDS_BLOB: &str = "dictionary/kanji_ids.rkyv";
+const KANJI_COMPONENTS_SOURCE: &str = "dictionary/kanji_components.json";
+const KANJI_COMPONENTS_BLOB: &str = "dictionary/kanji_components.rkyv";
 const CHUNK_COUNT: usize = 11;
 
 fn sha256_hex(data: &[u8]) -> String {
@@ -411,7 +414,7 @@ fn build_phrase_bundle_blobs(cdn_dir: &Path) -> Result<bool, String> {
 }
 
 /// Build a deflated-JSON blob (uwuwu #1451 pattern, generalized in #1484
-/// for grammar/kanji/radicals): the payload is the source JSON verbatim,
+/// for grammar/kanji/radicals/components): the payload is the source JSON verbatim,
 /// the manifest guard binds the blob to the source JSON — a VERSIONED_FILES
 /// path that always ships in the client manifest. Freshness verifies
 /// schema, source hash AND the guard scheme itself, so a blob built by an
@@ -469,15 +472,16 @@ fn build_kanji_blob(cdn_dir: &Path) -> Result<bool, String> {
     build_deflated_json_blob(cdn_dir, KANJI_SOURCE, KANJI_BLOB)
 }
 
-/// Deflated-JSON blob of radicals.json (uwuwu #1484).
+/// Deflated-JSON blob of radicals.json (uwuwu #1484); see
+/// [`RADICALS_SOURCE`] for why it is still built.
 fn build_radicals_blob(cdn_dir: &Path) -> Result<bool, String> {
     build_deflated_json_blob(cdn_dir, RADICALS_SOURCE, RADICALS_BLOB)
 }
 
-/// Deflated-JSON blob of kanji_ids.json (uwuwu #3447): kanji structures
-/// from Wikidata P5753, built by `scripts/build_kanji_ids.py`.
-fn build_kanji_ids_blob(cdn_dir: &Path) -> Result<bool, String> {
-    build_deflated_json_blob(cdn_dir, KANJI_IDS_SOURCE, KANJI_IDS_BLOB)
+/// Deflated-JSON blob of kanji_components.json (uwuwu #3481): stroke
+/// tiles and element metadata, built by `scripts/build_kanji_components.py`.
+fn build_kanji_components_blob(cdn_dir: &Path) -> Result<bool, String> {
+    build_deflated_json_blob(cdn_dir, KANJI_COMPONENTS_SOURCE, KANJI_COMPONENTS_BLOB)
 }
 
 fn build_pitch_index_blob(cdn_dir: &Path) -> Result<bool, String> {
@@ -520,8 +524,8 @@ pub fn run_build_cdn_rkyv(cdn_dir: Option<PathBuf>) -> Result<(), OrigaError> {
         build_kanji_blob(&cdn_dir).map_err(|reason| OrigaError::RepositoryError { reason })?;
     let radicals_rebuilt =
         build_radicals_blob(&cdn_dir).map_err(|reason| OrigaError::RepositoryError { reason })?;
-    let kanji_ids_rebuilt =
-        build_kanji_ids_blob(&cdn_dir).map_err(|reason| OrigaError::RepositoryError { reason })?;
+    let kanji_components_rebuilt = build_kanji_components_blob(&cdn_dir)
+        .map_err(|reason| OrigaError::RepositoryError { reason })?;
 
     if !furigana_rebuilt
         && !vocabulary_rebuilt
@@ -532,7 +536,7 @@ pub fn run_build_cdn_rkyv(cdn_dir: Option<PathBuf>) -> Result<(), OrigaError> {
         && !grammar_rebuilt
         && !kanji_rebuilt
         && !radicals_rebuilt
-        && !kanji_ids_rebuilt
+        && !kanji_components_rebuilt
     {
         println!("All CDN rkyv blobs are fresh, nothing to do");
     }
@@ -585,11 +589,11 @@ mod tests {
             ),
             (
                 RADICALS_SOURCE.to_string(),
-                br#"{"radicals":[{"r":"\u4e00"}]}"#.to_vec(),
+                br#"{"radicals":{"\u4e00":{"strokeCount":1}}}"#.to_vec(),
             ),
             (
-                KANJI_IDS_SOURCE.to_string(),
-                br#"{"ids":{"\u6301":"\u2ff0\u624c\u5bfa"}}"#.to_vec(),
+                KANJI_COMPONENTS_SOURCE.to_string(),
+                br#"{"kanji":{"\u4e00":{"tiles":[]}},"elements":{}}"#.to_vec(),
             ),
         ];
         for index in 1..=CHUNK_COUNT {
@@ -854,7 +858,11 @@ mod tests {
             (GRAMMAR_V3_SOURCE, GRAMMAR_V3_BLOB, build_grammar_v3_blob),
             (KANJI_SOURCE, KANJI_BLOB, build_kanji_blob),
             (RADICALS_SOURCE, RADICALS_BLOB, build_radicals_blob),
-            (KANJI_IDS_SOURCE, KANJI_IDS_BLOB, build_kanji_ids_blob),
+            (
+                KANJI_COMPONENTS_SOURCE,
+                KANJI_COMPONENTS_BLOB,
+                build_kanji_components_blob,
+            ),
         ];
 
         for (source_path, blob_path, build) in cases {
@@ -889,7 +897,11 @@ mod tests {
             (GRAMMAR_V3_SOURCE, GRAMMAR_V3_BLOB, build_grammar_v3_blob),
             (KANJI_SOURCE, KANJI_BLOB, build_kanji_blob),
             (RADICALS_SOURCE, RADICALS_BLOB, build_radicals_blob),
-            (KANJI_IDS_SOURCE, KANJI_IDS_BLOB, build_kanji_ids_blob),
+            (
+                KANJI_COMPONENTS_SOURCE,
+                KANJI_COMPONENTS_BLOB,
+                build_kanji_components_blob,
+            ),
         ];
 
         for (source_path, blob_path, build) in cases {

@@ -25,7 +25,7 @@ The counter-suffix dataset (readings, number bindings, JLPT levels) is maintaine
 
 ## Kanji animations
 
-Stroke order data and animations come from [KanjiVG](https://kanjivg.tagaini.es/) under CC BY-SA 3.0.
+Stroke order data, animations and the component breakdown of kanji (stroke tiles) come from [KanjiVG](https://kanjivg.tagaini.es/) under CC BY-SA 3.0.
 
 ## Tokenization
 

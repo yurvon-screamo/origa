@@ -2,17 +2,17 @@ use super::lesson_state::{LessonState, TriadKind, triad_kind};
 use leptos::prelude::*;
 use origa::domain::{LessonCardView, Rating};
 
-/// Constructor check (uwuwu #3447, US-4): the domain judges the placement;
+/// Constructor check (uwuwu #3481, US-1): the domain judges the placement;
 /// inside the kanji triad the result folds into the single review rating
 /// (middle steps only set the group flag).
 pub fn create_on_constructor_check(
     lesson_state: RwSignal<LessonState>,
-) -> Callback<Vec<Vec<char>>> {
+) -> Callback<Vec<Option<usize>>> {
     let Some(is_disposed) = use_context::<StoredValue<()>>() else {
-        return Callback::new(move |_: Vec<Vec<char>>| {});
+        return Callback::new(move |_: Vec<Option<usize>>| {});
     };
 
-    Callback::new(move |placed: Vec<Vec<char>>| {
+    Callback::new(move |placed: Vec<Option<usize>>| {
         if is_disposed.is_disposed() {
             return;
         }
@@ -56,9 +56,18 @@ pub fn create_on_constructor_check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use origa::dictionary::kanji_structure::Layout;
+    use origa::dictionary::kanji_components::StrokeTile;
     use origa::domain::{Card, ConstructorZone, KanjiWritingCard, LessonCard, LessonCardView};
     use ulid::Ulid;
+
+    fn tile(element: char, d: &str) -> StrokeTile {
+        StrokeTile {
+            element: Some(element),
+            position: None,
+            strokes: vec![d.to_string()],
+            frame: [0.0, 0.0, 10.0, 10.0],
+        }
+    }
 
     fn writing_card() -> LessonCard {
         // The inner card is never read by the handler; a vocabulary card
@@ -72,22 +81,12 @@ mod tests {
             kanji,
             "язык".to_string(),
             "ゴ".to_string(),
-            Layout::LeftRight,
             vec![
-                ConstructorZone::new(
-                    0,
-                    Layout::LeftRight,
-                    vec!["言".to_string()],
-                    "言".to_string(),
-                ),
-                ConstructorZone::new(
-                    1,
-                    Layout::LeftRight,
-                    vec!["吾".to_string()],
-                    "吾".to_string(),
-                ),
+                ConstructorZone::new(0, tile('言', "M0,0")),
+                ConstructorZone::new(1, tile('吾', "M1,1")),
             ],
-            vec!['言', '吾'],
+            vec![tile('言', "M0,0"), tile('吾', "M1,1")],
+            Vec::new(),
         );
         LessonCard::new(Ulid::new(), LessonCardView::KanjiWriting(writing), false)
     }
@@ -111,7 +110,7 @@ mod tests {
             let lesson_state = setup_state(writing_card());
             let on_check = create_on_constructor_check(lesson_state);
 
-            on_check.run(vec![vec!['言'], vec!['吾']]);
+            on_check.run(vec![Some(0), Some(1)]);
             lesson_state.get()
         });
 
@@ -127,7 +126,7 @@ mod tests {
             let lesson_state = setup_state(writing_card());
             let on_check = create_on_constructor_check(lesson_state);
 
-            on_check.run(vec![vec!['吾'], vec!['言']]);
+            on_check.run(vec![Some(1), Some(0)]);
             lesson_state.get()
         });
 

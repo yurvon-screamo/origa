@@ -11,6 +11,7 @@ use rand::{Rng, prelude::IndexedRandom, seq::SliceRandom};
 use std::collections::HashMap;
 
 use crate::dictionary::furigana_dict::{FuriganaEntry, FuriganaStore, get_furigana_dict};
+use crate::dictionary::kanji_components::{StrokeTile, kanji_rest, kanji_tiles};
 use crate::dictionary::pitch_audio::get_audio_for_word;
 use crate::dictionary::removed_popular_words::REMOVED_POPULAR_WORDS;
 use crate::domain::hiragana_to_katakana;
@@ -740,55 +741,18 @@ pub(crate) fn generate_kanji_reading_word(
     Ok(LessonCardView::Normal(original_card))
 }
 
-/// Flattened leaf texts of a structure subtree, in reading order.
-fn subtree_leaves(node: &crate::dictionary::kanji_structure::IdsNode) -> Vec<String> {
-    match node {
-        crate::dictionary::kanji_structure::IdsNode::Leaf(text) => vec![text.clone()],
-        crate::dictionary::kanji_structure::IdsNode::Group { children, .. } => {
-            children.iter().flat_map(subtree_leaves).collect()
-        },
-    }
+/// Whether the kanji gets a constructor step (uwuwu #3481, US-2): two or
+/// more tiles. A kanji cut into one tile or none (長, 人, 日) has no
+/// honest decomposition and no third step — the lesson stays a pair.
+pub(crate) fn has_constructor(tiles: &[StrokeTile]) -> bool {
+    tiles.len() >= 2
 }
 
-fn leaf_layout(
-    node: &crate::dictionary::kanji_structure::IdsNode,
-) -> crate::dictionary::kanji_structure::Layout {
-    match node {
-        crate::dictionary::kanji_structure::IdsNode::Group { layout, .. } => *layout,
-        crate::dictionary::kanji_structure::IdsNode::Leaf(_) => {
-            crate::dictionary::kanji_structure::Layout::LeftRight
-        },
-    }
-}
-
-/// A stroke glyph — a piece a learner reads as a stroke, not as a
-/// component. Explicit stroke code points only; radical-supplement and
-/// Kangxi forms (⺌, ⺼) are components a learner sees as parts, so a
-/// kanji built from them keeps its constructor step (review round 2).
-pub(crate) fn is_stroke_component(ch: char) -> bool {
-    matches!(
-        ch,
-        '一' | '丨' | '丿' | '丶' | '乙' | '乀' | '乁' | '乚' | '乛' | '亅' | '㇀'
-    ) || matches!(ch as u32, 0x31C0..=0x31E3)
-}
-
-/// Whether the kanji gets a constructor step (uwuwu #3447, US-4 and
-/// design decision 5): renderability of the tiles is a property of the
-/// shipped data (the builder script filters records against the font
-/// cmaps; the pin is `scripts/tests/test_kanji_ids_tiles.py`), and the
-/// record must not be a bare stroke decomposition — a kanji that is
-/// itself a component (人 = 丿 + 乀, 十 = 一 + 丨) has no writing step,
-/// the owner's choice of 31.12 (comment 12961, «1, ок»: «конструктор из
-/// черт не строится»).
-pub(crate) fn has_constructor(leaves: &[char]) -> bool {
-    !leaves.is_empty() && !leaves.iter().all(|ch| is_stroke_component(*ch))
-}
-
-/// Kanji constructor step (uwuwu #3447, US-4): zones are the direct
-/// children of the structure root; tiles are the kanji's own components
-/// plus look-alike neighbours' components, capped at eight. A kanji
-/// without a usable record degrades to the plain showing (the review
-/// then has no writing step — design decision 5).
+/// Kanji constructor step (uwuwu #3481, US-1): zones are the kanji's tiles
+/// in their place and size; the bank holds the kanji's own tiles plus
+/// tiles of look-alike neighbours, capped at eight, in a shuffled order. A kanji without tiles
+/// for a constructor degrades to the plain showing (the review then has no
+/// writing step).
 pub(crate) fn generate_kanji_writing(
     original_card: Card,
     lang: &NativeLanguage,
@@ -806,67 +770,36 @@ pub(crate) fn generate_kanji_writing(
     let Some(&target) = text.first().filter(|_| text.len() == 1) else {
         return Ok(LessonCardView::Normal(original_card));
     };
-    let Some(root) = crate::dictionary::kanji_structure::kanji_structure(target) else {
-        return Ok(LessonCardView::Normal(original_card));
-    };
-    let crate::dictionary::kanji_structure::IdsNode::Group {
-        layout: root_layout,
-        children,
-    } = root
-    else {
-        return Ok(LessonCardView::Normal(original_card));
-    };
     let Ok(info) = get_kanji_info(kanji_card.kanji().text()) else {
         return Ok(LessonCardView::Normal(original_card));
     };
-    let leaf_texts: Vec<String> = children.iter().flat_map(subtree_leaves).collect();
-    let leaves: Vec<char> = leaf_texts.iter().flat_map(|t| t.chars()).collect();
-    if !has_constructor(&leaves) {
-        // Stroke-only record (人, 十): the owner's «шаг выпадает» rule.
-        // Debug-logged so the class stays countable in telemetry.
-        tracing::debug!(kanji = %target, leaves = leaves.len(), "no constructor step: stroke-only decomposition");
+    let own: Vec<StrokeTile> = kanji_tiles(target).to_vec();
+    if !has_constructor(&own) {
+        tracing::debug!(kanji = %target, tiles = own.len(), "no constructor step: fewer than two tiles");
         return Ok(LessonCardView::Normal(original_card));
     }
-
-    let zones: Vec<ConstructorZone> = children
+    let zones: Vec<ConstructorZone> = own
         .iter()
+        .cloned()
         .enumerate()
-        .map(|(id, child)| {
-            let leaves = subtree_leaves(child);
-            let answer: String = leaves.concat();
-            ConstructorZone::new(id, leaf_layout(child), leaves, answer)
-        })
+        .map(|(id, tile)| ConstructorZone::new(id, tile))
         .collect();
-    if zones.is_empty() {
-        return Ok(LessonCardView::Normal(original_card));
-    }
 
-    let mut tiles: Vec<char> = zones
-        .iter()
-        .flat_map(|zone| zone.answer().chars())
-        .collect();
+    let mut tiles: Vec<StrokeTile> = own.clone();
     for neighbour in neighbours(target, 8) {
-        if tiles.len() >= 8 {
-            break;
-        }
-        if let Some(node) = crate::dictionary::kanji_structure::kanji_structure(neighbour) {
-            let leaves: Vec<char> = subtree_leaves(node)
-                .iter()
-                .flat_map(|t| t.chars())
-                .collect();
-            for leaf in leaves {
-                if tiles.len() >= 8 {
-                    break;
-                }
-                // Rare stroke-only glyphs outside the dictionary often
-                // miss the bundled font subsets and render as tofu;
-                // distractors stay within dictionary characters.
-                if !tiles.contains(&leaf) && get_kanji_info(&leaf.to_string()).is_ok() {
-                    tiles.push(leaf);
-                }
+        for tile in kanji_tiles(neighbour) {
+            // A distractor is a component the kanji itself does not
+            // contain: another 馬 next to the kanji's own 馬 is no option,
+            // whatever its stroke geometry.
+            let is_new = own.iter().all(|known| known.element != tile.element);
+            if is_new && tiles.len() < 8 {
+                tiles.push(tile.clone());
             }
         }
     }
+    // The whole bank is shuffled: a bank that opens with the kanji's own
+    // tiles in zone order is solved by taking the tiles in order, and the
+    // step then measures nothing (review round 1, High).
     tiles.shuffle(rng);
 
     let mut readings: Vec<String> = info.kun_readings().to_vec();
@@ -877,9 +810,9 @@ pub(crate) fn generate_kanji_writing(
         original_card,
         info.description(lang),
         readings.join(" · "),
-        *root_layout,
         zones,
         tiles,
+        kanji_rest(target).to_vec(),
     )))
 }
 

@@ -2896,8 +2896,8 @@ fn furigana_dict_with_word(word: &str) -> bool {
 #[test]
 fn kanji_triad_expands_meaning_into_reading_and_writing_slots() {
     real_dictionaries_or_skip!();
-    crate::test_support::init_kanji_structures_from_cdn();
-    if !crate::dictionary::kanji_structure::is_kanji_structure_loaded()
+    crate::test_support::init_kanji_components_from_cdn();
+    if !crate::dictionary::kanji_components::is_kanji_components_loaded()
         || !furigana_dict_with_word("持参")
     {
         return;

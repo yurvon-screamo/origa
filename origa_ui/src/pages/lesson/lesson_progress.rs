@@ -361,7 +361,7 @@ mod tests {
                 card,
                 "язык".to_string(),
                 String::new(),
-                origa::dictionary::kanji_structure::Layout::LeftRight,
+                Vec::new(),
                 Vec::new(),
                 Vec::new(),
             )),

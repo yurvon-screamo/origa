@@ -1,7 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 
 /**
- * Kanji-triad locators and readings for the lesson (uwuwu #3447): the
+ * Kanji-triad locators and readings for the lesson (uwuwu #3481): the
  * meaning quiz with its contrast pair, the word-reading step and the
  * component constructor. Kept out of `LessonPage` on purpose: the
  * shots harness hashes `lesson.page.ts` into the source digest of the
@@ -12,7 +12,7 @@ const CARD_ACTION_TIMEOUT = 10_000;
 
 export class LessonTriadPage {
   readonly lessonCard: Locator;
-  // Kanji triad (uwuwu #3447): the meaning quiz with its contrast pair,
+  // Kanji triad (uwuwu #3481): the meaning quiz with its contrast pair,
   // the word-reading step and the component constructor.
   readonly kanjiQuizGlyph: Locator;
   readonly kanjiContrast: Locator;
@@ -112,16 +112,56 @@ export class LessonTriadPage {
     });
   }
 
-  /** Texts placed in the constructor zones, one entry per zone. */
-  async constructorZoneTexts(): Promise<string[]> {
-    return this.constructorZones.allTextContents();
+  /** Elements of the zones in DOM order; `?` for an unnamed tile. */
+  async constructorZoneElements(): Promise<string[]> {
+    return this.constructorZones.evaluateAll((zones) =>
+      zones.map((zone) => (zone as HTMLElement).dataset.zoneElement ?? ""),
+    );
   }
 
-  /** The bank tile labelled exactly `tile`. */
-  constructorTile(tile: string): Locator {
+  /** Machine state of every zone: "", "correct" or "wrong". */
+  async constructorZoneStates(): Promise<string[]> {
+    return this.constructorZones.evaluateAll((zones) =>
+      zones.map((zone) => (zone as HTMLElement).dataset.zoneState ?? ""),
+    );
+  }
+
+  /** Whether every zone holds a tile. */
+  async constructorZonesPlaced(): Promise<boolean[]> {
+    return this.constructorZones.evaluateAll((zones) =>
+      zones.map((zone) => (zone as HTMLElement).dataset.placed === "true"),
+    );
+  }
+
+  /** Number of stroke paths on the canvas. */
+  async constructorStrokeCount(): Promise<number> {
+    return this.constructorCanvas
+      .locator("[data-testid='kanji-constructor-strokes'] path")
+      .count();
+  }
+
+  /** Elements of the bank tiles in bank order. */
+  async constructorTileElements(): Promise<string[]> {
+    return this.constructorTiles.evaluateAll((tiles) =>
+      tiles.map((tile) => (tile as HTMLElement).dataset.tileElement ?? ""),
+    );
+  }
+
+  /** The bank tile labelled exactly `element`. */
+  constructorTile(element: string): Locator {
     return this.constructorTiles
-      .filter({ hasText: new RegExp(`^${tile}$`) })
+      .and(this.page.locator(`[data-tile-element="${element}"]`))
       .first();
+  }
+
+  /** A named bank tile that is no tile of the kanji (a distractor); its
+   * element label, `null` when the bank holds none. */
+  async constructorDistractor(): Promise<string | null> {
+    const zones = new Set(await this.constructorZoneElements());
+    const elements = await this.constructorTileElements();
+    return (
+      elements.find((element) => element !== "?" && !zones.has(element)) ?? null
+    );
   }
 }
 

@@ -64,10 +64,11 @@ pub use jlpt_progress::{
     CategoryCounts, CategoryProgress, JlptProgress, LevelProgressDetail, ProgressUpdate,
 };
 pub use knowledge::NewCardPolicy;
-/// Kanji structure rules (uwuwu #3447): components, look-alikes.
+/// Kanji component rules (uwuwu #3481): look-alikes and the parts that
+/// tell them apart.
 pub use knowledge::kanji_structure::{
-    component_leaves, direct_components, distinguishing, neighbours, shared_ratio, similarity,
-    similarity_of, weighted_components,
+    ComponentKey, distinguishing, neighbours, shared_ratio, similarity, similarity_of,
+    weighted_components,
 };
 pub use knowledge::knowledge_set_codec;
 pub use knowledge::{

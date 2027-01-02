@@ -82,16 +82,39 @@ pub fn get_all_kanji() -> Vec<char> {
 
 /// Comparator that orders kanji by perceived learning difficulty.
 ///
-/// Primary key: number of radicals (ascending) — fewer radicals are introduced
-/// first. Secondary key: `used_in` frequency (descending) — among kanji with
-/// the same radical count, the most frequently used ones come first because
+/// Primary key: number of tiles the kanji is cut into (ascending, 0 and 1
+/// tiles both count as 1) — fewer parts are introduced first; until the
+/// components dictionary is loaded every kanji counts as 1 tile. Secondary
+/// key: `used_in` frequency (descending) — among kanji with the same tile
+/// count, the most frequently used ones come first because
 /// they pay back the learning effort sooner. `Iterator::sort_by` is stable,
 /// so kanji equal on both keys keep their source order.
 pub fn kanji_difficulty_cmp(a: &KanjiInfo, b: &KanjiInfo) -> std::cmp::Ordering {
-    a.radicals_chars()
-        .len()
-        .cmp(&b.radicals_chars().len())
+    difficulty_cmp(a, b, tile_count(a), tile_count(b))
+}
+
+fn difficulty_cmp(
+    a: &KanjiInfo,
+    b: &KanjiInfo,
+    a_tiles: usize,
+    b_tiles: usize,
+) -> std::cmp::Ordering {
+    a_tiles
+        .cmp(&b_tiles)
         .then_with(|| b.used_in().cmp(&a.used_in()))
+}
+
+/// Primary difficulty key of a kanji: [`kanji_difficulty_cmp`] sorts by it.
+pub fn kanji_difficulty_key(info: &KanjiInfo) -> usize {
+    tile_count(info)
+}
+
+/// 1 for a kanji without tiles and before the components dictionary is
+/// loaded, else the number of its tiles.
+fn tile_count(info: &KanjiInfo) -> usize {
+    crate::dictionary::kanji_components::kanji_tiles(info.kanji())
+        .len()
+        .max(1)
 }
 
 /// A kanji reading is considered "rare" when it is demonstrated by at most this
@@ -143,7 +166,6 @@ pub struct KanjiInfo {
     description_en: Vec<String>,
     description_ko: Vec<String>,
     description_vi: Vec<String>,
-    radicals: Vec<char>,
     popular_words: Vec<String>,
     on_readings: Vec<String>,
     kun_readings: Vec<String>,
@@ -199,10 +221,6 @@ impl KanjiInfo {
         } else {
             &self.description_en
         }
-    }
-
-    pub fn radicals_chars(&self) -> &[char] {
-        &self.radicals
     }
 
     pub fn popular_words(&self) -> &[String] {
@@ -310,12 +328,6 @@ impl KanjiDatabase {
                     },
                 };
                 let jlpt = JapaneseLevel::from_str_or_default(&k.jlpt);
-                let radicals = k
-                    .radicals
-                    .into_iter()
-                    .flat_map(|r| r.chars().collect::<Vec<_>>())
-                    .collect::<Vec<char>>();
-
                 Some((
                     kanji_char.to_string(),
                     KanjiInfo {
@@ -326,7 +338,6 @@ impl KanjiDatabase {
                         description_en: k.description_en,
                         description_ko: k.description_ko,
                         description_vi: k.description_vi,
-                        radicals,
                         popular_words: k.popular_words,
                         on_readings: k.on_readings,
                         kun_readings: k.kun_readings,
@@ -374,7 +385,6 @@ struct KanjiStoredType {
     description_ko: Vec<String>,
     #[serde(default, deserialize_with = "deserialize_string_or_vec")]
     description_vi: Vec<String>,
-    radicals: Vec<String>,
     popular_words: Vec<String>,
     #[serde(default)]
     on_readings: Vec<String>,
@@ -589,7 +599,6 @@ mod tests {
         }"#;
         let db = KanjiDatabase::from_json(json).unwrap();
         let info = db.get_kanji_info("測").unwrap();
-        assert_eq!(info.radicals_chars().len(), 0);
         assert!(info.popular_words().is_empty());
     }
 
@@ -643,24 +652,19 @@ mod tests {
     }
 
     #[test]
-    fn kanji_info_radicals_expanded_from_multichar_strings() {
+    fn kanji_info_loads_without_the_legacy_radicals_field() {
+        // The CDN file keeps `radicals` until every released client ignores
+        // it (uwuwu #3481): the field is read by none and blocks nothing.
         let json = r#"{
             "kanji": [{
-                "kanji": "木",
-                "jlpt": "N5",
-                "used_in": 100,
-                "description_ru": ["дерево"],
-                "description_en": ["tree"],
-                "radicals": ["木", "一"],
-                "popular_words": [],
-                "on_readings": ["ボク", "モク"],
-                "kun_readings": ["き", "こ"]
+                "kanji": "木", "jlpt": "N5", "used_in": 100,
+                "description_ru": ["дерево"], "description_en": ["tree"],
+                "popular_words": []
             }]
         }"#;
         let db = KanjiDatabase::from_json(json).unwrap();
-        let info = db.get_kanji_info("木").unwrap();
-        assert!(info.radicals_chars().contains(&'木'));
-        assert!(info.radicals_chars().contains(&'一'));
+
+        assert_eq!(db.get_kanji_info("木").unwrap().kanji(), '木');
     }
 
     #[test]
@@ -891,7 +895,7 @@ mod tests {
     }
 
     /// Test helper: build a `KanjiInfo` with only the fields the comparator reads.
-    fn make_kanji(kanji: char, radicals: Vec<char>, used_in: u32) -> KanjiInfo {
+    fn make_kanji(kanji: char, used_in: u32) -> KanjiInfo {
         KanjiInfo {
             kanji,
             jlpt: JapaneseLevel::N5,
@@ -900,7 +904,6 @@ mod tests {
             description_en: vec!["test".to_string()],
             description_ko: vec![],
             description_vi: vec![],
-            radicals,
             popular_words: vec![],
             on_readings: vec![],
             kun_readings: vec![],
@@ -909,74 +912,41 @@ mod tests {
     }
 
     #[test]
-    fn kanji_difficulty_cmp_less_radicals_first() {
-        // Arrange
-        let one_radical = make_kanji('一', vec!['一'], 100);
-        let three_radicals = make_kanji('年', vec!['ノ', '一', '干'], 100);
+    fn difficulty_cmp_fewer_tiles_first() {
+        let one_tile = make_kanji('一', 100);
+        let three_tiles = make_kanji('年', 100);
 
-        // Act
-        let ordering = kanji_difficulty_cmp(&one_radical, &three_radicals);
-
-        // Assert
-        assert_eq!(ordering, std::cmp::Ordering::Less);
-    }
-
-    #[test]
-    fn kanji_difficulty_cmp_same_radicals_higher_used_in_first() {
-        // Arrange — same radical count, but `frequent` is used more often
-        let rare = make_kanji('甲', vec!['田'], 10);
-        let frequent = make_kanji('乙', vec!['田'], 1000);
-
-        // Act — `frequent` should come before `rare`
-        let ordering = kanji_difficulty_cmp(&frequent, &rare);
-
-        // Assert — desc by used_in: frequent (1000) < rare (10) in sort order
-        assert_eq!(ordering, std::cmp::Ordering::Less);
-    }
-
-    #[test]
-    fn kanji_difficulty_cmp_same_radicals_same_used_in_equal() {
-        // Arrange
-        let a = make_kanji('甲', vec!['田'], 500);
-        let b = make_kanji('乙', vec!['田'], 500);
-
-        // Act
-        let ordering = kanji_difficulty_cmp(&a, &b);
-
-        // Assert — equal on both keys, stable sort keeps source order
-        assert_eq!(ordering, std::cmp::Ordering::Equal);
-    }
-
-    #[test]
-    fn kanji_difficulty_cmp_radicals_take_priority_over_used_in() {
-        // Arrange — `few` has fewer radicals but lower used_in; `many` has more
-        // radicals but higher used_in. Radical count must win.
-        let few = make_kanji('一', vec!['一'], 10);
-        let many = make_kanji('森', vec!['木', '木', '木'], 9999);
-
-        // Act
-        let ordering = kanji_difficulty_cmp(&few, &many);
-
-        // Assert
-        assert_eq!(ordering, std::cmp::Ordering::Less);
-    }
-
-    #[test]
-    fn sort_by_difficulty_orders_simple_frequent_first() {
-        // Arrange — three kanji with deliberately mixed difficulty signals
-        let k0 = make_kanji('森', vec!['木', '木', '木'], 50);
-        let k1 = make_kanji('一', vec!['一'], 2077);
-        let k2 = make_kanji('本', vec!['一', '木'], 1040);
-        let mut list: Vec<&KanjiInfo> = vec![&k0, &k1, &k2];
-
-        // Act
-        sort_by_difficulty(&mut list);
-
-        // Assert — order: 一 (1 radical, used most) → 本 (2 radicals) → 森 (3 radicals)
         assert_eq!(
-            list.iter().map(|k| k.kanji()).collect::<Vec<_>>(),
-            vec!['一', '本', '森']
+            difficulty_cmp(&one_tile, &three_tiles, 1, 3),
+            std::cmp::Ordering::Less
         );
+    }
+
+    #[test]
+    fn difficulty_cmp_same_tiles_higher_used_in_first() {
+        let rare = make_kanji('甲', 10);
+        let frequent = make_kanji('乙', 1000);
+
+        assert_eq!(
+            difficulty_cmp(&frequent, &rare, 2, 2),
+            std::cmp::Ordering::Less
+        );
+    }
+
+    #[test]
+    fn difficulty_cmp_same_tiles_same_used_in_equal() {
+        let a = make_kanji('甲', 500);
+        let b = make_kanji('乙', 500);
+
+        assert_eq!(difficulty_cmp(&a, &b, 2, 2), std::cmp::Ordering::Equal);
+    }
+
+    #[test]
+    fn difficulty_cmp_tiles_take_priority_over_used_in() {
+        let few = make_kanji('一', 10);
+        let many = make_kanji('森', 9999);
+
+        assert_eq!(difficulty_cmp(&few, &many, 2, 3), std::cmp::Ordering::Less);
     }
 
     /// Test helper: a `KanjiInfo` with explicit reading_frequencies for
@@ -993,7 +963,6 @@ mod tests {
             description_en: vec!["life".to_string()],
             description_ko: vec![],
             description_vi: vec![],
-            radicals: vec!['生'],
             popular_words: vec![],
             on_readings: vec!["セイ".to_string()],
             kun_readings: vec!["なる".to_string()],
@@ -1018,7 +987,7 @@ mod tests {
 
     #[test]
     fn reading_frequency_returns_none_for_empty_map() {
-        let info = make_kanji('日', vec!['日'], 100);
+        let info = make_kanji('日', 100);
         assert_eq!(info.reading_frequency("ニチ"), None);
     }
 
@@ -1038,7 +1007,7 @@ mod tests {
     #[test]
     fn is_rare_reading_returns_false_for_empty_map() {
         // Legacy kanji.json (no reading_frequencies field) → nothing is rare.
-        let info = make_kanji('日', vec!['日'], 100);
+        let info = make_kanji('日', 100);
         assert!(!info.is_rare_reading("ニチ"));
     }
 

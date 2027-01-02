@@ -13,7 +13,7 @@ use crate::repository::cache_manager::guard_expectation_for;
 use crate::repository::cdn_provider;
 
 // v3 (uwuwu #1451): phrase content switched from raw JSON to deflated
-// bundle blobs. v4 (uwuwu #1484): dictionary/grammar/kanji/radicals/pitch
+// bundle blobs. v4 (uwuwu #1484): dictionary/grammar/kanji/components/pitch
 // precache also switched to deflated blobs — the key bump forces a
 // one-time re-precache so updated clients pick the blob layout (legacy
 // JSON keys are cleaned up after the successful pass).
@@ -57,8 +57,7 @@ pub fn get_base_bundle_resources() -> Vec<String> {
     // by the legacy cleanup after a successful pass.
     resources.push("dictionary/vocabulary.rkyv".to_string());
     resources.push("dictionary/kanji.rkyv".to_string());
-    resources.push("dictionary/radicals.rkyv".to_string());
-    resources.push("dictionary/kanji_ids.rkyv".to_string());
+    resources.push("dictionary/kanji_components.rkyv".to_string());
     resources.push("grammar/grammar_v3.rkyv".to_string());
     resources.push("phrases/phrase_index.v3.rkyv".to_string());
 
@@ -369,13 +368,19 @@ fn legacy_cleanup_pairs() -> Vec<(String, String)> {
         "dictionary/kanji.rkyv".to_string(),
     ));
     pairs.push((
-        "dictionary/radicals.json".to_string(),
-        "dictionary/radicals.rkyv".to_string(),
+        "dictionary/kanji_components.json".to_string(),
+        "dictionary/kanji_components.rkyv".to_string(),
     ));
-    pairs.push((
-        "dictionary/kanji_ids.json".to_string(),
-        "dictionary/kanji_ids.rkyv".to_string(),
-    ));
+    // Retired dictionaries (uwuwu #3481): a client that loaded the radicals
+    // or the IDS structures keeps their JSON in its cache; it goes once
+    // the successor blob is cached. The retired blobs stay — a blob is
+    // never a cleanup target.
+    for retired in ["dictionary/radicals.json", "dictionary/kanji_ids.json"] {
+        pairs.push((
+            retired.to_string(),
+            "dictionary/kanji_components.rkyv".to_string(),
+        ));
+    }
     pairs.push((
         "grammar/grammar_v3.json".to_string(),
         "grammar/grammar_v3.rkyv".to_string(),
@@ -422,8 +427,7 @@ mod tests {
         assert!(resources.contains(&"dictionaries/JmdictFurigana.txt".to_string()));
         assert!(resources.contains(&"dictionary/vocabulary.rkyv".to_string()));
         assert!(resources.contains(&"dictionary/kanji.rkyv".to_string()));
-        assert!(resources.contains(&"dictionary/radicals.rkyv".to_string()));
-        assert!(resources.contains(&"dictionary/kanji_ids.rkyv".to_string()));
+        assert!(resources.contains(&"dictionary/kanji_components.rkyv".to_string()));
         assert!(resources.contains(&"grammar/grammar_v3.rkyv".to_string()));
         assert!(resources.contains(&"phrases/phrase_index.v3.rkyv".to_string()));
         assert!(resources.contains(&"pitch/index.rkyv".to_string()));
@@ -432,7 +436,7 @@ mod tests {
 
     #[test]
     fn base_bundle_rides_blobs_instead_of_raw_json_for_every_converted_family() {
-        // uwuwu #1484: dictionary chunks, grammar, kanji, radicals and
+        // uwuwu #1484: dictionary chunks, grammar, kanji, components and
         // pitch precache their deflated blobs — the raw JSON files never
         // ride the precache pass (detector-invisible wire format, the
         // JSON sources stay on CDN as fallback + released-client source).
@@ -440,8 +444,7 @@ mod tests {
 
         assert!(resources.contains(&"dictionary/vocabulary.rkyv".to_string()));
         assert!(!resources.contains(&"dictionary/kanji.json".to_string()));
-        assert!(!resources.contains(&"dictionary/radicals.json".to_string()));
-        assert!(!resources.contains(&"dictionary/kanji_ids.json".to_string()));
+        assert!(!resources.contains(&"dictionary/kanji_components.json".to_string()));
         assert!(!resources.contains(&"grammar/grammar_v3.json".to_string()));
         assert!(!resources.contains(&"pitch/index.json".to_string()));
         for chunk in VOCABULARY_CHUNK_PATHS {
@@ -515,13 +518,15 @@ mod tests {
             "dictionary/kanji.rkyv".to_string(),
         ));
         expected.push((
-            "dictionary/radicals.json".to_string(),
-            "dictionary/radicals.rkyv".to_string(),
+            "dictionary/kanji_components.json".to_string(),
+            "dictionary/kanji_components.rkyv".to_string(),
         ));
-        expected.push((
-            "dictionary/kanji_ids.json".to_string(),
-            "dictionary/kanji_ids.rkyv".to_string(),
-        ));
+        for retired in ["dictionary/radicals.json", "dictionary/kanji_ids.json"] {
+            expected.push((
+                retired.to_string(),
+                "dictionary/kanji_components.rkyv".to_string(),
+            ));
+        }
         expected.push((
             "grammar/grammar_v3.json".to_string(),
             "grammar/grammar_v3.rkyv".to_string(),
