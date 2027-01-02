@@ -289,6 +289,57 @@ def test_second_promotion_of_same_tag_is_a_noop():
     assert transport.prod["manifest.json"] is manifest_before
 
 
+def test_rollback_dry_run_writes_nothing():
+    """`--rollback --dry-run` verifies the archive but must not republish:
+    the workflow's dry-run input is the only safe probe of a rollback."""
+    transport, client_manifest, _ = _world()
+    client_files = dict(client_manifest["files"])  # type: ignore[arg-type]
+    payload = json.dumps({"version": 1, "files": client_files}, indent=2).encode()
+    transport.prod["manifests/pre-cutover.json"] = payload
+    for key in client_files:
+        transport.prod[key] = transport.dev[key]
+
+    count = promote_cdn.apply_rollback(transport, "pre-cutover", dry_run=True)
+
+    assert count == len(client_files)
+    assert "manifest.json" not in transport.prod
+    assert transport.writes == []
+
+
+def test_apply_refuses_when_a_dev_object_is_missing():
+    """A listed object absent from dev reddens the promotion before any
+    write: the previous release never rests on a hole in the tag's list."""
+    transport, client_manifest, sync_manifest = _world()
+    del transport.dev["pitch/audio/abc.opus"]
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
+    before = dict(transport.prod)
+
+    with pytest.raises(PromotionError, match="verification failed"):
+        promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
+
+    assert transport.prod == before
+    assert transport.writes == []
+
+
+def test_repromotion_after_rollback_is_not_a_noop():
+    """After a rollback the archive still matches the tag but the live
+    manifest does not: the fast path must not skip the re-promotion."""
+    transport, client_manifest, sync_manifest = _world()
+    items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
+    promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
+    rolled = {"grammar/grammar_v3.json": _hash(b"pre-cutover-grammars")}
+    payload = json.dumps({"version": 1, "files": rolled}, indent=2).encode()
+    transport.prod["manifests/pre-cutover.json"] = payload
+    promote_cdn.apply_rollback(transport, "pre-cutover", dry_run=False)
+    transport.writes.clear()
+
+    summary = promote_cdn.apply_promotion(transport, items, client_files, "v9.9.9")
+
+    assert summary["already_promoted"] == 0
+    republished = json.loads(transport.prod["manifest.json"])
+    assert republished["files"] == client_files
+
+
 def test_unsafe_tag_is_refused():
     transport, client_manifest, sync_manifest = _world()
     items, client_files = promote_cdn.build_items(client_manifest, sync_manifest, [])
