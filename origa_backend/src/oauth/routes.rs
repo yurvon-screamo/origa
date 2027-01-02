@@ -8,7 +8,6 @@ use super::HostState;
 use super::sessions::{
     Decision, SESSION_COOKIE, SESSION_MAX_AGE_SECS, Sessions, approval_key, cookie,
 };
-use crate::trailbase::Session;
 use crate::trailbase::jwt::JwtClaims;
 use axum::Json;
 use axum::Router;
@@ -33,7 +32,9 @@ pub fn router(app_origin: &str) -> Router<crate::http::SharedState> {
     use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
     use tower_http::cors::{AllowOrigin, CorsLayer};
     // A malformed configured origin was already refused at startup
-    // (config validation); the loopback fallback only guards the tests.
+    // (config validation in Config::from_env), so this loopback
+    // fallback is unreachable in production; it only keeps literal
+    // test configs (valid loopback origins) from needing a panic path.
     let origin = HeaderValue::from_str(app_origin)
         .unwrap_or_else(|_| HeaderValue::from_static("http://127.0.0.1:1420"));
     let mut origins = vec![origin];
@@ -321,13 +322,16 @@ async fn bridge(
     axum::extract::Form(form): axum::extract::Form<HashMap<String, String>>,
 ) -> Response {
     let state = app.oauth.clone();
-    // Login CSRF guard: a cross-origin form POST always carries Origin;
-    // only the application origin may plant a session in this browser.
+    // Login CSRF guard: browsers always send Origin on a cross-origin
+    // POST, and only the two web application origins may plant a
+    // session in this browser. A missing Origin is a deliberate pass
+    // for non-browser clients (tests, curl) — no browser form POST can
+    // omit it, so the guard keeps its teeth where it matters.
     if let Some(origin) = headers
         .get(axum::http::header::ORIGIN)
         .and_then(|v| v.to_str().ok())
     {
-        if origin != state.app_url {
+        if origin != state.app_url && origin != LEGACY_APP_ORIGIN {
             return StatusCode::FORBIDDEN.into_response();
         }
     }
@@ -354,19 +358,12 @@ async fn bridge(
         tracing::warn!("bridge access token validation refused");
         return redirect(&login_url);
     }
-    let session = Session {
-        auth_token,
-        refresh_token: form
-            .get("refresh_token")
-            .cloned()
-            .filter(|v| !v.trim().is_empty()),
-        claims,
-    };
-    if let Err(e) = state.session_store.save(&session).await {
-        tracing::warn!(error = %e, "storing the TrailBase session failed");
-        return redirect(&login_url);
-    }
-    let sid = state.sessions.create(session.claims.sub.clone());
+    // The supplied pair is validated and dropped: storing the
+    // application's refresh token would make this backend a second
+    // owner of a rotating chain (review high, round 2). The backend's
+    // learning tools act through its own service session instead.
+    let _ = form.get("refresh_token");
+    let sid = state.sessions.create(claims.sub.clone());
     let mut response = redirect(&next);
     response.headers_mut().insert(
         axum::http::header::SET_COOKIE,

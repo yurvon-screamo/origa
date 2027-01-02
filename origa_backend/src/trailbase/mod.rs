@@ -74,12 +74,13 @@ impl TrailBase {
         &self.base
     }
 
-    /// Refreshes an access token that is about to expire. Also the token
-    /// validation probe of the cross-origin bridge and the consent /
-    /// connections JSON calls (C0c, task origa#3581): TrailBase verifies
-    /// the refresh token itself, a forged one answers 401, and the claims
-    /// of the returned pair are read off a token TrailBase just issued on
-    /// this connection.
+    /// Refreshes an access token that is about to expire. Only the
+    /// backend's own service chain is refreshed through here
+    /// (`ServiceSessions`); caller-supplied pairs are never refreshed —
+    /// validation reads go through the records API with the access
+    /// token itself (task origa#3581 round 2: TrailBase rotates the
+    /// refresh token on every use, so spending a caller's pair would
+    /// strand the application's own session).
     pub async fn refresh(&self, refresh_token: &str) -> Result<Session, TrailBaseError> {
         self.token_call(
             "/api/auth/v1/refresh",

@@ -4,7 +4,7 @@
 mod health;
 
 use crate::learning::LearningStore;
-use crate::sessions::SessionStore;
+use crate::sessions::ServiceSessions;
 use crate::trailbase::TrailBase;
 use axum::Router;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 pub struct AppState {
     pub db: crate::db::Db,
     pub trailbase: TrailBase,
-    pub sessions: SessionStore,
+    pub sessions: ServiceSessions,
     pub learning: LearningStore,
     pub oauth: std::sync::Arc<crate::oauth::HostState>,
     pub dictionary_source: crate::dictionary::Source,

@@ -16,8 +16,7 @@ use jwt_helper::access_token;
 use origa::domain::DailyLoad;
 use origa_backend::db;
 use origa_backend::learning::{LearningError, LearningStore, MAX_ATTEMPTS};
-use origa_backend::secrets::Cipher;
-use origa_backend::sessions::{SessionStore, provider_name};
+use origa_backend::sessions::{ServiceSessions, provider_name};
 use origa_backend::trailbase::TrailBase;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -57,10 +56,10 @@ async fn list_rows(
     State(mock): State<Arc<Mock>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    assert_eq!(
-        query.get("filter[trailbase_id][$eq]").map(String::as_str),
-        Some(SUB)
-    );
+    if query.get("filter[trailbase_id][$eq]").map(String::as_str) != Some(SUB) {
+        // A subject with no row: the real API answers an empty list.
+        return Json(serde_json::json!({ "records": [] })).into_response();
+    }
     let mut state = mock.state.lock().await;
     foreign_read(&mut state);
     // TrailBase v0.35.10 answers a list with an object, not a bare array.
@@ -176,11 +175,12 @@ async fn seeded_store(row: serde_json::Value) -> (LearningStore, Arc<Mock>) {
     db::migrations::migrate(&url, 7_316_500_002)
         .await
         .expect("migrations");
-    let db = db::Db::new(db::pool(&url).expect("pool"));
     let (trailbase, mock) = spawn_mock(row).await;
-    let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
-    let session = common::login_pair(&trailbase, "probe@example.org", "pw").await;
-    sessions.save(&session).await.expect("session saved");
+    let sessions = ServiceSessions::new(
+        trailbase.clone(),
+        Some("service@example.org".into()),
+        Some("service-pw".into()),
+    );
     (LearningStore::new(trailbase, sessions), mock)
 }
 
@@ -312,10 +312,9 @@ async fn update_without_a_row_reports_no_data() {
     let _serial = SERIAL.lock().await;
     let (store, _) = seeded_store(stored_row("{\"study_cards\":{},\"lesson_history\":[]}")).await;
     let error = store.read("nobody").await.expect_err("no row for this id");
-    assert!(
-        matches!(error, LearningError::Session(_)),
-        "no session: {error:?}"
-    );
+    // The service session exists (its own chain), so an unknown subject
+    // is a plain missing row now, not a missing session (round 2).
+    assert!(matches!(error, LearningError::NoData), "no row: {error:?}");
 }
 
 #[tokio::test]
@@ -324,4 +323,139 @@ async fn provider_names_follow_the_trailbase_enum() {
     assert_eq!(provider_name(12), "google");
     assert_eq!(provider_name(16), "yandex");
     assert_eq!(provider_name(0), "password");
+}
+
+/// The service chain rotates on refresh and stays the backend's alone:
+/// a near-expiry service token is refreshed once (the old refresh token
+/// is dead at the mock, like prod TrailBase), the rotated pair is then
+/// cached, and a user pair issued by the same mock keeps working —
+/// the pin for the two-owner hazard of review round 2 (ux#3581).
+#[tokio::test]
+async fn service_session_rotates_its_own_chain_only() {
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use axum::routing::post;
+    use axum::{Json, Router};
+    use std::sync::{Arc, Mutex as StdMutex};
+
+    #[derive(Default)]
+    struct Chain {
+        svc_refresh: String,
+        svc_calls: u32,
+        user_refresh: String,
+    }
+    let state = Arc::new(StdMutex::new(Chain {
+        svc_refresh: "svc-refresh-1".into(),
+        user_refresh: "user-refresh-1".into(),
+        ..Chain::default()
+    }));
+    let token = |sub: &str, exp: i64| {
+        let payload = serde_json::json!({ "sub": sub, "exp": exp, "provider": 0 });
+        format!(
+            "e30.{}.c2ln",
+            origa_backend::trailbase::jwt::encode_base64url(
+                serde_json::to_string(&payload).expect("payload").as_bytes()
+            )
+        )
+    };
+    let now_secs = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_secs() as i64
+    };
+    let by_login = state.clone();
+    let login = move |Json(body): Json<serde_json::Value>| {
+        let st = by_login.clone();
+        let token = token.clone();
+        async move {
+            let email = body.get("email").and_then(|v| v.as_str()).unwrap_or("");
+            let guard = st.lock().expect("chain lock");
+            if email == "service@example.org" {
+                // Near-expiry on purpose: the next session() call must refresh.
+                Json(serde_json::json!({
+                    "auth_token": token("service", now_secs() + 10),
+                    "refresh_token": guard.svc_refresh.clone(),
+                }))
+                .into_response()
+            } else {
+                Json(serde_json::json!({
+                    "auth_token": token(email, now_secs() + 3600),
+                    "refresh_token": guard.user_refresh.clone(),
+                }))
+                .into_response()
+            }
+        }
+    };
+    let by_refresh = state.clone();
+    let refresh = move |Json(body): Json<serde_json::Value>| {
+        let st = by_refresh.clone();
+        let token = token.clone();
+        async move {
+            let presented = body
+                .get("refresh_token")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let mut guard = st.lock().expect("chain lock");
+            if presented == guard.svc_refresh {
+                guard.svc_calls += 1;
+                guard.svc_refresh = format!("svc-refresh-{}", guard.svc_calls + 1);
+                Json(serde_json::json!({
+                    "auth_token": token("service", now_secs() + 3600),
+                    "refresh_token": guard.svc_refresh.clone(),
+                }))
+                .into_response()
+            } else if presented == guard.user_refresh {
+                Json(serde_json::json!({
+                    "auth_token": token("user", now_secs() + 3600),
+                    "refresh_token": guard.user_refresh.clone(),
+                }))
+                .into_response()
+            } else {
+                StatusCode::UNAUTHORIZED.into_response()
+            }
+        }
+    };
+    let router = Router::new()
+        .route("/api/auth/v1/login", post(login))
+        .route("/api/auth/v1/refresh", post(refresh));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("port");
+    let base = format!("http://{}", listener.local_addr().expect("addr"));
+    tokio::spawn(async move {
+        axum::serve(listener, router).await.expect("mock serves");
+    });
+    let trailbase = TrailBase::new(&base);
+    let sessions = ServiceSessions::new(
+        trailbase.clone(),
+        Some("service@example.org".into()),
+        Some("service-pw".into()),
+    );
+
+    let first = sessions.session().await.expect("service login");
+    assert_eq!(first.refresh_token.as_deref(), Some("svc-refresh-1"));
+    let second = sessions.session().await.expect("service refresh");
+    assert_eq!(
+        second.refresh_token.as_deref(),
+        Some("svc-refresh-2"),
+        "near-expiry rotates the service chain"
+    );
+    let third = sessions.session().await.expect("cached service pair");
+    assert_eq!(third.auth_token, second.auth_token);
+    assert_eq!(state.lock().expect("chain lock").svc_calls, 1);
+    // The rotated-away token is dead at TrailBase (prod rotation).
+    assert!(
+        trailbase.refresh("svc-refresh-1").await.is_err(),
+        "the old refresh token must be refused after rotation"
+    );
+    // The user's own chain is untouched by the service rotation.
+    let user = common::login_pair(&trailbase, "user@example.org", "pw").await;
+    assert!(
+        trailbase
+            .refresh(&user.refresh_token.clone().unwrap_or_default())
+            .await
+            .is_ok()
+    );
 }

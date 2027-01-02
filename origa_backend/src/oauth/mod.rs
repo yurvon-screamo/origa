@@ -10,7 +10,6 @@ pub mod store;
 
 use crate::config::Config;
 use crate::db::Db;
-use crate::sessions::SessionStore;
 use crate::trailbase::TrailBase;
 use oauth_as::http::ApprovalDecision;
 use oauth_as::http::AuthorizationService;
@@ -34,7 +33,6 @@ pub struct HostState {
     pub server: Arc<AuthorizationServer<store::PgStorage, SystemClock>>,
     pub sessions: Arc<sessions::Sessions>,
     pub trailbase: TrailBase,
-    pub session_store: SessionStore,
     /// Public base URL of this service, no trailing slash.
     pub issuer: String,
     /// Public origin of the application UI (login and consent screens),
@@ -46,7 +44,6 @@ pub async fn build(
     config: &Config,
     db: &Db,
     trailbase: TrailBase,
-    session_store: SessionStore,
 ) -> Result<Arc<HostState>, String> {
     let issuer = config.api_url().trim_end_matches('/').to_string();
     let storage = store::PgStorage::open(db, crate::secrets::Cipher::new(config.secret_key()))
@@ -97,7 +94,6 @@ pub async fn build(
         server: server.clone(),
         sessions,
         trailbase,
-        session_store,
         issuer,
         app_url: config.app_url().to_string(),
     });

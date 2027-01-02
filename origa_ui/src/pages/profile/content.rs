@@ -1,11 +1,7 @@
 use super::{DangerZoneCard, PasswordCard, PersonalDataCard, SettingsCard, legal_card};
-#[cfg(target_arch = "wasm32")]
-use crate::i18n::t;
-use crate::i18n::{native_language_to_locale, use_i18n};
+use crate::i18n::{native_language_to_locale, t, use_i18n};
 use crate::store::AuthStore;
-#[cfg(target_arch = "wasm32")]
-use crate::ui_components::{Button, ButtonVariant};
-use crate::ui_components::{Card, OfflineBundleCard};
+use crate::ui_components::{Button, ButtonVariant, Card, OfflineBundleCard};
 use crate::utils::display_name::editable_username_for;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -240,11 +236,11 @@ pub fn ProfileContent() -> impl IntoView {
         });
     });
 
-    // The connections screen exists only in web builds (the backend
-    // answers the two web origins in CORS; a Tauri shell has no bridge
-    // and would land on a permanent error) — link included.
-    #[cfg(target_arch = "wasm32")]
-    let connections_card = Some({
+    // The connections screen exists only outside Tauri shells (no
+    // bridge there; the link would land on a permanent error). Tauri
+    // shells build the same wasm32 crate, so the gate is the runtime
+    // `is_tauri()` check, not cfg (review ux#3581 round 2).
+    let connections_card = (!crate::core::tauri::is_tauri()).then(|| {
         let navigate = navigate.clone();
         view! {
             <Card shadow=Signal::derive(|| true)>
@@ -264,8 +260,6 @@ pub fn ProfileContent() -> impl IntoView {
         }
         .into_any()
     });
-    #[cfg(not(target_arch = "wasm32"))]
-    let connections_card: Option<leptos::tachys::view::any_view::AnyView> = None;
 
     view! {
         <div class="profile-layout" data-testid="profile-content">

@@ -24,7 +24,6 @@ use origa_backend::http::AppState;
 use origa_backend::learning::LearningStore;
 use origa_backend::oauth::store::PgStorage;
 use origa_backend::secrets::Cipher;
-use origa_backend::sessions::SessionStore;
 use origa_backend::trailbase::TrailBase;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -84,22 +83,28 @@ async fn app(url: &str) -> Router {
         .expect("migrations");
     let db = db::Db::new(db::pool(url).expect("pool"));
     let trailbase = mock_trailbase().await;
-    let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
     let config = origa_backend::config::Config {
         listen_addr: "127.0.0.1:0".into(),
         database_url: url.into(),
         api_url: ISSUER.into(),
         app_url: "http://127.0.0.1:1420".into(),
         trailbase_url: "http://127.0.0.1:9".into(),
+        trailbase_service_email: Some("service@example.org".into()),
+        trailbase_service_password: Some("service-pw".into()),
         cdn_base_url: "https://cdn.example.org".into(),
         cdn_dir: None,
         secret_key: "test-key".into(),
         token_pepper: "test-pepper".into(),
         migration_lock_key: 7_316_500_004,
     };
-    let host = origa_backend::oauth::build(&config, &db, trailbase.clone(), sessions.clone())
+    let host = origa_backend::oauth::build(&config, &db, trailbase.clone())
         .await
         .expect("oauth build");
+    let sessions = origa_backend::sessions::ServiceSessions::new(
+        trailbase.clone(),
+        Some("service@example.org".into()),
+        Some("service-pw".into()),
+    );
     let state = Arc::new(AppState {
         db,
         trailbase: trailbase.clone(),

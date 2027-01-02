@@ -10,8 +10,7 @@ use common::test_database_url;
 use origa::domain::DailyLoad;
 use origa_backend::db;
 use origa_backend::learning::LearningStore;
-use origa_backend::secrets::Cipher;
-use origa_backend::sessions::SessionStore;
+use origa_backend::sessions::ServiceSessions;
 use origa_backend::trailbase::TrailBase;
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -114,9 +113,11 @@ async fn login_read_update_against_real_trailbase() {
     db::migrations::migrate(&database_url, 7_316_500_003)
         .await
         .expect("migrations");
-    let db = db::Db::new(db::pool(&database_url).expect("pool"));
-    let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
-    sessions.save(&session).await.expect("session saved");
+    let sessions = ServiceSessions::new(
+        trailbase.clone(),
+        Some("admin@localhost".into()),
+        Some(admin_password.clone()),
+    );
     let store = LearningStore::new(trailbase.clone(), sessions);
     let snapshot = store.read(&session.claims.sub).await.expect("read");
     assert_eq!(snapshot.user.email(), email);
@@ -162,9 +163,11 @@ async fn chat_account_gets_its_learning_row_from_the_store() {
     db::migrations::migrate(&database_url, 7_316_500_004)
         .await
         .expect("migrations");
-    let db = db::Db::new(db::pool(&database_url).expect("pool"));
-    let sessions = SessionStore::new(&db, Cipher::new("test-key"), trailbase.clone());
-    sessions.save(&session).await.expect("session saved");
+    let sessions = ServiceSessions::new(
+        trailbase.clone(),
+        Some("admin@localhost".into()),
+        Some(admin_password.clone()),
+    );
     let store = LearningStore::new(trailbase.clone(), sessions);
     let records = trailbase.records(&session.auth_token);
     assert!(

@@ -25,7 +25,15 @@ pub(crate) enum ConnectionsState {
 }
 
 #[component]
-pub fn AccessConnections() -> impl IntoView {
+pub fn AccessConnections() -> leptos::tachys::view::any_view::AnyView {
+    // No bridge exists inside Tauri shells (their builds bake the
+    // production API URL but have no browser cookie flow): the screens
+    // render nothing there instead of a permanent error. The gate is
+    // the runtime Tauri check — Tauri shells build this same wasm32
+    // crate, so cfg(target_arch = "wasm32") cannot express it.
+    if crate::core::tauri::is_tauri() {
+        return ().into_any();
+    }
     let i18n = use_i18n();
     let auth_store = expect_context::<AuthStore>();
     let navigate = use_navigate();
@@ -245,6 +253,7 @@ pub fn AccessConnections() -> impl IntoView {
             </CardLayout>
         </PageLayout>
     }
+    .into_any()
 }
 
 #[cfg(test)]
