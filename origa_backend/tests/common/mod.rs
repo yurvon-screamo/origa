@@ -69,3 +69,28 @@ pub fn bearer_of(headers: &axum::http::HeaderMap) -> Option<String> {
         .strip_prefix("Bearer ")
         .map(str::to_string)
 }
+
+#[cfg(test)]
+mod helper_tests {
+    use super::*;
+
+    #[test]
+    fn mock_issued_accepts_only_the_helper_shape() {
+        // "e30.eyJzdWIiOiJ4In0.c2ln" is header {"sub":"x"} with the fixed
+        // helper signature segment.
+        assert!(mock_issued("e30.eyJzdWIiOiJ4In0.c2ln"));
+        assert!(!mock_issued("e30.eyJzdWIiOiJ4In0.Zm9yZ2Vk"));
+        assert!(!mock_issued("not-a-jwt"));
+    }
+
+    #[test]
+    fn bearer_of_reads_the_authorization_header() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert(
+            axum::http::header::AUTHORIZATION,
+            axum::http::HeaderValue::from_static("Bearer abc"),
+        );
+        assert_eq!(bearer_of(&headers).as_deref(), Some("abc"));
+        assert_eq!(bearer_of(&axum::http::HeaderMap::new()), None);
+    }
+}
