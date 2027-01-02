@@ -71,14 +71,24 @@ jobs:
             - name: Setup uv
               uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
+            - name: Validate the tag shape
+              env:
+                  TAG: ${{ inputs.tag }}
+              run: |
+                  if ! printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || printf '%s' "$TAG" | grep -q '..'; then
+                      echo "::error::unsafe tag '$TAG'"
+                      exit 1
+                  fi
+
             - name: Promote CDN content
               env:
                   CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
                   CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
                   ORIGA_CDN_DEV_BASE_URL: ${{ inputs.dev_base_url }}
+                  TAG: ${{ inputs.tag }}
               run: >-
                   uv run --project scripts python scripts/promote_cdn.py
-                  --apply --tag "${{ inputs.tag }}"
+                  --apply --tag "$TAG"
 
     rollback:
         name: Roll back CDN manifest
@@ -105,11 +115,21 @@ jobs:
             - name: Setup uv
               uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
+            - name: Validate the rollback tag shape
+              env:
+                  ROLLBACK_TAG: ${{ inputs.rollback_tag }}
+              run: |
+                  if ! printf '%s' "$ROLLBACK_TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || printf '%s' "$ROLLBACK_TAG" | grep -q '..'; then
+                      echo "::error::unsafe rollback_tag '$ROLLBACK_TAG'"
+                      exit 1
+                  fi
+
             - name: Roll back the client manifest
               env:
                   CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
                   CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
+                  ROLLBACK_TAG: ${{ inputs.rollback_tag }}
               run: >-
                   uv run --project scripts python scripts/promote_cdn.py
-                  --rollback "${{ inputs.rollback_tag }}"
+                  --rollback "$ROLLBACK_TAG"
                   ${{ inputs.dry_run && '--dry-run' || '' }}
