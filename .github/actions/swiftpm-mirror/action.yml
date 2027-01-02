@@ -115,6 +115,13 @@ runs:
           env:
               FETCH_TARGET: ${{ inputs.fetch-target }}
           run: |
+              # The update-version step stamps the run version into the
+              # root Cargo.toml while the committed lockfile still
+              # carries workspace version 0.1.0, so a plain --locked
+              # fetch dies with "cannot update the lock file"
+              # (uwuwu#3576). Refresh only the workspace entries first;
+              # every dependency pin stays as committed.
+              cargo update --workspace
               cargo fetch --locked --target "$FETCH_TARGET"
               ALLOWED="https://github.com/Brendonovich/swift-rs"
               # Restricted to tauri / tauri-plugin crates: an unrelated
