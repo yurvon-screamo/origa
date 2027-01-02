@@ -2277,3 +2277,87 @@ def test_main_targeted_implausible_animation_svg_refused_before_listing(
     assert rig.sync_calls == []
     assert rig.uploads == []
     assert "坏.svg" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# sync-manifest.json — promotion list (uwuwu #3578 slices 1 and 4)
+# ---------------------------------------------------------------------------
+
+
+def _sync_corpus(tmp_path: Path) -> Path:
+    (tmp_path / "phrases" / "data").mkdir(parents=True)
+    (tmp_path / "phrases" / "data" / "chunk.json").write_bytes(b"mutable")
+    (tmp_path / "pitch" / "audio").mkdir(parents=True)
+    (tmp_path / "pitch" / "audio" / "abc.opus").write_bytes(b"voice")
+    (tmp_path / "fonts").mkdir()
+    (tmp_path / "fonts" / "f.woff2").write_bytes(b"font")
+    (tmp_path / "examples").mkdir()
+    (tmp_path / "examples" / "index.json").write_bytes(b"{}")
+    (tmp_path / "examples" / "data").mkdir()
+    (tmp_path / "examples" / "data" / "s0001.json").write_bytes(b"[]")
+    (tmp_path / "examples" / "audio").mkdir()
+    (tmp_path / "examples" / "audio" / "a.opus").write_bytes(b"clip")
+    (tmp_path / "examples" / "README.md").write_text("readme")
+    return tmp_path
+
+
+def test_sync_manifest_entries_hash_mutable_families_only(tmp_path):
+    """Mutable families carry sha256; the pitch audio fleet and size-only
+    families carry size alone (promotion must never download 111k opus
+    files to hash them on a tag)."""
+    from deploy_cdn import sync_manifest_entries
+
+    corpus = _sync_corpus(tmp_path)
+    entries = sync_manifest_entries(corpus, {})
+
+    assert entries["phrases/data/chunk.json"]["sha256"] == hashlib.sha256(
+        b"mutable"
+    ).hexdigest()
+    assert entries["phrases/data/chunk.json"]["size"] == 7
+    assert "sha256" not in entries["pitch/audio/abc.opus"]
+    assert entries["pitch/audio/abc.opus"]["size"] == 5
+    assert "sha256" not in entries["fonts/f.woff2"]
+    assert "sha256" not in entries["examples/audio/a.opus"]
+    # The child family is listed once, under its own dir — not via examples/.
+    assert "examples/index.json" in entries
+    assert entries["examples/data/s0001.json"]["sha256"] == hashlib.sha256(
+        b"[]"
+    ).hexdigest()
+    assert "examples/README.md" not in entries
+
+
+def test_sync_manifest_entries_take_versioned_overlap_hash(tmp_path):
+    """A size-only key that the client manifest already hashed reuses that
+    hash instead of leaving promotion size-blind."""
+    from deploy_cdn import sync_manifest_entries
+
+    corpus = _sync_corpus(tmp_path)
+    entries = sync_manifest_entries(corpus, {"fonts/f.woff2": "deadbeef"})
+
+    assert entries["fonts/f.woff2"]["sha256"] == "deadbeef"
+
+
+def test_generate_sync_manifest_shape(tmp_path):
+    from deploy_cdn import generate_sync_manifest
+
+    corpus = _sync_corpus(tmp_path)
+    payload = generate_sync_manifest(corpus, {})
+
+    assert payload["version"] == 1
+    assert "generated_at" in payload
+    assert list(payload["files"]) == sorted(payload["files"])
+
+
+def test_upload_sync_manifest_dry_run_writes_nothing(tmp_path, monkeypatch):
+    from deploy_cdn import upload_sync_manifest
+
+    corpus = _sync_corpus(tmp_path)
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "deploy_cdn._cdn_s3.upload_file", lambda *a, **k: calls.append(a[1])
+    )
+
+    upload_sync_manifest(corpus, {}, dry_run=True)
+
+    assert calls == []
+    assert not (corpus / "sync-manifest.json").exists()

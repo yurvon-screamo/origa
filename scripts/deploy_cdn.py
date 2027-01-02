@@ -206,6 +206,18 @@ SIZE_ONLY_SYNC_DIRS: Final[frozenset[str]] = frozenset(
 # published manifest only.
 TARGETED_SYNC_DIRS: Final[frozenset[str]] = SIZE_ONLY_SYNC_DIRS | {"pitch/audio"}
 
+SYNC_MANIFEST_VERSION = 1
+
+# Sync families whose ``sync-manifest.json`` entries carry a sha256 (uwuwu
+# #3578 slice 1): every non-size-only family — the mutable ones promotion
+# must verify by content. ``pitch/audio`` is the one deliberate exception
+# although targeted mode treats it as non-size-only for the deploy diff:
+# its keys are content-addressed (the hash is in the name) and the fleet is
+# 111k objects the promotion job must never download to hash on a tag.
+SYNC_MANIFEST_HASHED_DIRS: Final[frozenset[str]] = frozenset(
+    d for d in SYNC_DIRS if d not in SIZE_ONLY_SYNC_DIRS
+) - {"pitch/audio"}
+
 # Kanji JLPT bundles — deployed as individual files (not in SYNC_DIRS because
 # they're generated top-level files in cdn/, not in a subdirectory)
 KANJI_BUNDLE_FILES = [
@@ -796,6 +808,78 @@ def sync_directories(
         )
 
 
+def _manifest_files(manifest: dict[str, object]) -> dict[str, str]:
+    files = manifest.get("files")
+    if not isinstance(files, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in files.items()
+    ):
+        print("ERROR: manifest has no valid 'files' map", file=sys.stderr)
+        sys.exit(1)
+    return dict(files)
+
+
+def sync_manifest_entries(
+    cdn_dir: Path, manifest_files: dict[str, str]
+) -> dict[str, dict[str, object]]:
+    """Every SYNC_DIRS object of the local corpus, keyed for promotion.
+
+    Walks the full local families (not only the deploy diff): promotion
+    copies what production lacks, so the list must describe the corpus,
+    not this run's uploads. Entries carry ``size`` always and ``sha256``
+    for hashed families (see :data:`SYNC_MANIFEST_HASHED_DIRS`) plus the
+    versioned overlap, whose hash the client manifest already computed.
+    """
+    entries: dict[str, dict[str, object]] = {}
+    for dir_name in SYNC_DIRS:
+        hashed = dir_name in SYNC_MANIFEST_HASHED_DIRS
+        for key in _local_sync_keys(cdn_dir, dir_name):
+            local_path = cdn_dir / key
+            entry: dict[str, object] = {"size": local_path.stat().st_size}
+            digest = manifest_files.get(key)
+            if digest is None and hashed:
+                digest = sha256_hex(local_path)
+            if digest is not None:
+                entry["sha256"] = digest
+            entries[key] = entry
+    return dict(sorted(entries.items()))
+
+
+def generate_sync_manifest(
+    cdn_dir: Path, manifest_files: dict[str, str]
+) -> dict[str, object]:
+    return {
+        "version": SYNC_MANIFEST_VERSION,
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "files": sync_manifest_entries(cdn_dir, manifest_files),
+    }
+
+
+def upload_sync_manifest(
+    cdn_dir: Path, manifest_files: dict[str, str], dry_run: bool
+) -> None:
+    """Publish ``sync-manifest.json`` to the target bucket (full deploy only).
+
+    Targeted ``--paths`` mode never reaches here, mirroring manifest.json.
+    Dry-run skips generation too: hashing the mutable families is the one
+    expensive part and a preview must stay cheap.
+    """
+    if dry_run:
+        print("\nSync manifest skipped in dry-run")
+        return
+    payload = generate_sync_manifest(cdn_dir, manifest_files)
+    path = cdn_dir / "sync-manifest.json"
+    path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    cache_control = _cdn_cache.cache_control_for("sync-manifest.json")
+    print(
+        f"\nUploading sync-manifest.json ({len(payload['files'])} entries, "
+        f"Cache-Control: {cache_control})"
+    )
+    _cdn_s3.upload_file(path, "sync-manifest.json", cache_control, dry_run)
+
+
 def upload_manifest(cdn_dir: Path, dry_run: bool) -> None:
     manifest_path = cdn_dir / "manifest.json"
     cache_control = _cdn_cache.cache_control_for("manifest.json")
@@ -1242,6 +1326,9 @@ def _force_all_deploy(dry_run: bool) -> None:
                     f"{rate:.0f} files/s  {elapsed:.0f}s",
                     flush=True,
                 )
+
+    sync_manifest_files = _manifest_files(manifest)
+    upload_sync_manifest(cdn_dir, sync_manifest_files, dry_run)
 
     print("\nForce-all deploy complete!", flush=True)
 
@@ -1745,6 +1832,11 @@ def main() -> None:
             plans=sync_plans,
             uploaded_keys=set(changed),
         )
+
+    # Step 5.5: sync-manifest for the CI promotion job (uwuwu #3578), before
+    # the client manifest so manifest.json stays the last write.
+    print("\nStep 5.5: Uploading sync-manifest...")
+    upload_sync_manifest(cdn_dir, _manifest_files(manifest), dry_run)
 
     # Step 6: Upload manifest
     print("\nStep 6: Uploading manifest...")

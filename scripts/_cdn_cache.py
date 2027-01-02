@@ -103,7 +103,12 @@ _RELEASE_UPDATED_RULES: Final[frozenset[str]] = frozenset(
     }
 )
 
-_NO_CACHE_RULES: Final[frozenset[str]] = frozenset({"manifest.json"})
+# sync-manifest.json (uwuwu #3578) joins manifest.json: the promotion job
+# reads it right after a deploy, so a 5-minute edge hold would promote a
+# stale list.
+_NO_CACHE_RULES: Final[frozenset[str]] = frozenset(
+    {"manifest.json", "sync-manifest.json"}
+)
 
 # Exact paths exempted from an enclosing IMMUTABLE directory rule. The
 # furigana rkyv blob is regenerated together with its source text whenever
