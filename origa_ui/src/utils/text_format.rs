@@ -26,6 +26,26 @@ const LATIN_SENTENCE_TERMINATORS: &[char] = &['.', '!', '?'];
 /// must derive identical phrase-sentence keys (#521).
 pub use origa::domain::split_japanese_sentences;
 
+/// Display regrouping of [`split_japanese_sentences`] output: a fragment
+/// made solely of sentence terminators (`。`, `！`, `？`) rejoins the
+/// previous sentence instead of rendering as its own line. The domain
+/// splitter cuts after every terminator, so `！？` between clauses
+/// produced a lone `？` block between two lines (uwuwu#3590). The domain
+/// function itself is untouched: the precompute store stays keyed per
+/// fragment it produces; only the phrase-card renderers regroup.
+pub fn glue_consecutive_sentence_terminators(sentences: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(sentences.len());
+    for sentence in sentences {
+        let terminators_only =
+            !sentence.is_empty() && sentence.chars().all(|c| matches!(c, '。' | '！' | '？'));
+        match (terminators_only, out.last_mut()) {
+            (true, Some(previous)) => previous.push_str(&sentence),
+            _ => out.push(sentence),
+        }
+    }
+    out
+}
+
 /// Split text by sentence-ending punctuation (`.!?` for Latin, `。！？` for
 /// Japanese) followed by whitespace, then format with markdown hard-breaks
 /// between sentences. The whitespace gate preserves abbreviations like
@@ -150,6 +170,29 @@ mod tests {
         let text = "今日は。";
         let sentences = split_japanese_sentences(text);
         assert_eq!(sentences, vec!["今日は。"]);
+    }
+
+    #[test]
+    fn test_glue_consecutive_terminators_rejoins_the_previous_sentence() {
+        // uwuwu#3590: `！？` is one sentence ending, not a sentence plus
+        // a lone `？` line.
+        let sentences = split_japanese_sentences("い、いるのか！？相手");
+        assert_eq!(
+            glue_consecutive_sentence_terminators(sentences),
+            vec!["い、いるのか！？", "相手"]
+        );
+        // A leading terminator has no predecessor and stays its own unit.
+        assert_eq!(
+            glue_consecutive_sentence_terminators(split_japanese_sentences("。。A。")),
+            vec!["。。", "A。"]
+        );
+        // Ordinary multi-sentence text is unchanged.
+        assert_eq!(
+            glue_consecutive_sentence_terminators(split_japanese_sentences(
+                "今日はいい天気。散歩に行こう。"
+            )),
+            vec!["今日はいい天気。", "散歩に行こう。"]
+        );
     }
 
     #[test]

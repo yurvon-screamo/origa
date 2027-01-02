@@ -182,32 +182,83 @@ export function createSink(page: Page, options: SinkOptions): ShotSink {
       // captures on the same tree (uwuwu#2913). A frame documents the
       // rest state, so animations are driven to their end state here
       // rather than caught mid-flight.
-      try {
-        await page.evaluate(async () => {
-          for (const animation of document.getAnimations()) {
-            try {
-              animation.finish();
-            } catch {
-              // Infinite animations have no end state to finish to.
+      // Fail closed on webfonts (uwuwu#3589): a frame shot before the
+      // branded faces settled — or against a bundle that registered
+      // none — carries serif fallback digits and still passes every
+      // later gate. Stubs without `evaluate` keep the old skip.
+      let fontsError: string | null = null;
+      if (typeof page.evaluate === "function") {
+        try {
+          await page.evaluate(async () => {
+            for (const animation of document.getAnimations()) {
+              try {
+                animation.finish();
+              } catch {
+                // Infinite animations have no end state to finish to.
+              }
             }
-          }
-          await document.fonts.ready;
-          // fonts.ready resolves while some faces are still unloaded
-          // (a face used only by late-rendered text, e.g. the stroke
-          // numbers inside the kanji SVG, loads on first use); loading
-          // every declared face makes the swap land before the shot.
-          await Promise.allSettled(
-            [...document.fonts].map((face) => face.load()),
-          );
-          await document.fonts.ready;
-          // Two frames so the repaint of the finished state reaches
-          // the compositor surface the screenshot reads (uwuwu#3134).
-          await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          );
+            await document.fonts.ready;
+            // fonts.ready resolves while some faces are still unloaded
+            // (a face used only by late-rendered text, e.g. the stroke
+            // numbers inside the kanji SVG, loads on first use); loading
+            // every declared face makes the swap land before the shot.
+            const faces = [...document.fonts];
+            const settled = await Promise.allSettled(
+              faces.map((face) => face.load()),
+            );
+            await document.fonts.ready;
+            const branded = [
+              "Cormorant Garamond",
+              "Noto Sans",
+              "IBM Plex Mono",
+            ];
+            const present = new Set(faces.map((face) => face.family));
+            const missing = branded.filter((family) => !present.has(family));
+            const failed = faces
+              .filter((_, index) => settled[index]?.status === "rejected")
+              .map((face) => face.family);
+            const notLoaded = [...document.fonts]
+              .filter((face) => face.status !== "loaded")
+              .map((face) => `${face.family}/${face.status}`);
+            if (
+              missing.length > 0 ||
+              failed.length > 0 ||
+              notLoaded.length > 0
+            ) {
+              throw new Error(
+                `webfonts not ready (missing: ${missing.join(", ") || "none"}; ` +
+                  `load failed: ${failed.join(", ") || "none"}; ` +
+                  `not loaded: ${notLoaded.join(", ") || "none"})`,
+              );
+            }
+            // Two frames so the repaint of the finished state reaches
+            // the compositor surface the screenshot reads (uwuwu#3134).
+            await new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            );
+          });
+        } catch (error) {
+          fontsError = error instanceof Error ? error.message : String(error);
+        }
+      }
+      if (fontsError !== null) {
+        const failed = baseEntry({
+          name,
+          fullPage,
+          file: "",
+          width: 0,
+          height: 0,
+          bytes: 0,
+          sha256: "",
+          capturedAt: new Date().toISOString(),
         });
-      } catch {
-        // A page without evaluate (test stubs) has nothing to settle.
+        entries.push(failed);
+        console.error(
+          `  ✗ ${options.scenario}/${name} [${options.viewport}]: ${fontsError}`,
+        );
+        return failed;
       }
       const capturedAt = new Date().toISOString();
       // Stability loop: a frame that changes between two consecutive

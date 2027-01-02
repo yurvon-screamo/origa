@@ -136,7 +136,9 @@ pub fn PhraseCardView(
                 <Show when=move || show_result.get()>
                     {move || match phrase_text_stored.get_value() {
                         Some(text) => {
-                            let sentences = crate::utils::text_format::split_japanese_sentences(&text);
+                            let sentences = crate::utils::text_format::glue_consecutive_sentence_terminators(
+                                crate::utils::text_format::split_japanese_sentences(&text),
+                            );
                             let translation = options_stored
                                 .get_value()
                                 .into_iter()

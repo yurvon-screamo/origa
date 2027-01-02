@@ -134,6 +134,206 @@ async fn only_verified_surface_with_article_is_clickable_in_dom() {
     );
 }
 
+/// uwuwu#3590 mechanism 2, render level: in `い、いるのか！？相手` the
+/// punctuation tokens (`、` `！` `？`) must ride on the previous token's
+/// surface instead of rendering as their own breakable units — at any
+/// container width. Pre-fix, a lone `？` could start a visual line on a
+/// narrow card. Tokens ride the production precompute path (the same
+/// entry shape phrase cards consume), so no tokenizer dictionary is
+/// needed. Removing the glue in `TranslatorText` turns this red: a span
+/// then reads exactly "！" or "？".
+#[wasm_bindgen_test]
+async fn trailing_punctuation_rides_the_previous_token_at_any_width() {
+    use origa::domain::{
+        PartOfSpeech, PrecomputedEntry, PrecomputedToken, install_precomputed_entry,
+    };
+
+    const TEXT: &str = "い、いるのか！？相手";
+    install_precomputed_entry(
+        TEXT,
+        PrecomputedEntry {
+            furigana_spans: vec![],
+            tokens: [
+                ("い", PartOfSpeech::Interjection),
+                ("、", PartOfSpeech::Symbol),
+                ("いるのか", PartOfSpeech::Verb),
+                ("！", PartOfSpeech::Symbol),
+                ("？", PartOfSpeech::Symbol),
+                ("相手", PartOfSpeech::Noun),
+            ]
+            .into_iter()
+            .map(|(surface, pos)| PrecomputedToken {
+                surface: surface.to_string(),
+                base: surface.to_string(),
+                reading: surface.to_string(),
+                pos,
+            })
+            .collect(),
+        },
+    );
+
+    for width in [1280_u32, 360_u32, 96_u32] {
+        let wrapper = create_wrapper();
+        wrapper
+            .set_attribute("style", &format!("width: {width}px"))
+            .expect("wrapper width");
+        let _mount = mount_disposable(&wrapper, || {
+            provide_i18n();
+            view! {
+                <TranslatorText
+                    text=TEXT
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_selector(&wrapper, ".token-plain").await;
+
+        let rows: Vec<(String, f64)> = {
+            let nodes = wrapper
+                .query_selector_all(".token-plain, .token-word")
+                .expect("token spans");
+            (0..nodes.length())
+                .filter_map(|i| nodes.item(i))
+                .map(|node| {
+                    let top = node
+                        .dyn_ref::<web_sys::Element>()
+                        .map(|el| el.get_bounding_client_rect().top())
+                        .unwrap_or(0.0);
+                    (node.text_content().unwrap_or_default(), top)
+                })
+                .collect()
+        };
+        assert!(
+            !rows
+                .iter()
+                .any(|(t, _)| matches!(t.trim(), "、" | "！" | "？" | "！？")),
+            "width {width}: punctuation token rendered as its own unit: {rows:?}"
+        );
+        assert!(
+            rows.iter().any(|(t, _)| t.ends_with("！？")),
+            "width {width}: trailing punctuation glued onto previous token: {rows:?}"
+        );
+        if width == 96 {
+            // Non-vacuous wrap control: at this width the phrase must
+            // actually break across lines, or the line-start check
+            // below proves nothing.
+            assert!(
+                rows.iter().any(|(_, top)| *top != rows[0].1),
+                "width {width}: phrase did not wrap, line-start check is vacuous: {rows:?}"
+            );
+        }
+        for pair in rows.windows(2) {
+            let text = pair[1].0.trim_start();
+            if text.starts_with(['！', '？', '、', '。']) {
+                assert_eq!(
+                    pair[1].1, pair[0].1,
+                    "width {width}: a line starts with punctuation: {rows:?}"
+                );
+            }
+        }
+    }
+    // Plain-branch pin (round 4): every content token of the owner
+    // phrase is a vocabulary POS, so it renders through the clickable
+    // branch. The plain branch (`token-plain`) needs its own token in
+    // front of the marks: `お` is a Prefix, which never opens a popup.
+    // Reverting the plain branch to the raw surface (the `fe56fdb62`
+    // fix undone: `{surface_view}` -> `{surface}` in the token-plain
+    // span) drops `！？` from its span and turns this red.
+    const PLAIN_TEXT: &str = "お！？相手";
+    install_precomputed_entry(
+        PLAIN_TEXT,
+        PrecomputedEntry {
+            furigana_spans: vec![],
+            tokens: [
+                ("お", PartOfSpeech::Prefix),
+                ("！", PartOfSpeech::Symbol),
+                ("？", PartOfSpeech::Symbol),
+                ("相手", PartOfSpeech::Noun),
+            ]
+            .into_iter()
+            .map(|(surface, pos)| PrecomputedToken {
+                surface: surface.to_string(),
+                base: surface.to_string(),
+                reading: surface.to_string(),
+                pos,
+            })
+            .collect(),
+        },
+    );
+    for width in [360_u32, 48_u32] {
+        let wrapper = create_wrapper();
+        wrapper
+            .set_attribute("style", &format!("width: {width}px"))
+            .expect("wrapper width");
+        let _mount = mount_disposable(&wrapper, || {
+            provide_i18n();
+            view! {
+                <TranslatorText
+                    text=PLAIN_TEXT
+                    native_language=Signal::derive(|| origa::domain::NativeLanguage::Russian)
+                />
+            }
+            .into_any()
+        });
+        wait_for_selector(&wrapper, ".token-plain").await;
+
+        let plain_texts = texts(&wrapper, ".token-plain");
+        // Positive control: the plain branch really rendered (`お` is
+        // plain) and the clickable branch rendered too (`相手`).
+        assert!(
+            plain_texts.iter().any(|t| t.starts_with('お')),
+            "width {width}: plain prefix token rendered plain: {plain_texts:?}"
+        );
+        assert!(
+            !texts(&wrapper, ".token-word")
+                .iter()
+                .any(|t| t.starts_with('お')),
+            "width {width}: prefix token must not be clickable: {plain_texts:?}"
+        );
+        let rows: Vec<(String, f64)> = {
+            let nodes = wrapper
+                .query_selector_all(".token-plain, .token-word")
+                .expect("token spans");
+            (0..nodes.length())
+                .filter_map(|i| nodes.item(i))
+                .map(|node| {
+                    let top = node
+                        .dyn_ref::<web_sys::Element>()
+                        .map(|el| el.get_bounding_client_rect().top())
+                        .unwrap_or(0.0);
+                    (node.text_content().unwrap_or_default(), top)
+                })
+                .collect()
+        };
+        assert!(
+            rows.iter().any(|(t, _)| t.trim() == "お！？"),
+            "width {width}: plain token surface carries the glued marks: {rows:?}"
+        );
+        assert!(
+            !rows
+                .iter()
+                .any(|(t, _)| matches!(t.trim(), "！" | "？" | "！？")),
+            "width {width}: punctuation token rendered as its own unit: {rows:?}"
+        );
+        if width == 48 {
+            assert!(
+                rows.iter().any(|(_, top)| *top != rows[0].1),
+                "width {width}: phrase did not wrap, line-start check is vacuous: {rows:?}"
+            );
+        }
+        for pair in rows.windows(2) {
+            let text = pair[1].0.trim_start();
+            if text.starts_with(['！', '？', '、', '。']) {
+                assert_eq!(
+                    pair[1].1, pair[0].1,
+                    "width {width}: a line starts with punctuation: {rows:?}"
+                );
+            }
+        }
+    }
+}
+
 /// Positive control: a click on the verified surface opens a popup that
 /// shows the article of the word itself. Deck states need the app stores;
 /// the quick-add offer is pinned by the `token-popup-add` e2e scenario.

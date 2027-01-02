@@ -215,9 +215,22 @@ jobs:
 
             # Backend last (uwuwu#3490): notify-indexnow needs this whole
             # job, and a backend failure is the release signal worth
-            # going red for. --from-source pulls the fresh backend:latest
-            # from the configured image source; a plain redeploy would
-            # re-roll the existing image as-is.
+            # going red for. The source connect pins the service to the
+            # exact version this run built (uwuwu#3584): until the first
+            # stable tag pushed no backend:latest, so a source left on
+            # `latest` made every redeploy fail with MANIFEST_UNKNOWN
+            # and a failure notification to the owner. --from-source then
+            # pulls that pinned image; a plain redeploy would re-roll
+            # the existing image as-is.
+            - name: Pin backend source to this version
+              run: railway service source connect --json
+                --image ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/backend:${{ needs.version.outputs.version }}
+                --service ${{ secrets.RAILWAY_SERVICE_ID_BACKEND }}
+                --project ${{ secrets.RAILWAY_PROJECT_ID_BACKEND }}
+                --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_BACKEND }}
+              env:
+                  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
             - name: Deploy backend
               run: railway redeploy -y --json --from-source
                 --service ${{ secrets.RAILWAY_SERVICE_ID_BACKEND }}

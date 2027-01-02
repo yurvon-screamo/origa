@@ -194,19 +194,40 @@ fn source_key(source: &Source) -> String {
 async fn manifest_for(source: &Source) -> Result<Manifest, DictionaryError> {
     let key = source_key(source);
     let cache = MANIFEST_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+    // An expired entry is kept as the fallback: when the refetch fails
+    // (CDN outage past the TTL) the stale manifest still verifies the
+    // chunks already cached in-process (uwuwu#3592). The error surfaces
+    // only with an empty cache.
+    let mut stale: Option<Manifest> = None;
     if let Ok(guard) = cache.read() {
         if let Some((fetched_at, manifest)) = guard.get(&key) {
             if fetched_at.elapsed() < MANIFEST_TTL {
                 return Ok(manifest.clone());
             }
+            stale = Some(manifest.clone());
         }
     }
-    let manifest: Manifest = serde_json::from_slice(&source.fetch_bytes("manifest.json").await?)
-        .map_err(|e| DictionaryError::Parse(format!("manifest.json: {e}")))?;
-    if let Ok(mut guard) = cache.write() {
-        guard.insert(key, (std::time::Instant::now(), manifest.clone()));
+    let fetched: Result<Manifest, DictionaryError> = async {
+        let bytes = source.fetch_bytes("manifest.json").await?;
+        serde_json::from_slice(&bytes)
+            .map_err(|e| DictionaryError::Parse(format!("manifest.json: {e}")))
     }
-    Ok(manifest)
+    .await;
+    match fetched {
+        Ok(manifest) => {
+            if let Ok(mut guard) = cache.write() {
+                guard.insert(key, (std::time::Instant::now(), manifest.clone()));
+            }
+            Ok(manifest)
+        },
+        Err(e) => match stale {
+            Some(manifest) => {
+                tracing::warn!(source = %key, error = %e, "manifest refetch failed; serving the stale cache entry");
+                Ok(manifest)
+            },
+            None => Err(e),
+        },
+    }
 }
 
 fn seed_manifest_cache(source: &Source, manifest: &Manifest) {
@@ -265,34 +286,46 @@ pub async fn ensure_chunks(source: &Source, cards: &[&StudyCard]) {
         let mut tasks = tokio::task::JoinSet::new();
         for job in batch.iter().copied() {
             let source = source.clone();
+            // The path rides with the task result: without it the warn
+            // below cannot be filtered by chunk path in the logs
+            // (uwuwu#3592).
+            let path = match job {
+                ChunkJob::Phrase(chunk) => format!("phrases/data/p{chunk:04}.json"),
+                ChunkJob::Example(chunk) => format!("examples/data/s{chunk:04}.json"),
+            };
             tasks.spawn(async move {
-                match job {
+                let result = match job {
                     ChunkJob::Phrase(chunk) => {
-                        let path = format!("phrases/data/p{chunk:04}.json");
-                        let bytes = source.bytes(&path).await.map_err(|e| e.to_string())?;
-                        let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
-                        origa::dictionary::phrase::cache_phrase_details(chunk, &text)
-                            .map_err(|e| e.to_string())?;
-                        Ok::<(), String>(())
+                        (async {
+                            let bytes = source.bytes(&path).await.map_err(|e| e.to_string())?;
+                            let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+                            origa::dictionary::phrase::cache_phrase_details(chunk, &text)
+                                .map_err(|e| e.to_string())?;
+                            Ok::<(), String>(())
+                        })
+                        .await
                     },
-                    ChunkJob::Example(chunk) => {
-                        let path = format!("examples/data/s{chunk:04}.json");
-                        let bytes = fetch_verified(&source, &path)
-                            .await
-                            .map_err(|e| e.to_string())?;
-                        let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
-                        origa::dictionary::example::cache_example_details(&text)
-                            .map_err(|e| e.to_string())?;
-                        Ok::<(), String>(())
+                    ChunkJob::Example(_chunk) => {
+                        (async {
+                            let bytes = fetch_verified(&source, &path)
+                                .await
+                                .map_err(|e| e.to_string())?;
+                            let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+                            origa::dictionary::example::cache_example_details(&text)
+                                .map_err(|e| e.to_string())?;
+                            Ok::<(), String>(())
+                        })
+                        .await
                     },
-                }
+                };
+                (path, result)
             });
         }
         while let Some(joined) = tasks.join_next().await {
             match joined {
-                Ok(Ok(())) => {},
-                Ok(Err(e)) => {
-                    tracing::warn!(error = %e, "chunk not loaded; its cards stay unplayable")
+                Ok((_, Ok(()))) => {},
+                Ok((path, Err(e))) => {
+                    tracing::warn!(path = %path, error = %e, "chunk not loaded; its cards stay unplayable")
                 },
                 Err(e) => {
                     tracing::warn!(error = %e, "chunk load task failed; its cards stay unplayable")
@@ -747,6 +780,59 @@ mod tests {
             shown.contains("Connection refused"),
             "root cause missing from chain: {shown}"
         );
+    }
+
+    #[tokio::test]
+    async fn expired_manifest_is_served_stale_when_the_refetch_fails() {
+        // uwuwu#3592: past the TTL a CDN outage must not refuse chunks
+        // whose verification manifest is already cached in-process.
+        let unique = format!(
+            "origa-3592-stale-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let root = std::env::temp_dir().join(unique);
+        let chunk_dir = root.join("test");
+        std::fs::create_dir_all(&chunk_dir).unwrap();
+        let payload = b"payload";
+        let manifest = format!(
+            "{{\"files\":{{\"test/chunk.json\":\"{}\"}}}}",
+            sha256_hex(payload)
+        );
+        std::fs::write(root.join("manifest.json"), &manifest).unwrap();
+        std::fs::write(chunk_dir.join("chunk.json"), payload).unwrap();
+        let source = Source::Dir(root.clone());
+
+        let first = fetch_verified(&source, "test/chunk.json").await.unwrap();
+        assert_eq!(first, payload);
+
+        // Expire the cache entry, then make the manifest source fail.
+        {
+            let cache = MANIFEST_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+            let mut guard = cache.write().unwrap();
+            let entry = guard.get_mut(&source_key(&source)).unwrap();
+            entry.0 = std::time::Instant::now() - (MANIFEST_TTL + Duration::from_secs(1));
+        }
+        std::fs::remove_file(root.join("manifest.json")).unwrap();
+
+        let second = fetch_verified(&source, "test/chunk.json").await.unwrap();
+        assert_eq!(second, payload);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn manifest_failure_with_an_empty_cache_is_an_error() {
+        // The stale fallback needs an entry to fall back to: a cold
+        // cache plus a dead source still errors (uwuwu#3592).
+        let source = Source::http("http://127.0.0.1:1");
+        {
+            let cache = MANIFEST_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+            cache.write().unwrap().remove(&source_key(&source));
+        }
+        assert!(manifest_for(&source).await.is_err());
     }
 
     #[test]

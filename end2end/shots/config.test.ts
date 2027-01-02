@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -17,9 +17,42 @@ import {
   expectedCdnBaseUrl,
   formatE2ePortEnv,
   parseTimeout,
+  ensureCorpusFontsLink,
   resolveCdnSource,
   resolveE2ePorts,
 } from "./config.ts";
+
+test("ensureCorpusFontsLink links dist fonts into a fontless corpus", () => {
+  // uwuwu#3589 root fix: a fresh corpus has no fonts/; the staged dist
+  // fonts are linked in instead of 404ing every @font-face at capture.
+  const root = mkdtempSync(join(tmpdir(), "shots-font-link-"));
+  try {
+    const corpus = join(root, "corpus");
+    const distFonts = join(root, "dist-public-fonts");
+    mkdirSync(corpus);
+    mkdirSync(distFonts);
+    assert.equal(ensureCorpusFontsLink(corpus, distFonts), true);
+    assert.ok(existsSync(join(corpus, "fonts")));
+    // Second call is a no-op: the link target now exists.
+    assert.equal(ensureCorpusFontsLink(corpus, distFonts), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("ensureCorpusFontsLink leaves a corpus with real fonts untouched", () => {
+  const root = mkdtempSync(join(tmpdir(), "shots-font-link-keep-"));
+  try {
+    const corpus = join(root, "corpus");
+    const distFonts = join(root, "dist-public-fonts");
+    mkdirSync(join(corpus, "fonts"), { recursive: true });
+    mkdirSync(distFonts);
+    assert.equal(ensureCorpusFontsLink(corpus, distFonts), false);
+    assert.equal(ensureCorpusFontsLink(null, distFonts), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("parseTimeout accepts positive milliseconds as number and string", () => {
   assert.equal(parseTimeout("E2E_APP_SERVER_TIMEOUT", 1500), 1500);
