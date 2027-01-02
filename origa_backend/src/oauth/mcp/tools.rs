@@ -123,13 +123,13 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_profile",
             "read",
-            "The user's profile: level, native language, daily load, totals and imported sets.",
+            "The user's profile: level, native language, daily load (name and new cards per day), totals and imported sets. `cards_total` excludes phrase cards; `cards_total_including_phrases` and `cards_by_kind` name the full coverage.",
             json!({"type":"object","properties":{}}),
         ),
         (
             "get_stats",
             "read",
-            "Study totals and the daily review history, newest first. `period` is {from, to} as YYYY-MM-DD; pages by `cursor`.",
+            "Study totals and the daily review history aggregated by UTC day, newest first (`reviews` is always good + again); `period` is {from, to} as YYYY-MM-DD and fills missing days with zero rows; pages by `cursor`.",
             json!({"type":"object","properties":{"period":period,"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
@@ -141,7 +141,7 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_user_material",
             "read",
-            "The user's own cards by kind and status, with front and back; pages by `cursor`.",
+            "The user's own cards by kind and status, with front and back; the response carries `total` and `status_definitions` for the status filter; pages by `cursor`.",
             json!({"type":"object","properties":{"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"status":{"type":"string","enum":["all","new","learning","learned","hard","leech"],"default":"all"},"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (
@@ -171,7 +171,7 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_error_breakdown",
             "read",
-            "Cards grouped by kind or by reason (leech, young, mature).",
+            "Cards grouped by kind or by reason (leech: lapses >= 3, young: reps <= 2, mature: otherwise); each group carries `cards_share` and `lapses_share` of the totals.",
             json!({"type":"object","properties":{"group_by":{"type":"string","enum":["card_kind","reason"],"default":"card_kind"}}}),
         ),
         (
@@ -183,7 +183,7 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "check_text_coverage",
             "read",
-            "How much of a text the user's vocabulary and kanji already cover.",
+            "How much of a text the user's vocabulary already covers (`coverage_pct` over word forms) and kanji covers separately (`kanji_coverage_pct` over distinct kanji).",
             json!({"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}),
         ),
         (
@@ -201,13 +201,13 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_situation_set",
             "read",
-            "The user's own cards for a situation: interview, doctor, city_office, travel or custom text.",
+            "The user's own cards matching a situation by exact word: interview, doctor, city_office, travel or custom text; an empty result says so instead of filler.",
             json!({"type":"object","properties":{"situation":{"type":"string","enum":["interview","doctor","city_office","travel","custom"],"default":"custom"},"custom_text":{"type":"string"}}}),
         ),
         (
             "get_load_plan",
             "read",
-            "Daily new-card load that fits the minutes per day and reaches the target level.",
+            "Daily new-card load that fits the minutes per day and reaches the target level (2 minutes per new card).",
             json!({"type":"object","properties":{"minutes_per_day":{"type":"integer","minimum":1},"target_jlpt":level},"required":["minutes_per_day","target_jlpt"]}),
         ),
         (
@@ -249,7 +249,7 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "list_sets",
             "read",
-            "Well-known sets loaded on the server: id, title, kind, size and import flag; pages by `cursor`.",
+            "Well-known sets loaded on the server: id, title, kind, size and import flag, plus `loaded_total` and `imported_count`; pages by `cursor`.",
             json!({"type":"object","properties":{"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
     ]
