@@ -10,7 +10,7 @@ import type { StaticCheckInput } from "./coverage-types.ts";
 /** One source of the static-check input for the CLI and the unit suite. */
 export async function buildStaticInput(): Promise<StaticCheckInput> {
   const routes = await readFile(
-    join(repoRoot, "origa_ui/src/routes.rs"),
+    join(repoRoot, "origa_ui/src/routes/app_routes.rs"),
     "utf-8",
   );
   const model = JSON.parse(
