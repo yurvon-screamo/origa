@@ -13,25 +13,21 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from pathlib import Path
 
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_filtered_needs import check_filtered_needs  # noqa: E402
-from ci_delta_contract import check_contract, check_wiring  # noqa: E402
-from ci_delta_inputs import check_census, check_step_inputs  # noqa: E402
-from ci_delta_model import (  # noqa: E402
+from check_filtered_needs import check_filtered_needs
+from ci_delta_contract import check_contract, check_wiring
+from ci_delta_inputs import check_census, check_step_inputs
+from ci_delta_model import (
     CLASS_FILTERS,
     REPO_ROOT,
+    check_model,
     check_quantifier,
+    check_quantifier_model,
     evaluate,
     filters,
-    check_quantifier_model,
-    check_model,
     workflow,
 )
-from ci_delta_scenarios import check_runner, run_scenarios  # noqa: E402
-
+from ci_delta_scenarios import check_runner, run_scenarios
 
 GATE_COMPLETENESS = REPO_ROOT / ".github" / "scripts" / "check_gate_completeness.py"
 
