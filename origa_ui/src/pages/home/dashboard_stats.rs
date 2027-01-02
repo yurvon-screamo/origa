@@ -5,6 +5,7 @@ use origa::domain::{
 };
 
 use crate::pages::shared::format_answer_text;
+use origa::domain::local_day::DayClock;
 use origa::domain::whole_days_until;
 
 pub(crate) const RU_MONTHS_SHORT: [&str; 12] = [
@@ -40,6 +41,7 @@ pub struct ActivityDataPoint {
 pub fn compute_30day_chart_data(
     history: &[DailyHistoryItem],
     lang: &NativeLanguage,
+    clock: &DayClock,
 ) -> Vec<ActivityDataPoint> {
     let mut items: Vec<_> = history.to_vec();
     items.sort_by_key(|a| a.timestamp());
@@ -49,9 +51,10 @@ pub fn compute_30day_chart_data(
         .into_iter()
         .skip(start)
         .map(|item| {
-            let local = chrono::Local.from_utc_datetime(&item.timestamp().naive_utc());
-            let day = local.day();
-            let month_idx = (local.month0() as usize).min(11);
+            // Подпись — дата учебного дня айтема (локальные 04:00 открытия).
+            let date = clock.day_of(item.timestamp()).date();
+            let day = date.day();
+            let month_idx = (date.month0() as usize).min(11);
             let month_str = match lang {
                 NativeLanguage::Russian => RU_MONTHS_SHORT[month_idx],
                 _ => EN_MONTHS_SHORT[month_idx],
@@ -70,14 +73,13 @@ pub fn compute_30day_chart_data(
 pub fn compute_studied_today(
     knowledge_set: &KnowledgeSet,
     lang: &NativeLanguage,
+    clock: &DayClock,
 ) -> Vec<RecentlyStudiedItem> {
     // Which cards count as «studied today» is a domain rule
-    // (`KnowledgeSet::studied_today`); the UI passes the local date and
-    // projects each card into a display row (uwuwu#3102).
-    let today = chrono::Local::now().date_naive();
-
+    // (`KnowledgeSet::studied_today`); the UI passes the study-day context
+    // and projects each card into a display row (uwuwu#3102, uwuwu#3568).
     knowledge_set
-        .studied_today(today)
+        .studied_today(clock)
         .into_iter()
         .map(|sc| {
             let card = sc.card();
@@ -176,7 +178,8 @@ pub fn compute_completion_forecast(
     let is_all_studied = knowledge_set.is_all_studied();
 
     let (days_remaining, target_date_label) = if new_cards_remaining > 0 {
-        match estimate_completion_date(history, new_cards_remaining) {
+        let clock = DayClock::ambient();
+        match estimate_completion_date(history, new_cards_remaining, &clock) {
             Some(date) => {
                 let local = chrono::Local.from_utc_datetime(&date.naive_utc());
                 let day = local.day();
@@ -263,7 +266,7 @@ mod tests {
     fn studied_today_excludes_phrase_cards_and_old_reviews() {
         let set = set_with_new_cards(2);
         // No review dates → nothing studied today.
-        let items = compute_studied_today(&set, &NativeLanguage::English);
+        let items = compute_studied_today(&set, &NativeLanguage::English, &DayClock::ambient());
         assert!(
             items.is_empty(),
             "cards without a review date are not 'studied today'"
@@ -301,7 +304,7 @@ mod tests {
 
         // Assert (до пачки): «сегодня» пуст.
         assert!(
-            compute_studied_today(&set, &NativeLanguage::English).is_empty(),
+            compute_studied_today(&set, &NativeLanguage::English, &DayClock::ambient()).is_empty(),
             "the acquaintance hand is training, not a review today"
         );
 
@@ -317,7 +320,7 @@ mod tests {
         }
 
         // Assert (после пачки): «сегодня» содержит карту один раз.
-        let studied = compute_studied_today(&set, &NativeLanguage::English);
+        let studied = compute_studied_today(&set, &NativeLanguage::English, &DayClock::ambient());
         assert_eq!(
             studied
                 .iter()
@@ -356,7 +359,11 @@ mod tests {
         }
 
         // Act
-        let studied = compute_studied_today(user.knowledge_set(), &NativeLanguage::Russian);
+        let studied = compute_studied_today(
+            user.knowledge_set(),
+            &NativeLanguage::Russian,
+            &DayClock::ambient(),
+        );
 
         // Assert
         let meaning_of = |word: &str| {
@@ -403,7 +410,11 @@ mod tests {
         .expect("semantic rating succeeds");
 
         // Assert
-        let studied = compute_studied_today(user.knowledge_set(), &NativeLanguage::English);
+        let studied = compute_studied_today(
+            user.knowledge_set(),
+            &NativeLanguage::English,
+            &DayClock::ambient(),
+        );
         assert_eq!(
             studied
                 .iter()

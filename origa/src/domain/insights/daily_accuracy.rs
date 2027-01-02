@@ -1,12 +1,13 @@
-//! Ежедневная точность для графика на главной: ряд за 30 локальных дней.
+//! Ежедневная точность для графика на главной: ряд за 30 учебных дней
+//! (граница дня — 04:00 локально, `local_day`, uwuwu#3568).
 
 use crate::domain::DailyHistoryItem;
-use chrono::{DateTime, FixedOffset, Utc};
+use crate::domain::local_day::DayClock;
 
-/// Окно графика: сегодня + 29 предыдущих локальных дней.
+/// Окно графика: сегодня + 29 предыдущих учебных дней.
 pub const CHART_DAYS: usize = 30;
 
-/// Точность одного локального дня.
+/// Точность одного учебного дня.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DayAccuracy {
     /// 0 — сегодняшний день, 29 — месяц назад.
@@ -29,17 +30,13 @@ impl AccuracySeries {
     }
 }
 
-/// Точность по дням за [`CHART_DAYS`] локальных дней.
+/// Точность по дням за [`CHART_DAYS`] учебных дней.
 ///
 /// Рейтинг дня — доля позитивных оценок канонического айтема дня (история
 /// копит оценки дня в одном айтеме; легаси-дубли канонизируются в последний
 /// по timestamp — та же конвенция, что у читающих путей дневных лимитов).
-pub fn compute_daily_accuracy(
-    history: &[DailyHistoryItem],
-    offset: FixedOffset,
-    now: DateTime<Utc>,
-) -> AccuracySeries {
-    let today = now.with_timezone(&offset).date_naive();
+pub fn compute_daily_accuracy(history: &[DailyHistoryItem], clock: &DayClock) -> AccuracySeries {
+    let today = clock.day();
 
     // Канонизация по локальным дням: один айтем на день — последний по
     // timestamp. Сортировка самостоятельная: инвариант «история
@@ -49,8 +46,7 @@ pub fn compute_daily_accuracy(
 
     let mut by_day: Vec<(i64, &DailyHistoryItem)> = Vec::new();
     for item in sorted {
-        let date = item.timestamp().with_timezone(&offset).date_naive();
-        let days_ago = (today - date).num_days();
+        let days_ago = (today - clock.day_of(item.timestamp())).num_days();
         match by_day.last_mut() {
             Some((last_ago, last_item)) if *last_ago == days_ago => *last_item = item,
             _ => by_day.push((days_ago, item)),

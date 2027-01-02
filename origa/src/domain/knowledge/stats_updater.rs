@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use crate::domain::local_day::{DayClock, StudyDay};
 use ulid::Ulid;
 
 use super::daily_history::DailyStatsUpdate;
@@ -79,6 +79,30 @@ impl ComputedStats {
     }
 }
 
+/// Бакет учебного дня «сейчас»: последний айтем, чей день по `clock`
+/// равен `clock.day()`. Один критерий отбора для писателей и читателей.
+pub(crate) fn today_bucket<'a>(
+    lesson_history: &'a [DailyHistoryItem],
+    clock: &DayClock,
+) -> Option<&'a DailyHistoryItem> {
+    let today: StudyDay = clock.day();
+    lesson_history
+        .iter()
+        .rev()
+        .find(|item| clock.day_of(item.timestamp()) == today)
+}
+
+fn today_bucket_mut<'a>(
+    lesson_history: &'a mut [DailyHistoryItem],
+    clock: &DayClock,
+) -> Option<&'a mut DailyHistoryItem> {
+    let today = clock.day();
+    lesson_history
+        .iter_mut()
+        .rev()
+        .find(|item| clock.day_of(item.timestamp()) == today)
+}
+
 pub(crate) fn update_history(
     study_cards: &HashMap<Ulid, StudyCard>,
     lesson_history: &mut Vec<DailyHistoryItem>,
@@ -86,20 +110,20 @@ pub(crate) fn update_history(
     was_new: bool,
     is_phrase: bool,
     mode: RateMode,
-    today_start: DateTime<Utc>,
+    clock: &DayClock,
 ) {
     let stats = match ComputedStats::compute(study_cards) {
         Some(s) => s,
         None => return,
     };
 
-    // Бакет дня — последний айтем текущих локальных суток (канонизация
+    // Бакет дня — последний айтем текущего учебного дня (канонизация
     // симметрично читающим путям: при легаси-дублях инкременты попадают
     // в тот же айтем, что читают лимиты).
     if let Some(existing_item) = lesson_history
         .iter_mut()
         .rev()
-        .find(|item| item.timestamp() >= today_start)
+        .find(|item| clock.day_of(item.timestamp()) == clock.day())
     {
         if was_new && !is_phrase && mode != RateMode::OnboardingScoring {
             existing_item.increment_new_cards_studied();
@@ -122,7 +146,7 @@ pub(crate) fn update_history(
             existing_item.update(update, rating);
         }
     } else {
-        let mut item = DailyHistoryItem::new();
+        let mut item = DailyHistoryItem::at(clock.now());
         if was_new && !is_phrase && mode != RateMode::OnboardingScoring {
             item.increment_new_cards_studied();
         }
@@ -154,17 +178,13 @@ pub(crate) fn register_new_cards_without_rating(
     study_cards: &HashMap<Ulid, StudyCard>,
     lesson_history: &mut Vec<DailyHistoryItem>,
     count: usize,
-    today_start: DateTime<Utc>,
+    clock: &DayClock,
 ) {
     let Some(stats) = ComputedStats::compute(study_cards) else {
         return;
     };
 
-    if let Some(existing_item) = lesson_history
-        .iter_mut()
-        .rev()
-        .find(|item| item.timestamp() >= today_start)
-    {
+    if let Some(existing_item) = today_bucket_mut(lesson_history, clock) {
         for _ in 0..count {
             existing_item.increment_new_cards_studied();
         }
@@ -177,7 +197,7 @@ pub(crate) fn register_new_cards_without_rating(
         );
         existing_item.update_stats(update);
     } else {
-        let mut item = DailyHistoryItem::new();
+        let mut item = DailyHistoryItem::at(clock.now());
         for _ in 0..count {
             item.increment_new_cards_studied();
         }
@@ -190,12 +210,14 @@ pub(crate) fn register_new_cards_without_rating(
 pub(crate) fn recalculate_daily_stats(
     study_cards: &HashMap<Ulid, StudyCard>,
     lesson_history: &mut Vec<DailyHistoryItem>,
-    today_start: DateTime<Utc>,
+    clock: &DayClock,
 ) {
     let stats = match ComputedStats::compute(study_cards) {
         Some(s) => s,
         None => return,
     };
+
+    let today = clock.day();
 
     // Ratings are recomputed from each card's last_rating when it was reviewed
     // today, rather than iterating an array of individual review logs (which
@@ -210,7 +232,7 @@ pub(crate) fn recalculate_daily_stats(
         .filter(|card| {
             card.memory()
                 .last_review_date()
-                .is_some_and(|d| d >= today_start)
+                .is_some_and(|d| clock.day_of(d) == today)
         })
         .fold((0usize, 0usize, 0usize), |(pos, neg, tot), card| {
             let rating = card.memory().last_rating();
@@ -221,17 +243,11 @@ pub(crate) fn recalculate_daily_stats(
             }
         });
 
-    let preserved_new_cards = lesson_history
-        .iter()
-        .rev()
-        .find(|item| item.timestamp() >= today_start)
+    let preserved_new_cards = today_bucket(lesson_history, clock)
         .map(|item| item.new_cards_studied_today())
         .unwrap_or(0);
 
-    let preserved_phrase_cards = lesson_history
-        .iter()
-        .rev()
-        .find(|item| item.timestamp() >= today_start)
+    let preserved_phrase_cards = today_bucket(lesson_history, clock)
         .map(|item| item.phrase_cards_studied_today())
         .unwrap_or(0);
 
@@ -243,14 +259,10 @@ pub(crate) fn recalculate_daily_stats(
         preserved_phrase_cards,
     );
 
-    if let Some(existing_item) = lesson_history
-        .iter_mut()
-        .rev()
-        .find(|item| item.timestamp() >= today_start)
-    {
+    if let Some(existing_item) = today_bucket_mut(lesson_history, clock) {
         existing_item.update_stats(update);
     } else {
-        let mut item = DailyHistoryItem::new();
+        let mut item = DailyHistoryItem::at(clock.now());
         item.update_stats(update);
         lesson_history.push(item);
     }

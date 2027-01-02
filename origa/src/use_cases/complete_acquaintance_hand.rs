@@ -1,7 +1,7 @@
 use crate::domain::OrigaError;
-use crate::domain::local_day::{first_review_due, local_offset};
+use crate::domain::first_review_due;
+use crate::domain::local_day::DayClock;
 use crate::traits::UserRepository;
-use chrono::Utc;
 use tracing::{debug, info};
 use ulid::Ulid;
 
@@ -28,7 +28,10 @@ impl<'a, R: UserRepository> CompleteAcquaintanceHandUseCase<'a, R> {
 
         debug!(user_id = %user.id(), cards = card_ids.len(), "Completing acquaintance hand");
 
-        let first_due = first_review_due(local_offset(), Utc::now());
+        let first_due = {
+            let clock = DayClock::ambient();
+            first_review_due(clock.offset(), clock.now())
+        };
         user.complete_acquaintance_hand(&card_ids, first_due)?;
 
         self.repository.save(&user).await?;

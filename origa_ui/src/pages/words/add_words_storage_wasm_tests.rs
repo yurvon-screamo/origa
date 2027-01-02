@@ -88,12 +88,12 @@ async fn created_cards_survive_local_storage_and_lift_new_counter() {
     let overview_before = compute_today_overview(
         user.knowledge_set(),
         user.knowledge_set().lesson_history(),
-        chrono::Utc::now(),
+        &origa::domain::local_day::DayClock::ambient(),
     );
     let overview_after = compute_today_overview(
         stored.knowledge_set(),
         stored.knowledge_set().lesson_history(),
-        chrono::Utc::now(),
+        &origa::domain::local_day::DayClock::ambient(),
     );
     let still_new: Vec<String> = after
         .words
