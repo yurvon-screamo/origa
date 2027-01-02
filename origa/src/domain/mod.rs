@@ -24,6 +24,8 @@ mod score_content;
 mod serde_utils;
 mod srs;
 mod stats;
+mod step;
+mod step_sets;
 pub(crate) mod tokenizer;
 mod user;
 mod user_wire;
@@ -94,6 +96,11 @@ pub use onboarding_level::{
 pub use onboarding_scoring::scoring_queue;
 pub use ready_phrases::ready_phrases_for_word;
 pub use stats::{RatingRatio, TodayOverview, compute_rating_ratio, compute_today_overview};
+pub use step::{Band, Step, Tier};
+pub use step_sets::{
+    STEP_SET_MAX_WORDS, STEP_SET_TYPE, StepSet, merge_step_set_meta, parts_for_words,
+    split_step_sets, step_set_id, step_set_ids, step_set_json, step_set_meta, with_step_type,
+};
 pub use user_wire::{
     UserRow, canonical_id_from_trailbase_id, redact as redact_id, user_to_json, uuid_to_ulid,
 };

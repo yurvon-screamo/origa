@@ -67,6 +67,12 @@ VERSIONED_FILES: list[str] = [
     # `utils build-cdn-rkyv` — see regenerate_rkyv_blobs below)
     "dictionaries/JmdictFurigana.rkyv",
     "dictionary/vocabulary.rkyv",
+    # Word steps (uwuwu #3164): surface -> step, frequency, excluded reason.
+    # Built by `utils build-word-steps` on the origin machine from the model
+    # tables; shipped as is, never regenerated here (the tables are not in
+    # the corpus outside the origin machine). Separate from the rkyv blob so
+    # released clients never request it.
+    "dictionary/word_steps.json",
     "phrases/phrase_index.rkyv",
     # #535: deduplicated + interned v3 form, deflated on the CDN.
     # Freshness is checked by the dedicated inflate-aware procedure below

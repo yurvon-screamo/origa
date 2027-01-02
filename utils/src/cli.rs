@@ -340,6 +340,24 @@ pub enum Commands {
         cdn_dir: Option<PathBuf>,
     },
 
+    /// Build `dictionary/word_steps.json` from the word difficulty model
+    /// tables (uwuwu#3164). Sources: `dictionaries/word_steps_clef_e2.jsonl`
+    /// and `dictionaries/word_steps_v8.jsonl` in the corpus, plus the
+    /// dictionary chunks.
+    BuildWordSteps {
+        /// CDN root directory ($ORIGA_CDN_DIR or ~/origa-cdn).
+        #[arg(long, default_value = None)]
+        cdn_dir: Option<PathBuf>,
+    },
+
+    /// Build `well_known_set/step_*.json` step sets and their metadata
+    /// from the built `dictionary/word_steps.json` (uwuwu#3164).
+    BuildStepSets {
+        /// CDN root directory ($ORIGA_CDN_DIR or ~/origa-cdn).
+        #[arg(long, default_value = None)]
+        cdn_dir: Option<PathBuf>,
+    },
+
     /// Build phrase tokenization precompute blobs (#521): per-chunk rkyv
     /// blobs with furigana spans + tokens for every phrase render string.
     ///

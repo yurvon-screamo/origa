@@ -4,6 +4,8 @@
 mod blob;
 mod chunks;
 mod info;
+pub mod word_steps;
+pub mod word_steps_build;
 
 use std::sync::OnceLock;
 
