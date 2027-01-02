@@ -71,3 +71,10 @@ pub fn cdn_url(path: &str) -> String {
 pub fn whisper_base_url() -> String {
     cdn_url("/whisper")
 }
+
+/// MCP backend (OAuth authorization server) base URL baked at build time
+/// (`resolve_api` in build_config.rs, ADR-024 empty handling). No trailing
+/// slash. The consent/connections screens and the login bridge talk here.
+pub fn backend_api_url() -> String {
+    env!("ORIGA_API_URL").trim_end_matches('/').to_string()
+}

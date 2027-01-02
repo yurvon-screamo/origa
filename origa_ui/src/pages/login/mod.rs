@@ -25,8 +25,8 @@ use crate::i18n::*;
 use crate::repository::LoginFailure;
 use crate::store::auth_store::AuthStore;
 use crate::ui_components::{
-    Alert, AlertType, CardLayout, CardLayoutSize, Divider, DividerVariant, PageLayout,
-    PageLayoutVariant, Text, TextSize, TypographyVariant, legal_links,
+    Alert, AlertType, Button, ButtonVariant, CardLayout, CardLayoutSize, Divider, DividerVariant,
+    PageLayout, PageLayoutVariant, Text, TextSize, TypographyVariant, legal_links,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -56,6 +56,24 @@ pub fn Login() -> impl IntoView {
     let loading = RwSignal::new(false);
     let server_error = RwSignal::new(None::<String>);
     let disposed = StoredValue::new(());
+
+    // External next (task origa#3581): a valid `next` on /login is
+    // stashed BEFORE any provider round trip (the web provider callback
+    // returns to a bare /login?code= without it). The App Effect reads
+    // the stash when authentication flips. Invalid values are ignored
+    // here and again at decision time.
+    #[cfg(target_arch = "wasm32")]
+    {
+        let search = web_sys::window()
+            .and_then(|w| w.location().search().ok())
+            .unwrap_or_default();
+        if let Some(raw_next) = crate::repository::backend_api::query_param(&search, "next") {
+            let api_base = crate::core::config::backend_api_url();
+            if crate::repository::backend_api::parse_external_next(&raw_next, &api_base).is_some() {
+                crate::repository::backend_api::stash_external_next(&raw_next);
+            }
+        }
+    }
     // Collapsed by default so the card fits a mobile viewport without
     // scrolling. Expanding reveals the email/password form. Uniform across
     // platforms (a single click to expand on desktop is a minor, accepted
@@ -130,6 +148,35 @@ pub fn Login() -> impl IntoView {
                         alert_type=Signal::derive(|| AlertType::Error)
                         message=Signal::derive(move || auth_store_for_view.oauth_error.get().unwrap_or_default())
                     />
+                </Show>
+
+                <Show when=move || auth_store_for_view.bridge_failed.get()>
+                    <div class="space-y-3">
+                        <Alert
+                            test_id=Signal::derive(|| "login-bridge-error".to_string())
+                            alert_type=Signal::derive(|| AlertType::Error)
+                            message=Signal::derive(move || {
+                                i18n.get_keys().login().backend_bridge_failed().inner().to_string()
+                            })
+                        />
+                        <Button
+                            variant=Signal::derive(|| ButtonVariant::Filled)
+                            class=Signal::derive(|| "w-full".to_string())
+                            test_id=Signal::derive(|| "login-bridge-retry".to_string())
+                            on_click=Callback::new(move |_: leptos::ev::MouseEvent| {
+                                if let Some(raw) =
+                                    crate::repository::backend_api::take_external_next()
+                                {
+                                    crate::repository::backend_api::run_bridge(
+                                        auth_store_for_view.bridge_failed,
+                                        raw,
+                                    );
+                                }
+                            })
+                        >
+                            {t!(i18n, login.backend_bridge_retry)}
+                        </Button>
+                    </div>
                 </Show>
 
                 <div class="flex items-center gap-4">

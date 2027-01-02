@@ -18,6 +18,41 @@ export interface ScenarioDescriptor {
 }
 
 export const descriptors: Record<string, ScenarioDescriptor> = {
+  "access-connections": {
+    "id": "access-connections",
+    "title": "Подключения приложения: список чатботов",
+    "route": "/connections",
+    "locale": "ru-RU",
+    "preset": "fresh"
+  },
+  "access-connections-empty": {
+    "id": "access-connections-empty",
+    "title": "Подключения приложения: пустой список",
+    "route": "/connections",
+    "locale": "ru-RU",
+    "preset": "fresh"
+  },
+  "access-connections-error": {
+    "id": "access-connections-error",
+    "title": "Подключения приложения: ошибка загрузки",
+    "route": "/connections",
+    "locale": "ru-RU",
+    "preset": "fresh"
+  },
+  "access-consent": {
+    "id": "access-consent",
+    "title": "Consent приложения: запрос чатбота на доступ",
+    "route": "/consent?client_id=shots-bot&client_name=Shot%20Bot&scope=read%20review%20write&return_to=%2Fauthorize%3Fresponse_type%3Dcode",
+    "locale": "ru-RU",
+    "preset": "fresh"
+  },
+  "access-consent-error": {
+    "id": "access-consent-error",
+    "title": "Consent приложения: битый запрос",
+    "route": "/consent",
+    "locale": "ru-RU",
+    "preset": "fresh"
+  },
   "acquaintance-counter-slide": {
     "id": "acquaintance-counter-slide",
     "title": "Рука знакомства: слайд счётного суффикса и ответ",
@@ -532,6 +567,81 @@ export const inventory: CoverageRow[] = [
     ],
     "status": "covered",
     "aliasOf": "/home"
+  },
+  {
+    "id": "page:access-consent",
+    "kind": "page",
+    "route": "/consent",
+    "source": "AccessConsent",
+    "scenario": "access-consent",
+    "screens": [
+      "access-consent"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:access-consent-error",
+    "kind": "variation",
+    "route": "/consent",
+    "source": "access-consent-error",
+    "scenario": "access-consent-error",
+    "screens": [
+      "access-consent-error"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "page:access-connections",
+    "kind": "page",
+    "route": "/connections",
+    "source": "AccessConnections",
+    "scenario": "access-connections",
+    "screens": [
+      "access-connections"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:access-connections-empty",
+    "kind": "variation",
+    "route": "/connections",
+    "source": "access-connections-empty",
+    "scenario": "access-connections-empty",
+    "screens": [
+      "access-connections-empty"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
+  },
+  {
+    "id": "variation:access-connections-error",
+    "kind": "variation",
+    "route": "/connections",
+    "source": "access-connections-error",
+    "scenario": "access-connections-error",
+    "screens": [
+      "access-connections-error"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered"
   },
   {
     "id": "page:login",
@@ -1866,6 +1976,91 @@ export const states: InventoryState[] = [
     "status": "covered",
     "aliasOf": "/home",
     "feature": "home",
+    "published": []
+  },
+  {
+    "id": "page:access-consent",
+    "kind": "page",
+    "route": "/consent",
+    "source": "AccessConsent",
+    "scenario": "access-consent",
+    "screens": [
+      "access-consent"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "auth",
+    "published": []
+  },
+  {
+    "id": "variation:access-consent-error",
+    "kind": "variation",
+    "route": "/consent",
+    "source": "access-consent-error",
+    "scenario": "access-consent-error",
+    "screens": [
+      "access-consent-error"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "auth",
+    "published": []
+  },
+  {
+    "id": "page:access-connections",
+    "kind": "page",
+    "route": "/connections",
+    "source": "AccessConnections",
+    "scenario": "access-connections",
+    "screens": [
+      "access-connections"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "auth",
+    "published": []
+  },
+  {
+    "id": "variation:access-connections-empty",
+    "kind": "variation",
+    "route": "/connections",
+    "source": "access-connections-empty",
+    "scenario": "access-connections-empty",
+    "screens": [
+      "access-connections-empty"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "auth",
+    "published": []
+  },
+  {
+    "id": "variation:access-connections-error",
+    "kind": "variation",
+    "route": "/connections",
+    "source": "access-connections-error",
+    "scenario": "access-connections-error",
+    "screens": [
+      "access-connections-error"
+    ],
+    "viewports": [
+      "desktop",
+      "mobile"
+    ],
+    "status": "covered",
+    "feature": "auth",
     "published": []
   },
   {
@@ -3355,6 +3550,11 @@ export const publishedByFrame: Record<
 
 /** Scenario id -> documentation feature folder. */
 export const scenarioFeatures: Record<string, string> = {
+  "access-connections": "auth",
+  "access-connections-empty": "auth",
+  "access-connections-error": "auth",
+  "access-consent": "auth",
+  "access-consent-error": "auth",
   "acquaintance-counter-slide": "lesson",
   "consent": "auth",
   "counter-scoring": "onboarding",

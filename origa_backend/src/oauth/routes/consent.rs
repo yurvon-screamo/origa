@@ -1,32 +1,36 @@
-//! Consent submit, the approval decision, and the connections page.
+//! Consent submit, the approval decision, and the connections JSON.
 
 use super::super::HostState;
-use super::super::pages::{Lang, connections_page, consent_page};
-use super::super::sessions::{
-    Decision, SESSION_COOKIE, Sessions, approval_key, cookie, sanitize_next,
-};
-use super::{CLIENT_NAME_TTL, html, redirect};
-
+use super::super::sessions::{Decision, SESSION_COOKIE, Sessions, approval_key, cookie};
+#[cfg(test)]
+use super::bridge::bridge_next;
+use super::bridge::validate_subject;
+use super::{CLIENT_NAME_TTL, percent_encode, session_subject};
+use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oauth_as::ApprovalRequest;
-use oauth_as::Storage;
 use oauth_as::http::ApprovalDecision;
-
-use std::collections::HashMap;
+use oauth_as::{ApprovalRequest, Storage};
+use serde::Deserialize;
+use serde_json::json;
 use std::sync::Arc;
+use std::time::Duration;
 
-/// The consent decision: a one-shot approval recorded by the consent page
-/// wins; a remembered consent that already covers the request approves;
-/// anything else renders the consent page.
+/// The consent decision: a one-shot approval recorded by the consent
+/// screen wins; a remembered consent that already covers the request
+/// approves; anything else redirects the browser to the application's
+/// consent screen.
 pub fn approval_decision(host: &Arc<HostState>, req: &ApprovalRequest<'_>) -> ApprovalDecision {
     let sessions: &Sessions = &host.sessions;
     let key = approval_key(req.client_id.as_str(), &req.scope.to_string());
     let Some(sid) = cookie(req.headers, SESSION_COOKIE) else {
         return ApprovalDecision::Deny;
     };
-    if let Some(decision) = sessions.take_approval(&sid, &key) {
+    let Some(subject) = sessions.subject(&sid) else {
+        return ApprovalDecision::Deny;
+    };
+    if let Some(decision) = sessions.take_approval(&subject, &key) {
         return match decision {
             Decision::Deny => ApprovalDecision::Deny,
             Decision::Approve => ApprovalDecision::Approve,
@@ -42,8 +46,6 @@ pub fn approval_decision(host: &Arc<HostState>, req: &ApprovalRequest<'_>) -> Ap
             return ApprovalDecision::Approve;
         }
     }
-    let csrf = sessions.csrf(&sid).unwrap_or_default();
-    let lang = Lang::from_headers(req.headers);
     // The client is shown by its registered name (read from the store on
     // this request), the id stays for reference.
     let client_id = req.client_id.as_str().to_string();
@@ -55,49 +57,67 @@ pub fn approval_decision(host: &Arc<HostState>, req: &ApprovalRequest<'_>) -> Ap
         .filter(|(at, _)| at.elapsed() < CLIENT_NAME_TTL)
         .map(|(_, name)| name.clone())
         .unwrap_or_else(|| client_id.clone());
-    let page = consent_page(
-        lang,
-        req.client_id.as_str(),
-        &client_name,
-        &req.scope.to_string(),
-        &req.uri.to_string(),
-        &csrf,
+    let location = format!(
+        "{}/consent?client_id={}&client_name={}&scope={}&return_to={}",
+        host.app_url,
+        percent_encode(&client_id),
+        percent_encode(&client_name),
+        percent_encode(&req.scope.to_string()),
+        percent_encode(&req.uri.to_string()),
     );
     let response = http::Response::builder()
-        .header(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")
-        .body(oauth_as::http::Body::from(page.into_bytes()))
+        .status(StatusCode::SEE_OTHER)
+        .header(axum::http::header::LOCATION, location)
+        .body(oauth_as::http::Body::empty())
         .unwrap_or_else(|_| http::Response::new(oauth_as::http::Body::empty()));
     ApprovalDecision::Respond(Box::new(response))
+}
+
+#[derive(Deserialize)]
+pub(super) struct ConsentBody {
+    client_id: String,
+    scope: String,
+    decision: String,
 }
 
 pub(super) async fn consent_submit(
     State(app): State<crate::http::SharedState>,
     headers: HeaderMap,
-    axum::extract::Form(form): axum::extract::Form<HashMap<String, String>>,
+    Json(body): Json<ConsentBody>,
 ) -> Response {
     let state = app.oauth.clone();
-    let sid = match cookie(&headers, SESSION_COOKIE) {
-        Some(sid) => sid,
-        None => return redirect("/oauth/login?next=/oauth/connections"),
+    let subject = match validate_subject(&state, &headers).await {
+        Ok(subject) => subject,
+        Err(response) => return response,
     };
-    let csrf = form.get("csrf").cloned().unwrap_or_default();
-    if !state.sessions.valid_csrf(&sid, &csrf) {
-        return StatusCode::FORBIDDEN.into_response();
+    // The approval is read back under the cookie session's subject at
+    // /authorize. A different signed-in account (the app session changed
+    // while this host's longer-lived cookie did not) would loop
+    // authorize -> consent forever, so the mismatch is refused here.
+    if let Some(cookie_subject) = session_subject(&state, &headers) {
+        if cookie_subject != subject {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({ "error": "subject_mismatch" })),
+            )
+                .into_response();
+        }
     }
-    let decision = match form.get("decision").map(String::as_str) {
-        Some("deny") => Decision::Deny,
-        Some("remember") => Decision::Remember,
-        _ => Decision::Approve,
+    let decision = match body.decision.as_str() {
+        "deny" => Decision::Deny,
+        "once" => Decision::Approve,
+        "remember" => Decision::Remember,
+        _ => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "invalid decision" })),
+            )
+                .into_response();
+        },
     };
-    let key = approval_key(
-        form.get("client_id")
-            .map(String::as_str)
-            .unwrap_or_default(),
-        form.get("scope").map(String::as_str).unwrap_or_default(),
-    );
-    state.sessions.record_approval(&sid, key, decision);
-    let return_to = sanitize_next(form.get("return_to").map(String::as_str));
-    redirect(&return_to)
+    let key = approval_key(&body.client_id, &body.scope);
+    state.sessions.record_approval(&subject, key, decision);
+    Json(json!({ "ok": true })).into_response()
 }
 
 pub(super) async fn connections(
@@ -105,19 +125,19 @@ pub(super) async fn connections(
     headers: HeaderMap,
 ) -> Response {
     let state = app.oauth.clone();
-    let lang = Lang::from_headers(&headers);
-    let Some(sid) = cookie(&headers, SESSION_COOKIE) else {
-        return redirect("/oauth/login?next=/oauth/connections");
+    let subject = match validate_subject(&state, &headers).await {
+        Ok(subject) => subject,
+        Err(response) => return response,
     };
-    let Some(subject) = state.sessions.subject(&sid) else {
-        return redirect("/oauth/login?next=/oauth/connections");
-    };
-    let csrf = state.sessions.csrf(&sid).unwrap_or_default();
     let consents = match state.server.store().consents_for_subject(&subject).await {
         Ok(consents) => consents,
         Err(e) => {
             tracing::warn!(error = %e, "listing consents failed");
-            Vec::new()
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "consent list unavailable" })),
+            )
+                .into_response();
         },
     };
     let mut rows = Vec::new();
@@ -129,45 +149,107 @@ pub(super) async fn connections(
                 .unwrap_or_else(|| consent.client_id.as_str().to_string()),
             _ => consent.client_id.as_str().to_string(),
         };
-        rows.push(super::super::pages::ConnectionRow {
-            client_name: name,
-            scope: consent.scope.to_string(),
-            consent_id: consent.consent_id.to_string(),
-            granted_at: chrono::DateTime::<chrono::Utc>::from(consent.granted_at)
+        rows.push(json!({
+            "client_id": consent.client_id.as_str(),
+            "client_name": name,
+            "scope": consent.scope.to_string(),
+            "consent_id": consent.consent_id.to_string(),
+            "granted_at": chrono::DateTime::<chrono::Utc>::from(consent.granted_at)
                 .date_naive()
                 .to_string(),
-        });
+        }));
     }
-    html(connections_page(lang, &rows, &csrf, None))
+    Json(json!({ "connections": rows })).into_response()
+}
+
+#[derive(Deserialize)]
+pub(super) struct RevokeBody {
+    consent_id: String,
 }
 
 pub(super) async fn revoke_connection(
     State(app): State<crate::http::SharedState>,
     headers: HeaderMap,
-    axum::extract::Form(form): axum::extract::Form<HashMap<String, String>>,
+    Json(body): Json<RevokeBody>,
 ) -> Response {
     let state = app.oauth.clone();
-    let sid = match cookie(&headers, SESSION_COOKIE) {
-        Some(sid) => sid,
-        None => return redirect("/oauth/login?next=/oauth/connections"),
+    let subject = match validate_subject(&state, &headers).await {
+        Ok(subject) => subject,
+        Err(response) => return response,
     };
-    let csrf = form.get("csrf").cloned().unwrap_or_default();
-    if !state.sessions.valid_csrf(&sid, &csrf) {
-        return StatusCode::FORBIDDEN.into_response();
+    // Ownership: a consent id from somebody else's list is not revoked.
+    match state.server.store().consents_for_subject(&subject).await {
+        Ok(consents)
+            if consents
+                .iter()
+                .any(|c| *c.consent_id.as_ref() == body.consent_id) => {},
+        Ok(_) => {
+            return (StatusCode::NOT_FOUND, Json(json!({ "error": "not_found" }))).into_response();
+        },
+        Err(e) => {
+            tracing::warn!(error = %e, "checking consent ownership failed");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "revoke failed" })),
+            )
+                .into_response();
+        },
     }
-    let consent_id = form.get("consent_id").cloned().unwrap_or_default();
     let now = std::time::SystemTime::now();
     let window = oauth_as::RevocationWindow {
         recorded_at: now,
-        until: now + std::time::Duration::from_secs(7 * 24 * 3600),
+        until: now + Duration::from_secs(7 * 24 * 3600),
     };
     if let Err(e) = state
         .server
         .store()
-        .revoke_consent(&consent_id, window)
+        .revoke_consent(&body.consent_id, window)
         .await
     {
         tracing::warn!(error = %e, "revoking a consent failed");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": "revoke failed" })),
+        )
+            .into_response();
     }
-    redirect("/oauth/connections")
+    Json(json!({ "ok": true })).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bridge_next_accepts_only_this_hosts_authorize() {
+        let issuer = "https://api.origa.jp";
+        let app = "https://app.origa.jp";
+        assert_eq!(
+            bridge_next(issuer, app, Some("https://api.origa.jp/authorize?x=1")),
+            "https://api.origa.jp/authorize?x=1"
+        );
+        assert_eq!(
+            bridge_next(issuer, app, Some("/authorize?x=1")),
+            "/authorize?x=1"
+        );
+        for bad in [
+            "https://evil.example.org/authorize",
+            "https://api.origa.jp.evil.example.org/authorize",
+            "https://api.origa.jp/token",
+            "//evil.example.org/authorize",
+            "/consent",
+            "javascript:alert(1)",
+            "",
+        ] {
+            assert_eq!(
+                bridge_next(issuer, app, Some(bad)),
+                "https://app.origa.jp/connections",
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            bridge_next(issuer, app, None),
+            "https://app.origa.jp/connections"
+        );
+    }
 }

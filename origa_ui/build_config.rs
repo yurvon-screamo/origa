@@ -43,6 +43,23 @@ pub(crate) fn resolve_trailbase(env_value: Option<&str>) -> String {
 /// that the WebView resolved against its own origin (`tauri.localhost`)
 /// instead of the CDN, causing `CacheFirstCdnProvider` to wrap locally-served
 /// resources in blob URLs. See ADR-023.
+/// Resolve the MCP backend API URL to emit via `cargo:rustc-env`. Falls
+/// back to the production default when the env var is unset OR empty —
+/// same empty-handling contract as `resolve_trailbase` (ADR-020/024).
+/// Production MCP backend (OAuth authorization server) URL, the
+/// fallback of `resolve_api`. Local to this file (not `build_defaults.rs`):
+/// the tauri build script includes that shared file but never reads this
+/// host, and an unread constant there is dead code in its compilation
+/// (the `DEFAULT_LANDING` precedent in build_defaults.rs).
+pub(crate) const DEFAULT_API: &str = "https://api.origa.jp";
+
+pub(crate) fn resolve_api(env_value: Option<&str>) -> String {
+    match env_value {
+        Some(v) if !v.is_empty() => v.to_string(),
+        _ => DEFAULT_API.to_string(),
+    }
+}
+
 pub(crate) fn resolve_cdn(env_value: Option<&str>) -> String {
     match env_value {
         Some(v) if !v.is_empty() => v.to_string(),

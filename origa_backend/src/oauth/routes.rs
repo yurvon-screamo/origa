@@ -1,33 +1,54 @@
-//! OAuth host routes: the library service passthrough, the login pages and
-//! callbacks, the consent submit and the connections page.
+//! OAuth host routes: the library service passthrough, the cross-origin
+//! session bridge, and the JSON consent / connections surface. The
+//! browser UI (login, consent, connections screens) lives in the
+//! application since task origa#3581; this host only redirects and
+//! answers JSON.
 
+mod bridge;
 mod consent;
-mod login;
 mod passthrough;
-mod provider;
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 
 use super::HostState;
-use super::sessions::{SESSION_COOKIE, cookie};
+use super::sessions::{SESSION_COOKIE, SESSION_MAX_AGE_SECS, cookie};
+use bridge::bridge;
 use consent::{connections, consent_submit, revoke_connection};
-use login::{login_form, login_submit};
 use passthrough::{passthrough, protected_resource};
-use provider::{provider_start, trailbase_callback};
 
 pub use consent::approval_decision;
 
-pub fn router() -> Router<crate::http::SharedState> {
+/// The legacy application origin (the TrailBase-hosted UI leg): its
+/// builds carry the consent/connections screens too, so CORS answers it
+/// next to the canonical application origin (review ux#3581 round 2).
+pub(super) const LEGACY_APP_ORIGIN: &str = "https://app.origa.uwuwu.net";
+
+pub fn router(app_origin: &str) -> Router<crate::http::SharedState> {
+    use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
+    use tower_http::cors::{AllowOrigin, CorsLayer};
+    // A malformed configured origin was already refused at startup
+    // (config validation in Config::from_env), so this loopback
+    // fallback is unreachable in production; it only keeps literal
+    // test configs (valid loopback origins) from needing a panic path.
+    let origin = HeaderValue::from_str(app_origin)
+        .unwrap_or_else(|_| HeaderValue::from_static("http://127.0.0.1:1420"));
+    let mut origins = vec![origin];
+    if app_origin.trim_end_matches('/') != LEGACY_APP_ORIGIN {
+        origins.push(HeaderValue::from_static(LEGACY_APP_ORIGIN));
+    }
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE])
+        .allow_credentials(true);
     Router::new()
-        .route("/oauth/login", get(login_form).post(login_submit))
-        .route("/oauth/provider/{provider}", get(provider_start))
-        .route("/oauth/trailbase/callback", get(trailbase_callback))
+        .route("/oauth/session", post(bridge))
         .route("/oauth/consent", post(consent_submit))
         .route("/oauth/connections", get(connections))
         .route("/oauth/connections/revoke", post(revoke_connection))
@@ -44,6 +65,7 @@ pub fn router() -> Router<crate::http::SharedState> {
         .route("/authorize", any(passthrough))
         .route("/token", any(passthrough))
         .route("/revoke", any(passthrough))
+        .layer(cors)
 }
 
 pub(super) fn redirect(to: &str) -> Response {
@@ -55,22 +77,15 @@ pub(super) fn redirect(to: &str) -> Response {
         .into_response()
 }
 
-pub(super) fn html(body: String) -> Response {
-    (
-        StatusCode::OK,
-        [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        body,
-    )
-        .into_response()
-}
-
 pub(super) fn set_cookie(issuer: &str, name: &str, value: &str) -> String {
     let secure = if issuer.starts_with("https://") {
         "; Secure"
     } else {
         ""
     };
-    format!("{name}={value}; HttpOnly; Path=/; SameSite=Lax; Max-Age=86400{secure}")
+    format!(
+        "{name}={value}; HttpOnly; Path=/; SameSite=Lax; Max-Age={SESSION_MAX_AGE_SECS}{secure}"
+    )
 }
 
 pub(super) fn cookie_header(issuer: &str, name: &str, value: &str) -> axum::http::HeaderValue {

@@ -10,7 +10,7 @@ use leptos_router::hooks::use_location;
 /// Routes where the bottom tab bar (and the sidebar) live outside the
 /// shell chrome: the lesson and onboarding are full-screen flows.
 pub fn is_nav_hidden_path(path: &str) -> bool {
-    path == "/lesson" || path == "/onboarding"
+    path == "/lesson" || path == "/onboarding" || path == "/consent"
 }
 
 /// Whether the mobile bottom tab bar is on screen for this shell state.
