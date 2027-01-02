@@ -93,7 +93,10 @@ test("a hand without the single-select quiz is a drift naming the quiz goals", a
   // The hand deals only a multi-select quiz: the kind is seen (the expect
   // passes) but the single-select frames never come, and a pinned hand must
   // not pass on a shorter walk.
-  const hand = new FakeHand([{ kind: "quiz", multi: true }, { kind: "complete" }]);
+  const hand = new FakeHand([
+    { kind: "quiz", multi: true },
+    { kind: "complete" },
+  ]);
   const sink = fakeSink();
 
   await assert.rejects(
@@ -102,5 +105,8 @@ test("a hand without the single-select quiz is a drift naming the quiz goals", a
   );
 
   assert.deepEqual(GOALS, new Set(["quiz", "quiz-expanded"]));
-  assert.deepEqual(sink.markers.map((marker) => marker.name), []);
+  assert.deepEqual(
+    sink.markers.map((marker) => marker.name),
+    [],
+  );
 });
