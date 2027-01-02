@@ -7,6 +7,9 @@ Two row kinds in judge_train_v6.jsonl:
 
 Same recipe as the v5/60k runs: LoRA r16 a32, bs4 x accum4, LR 1e-4 cosine,
 length-bucketing, empty_cache/20 steps, ckpt+auto-resume/1000 steps, XPU.
+
+Rows (with the golden leak guards) live in judge_train_rows; this file
+owns the tokenizer/model setup, encoding, batches and the training loop.
 """
 
 import json
@@ -15,6 +18,7 @@ import random
 import shutil
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
@@ -22,6 +26,13 @@ import torch.nn.functional as F
 from huggingface_hub import snapshot_download
 from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModel, AutoTokenizer
+
+from judge_train_rows import (
+    build_rows,
+    load_golden_states,
+    load_tier_holdout,
+    split_train_val,
+)
 
 DATA = Path("/home/yurvon/origa-translator/data/judge/judge_train_v62.jsonl")
 SNAP = Path(snapshot_download("LiquidAI/d1-2B"))
@@ -52,7 +63,6 @@ FAITHFUL_Q = {
 TIER_Q = json.loads(
     Path("/home/yurvon/origa-translator/data/judge/tier_question_v6.json").read_text()
 )
-TIER_OF = {"DEFECT": "0", "PARTIAL": "1", "OK": "2"}
 
 LANG_NAME = {
     "ru": "Russian",
@@ -81,75 +91,56 @@ def state_of(state, translation, lang):
     )
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    golden_states = set()
-    for g in ("golden_v4c", "golden_zh_v1", "golden_tier_v1"):
-        p = Path("/home/yurvon/origa-translator/data/judge") / f"{g}.jsonl"
-        if not p.exists():
-            continue
-        for line in open(p, encoding="utf-8"):
-            r = json.loads(line)
-            golden_states.add((r["state"], r.get("lang")))
-    # golden_tier rows leak-guard by exact (state, translation)
-    tier_holdout = set()
-    p = Path("/home/yurvon/origa-translator/data/judge/golden_tier_v1.jsonl")
-    if p.exists():
-        for line in open(p, encoding="utf-8"):
-            r = json.loads(line)
-            tier_holdout.add((r["state"], r["translation"]))
-
-    rows = []
-    for line in open(DATA, encoding="utf-8"):
-        r = json.loads(line)
-        if r.get("question") == "tier":
-            if (r["state"], r["positive"]) in tier_holdout:
-                continue
-            rows.append(
-                ("tier", r["state"], r["positive"], r["lang"], TIER_OF[r["tier"]])
-            )
-        else:
-            if (r["state"], r["lang"]) in golden_states:
-                continue
-            neg = next((n for n in r["negatives"] if n and n != r["positive"]), None)
-            if neg is None:
-                continue
-            rows.append(("faithful", r["state"], r["positive"], r["lang"], "Yes"))
-            rows.append(("faithful", r["state"], neg, r["lang"], "No"))
-    random.Random(7).shuffle(rows)
-    val_rows = rows[:600]
-    train_rows = rows[600:]
+def load_training_rows():
+    """Leak-guarded rows, shuffled and split; prints the row counts."""
+    rows = build_rows(DATA, load_golden_states(), load_tier_holdout())
+    train_rows, val_rows = split_train_val(rows)
     print(
         f"rows: train {len(train_rows)} val {len(val_rows)} "
         f"(tier rows: {sum(1 for r in rows if r[0] == 'tier')})",
         flush=True,
     )
+    return train_rows, val_rows
 
+
+def load_tokenizer():
     tok = AutoTokenizer.from_pretrained(MODEL_ID, trust_remote_code=True)
     tok.truncation_side = "left"
-    q_faithful = as_question(FAITHFUL_Q)
-    q_tier = as_question(TIER_Q)
-    assert len(tok("Yes", add_special_tokens=False)["input_ids"]) == 1
-    for d in "012":
-        assert len(tok(d, add_special_tokens=False)["input_ids"]) == 1
+    for token in ("Yes", "0", "1", "2"):
+        assert len(tok(token, add_special_tokens=False)["input_ids"]) == 1
+    return tok
 
-    def encode_row(kind, state, translation, lang, completion):
-        if kind == "tier":
-            q = q_tier
-        else:
-            q = q_faithful
-        prompt = render(
-            tokenizer=tok,
-            state=state_of(state, translation, lang),
-            q=q,
-            bos=tok.bos_token,
-        )
-        ids = tok(prompt, truncation=True, max_length=MAXLEN, add_special_tokens=False)[
-            "input_ids"
-        ]
-        comp = tok(completion, add_special_tokens=False)["input_ids"]
-        return ids + comp, [-100] * len(ids) + comp
 
+def encode_row(tok, q_faithful, q_tier, row):
+    kind, state, translation, lang, completion = row
+    q = q_tier if kind == "tier" else q_faithful
+    prompt = render(
+        tokenizer=tok,
+        state=state_of(state, translation, lang),
+        q=q,
+        bos=tok.bos_token,
+    )
+    ids = tok(prompt, truncation=True, max_length=MAXLEN, add_special_tokens=False)[
+        "input_ids"
+    ]
+    comp = tok(completion, add_special_tokens=False)["input_ids"]
+    return ids + comp, [-100] * len(ids) + comp
+
+
+def lora_targets(base) -> list[str]:
+    return [
+        n
+        for n, m in base.named_modules()
+        if n.split(".")[-1]
+        in ("q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3")
+        and type(m).__name__ == "Linear"
+        and getattr(m, "weight", None) is not None
+        and "vision" not in n
+    ]
+
+
+def load_model():
+    """Base model plus the LoRA adapter, fresh or resumed; and its resume state."""
     t0 = time.perf_counter()
     base = AutoModel.from_pretrained(
         MODEL_ID,
@@ -168,15 +159,7 @@ def main():
         start_step = meta["step"]
         print(f"RESUME {ck.name}: step {start_step}", flush=True)
     else:
-        targets = [
-            n
-            for n, m in base.named_modules()
-            if n.split(".")[-1]
-            in ("q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3")
-            and type(m).__name__ == "Linear"
-            and getattr(m, "weight", None) is not None
-            and "vision" not in n
-        ]
+        targets = lora_targets(base)
         print(f"lora targets: {len(targets)}", flush=True)
         model = get_peft_model(
             base,
@@ -201,18 +184,19 @@ def main():
             torch.load(ckpts[-1] / "opt.pt", map_location="xpu", weights_only=True)
         )
         torch.xpu.empty_cache()
+    return model, opt, ckpts, start_step
 
-    def masked_ce(ids, labels, attn):
-        out = model(input_ids=ids, attention_mask=attn, use_cache=False)
-        logits = out.logits if hasattr(out, "logits") else out[0]
-        sl = labels[:, 1:]
-        m = sl != -100
-        return F.cross_entropy(logits[:, :-1, :][m].float(), sl[m])
 
-    encoded = [encode_row(*r) for r in train_rows]
-    print(f"pretokenize done: {len(encoded)}", flush=True)
-    val_encoded = [encode_row(*r) for r in val_rows]
+def masked_ce(model, ids, labels, attn):
+    out = model(input_ids=ids, attention_mask=attn, use_cache=False)
+    logits = out.logits if hasattr(out, "logits") else out[0]
+    sl = labels[:, 1:]
+    m = sl != -100
+    return F.cross_entropy(logits[:, :-1, :][m].float(), sl[m])
 
+
+def make_batches(encoded: list, ckpts: list[Path]) -> tuple[list[list[int]], int]:
+    """Length-bucketed batch indexes, shuffled; plus the resume skip count."""
     order = sorted(range(len(encoded)), key=lambda i: len(encoded[i][0]))
     batch_idx = [order[s : s + BS] for s in range(0, len(order), BS)]
     random.Random(12345).shuffle(batch_idx)
@@ -220,57 +204,81 @@ def main():
     if ckpts:
         skip_batches = json.loads((ckpts[-1] / "meta.json").read_text())["batches"]
         print(f"RESUME skip {skip_batches} batches", flush=True)
+    return batch_idx, skip_batches
 
+
+def lr_at(step: int, warm: int, steps_total: int) -> float:
+    """Warmup then cosine decay at optimizer step `step`."""
+    if step < warm:
+        return LR * step / max(1, warm)
+    p = (step - warm) / max(1, steps_total - warm)
+    return LR * 0.5 * (1 + math.cos(math.pi * min(p, 1.0)))
+
+
+def pad_batch(tok, enc: list) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    ml = max(len(ids) for ids, _ in enc)
+    ii = [ids + [tok.pad_token_id] * (ml - len(ids)) for ids, _ in enc]
+    ll = [lab + [-100] * (ml - len(lab)) for _, lab in enc]
+    aa = [[1] * len(ids) + [0] * (ml - len(ids)) for ids, _ in enc]
+    return (
+        torch.tensor(ii).to("xpu"),
+        torch.tensor(ll).to("xpu"),
+        torch.tensor(aa).to("xpu"),
+    )
+
+
+def run_validation(model, tok, val_encoded: list, loss_fn: Callable) -> float:
+    """Mean masked loss over the validation rows, in eval mode."""
+    model.eval()
+    tot, n = 0.0, 0
+    with torch.no_grad():
+        for s in range(0, len(val_encoded), BS):
+            enc = val_encoded[s : s + BS]
+            loss = loss_fn(*pad_batch(tok, enc))
+            tot += loss.item() * len(enc)
+            n += len(enc)
+    model.train()
+    torch.xpu.empty_cache()
+    return tot / n
+
+
+def save_checkpoint(
+    model, opt, step: int, batches_done: int, val_loss: Callable[[], float]
+) -> None:
+    ck = OUT / f"ckpt_{step:05d}"
+    (ck / "adapter").mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(ck / "adapter")
+    torch.save(opt.state_dict(), ck / "opt.pt")
+    (ck / "meta.json").write_text(json.dumps({"step": step, "batches": batches_done}))
+    torch.xpu.empty_cache()
+    print(f"checkpoint {ck.name} (val_loss {val_loss():.4f})", flush=True)
+
+
+def train_loop(
+    model, opt, tok, encoded, val_encoded, batch_idx, skip_batches, start_step
+):
+    """The accumulation loop: backward per micro-batch, step every ACCUM."""
     steps_total = math.ceil(len(batch_idx) / ACCUM) * EPOCHS
     warm = int(steps_total * WARMUP)
 
-    def lr_at(s):
-        if s < warm:
-            return LR * s / max(1, warm)
-        p = (s - warm) / max(1, steps_total - warm)
-        return LR * 0.5 * (1 + math.cos(math.pi * min(p, 1.0)))
+    def loss_fn(ids, labels, attn):
+        return masked_ce(model, ids, labels, attn)
 
-    def run_val():
-        model.eval()
-        tot, n = 0.0, 0
-        with torch.no_grad():
-            for s in range(0, len(val_encoded), BS):
-                enc = val_encoded[s : s + BS]
-                ml = max(len(ids) for ids, _ in enc)
-                ii = [ids + [tok.pad_token_id] * (ml - len(ids)) for ids, _ in enc]
-                ll = [lab + [-100] * (ml - len(lab)) for _, lab in enc]
-                aa = [[1] * len(ids) + [0] * (ml - len(ids)) for ids, _ in enc]
-                loss = masked_ce(
-                    torch.tensor(ii).to("xpu"),
-                    torch.tensor(ll).to("xpu"),
-                    torch.tensor(aa).to("xpu"),
-                )
-                tot += loss.item() * len(ii)
-                n += len(ii)
-        model.train()
-        torch.xpu.empty_cache()
-        return tot / n
+    def val_loss() -> float:
+        return run_validation(model, tok, val_encoded, loss_fn)
 
     step, t0 = start_step, time.perf_counter()
     opt.zero_grad(set_to_none=True)
     micro = 0
     for bi, idxs in enumerate(batch_idx[skip_batches:], start=skip_batches):
         enc = [encoded[i] for i in idxs]
-        ml = max(len(ids) for ids, _ in enc)
-        ii = [ids + [tok.pad_token_id] * (ml - len(ids)) for ids, _ in enc]
-        ll = [lab + [-100] * (ml - len(lab)) for _, lab in enc]
-        aa = [[1] * len(ids) + [0] * (ml - len(ids)) for ids, _ in enc]
-        loss = masked_ce(
-            torch.tensor(ii).to("xpu"),
-            torch.tensor(ll).to("xpu"),
-            torch.tensor(aa).to("xpu"),
-        )
+        loss = loss_fn(*pad_batch(tok, enc))
         (loss / ACCUM).backward()
         micro += 1
         batches_done = bi + 1
         if micro == ACCUM or bi + 1 >= len(batch_idx):
             for g in opt.param_groups:
-                g["lr"] = lr_at(step)
+                g["lr"] = lr_at(step, warm, steps_total)
             opt.step()
             opt.zero_grad(set_to_none=True)
             micro = 0
@@ -290,17 +298,30 @@ def main():
                     flush=True,
                 )
             if step % CKPT_EVERY == 0 or step >= steps_total:
-                ck = OUT / f"ckpt_{step:05d}"
-                (ck / "adapter").mkdir(parents=True, exist_ok=True)
-                model.save_pretrained(ck / "adapter")
-                torch.save(opt.state_dict(), ck / "opt.pt")
-                (ck / "meta.json").write_text(
-                    json.dumps({"step": step, "batches": batches_done})
-                )
-                torch.xpu.empty_cache()
-                print(f"checkpoint {ck.name} (val_loss {run_val():.4f})", flush=True)
+                save_checkpoint(model, opt, step, batches_done, val_loss)
+    return val_loss
 
-    print(f"FINAL val_loss {run_val():.4f}", flush=True)
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    train_rows, val_rows = load_training_rows()
+
+    tok = load_tokenizer()
+    q_faithful = as_question(FAITHFUL_Q)
+    q_tier = as_question(TIER_Q)
+
+    model, opt, ckpts, start_step = load_model()
+
+    encoded = [encode_row(tok, q_faithful, q_tier, r) for r in train_rows]
+    print(f"pretokenize done: {len(encoded)}", flush=True)
+    val_encoded = [encode_row(tok, q_faithful, q_tier, r) for r in val_rows]
+
+    batch_idx, skip_batches = make_batches(encoded, ckpts)
+    val_loss = train_loop(
+        model, opt, tok, encoded, val_encoded, batch_idx, skip_batches, start_step
+    )
+
+    print(f"FINAL val_loss {val_loss():.4f}", flush=True)
     (OUT / "adapter").mkdir(parents=True, exist_ok=True)
     model.save_pretrained(OUT / "adapter")
     print("saved final adapter", flush=True)
