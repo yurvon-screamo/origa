@@ -2436,7 +2436,8 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
         card["memory_history"]["current_state"]["next_review_date"] =
             json!(format!("{today}T{hour}:00:00+00:00"));
     }
-    let empty = std::env::temp_dir().join("origa-3582-nochunks");
+    let empty = std::env::temp_dir().join(format!("origa-3582-nochunks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&empty);
     std::fs::create_dir_all(&empty).expect("empty source dir");
     let mock_state = Arc::new(Mutex::new(MockState {
         row: Some(stored_row_with_knowledge_set(ks.to_string(), 0)),
@@ -2445,7 +2446,7 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
     let (router, host) = app_with_source(
         &url,
         mock_state,
-        origa_backend::dictionary::Source::Dir(empty),
+        origa_backend::dictionary::Source::Dir(empty.clone()),
     )
     .await;
     let client_id = register_client(&router).await;
@@ -2478,4 +2479,5 @@ async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
         "raw today cards minus skipped: {queue}"
     );
     assert_eq!(data["backlog_count"], 0, "{queue}");
+    let _ = std::fs::remove_dir_all(&empty);
 }
