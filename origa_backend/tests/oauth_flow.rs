@@ -1019,3 +1019,162 @@ async fn volatile_records_across_restarts() {
             .is_none()
     );
 }
+
+#[tokio::test]
+async fn denied_consent_returns_access_denied_and_consumes_the_approval() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let router = app(&url).await;
+
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/register",
+        None,
+        Some((
+            "application/json",
+            json!({
+                "client_name": "Deny Bot",
+                "redirect_uris": ["https://client.example.org/callback"],
+                "grant_types": ["authorization_code", "refresh_token"],
+                "response_types": ["code"],
+                "scope": "read review",
+                "token_endpoint_auth_method": "none"
+            })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "register: {body}");
+    let registered: Value = serde_json::from_str(&body).expect("register json");
+    let client_id = registered["client_id"]
+        .as_str()
+        .expect("client_id")
+        .to_string();
+
+    let (verifier, challenge) = pkce();
+    let _ = verifier;
+    let authorize_uri = format!(
+        "/authorize?response_type=code&client_id={client_id}\
+         &redirect_uri=https%3A%2F%2Fclient.example.org%2Fcallback\
+         &scope=read+review&code_challenge={challenge}&code_challenge_method=S256\
+         &resource={ISSUER}%2Fmcp&state=xyz"
+    );
+    let absolute_authorize = format!("{ISSUER}{authorize_uri}");
+    let (status, headers, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/session",
+        None,
+        Some((
+            "application/x-www-form-urlencoded",
+            format!(
+                "auth_token={}&next={}",
+                access_token(SUB, "probe@example.org"),
+                urlencoding(&absolute_authorize)
+            ),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "bridge: {body}");
+    let set_cookie = headers
+        .get("set-cookie")
+        .and_then(|v| v.to_str().ok())
+        .expect("session cookie")
+        .to_string();
+    let sid_cookie = set_cookie
+        .split(';')
+        .next()
+        .expect("cookie pair")
+        .to_string();
+
+    // First authorize: the application consent screen.
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "consent redirect: {body}");
+    assert!(
+        headers["location"]
+            .to_str()
+            .expect("location")
+            .starts_with("http://127.0.0.1:1420/consent?"),
+        "consent lives in the application"
+    );
+
+    // The user presses Deny: the JSON consent call records it.
+    let (status, _, body) = call(
+        &router,
+        Method::POST,
+        "/oauth/consent",
+        Some(&format!(
+            "authorization=Bearer {}",
+            access_token(SUB, "probe@example.org")
+        )),
+        Some((
+            "application/json",
+            json!({ "client_id": client_id, "scope": "read review",
+                    "decision": "deny" })
+            .to_string(),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "deny submit: {body}");
+
+    // Back on /authorize the denial is consumed: the client callback
+    // receives the OAuth error, never a code.
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert!(
+        status.is_redirection(),
+        "authorize after deny: {status} {body}"
+    );
+    let location = headers["location"].to_str().expect("location").to_string();
+    assert!(
+        location.starts_with("https://client.example.org/callback?"),
+        "error redirect: {location}"
+    );
+    assert!(
+        location.contains("error=access_denied"),
+        "denial surfaces as access_denied: {location}"
+    );
+    assert!(
+        location.contains("state=xyz"),
+        "state round-trips: {location}"
+    );
+    assert!(
+        !location.split('&').any(|part| part.starts_with("code=")),
+        "no code on denial: {location}"
+    );
+
+    // The denial was one-shot: a fresh authorize asks again instead of
+    // replaying the error or the code.
+    let (status, headers, body) = call(
+        &router,
+        Method::GET,
+        &authorize_uri,
+        Some(&sid_cookie),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "second prompt: {body}");
+    assert!(
+        headers["location"]
+            .to_str()
+            .expect("location")
+            .starts_with("http://127.0.0.1:1420/consent?"),
+        "the one-shot denial was consumed"
+    );
+}
