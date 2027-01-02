@@ -20,6 +20,8 @@ from pathlib import Path
 import pytest
 
 import audit_color_roles as audit
+import color_role_metric as metric
+import frame_histogram as histogram
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROBE_DIR = (
@@ -45,7 +47,7 @@ def test_classify_synthetic_shares_and_no_flags():
         (rgb("#3d4535"), 500),  # accent-olive exact
         (rgb("#1a1915"), 500),  # fg-black exact
     ]
-    m = audit.classify_histogram(entries)
+    m = metric.classify_histogram(entries)
     assert m["total_pixels"] == 10000
     assert m["role_pct"]["dominant"] == pytest.approx(60.0)
     assert m["role_pct"]["secondary"] == pytest.approx(30.0)
@@ -62,14 +64,14 @@ def test_classify_synthetic_shares_and_no_flags():
 
 def test_flag_v1_accent_over_ten_percent():
     entries = [(rgb("#fdfbf7"), 8000), (rgb("#a65d3f"), 2000)]
-    m = audit.classify_histogram(entries)
+    m = metric.classify_histogram(entries)
     assert m["role_pct"]["accent"] == pytest.approx(20.0)
     assert "V1" in m["flags"]
 
 
 def test_flags_v2_v3_secondary_dominates_surfaces():
     entries = [(rgb("#fdfbf7"), 3000), (rgb("#ede8dd"), 7000)]
-    m = audit.classify_histogram(entries)
+    m = metric.classify_histogram(entries)
     assert m["paper_within_surfaces_pct"] == pytest.approx(30.0)
     assert "V2" in m["flags"]
     assert "V3" in m["flags"]
@@ -81,7 +83,7 @@ def test_flag_v4_two_coequal_accents():
         (rgb("#3d4535"), 300),  # olive 3%
         (rgb("#a65d3f"), 300),  # terracotta 3%, ratio 1.0 < 2
     ]
-    m = audit.classify_histogram(entries)
+    m = metric.classify_histogram(entries)
     assert "V4" in m["flags"]
 
 
@@ -91,13 +93,13 @@ def test_no_v4_when_one_accent_dominates():
         (rgb("#3d4535"), 400),  # olive 4%
         (rgb("#a65d3f"), 200),  # terracotta 2%, ratio 2.0 not < 2
     ]
-    m = audit.classify_histogram(entries)
+    m = metric.classify_histogram(entries)
     assert "V4" not in m["flags"]
 
 
 def test_low_confidence_when_far_from_palette():
     entries = [(rgb("#0000ff"), 9000), (rgb("#fdfbf7"), 1000)]
-    m = audit.classify_histogram(entries)
+    m = metric.classify_histogram(entries)
     assert m["delta3_pct"] == pytest.approx(10.0)
     assert "LOW_CONFIDENCE" in m["flags"]
 
@@ -107,7 +109,7 @@ def test_antialiased_accent_is_not_exact():
     # token (classified as accent) but not an exact fill.
     near_olive = (62, 70, 54)
     entries = [(rgb("#fdfbf7"), 9000), (near_olive, 1000)]
-    m = audit.classify_histogram(entries)
+    m = metric.classify_histogram(entries)
     assert m["role_pct"]["accent"] == pytest.approx(10.0)
     assert m["exact_role_pct"]["accent"] == pytest.approx(0.0)
     assert m["delta3_pct"] == pytest.approx(100.0)
@@ -120,7 +122,7 @@ def test_parse_histogram_output_lines():
         "            60: (27,26,22) #1B1A16 srgb(27,26,22)\n"
         "some other line\n"
     )
-    entries = audit.parse_histogram_output(text)
+    entries = histogram.parse_histogram_output(text)
     assert entries == [((26, 25, 21), 18452), ((27, 26, 22), 60)]
 
 
@@ -144,7 +146,7 @@ def test_aggregate_excludes_fullpage_and_low_confidence():
         _frame("desktop", 60.0, 5.0, flags=["LOW_CONFIDENCE"]),  # excluded
         _frame("mobile", 2.0, 80.0),
     ]
-    agg = audit.aggregate(frames)
+    agg = metric.aggregate(frames)
     assert agg["frames_included"] == 3
     assert agg["desktop"]["frames"] == 2
     assert agg["desktop"]["median_accent_pct"] == pytest.approx(2.0)
@@ -155,7 +157,7 @@ def test_aggregate_excludes_fullpage_and_low_confidence():
 # recapture changes the picture, and the shares drift with it. The pins were
 # measured on the frames of commit eb09186dd (recaptured 2026-12-22,
 # uwuwu#2865) with ImageMagick 7.1.2-37 on 2026-12-27 (origa#3236) through
-# `audit.histogram_entries` (`magick <png> -format %c histogram:info:`).
+# `histogram.histogram_entries` (`magick <png> -format %c histogram:info:`).
 # A recapture of a probe frame goes red on purpose: remeasure and repin in
 # the same PR.
 PROBE_SHA256 = {
@@ -190,7 +192,7 @@ def test_probe_frames_match_pinned_bytes(png):
 @pytest.mark.parametrize("png, surfaces, accent, exact, delta3", GOLDEN_PROBE_PINS)
 def test_golden_probe_frames(png, surfaces, accent, exact, delta3):
     assert_probe_frame_pinned(png)
-    metrics = audit.classify_histogram(audit.histogram_entries(png, TOOL))
+    metrics = metric.classify_histogram(histogram.histogram_entries(png, TOOL))
     assert metrics["surfaces_pct"] == pytest.approx(surfaces, abs=0.2)
     assert metrics["role_pct"]["accent"] == pytest.approx(accent, abs=0.2)
     assert metrics["exact_pct"] == pytest.approx(exact, abs=0.2)
@@ -199,15 +201,15 @@ def test_golden_probe_frames(png, surfaces, accent, exact, delta3):
 
 def test_flag_boundaries_are_pinned():
     # V1 is strict: accent exactly 10% of frame does not fire.
-    m = audit.classify_histogram([(rgb("#fdfbf7"), 9000), (rgb("#a65d3f"), 1000)])
+    m = metric.classify_histogram([(rgb("#fdfbf7"), 9000), (rgb("#a65d3f"), 1000)])
     assert m["role_pct"]["accent"] == pytest.approx(10.0)
     assert "V1" not in m["flags"]
     # V2 is strict: paper exactly 60% within surfaces does not fire.
-    m = audit.classify_histogram([(rgb("#fdfbf7"), 6000), (rgb("#f7f4ee"), 4000)])
+    m = metric.classify_histogram([(rgb("#fdfbf7"), 6000), (rgb("#f7f4ee"), 4000)])
     assert m["paper_within_surfaces_pct"] == pytest.approx(60.0)
     assert "V2" not in m["flags"]
     # V3 is inclusive: secondary exactly equal to paper fires.
-    m = audit.classify_histogram([(rgb("#fdfbf7"), 5000), (rgb("#f7f4ee"), 5000)])
+    m = metric.classify_histogram([(rgb("#fdfbf7"), 5000), (rgb("#f7f4ee"), 5000)])
     assert m["secondary_within_surfaces_pct"] == pytest.approx(
         m["paper_within_surfaces_pct"]
     )
@@ -242,13 +244,13 @@ def test_palette_tokens_match_input_css():
     # fg-black (#1a1915), token-highlight-active repeats token-highlight.
     for duplicate in ("border-dark", "token-highlight-active"):
         css_hex.pop(duplicate, None)
-    token_hex = {name: hexv.lower() for name, hexv, _role in audit.TOKENS}
+    token_hex = {name: hexv.lower() for name, hexv, _role in metric.TOKENS}
     assert css_hex == token_hex
 
 
 def test_flag_v4_second_accent_boundary():
     # Second accent exactly 2% fires when the ratio is below 2.
-    m = audit.classify_histogram(
+    m = metric.classify_histogram(
         [
             (rgb("#fdfbf7"), 9600),
             (rgb("#3d4535"), 200),  # olive 2%
@@ -257,7 +259,7 @@ def test_flag_v4_second_accent_boundary():
     )
     assert "V4" in m["flags"]
     # Second accent just below 2% does not fire, however coequal it looks.
-    m = audit.classify_histogram(
+    m = metric.classify_histogram(
         [
             (rgb("#fdfbf7"), 9602),
             (rgb("#3d4535"), 200),
@@ -269,27 +271,27 @@ def test_flag_v4_second_accent_boundary():
 
 def test_low_confidence_boundary_at_seventy_percent():
     # delta<=3 share exactly at the 70% threshold is still confident.
-    m = audit.classify_histogram([(rgb("#fdfbf7"), 7000), (rgb("#0000ff"), 3000)])
+    m = metric.classify_histogram([(rgb("#fdfbf7"), 7000), (rgb("#0000ff"), 3000)])
     assert m["delta3_pct"] == pytest.approx(70.0)
     assert "LOW_CONFIDENCE" not in m["flags"]
 
 
 def test_classify_refuses_empty_histogram():
     with pytest.raises(ValueError, match="empty histogram"):
-        audit.classify_histogram([])
+        metric.classify_histogram([])
 
 
 def test_parse_histogram_comma_counts():
-    entries = audit.parse_histogram_output(
+    entries = histogram.parse_histogram_output(
         "   1,024,000: (253,251,247) #FDFBF7 srgb(253,251,247)\n"
     )
     assert entries == [((253, 251, 247), 1024000)]
 
 
 def test_find_tool_refuses_silently_missing_imagemagick(monkeypatch):
-    monkeypatch.setattr(audit.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(histogram.shutil, "which", lambda _name: None)
     with pytest.raises(SystemExit, match="ImageMagick not found"):
-        audit.find_tool()
+        histogram.find_tool()
 
 
 def _doc_tree(tmp_path: Path, frame_name: str) -> Path:
