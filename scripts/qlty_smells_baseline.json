@@ -54,7 +54,6 @@
     "scripts/subset_fonts.py": 81,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
     "tauri/scripts/check_release_dex.py": 50,
-    "translator/judge/train_d1.py": 58,
     "translator/scripts/judge_calibration.py": 63,
     "translator/scripts/judge_quick.py": 50,
     "translator/scripts/train_sft_qat.py": 51,
