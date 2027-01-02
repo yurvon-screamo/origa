@@ -46,7 +46,6 @@
     "scripts/_store_screenshots_contract.py": 240,
     "scripts/build_examples.py": 165,
     "scripts/check_generation.py": 62,
-    "scripts/enrich_kanji_reading_frequencies.py": 53,
     "scripts/rebuild_pitch_index.py": 188,
     "scripts/store_screenshots.py": 78,
     "scripts/subset_fonts.py": 81,
