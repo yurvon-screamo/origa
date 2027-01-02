@@ -11,10 +11,6 @@ export {
   matchesScreen,
   parseRoutePatterns,
 } from "./coverage-checks.ts";
-export type { ProofContext } from "./coverage-report.ts";
-export {
-  compareManifest,
-  formatCoverageReport,
-  provedRows,
-  resolveProofFile,
-} from "./coverage-report.ts";
+export type { ProofContext } from "./coverage-compare.ts";
+export { compareManifest, resolveProofFile } from "./coverage-compare.ts";
+export { formatCoverageReport, provedRows } from "./coverage-report.ts";

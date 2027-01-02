@@ -121,7 +121,6 @@ mutants.out/
 tmp/
 
 *.flatpak
-.opencode/factory/node_modules/
 .stitch/
 end2end/.stitch/
 

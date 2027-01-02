@@ -1,0 +1,235 @@
+use super::super::super::types::{
+    CounterBindingItem, LessonCardView, QuizCard, QuizMode, QuizOption, YesNoCard,
+};
+use super::super::QUIZ_OPTIONS_COUNT;
+use crate::domain::value_objects::{CardAnswer, NativeLanguage};
+use crate::domain::{Card, OrigaError, PartOfSpeech};
+use rand::Rng;
+use rand::seq::SliceRandom;
+
+pub(super) fn answer_display_text(answer: &CardAnswer) -> String {
+    answer.text_projection()
+}
+
+pub(crate) fn generate_quiz(
+    original_card: Card,
+    same_type_cards: &[Card],
+    lang: &NativeLanguage,
+    rng: &mut impl Rng,
+) -> Result<LessonCardView, OrigaError> {
+    match &original_card {
+        Card::Vocabulary(_) | Card::Kanji(_) | Card::Grammar(_) | Card::Phrase(_) => {},
+        // Счётный суффикс не попадает в квиз-генераторы: его показ —
+        // всегда Normal (ветка нужна только для exhaustiveness).
+        // Пример-карта (#528 v3) — то же: её показ всегда Example-вью.
+        Card::Counter(_) | Card::Example(_) => {},
+    }
+
+    let correct_answer = original_card.answer(lang)?;
+    let correct_text = answer_display_text(&correct_answer);
+
+    let needed_distractors = QUIZ_OPTIONS_COUNT.saturating_sub(1);
+    let selected_distractors = collect_pos_filtered_distractors(
+        &original_card,
+        same_type_cards,
+        &correct_text,
+        lang,
+        needed_distractors,
+        rng,
+    );
+
+    if selected_distractors.len() < needed_distractors {
+        return Ok(LessonCardView::Normal(original_card));
+    }
+
+    let mut options: Vec<QuizOption> = selected_distractors
+        .into_iter()
+        .map(|text| QuizOption::new_simple(text, false))
+        .collect();
+
+    options.push(QuizOption::new_simple(correct_text, true));
+    options.shuffle(rng);
+
+    let quiz = QuizCard::new(original_card, options, QuizMode::Single);
+    Ok(LessonCardView::Quiz(quiz))
+}
+
+fn collect_pos_filtered_distractors(
+    original_card: &Card,
+    same_type_cards: &[Card],
+    correct_answer_text: &str,
+    lang: &NativeLanguage,
+    needed: usize,
+    rng: &mut impl Rng,
+) -> Vec<String> {
+    let target_pos: Option<PartOfSpeech> = match original_card {
+        Card::Vocabulary(vc) => vc.part_of_speech().ok(),
+        _ => None,
+    };
+
+    let (mut same_pos, mut other): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+
+    for card in same_type_cards {
+        let answer_text = match card.answer(lang).ok() {
+            Some(a) if answer_display_text(&a) != correct_answer_text => answer_display_text(&a),
+            _ => continue,
+        };
+
+        match target_pos {
+            Some(ref pos) => {
+                let card_pos = match card {
+                    Card::Vocabulary(vc) => vc.part_of_speech().ok(),
+                    _ => None,
+                };
+                if card_pos.as_ref() == Some(pos) {
+                    same_pos.push(answer_text);
+                } else {
+                    other.push(answer_text);
+                }
+            },
+            None => same_pos.push(answer_text),
+        }
+    }
+
+    same_pos.shuffle(rng);
+    other.shuffle(rng);
+
+    let mut result: Vec<String> = same_pos.into_iter().take(needed).collect();
+    if result.len() < needed {
+        result.extend(other.into_iter().take(needed - result.len()));
+    }
+
+    result
+}
+
+pub(crate) fn generate_yesno(
+    original_card: Card,
+    same_type_cards: &[Card],
+    lang: &NativeLanguage,
+    rng: &mut impl Rng,
+) -> Result<LessonCardView, OrigaError> {
+    // uwuwu #3447: yes/no is a vocabulary format only. A kanji that
+    // reaches this generator keeps its plain showing.
+    if matches!(original_card, Card::Kanji(_)) {
+        return Ok(LessonCardView::Normal(original_card));
+    }
+    match &original_card {
+        Card::Vocabulary(_) | Card::Grammar(_) | Card::Phrase(_) => {},
+        // Счётный суффикс не попадает в квиз-генераторы: его показ —
+        // всегда Normal (ветка нужна только для exhaustiveness).
+        // Пример-карта (#528 v3) — то же: её показ всегда Example-вью.
+        Card::Kanji(_) | Card::Counter(_) | Card::Example(_) => {},
+    }
+
+    let question = original_card.question(lang)?;
+    let correct_answer = original_card.answer(lang)?;
+    let correct_text = answer_display_text(&correct_answer);
+
+    let is_correct = rng.random_bool(0.5);
+
+    let statement_answer = if is_correct {
+        correct_text
+    } else {
+        let distractors = collect_pos_filtered_distractors(
+            &original_card,
+            same_type_cards,
+            &correct_text,
+            lang,
+            1,
+            rng,
+        );
+        let Some(statement_answer) = distractors.into_iter().next() else {
+            return Ok(LessonCardView::Normal(original_card));
+        };
+        statement_answer
+    };
+
+    let word = question.text().to_string();
+
+    Ok(LessonCardView::YesNo(YesNoCard::new(
+        original_card,
+        word,
+        statement_answer,
+        is_correct,
+    )))
+}
+
+pub(crate) fn generate_phrase_quiz(
+    original_card: Card,
+    same_type_cards: &[Card],
+    lang: &NativeLanguage,
+    rng: &mut impl Rng,
+) -> Option<LessonCardView> {
+    let phrase_card = match &original_card {
+        Card::Phrase(pc) => pc,
+        Card::Vocabulary(_)
+        | Card::Kanji(_)
+        | Card::Grammar(_)
+        | Card::Counter(_)
+        | Card::Example(_) => return None,
+    };
+
+    let audio_file = format!("{}.opus", phrase_card.phrase_id());
+    let correct_text = answer_display_text(&original_card.answer(lang).ok()?);
+
+    // Кандидаты упорядочены по corpus phrase_id до перемешивания:
+    // порядок `same_type_cards` — сортировка по id карты хранилища, а
+    // эти id генерируются при импорте, то есть случайны между
+    // профилями и запусками; под seed дистракторы обязаны совпадать.
+    let mut candidates: Vec<(ulid::Ulid, String)> = same_type_cards
+        .iter()
+        .filter_map(|c| match c {
+            Card::Example(_) => None,
+            Card::Phrase(phrase_card) => c
+                .answer(lang)
+                .ok()
+                .map(|a| (*phrase_card.phrase_id(), answer_display_text(&a)))
+                .filter(|(_, text)| text != &correct_text),
+            Card::Vocabulary(_) | Card::Kanji(_) | Card::Grammar(_) | Card::Counter(_) => None,
+        })
+        .collect();
+    candidates.sort_by_key(|(phrase_id, _)| *phrase_id);
+    let mut distractors: Vec<String> = candidates.into_iter().map(|(_, text)| text).collect();
+
+    if distractors.is_empty() {
+        return None;
+    }
+
+    distractors.shuffle(rng);
+
+    let max_distractors = QUIZ_OPTIONS_COUNT.saturating_sub(1);
+    let selected: Vec<String> = distractors.into_iter().take(max_distractors).collect();
+
+    let mut options: Vec<QuizOption> = selected
+        .into_iter()
+        .map(|text| QuizOption::new_simple(text, false))
+        .collect();
+
+    options.push(QuizOption::new_simple(correct_text, true));
+    options.shuffle(rng);
+
+    Some(LessonCardView::PhraseListen {
+        card: original_card,
+        audio_file,
+        options,
+    })
+}
+
+/// Состав пачки связок (issue #415): состав — `CounterCard::binding_showcase`
+/// (due по возрастанию срока, затем новички); ПОРЯДОК показов перемешан
+/// (юзер-репорт 0.8.0-rc: числовой порядок 1..10 был подсказкой «иду по
+/// кругу»). Пустая пачка невозможна при правильной выборке
+/// (`is_review_due`); safe-default показа — семантический Normal.
+pub(crate) fn generate_counter_binding_items(
+    card: &Card,
+    rng: &mut impl Rng,
+) -> Vec<CounterBindingItem> {
+    match card {
+        Card::Counter(counter) => {
+            let mut numbers = counter.binding_showcase();
+            numbers.shuffle(rng);
+            numbers.into_iter().map(CounterBindingItem::new).collect()
+        },
+        _ => Vec::new(),
+    }
+}

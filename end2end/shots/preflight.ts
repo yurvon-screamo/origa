@@ -1,11 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  readDistBundleChunks,
-  readServedBundleChunks,
-  verifyBakedUrls,
-} from "./bundle.ts";
+import { verifyBakedUrls } from "./bundle-endpoints.ts";
+import { readDistBundleChunks, readServedBundleChunks } from "./bundle-scan.ts";
 import {
   APP_PORT,
   LOCAL_CDN_PORT,

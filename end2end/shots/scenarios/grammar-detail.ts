@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { clickFirstVisible } from "./review-body.ts";
+import { clickFirstVisible } from "./review-body-detection.ts";
 
 const OPTIONS = [
   "grammar-practice-option-0",

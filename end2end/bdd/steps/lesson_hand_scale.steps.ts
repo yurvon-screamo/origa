@@ -3,7 +3,7 @@ import { When, Then } from "../fixtures";
 import {
   answerTrainingForgot,
   answerTrainingRemember,
-} from "../../helpers/lesson";
+} from "../../helpers/lesson-training";
 
 /**
  * uwuwu#3349 (US-1): «Не помню» снимает один успех текущей подфазы, а

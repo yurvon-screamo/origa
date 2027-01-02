@@ -1,15 +1,20 @@
-use super::selection_duplicates::mark_selection_duplicates;
-use super::writing_forms::{hiragana_reading, lemma_forms, verb_forms};
-use super::writing_list::is_writing_list_mode;
-use crate::{
-    domain::tokenizer::TokenInfo,
-    domain::{JapaneseChar, JapaneseText, OrigaError, PartOfSpeech, User, tokenize_text},
-    traits::UserRepository,
-};
-use std::collections::HashSet;
+//! Analyze free text for card candidates: known/unknown words plus
+//! counter suffixes the text uses. Counter detection lives in
+//! counter_detection, writing-list anchors in writing_anchors.
+
+mod counter_detection;
+mod writing_anchors;
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use tracing::{debug, info};
+
+use super::selection_duplicates::mark_selection_duplicates;
+use super::writing_list::is_writing_list_mode;
+use crate::domain::{OrigaError, PartOfSpeech, tokenize_text};
+use crate::traits::UserRepository;
+use counter_detection::{detected_counter_suffixes, user_knows_counter};
+use writing_anchors::{is_variant_of_anchor, variant_indices, writing_anchors};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnalyzedWord {
@@ -57,140 +62,6 @@ pub struct AnalyzeTextResult {
 
 pub struct AnalyzeTextForCardsUseCase<'a, R: UserRepository> {
     repository: &'a R,
-}
-
-/// Числительная поверхность: кандзи-числа, 〇 и арабские цифры. Судачи
-/// помечает числительные внутри сочетаний как Noun (一本 → 一/Noun +
-/// 本/Suffix), поэтому одного POS `Numeral` недостаточно.
-fn is_numeral_surface(surface: &str) -> bool {
-    const NUMERALS: &str = "一二三四五六七八九十百千万億〇0123456789";
-    let mut chars = surface.chars();
-    match chars.next() {
-        Some(first) if NUMERALS.contains(first) => chars.all(|c| NUMERALS.contains(c)),
-        _ => false,
-    }
-}
-
-fn is_numeral_token(token: &crate::domain::tokenizer::TokenInfo) -> bool {
-    token.part_of_speech() == &PartOfSpeech::Numeral
-        || (token.part_of_speech() == &PartOfSpeech::Noun
-            && is_numeral_surface(token.orthographic_surface_form()))
-}
-
-/// Пары соседних токенов «числительное → счётный суффикс»: (суффикс,
-/// чтение). Только суффиксы из загруженного реестра счётчиков.
-fn detected_counter_suffixes(
-    tokens: &[crate::domain::tokenizer::TokenInfo],
-) -> Vec<(String, String)> {
-    if !crate::dictionary::counters::is_counters_loaded() {
-        return Vec::new();
-    }
-    let mut result = Vec::new();
-    let mut prev_numeral = false;
-    for token in tokens {
-        let is_pair = prev_numeral
-            && token.part_of_speech() == &PartOfSpeech::Suffix
-            && crate::dictionary::counters::get_counter(token.orthographic_surface_form())
-                .is_some();
-        if is_pair {
-            result.push((
-                token.orthographic_surface_form().to_string(),
-                token.phonological_surface_form().to_string(),
-            ));
-        }
-        prev_numeral = is_numeral_token(token);
-    }
-    result
-}
-
-fn user_knows_counter(user: &User, suffix: &str) -> bool {
-    user.knowledge_set()
-        .study_cards()
-        .values()
-        .any(|sc| matches!(sc.card(), crate::domain::Card::Counter(c) if c.suffix() == suffix))
-}
-
-/// Канони́ческое написание, которое пользователь явно напечатал во вводе.
-/// Только для списка написаний одного слова; статьи словаря не меняются.
-struct WritingAnchor {
-    lemma: String,
-    /// Точные написания, которые считаются вариантами этой леммы.
-    forms: Vec<String>,
-}
-
-fn writing_anchors(tokens: &[TokenInfo], text: &str) -> Vec<WritingAnchor> {
-    tokens
-        .iter()
-        .filter(|token| token.part_of_speech().is_vocabulary_word())
-        .filter_map(|token| {
-            let lemma = token.orthographic_base_form();
-            if !lemma.contains_kanji() || !text.contains(lemma) {
-                return None;
-            }
-            // Чтения леммы, не спряжённой поверхности: у 書いた чтение
-            // поверхности かい, а у леммы 書く — かく (C2, NFT-3).
-            // Многочтенийные леммы (入る: いる и はいる) дают все формы.
-            let is_verb = token.part_of_speech() == &PartOfSpeech::Verb;
-            let mut forms = lemma_forms(lemma, is_verb);
-            if forms.is_empty() {
-                forms = if is_verb {
-                    verb_forms(&hiragana_reading(token))
-                } else {
-                    vec![hiragana_reading(token)]
-                };
-            }
-            Some(WritingAnchor {
-                lemma: lemma.to_string(),
-                forms,
-            })
-        })
-        .collect()
-}
-
-/// Индексы токенов, чьи склейки хираганских поверхностей точно равны одной из
-/// форм опоры (お + もう → おもう, う + たった → うたった). Префиксы и сокуон
-/// совпадением не считаются — самостоятельные слова не пропадают.
-fn matched_run_end(tokens: &[TokenInfo], start: usize, forms: &[String]) -> Option<usize> {
-    let mut spelled = String::new();
-    for (offset, token) in tokens.iter().enumerate().skip(start) {
-        let surface = token.orthographic_surface_form();
-        if !surface.chars().all(|c| c.is_hiragana()) {
-            return None;
-        }
-        spelled.push_str(surface);
-        if forms.contains(&spelled) {
-            return Some(offset);
-        }
-        if !forms.iter().any(|form| form.starts_with(&spelled)) {
-            return None;
-        }
-    }
-    None
-}
-
-fn variant_indices(tokens: &[TokenInfo], anchors: &[WritingAnchor]) -> Vec<usize> {
-    let mut covered = std::collections::HashSet::new();
-    for anchor in anchors {
-        for start in 0..tokens.len() {
-            if let Some(end) = matched_run_end(tokens, start, &anchor.forms) {
-                covered.extend(start..=end);
-            }
-        }
-    }
-    let mut indices: Vec<usize> = covered.into_iter().collect();
-    indices.sort_unstable();
-    indices
-}
-
-/// Вариант ли это написания опоры — только точное совпадение склейки с одной
-/// из её форм. Части слова, совпадающие по префиксу, не отбрасываются.
-fn is_variant_of_anchor(
-    base: &str,
-    anchors: &[WritingAnchor],
-    index: usize,
-    variants: &[usize],
-) -> bool {
-    variants.binary_search(&index).is_ok() && anchors.iter().any(|anchor| anchor.lemma != base)
 }
 
 impl<'a, R: UserRepository> AnalyzeTextForCardsUseCase<'a, R> {
@@ -353,7 +224,7 @@ mod tests {
 
     use super::*;
     use crate::domain::tokenizer::TokenInfo;
-    use crate::use_cases::writing_forms::is_writing_list;
+    use crate::use_cases::writing_forms::{is_writing_list, verb_forms};
 
     /// Пары «числительное → суффикс» детектятся только по реестру:
     /// суффикс вне реестра или не-числительный сосед игнорируются.

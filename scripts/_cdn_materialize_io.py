@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Final, Protocol
 
 import _cdn_s3
+import _cdn_s3_objects
 
 CHUNK_SIZE: Final = 64 * 1024
 DOWNLOAD_WORKERS: Final = 8
@@ -43,17 +44,17 @@ class S3ProductionStore:
     """Production via the shared S3 transport (profile/env credential contract)."""
 
     def manifest(self) -> dict[str, object]:
-        manifest = _cdn_s3.download_remote_manifest(False)
+        manifest = _cdn_s3_objects.download_remote_manifest(False)
         if manifest is None:
             raise MaterializationError("production manifest.json is unavailable")
         return manifest
 
     def object_sizes(self, prefix: str) -> dict[str, int]:
-        objects = _cdn_s3.list_remote_objects(prefix)
+        objects = _cdn_s3_objects.list_remote_objects(prefix)
         return {key: item.size for key, item in objects.items()}
 
     def download(self, key: str, target: Path) -> str:
-        return _cdn_s3.download_object(key, target)
+        return _cdn_s3_objects.download_object(key, target)
 
 
 def local_path(corpus: Path, key: str) -> Path:

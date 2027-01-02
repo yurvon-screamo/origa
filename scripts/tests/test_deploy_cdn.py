@@ -21,41 +21,55 @@ from pathlib import Path
 
 import pytest
 
-from deploy_cdn import (
+
+import _cdn_cache
+import _cdn_corpus
+import _cdn_manifest
+import _cdn_s3_sync
+import _cdn_s3_objects
+import _cdn_verify
+import _cdn_sync_plan
+from _cdn_blob_freshness import (
     DEFLATED_JSON_BLOB_SOURCES,
     DEFLATED_RKYV_BLOB_SOURCES,
-    PHRASE_BUNDLE_COUNT,
     RKYV_BLOB_SOURCES,
     RKYV_DEFLATED_SCHEMA_VERSION,
     RKYV_SCHEMA_VERSION,
-    TARGETED_SYNC_DIRS,
+    deflated_json_blob_freshness_problems,
+    deflated_rkyv_blob_freshness_problems,
+    parse_rkyv_header,
+    phrase_bundle_blob_freshness_problems,
+    rkyv_blob_freshness_problems,
+)
+from _cdn_manifest import (
+    PHRASE_BUNDLE_COUNT,
     VERSIONED_FILES,
-    build_sync_plans,
-    cache_control_mismatches,
     classify_changed_paths,
     collect_versioned_files,
     compare_manifests,
     compute_files_to_upload,
+    print_multi_origin_warning,
+    generate_manifest,
+    sha256_hex,
+)
+from _cdn_deploy_scope import (
+    TARGETED_SYNC_DIRS,
     enforce_expect_only,
     expect_only_violations,
     filter_sync_plan_to_scope,
     intersecting_sync_dirs,
     normalize_expect_only_prefixes,
     normalize_paths_prefixes,
-    svg_body_plausible,
     targeted_allowed_dirs,
     targeted_refusal_keys,
-    print_multi_origin_warning,
+)
+from _cdn_sync_plan import (
+    build_sync_plans,
+    cache_control_mismatches,
     print_sync_preflight_summary,
     unified_deploy_keys,
-    deflated_json_blob_freshness_problems,
-    deflated_rkyv_blob_freshness_problems,
-    generate_manifest,
-    parse_rkyv_header,
-    phrase_bundle_blob_freshness_problems,
-    rkyv_blob_freshness_problems,
-    sha256_hex,
 )
+from _cdn_kanji_art import svg_body_plausible
 from _cdn_verify import MANIFEST_ERROR
 
 
@@ -642,7 +656,7 @@ class TestGenerateKanjiArtManifest:
     kind, sorted, so clients can filter doomed 404 art requests."""
 
     def test_lists_single_kanji_stems_sorted_per_kind(self, tmp_path):
-        from deploy_cdn import generate_kanji_art_manifest
+        from _cdn_kanji_art import generate_kanji_art_manifest
 
         frames = tmp_path / "kanji_frames"
         animations = tmp_path / "kanji_animations"
@@ -661,7 +675,7 @@ class TestGenerateKanjiArtManifest:
         assert manifest == {"frames": ["日", "本"], "animations": ["日"]}
 
     def test_empty_directories_produce_empty_lists(self, tmp_path):
-        from deploy_cdn import generate_kanji_art_manifest
+        from _cdn_kanji_art import generate_kanji_art_manifest
 
         (tmp_path / "kanji_frames").mkdir()
         (tmp_path / "kanji_animations").mkdir()
@@ -681,7 +695,7 @@ class TestAssertKanjiArtPlausible:
     objects."""
 
     def test_passes_for_svg_prolog_with_whitespace_and_bom(self, tmp_path):
-        from deploy_cdn import assert_kanji_art_plausible
+        from _cdn_kanji_art import assert_kanji_art_plausible
 
         animations = tmp_path / "kanji_animations"
         animations.mkdir()
@@ -695,7 +709,7 @@ class TestAssertKanjiArtPlausible:
     def test_fails_on_xml_prolog(self, tmp_path):
         import pytest
 
-        from deploy_cdn import assert_kanji_art_plausible
+        from _cdn_kanji_art import assert_kanji_art_plausible
 
         art = tmp_path / "kanji_animations"
         art.mkdir()
@@ -709,7 +723,7 @@ class TestAssertKanjiArtPlausible:
     def test_fails_on_html_error_body(self, tmp_path):
         import pytest
 
-        from deploy_cdn import assert_kanji_art_plausible
+        from _cdn_kanji_art import assert_kanji_art_plausible
 
         art = tmp_path / "kanji_animations"
         art.mkdir()
@@ -719,7 +733,7 @@ class TestAssertKanjiArtPlausible:
             assert_kanji_art_plausible(tmp_path)
 
     def test_skips_missing_art_directories(self, tmp_path):
-        from deploy_cdn import assert_kanji_art_plausible
+        from _cdn_kanji_art import assert_kanji_art_plausible
 
         assert_kanji_art_plausible(tmp_path)  # no art dirs at all — no-op
 
@@ -759,9 +773,9 @@ def test_sync_directories_size_only_for_truly_static_dirs(tmp_path, monkeypatch)
     ):
         received.append((prefix, ignore_mtime))
 
-    monkeypatch.setattr(deploy_cdn._cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
-    deploy_cdn.sync_directories(tmp_path, dry_run=False, ignore_mtime=False)
+    _cdn_sync_plan.sync_directories(tmp_path, dry_run=False, ignore_mtime=False)
 
     by_prefix = dict(received)
     assert by_prefix["phrases/audio"] is True  # static: size-only
@@ -794,9 +808,9 @@ def test_sync_directories_ignore_mtime_flag_covers_release_and_static(
     ):
         received.append((prefix, ignore_mtime))
 
-    monkeypatch.setattr(deploy_cdn._cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
-    deploy_cdn.sync_directories(tmp_path, dry_run=False, ignore_mtime=True)
+    _cdn_sync_plan.sync_directories(tmp_path, dry_run=False, ignore_mtime=True)
 
     by_prefix = dict(received)
     assert by_prefix["well_known_set/minna_n5"] is True
@@ -830,9 +844,9 @@ def test_sync_directories_force_bypasses_diff_for_all_dirs(tmp_path, monkeypatch
     ):
         received.append((prefix, force))
 
-    monkeypatch.setattr(deploy_cdn._cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
-    deploy_cdn.sync_directories(tmp_path, dry_run=False, force=True)
+    _cdn_sync_plan.sync_directories(tmp_path, dry_run=False, force=True)
 
     by_prefix = dict(received)
     assert by_prefix["fonts"] is True
@@ -850,7 +864,7 @@ def test_size_only_sync_dirs_are_immutable_tier():
     """
     from _cdn_cache import IMMUTABLE, cache_control_for
 
-    from deploy_cdn import SIZE_ONLY_SYNC_DIRS, SYNC_DIRS
+    from _cdn_deploy_scope import SIZE_ONLY_SYNC_DIRS, SYNC_DIRS
 
     assert SIZE_ONLY_SYNC_DIRS, "static set must not be empty"
     for dir_name in SIZE_ONLY_SYNC_DIRS:
@@ -1105,7 +1119,7 @@ def _gate_tmp_corpus(tmp_path: Path) -> None:
 
 
 def _gate_remote_map() -> dict[str, dict[str, object]]:
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     return {
         # overlap file missing remotely -> new-key plan entry
@@ -1119,12 +1133,12 @@ def _gate_remote_map() -> dict[str, dict[str, object]]:
 
 def test_build_sync_plans_summary_and_unified_dedup(tmp_path, monkeypatch, capsys):
     import deploy_cdn
-    from _cdn_s3 import SYNC_REASON_SAME_SIZE_NEWER_MTIME
+    from _cdn_s3_sync import SYNC_REASON_SAME_SIZE_NEWER_MTIME
 
     _gate_tmp_corpus(tmp_path)
     remote_map = _gate_remote_map()
     monkeypatch.setattr(
-        deploy_cdn._cdn_s3, "list_remote_objects", lambda p: remote_map.get(p, {})
+        _cdn_s3_objects, "list_remote_objects", lambda p: remote_map.get(p, {})
     )
 
     plans = build_sync_plans(tmp_path, ignore_mtime=False, force=False)
@@ -1156,7 +1170,7 @@ def test_sync_directories_with_plans_passes_plan_and_uploaded_keys(
     _gate_tmp_corpus(tmp_path)
     remote_map = _gate_remote_map()
     monkeypatch.setattr(
-        deploy_cdn._cdn_s3, "list_remote_objects", lambda p: remote_map.get(p, {})
+        _cdn_s3_objects, "list_remote_objects", lambda p: remote_map.get(p, {})
     )
     plans = build_sync_plans(tmp_path, ignore_mtime=False, force=False)
 
@@ -1165,9 +1179,9 @@ def test_sync_directories_with_plans_passes_plan_and_uploaded_keys(
     def fake_sync(*args, **kwargs):
         received.append((args, kwargs))
 
-    monkeypatch.setattr(deploy_cdn._cdn_s3, "sync_directory", fake_sync)
+    monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
 
-    deploy_cdn.sync_directories(
+    _cdn_sync_plan.sync_directories(
         tmp_path,
         dry_run=False,
         ignore_mtime=False,
@@ -1194,14 +1208,14 @@ class _MainGateRig:
         self.list_calls: list[str] = []
 
         _gate_tmp_corpus(tmp_path)
-        monkeypatch.setattr(deploy_cdn._cdn_corpus, "corpus_dir", lambda: tmp_path)
+        monkeypatch.setattr(_cdn_corpus, "corpus_dir", lambda: tmp_path)
         monkeypatch.setattr(
             deploy_cdn,
             "generate_manifest",
             lambda cdn_dir: {"version": 1, "files": dict(local_files)},
         )
         monkeypatch.setattr(
-            deploy_cdn._cdn_s3,
+            _cdn_s3_objects,
             "download_remote_manifest",
             lambda dry_run: (
                 None if remote_files is None else {"files": dict(remote_files)}
@@ -1230,9 +1244,9 @@ class _MainGateRig:
             self.list_calls.append(prefix)
             return _gate_remote_map().get(prefix, {})
 
-        monkeypatch.setattr(deploy_cdn._cdn_s3, "upload_file", fake_upload)
-        monkeypatch.setattr(deploy_cdn._cdn_s3, "sync_directory", fake_sync)
-        monkeypatch.setattr(deploy_cdn._cdn_s3, "list_remote_objects", fake_list)
+        monkeypatch.setattr(_cdn_s3_sync, "upload_file", fake_upload)
+        monkeypatch.setattr(_cdn_s3_sync, "sync_directory", fake_sync)
+        monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", fake_list)
 
 
 def test_main_gate_versioned_violation_exits_before_any_upload(tmp_path, monkeypatch):
@@ -1361,7 +1375,7 @@ def test_main_force_all_with_expect_only_refused_before_dispatch(
 def test_main_verify_remote_conflict_names_expect_only(monkeypatch, capsys):
     import deploy_cdn
 
-    monkeypatch.setattr(deploy_cdn._cdn_verify, "get_cdn_base_url", lambda: None)
+    monkeypatch.setattr(_cdn_verify, "get_cdn_base_url", lambda: None)
     monkeypatch.setattr(
         sys, "argv", ["deploy_cdn.py", "--verify-remote", "--expect-only", "x/"]
     )
@@ -1425,7 +1439,7 @@ def test_main_gate_warning_names_modified_before_first_upload(
         remote_files={"dictionary/kanji.json": "oldhash"},
     )
     seen: list[tuple[int, list[str]]] = []
-    original = deploy_cdn.print_multi_origin_warning
+    original = _cdn_manifest.print_multi_origin_warning
 
     def recording_warning(modified):
         seen.append((len(rig.uploads), list(modified)))
@@ -1582,7 +1596,7 @@ def test_targeted_refusals_none_for_allowed_and_nested_audio(tmp_path):
 
 
 def test_filter_sync_plan_to_scope_segment_boundary():
-    from _cdn_s3 import SyncPlan, SyncPlanEntry
+    from _cdn_s3_sync import SyncPlan, SyncPlanEntry
 
     def entry(key):
         return SyncPlanEntry(
@@ -1628,7 +1642,7 @@ def test_build_sync_plans_only_dirs_lists_once(tmp_path, monkeypatch):
         listed.append(prefix)
         return remote_map.get(prefix, {})
 
-    monkeypatch.setattr(deploy_cdn._cdn_s3, "list_remote_objects", fake_list)
+    monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", fake_list)
 
     plans = build_sync_plans(tmp_path, only_dirs=["fonts"])
 
@@ -1663,7 +1677,7 @@ def _targeted_rig(tmp_path, monkeypatch, remote_map):
         rig.list_calls.append(prefix)
         return remote_map.get(prefix, {})
 
-    monkeypatch.setattr(deploy_cdn._cdn_s3, "list_remote_objects", fake_list)
+    monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", fake_list)
     return rig
 
 
@@ -1723,7 +1737,7 @@ def test_main_targeted_force_lists_nothing_and_counts_unselected_files(
     tmp_path, monkeypatch, capsys
 ):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     # Same sizes remotely: without --force both fonts would be skipped.
     remote = {
@@ -1878,12 +1892,8 @@ def test_main_targeted_verify_remote_refused_before_dispatch(monkeypatch, capsys
     import deploy_cdn
 
     called: list[bool] = []
-    monkeypatch.setattr(
-        deploy_cdn._cdn_verify, "verify_remote", lambda url: called.append(True)
-    )
-    monkeypatch.setattr(
-        deploy_cdn._cdn_verify, "get_cdn_base_url", lambda: "https://x.invalid"
-    )
+    monkeypatch.setattr(_cdn_verify, "verify_remote", lambda url: called.append(True))
+    monkeypatch.setattr(_cdn_verify, "get_cdn_base_url", lambda: "https://x.invalid")
     monkeypatch.setattr(
         sys, "argv", ["deploy_cdn.py", "--verify-remote", "--paths", "fonts/"]
     )
@@ -1962,7 +1972,7 @@ def test_cache_control_mismatches_detects_divergence(monkeypatch):
     import deploy_cdn
 
     monkeypatch.setattr(
-        deploy_cdn._cdn_cache,
+        _cdn_cache,
         "cache_control_for",
         lambda key: "family" if key.endswith("/") else "key",
     )
@@ -1977,7 +1987,7 @@ def test_main_targeted_cache_control_mismatch_refused_before_sync(
 
     rig = _targeted_rig(tmp_path, monkeypatch, {"fonts": {}})
     monkeypatch.setattr(
-        deploy_cdn._cdn_cache,
+        _cdn_cache,
         "cache_control_for",
         lambda key: "family" if key.endswith("/") else "key",
     )
@@ -2090,16 +2100,14 @@ def _pitch_audio_corpus(tmp_path: Path) -> None:
 
 def test_build_sync_plans_pitch_audio_is_not_size_only(tmp_path, monkeypatch):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     _pitch_audio_corpus(tmp_path)
     # Same size, ancient remote: the mtime rule schedules the file unless
     # ignore_mtime is set — pitch/audio is the one allowlist family whose
     # comparison mode is size+mtime by default.
     remote = {"pitch/audio/a.opus": RemoteObject(9, 0.0)}
-    monkeypatch.setattr(
-        deploy_cdn._cdn_s3, "list_remote_objects", lambda prefix: remote
-    )
+    monkeypatch.setattr(_cdn_s3_objects, "list_remote_objects", lambda prefix: remote)
 
     plans = build_sync_plans(tmp_path, only_dirs=["pitch/audio"])
     assert plans["pitch/audio"].size_only is False
@@ -2114,7 +2122,7 @@ def test_main_targeted_pitch_audio_mtime_rule_without_ignore_mtime(
     tmp_path, monkeypatch, capsys
 ):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     rig = _targeted_rig(
         tmp_path,
@@ -2218,7 +2226,7 @@ def test_main_targeted_pitch_audio_ignore_mtime_skips_same_size(
     tmp_path, monkeypatch, capsys
 ):
     import deploy_cdn
-    from _cdn_s3 import RemoteObject
+    from _cdn_s3_objects import RemoteObject
 
     rig = _targeted_rig(
         tmp_path,

@@ -9,7 +9,7 @@ import {
   requiredPin,
 } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { detectKind } from "./review-body.ts";
+import { detectKind } from "./review-body-detection.ts";
 
 /**
  * The Reversed review view: the question is the native-language side,

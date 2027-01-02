@@ -4,12 +4,14 @@ import { expectNoCtaInEmptyState } from "../../helpers/empty-state";
 import { GrammarPage, WordsPage } from "../../pages";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
 import {
-  brokenKinsokuLines,
-  countSplitWords,
   measureCellLines,
+  brokenKinsokuLines,
+} from "../../helpers/kinsoku_lines.ts";
+import {
   measureChains,
   measureRubyOverlap,
-} from "../../helpers/kinsoku.ts";
+} from "../../helpers/kinsoku_cells.ts";
+import { countSplitWords } from "../../helpers/kinsoku_segments.ts";
 
 async function addGrammarRule(page: Page, title: string): Promise<void> {
   const grammarPage = new GrammarPage(page);

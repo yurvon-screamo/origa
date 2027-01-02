@@ -60,16 +60,14 @@ from collections import Counter
 from typing import NamedTuple
 
 import _cdn_cache
-from _cdn_s3 import (
+from _cdn_s3_objects import (
     COPY_OBJECT_MAX_BYTES,
-    S3_BUCKET,
     copy_object_cache_control,
     download_remote_manifest,
-    filter_safe_keys,
     head_object,
-    is_safe_key,
     list_keys,
 )
+from _cdn_s3 import S3_BUCKET, filter_safe_keys, is_safe_key
 
 # Prefixes under these directories hold the 100k+ truly-static objects
 # (kanji art, audio, ML models). A ``--prefix`` into them is as expensive as

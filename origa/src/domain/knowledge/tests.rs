@@ -6,6 +6,7 @@ use crate::domain::JlptContent;
 use crate::domain::NativeLanguage;
 use crate::domain::memory::{KNOWN_CARD_STABILITY_THRESHOLD, MemoryState};
 use crate::domain::value_objects::Question;
+use crate::domain::{OrigaError, RateMode, Rating, RatingContext};
 
 fn create_vocab_card(word: &str) -> Card {
     Card::Vocabulary(VocabularyCard::new(

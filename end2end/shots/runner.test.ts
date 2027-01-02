@@ -67,7 +67,7 @@ mock.module("./capture.ts", {
   },
 });
 
-mock.module("./bundle.ts", {
+mock.module("./bundle-endpoints.ts", {
   namedExports: {
     detectBakedEndpoints: async () => ({
       trailbaseUrl: "http://localhost:4000",

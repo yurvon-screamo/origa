@@ -123,7 +123,7 @@ async function fixtureTree(t: TestContext): Promise<string> {
     "end2end/shots/session-helper.test.ts": "test\n",
     "end2end/shots/custom-shared.ts": "export const shared = 1;\n",
     "end2end/scripts/shots.ts": 'import "../shots/session.ts";\n',
-    "scripts/_store_screenshots_contract.py":
+    "scripts/_store_screenshots_import_closure.py":
       'SHARED_INPUTS = (\n    "end2end/shots/session.ts",\n    "end2end/shots/custom-shared.ts",\n)\n',
   };
   for (const [rel, content] of Object.entries(files)) {

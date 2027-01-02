@@ -1,51 +1,42 @@
-"""S3 transport for ``deploy_cdn.py`` and ``refresh_cache_control.py``.
+"""Access to the CDN bucket: endpoints, credentials and primitives.
 
-Two transports live here because T3 Storage breaks one of them:
-
-- **aws CLI** (shelled out via ``pwsh`` on Windows — how the operator's
-  PowerShell environment resolves the AWS wrapper): list-objects, head-object,
-  copy-object (Cache-Control refresh), and manifest download. These are reads
-  or server-side metadata copies; none uploads a request body, so T3's
-  ~24KB single-PUT limit never applies.
-- **boto3 multipart upload**: ``upload_file`` / ``sync_directory``. The aws
-  CLI only auto-multiparts above its 8MB threshold, so files in the 24KB–8MB
-  band (web fonts, audio, JSON) failed as a single PUT. boto3 with a 16KB
-  ``TransferConfig`` threshold forces multipart and succeeds.
-
-Centralising both keeps ``deploy_cdn.py`` and ``refresh_cache_control.py``
-orchestrators rather than a transport layer.
+The bucket, profile and endpoint every other _cdn_s3_* module works
+against; one aws CLI invocation and one boto3 client; the key safety
+rule and the content types. Remote reads live in _cdn_s3_objects, the
+upload and the sync plans in _cdn_s3_sync.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
+from pathlib import Path
 import mimetypes
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
-from datetime import datetime
-from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from boto3.s3.transfer import TransferConfig
     from botocore.client import BaseClient
+
 
 # The main CDN bucket. `origa-content` (account of 2026-12-30) serves
 # `s3.origa.jp`; the lost-account bucket `origa` keeps serving the old name
 # `s3.origa.uwuwu.net` through CloudFront and is reached with the explicit
 # override ``ORIGA_CDN_BUCKET=origa`` and the old keys.
 S3_BUCKET = os.environ.get("ORIGA_CDN_BUCKET", "origa-content") or "origa-content"
+
+
 S3_PROFILE = "origa-t3"
+
+
 S3_ENDPOINT = "https://t3.storage.dev"
-DOWNLOAD_CHUNK_SIZE = 64 * 1024
+
 
 # copy-object caps at 5 GiB; surfaced so callers can skip oversize objects with
-# a clear message instead of an opaque T3 error mid-walk.
 COPY_OBJECT_MAX_BYTES = 5 * 1024 * 1024 * 1024
+
 
 # The aws CLI is invoked through ``pwsh -Command`` (see run_aws_raw), which
 # re-parses argv as a PowerShell script. A key containing a PowerShell
@@ -55,12 +46,6 @@ COPY_OBJECT_MAX_BYTES = 5 * 1024 * 1024 * 1024
 # matters because kanji_animations/ uses the kanji themselves as filenames
 # (一.svg, 丁.svg, ...).
 _UNSAFE_KEY_CHARS = frozenset(" \t\r\n;|&`$\"'<>()@\\")
-
-
-class ObjectMetadata(NamedTuple):
-    cache_control: str | None
-    content_length: int | None
-    checksum_sha256: str | None = None
 
 
 def s3_uri(key: str) -> str:
@@ -89,64 +74,6 @@ def run_aws_raw(args: list[str]) -> subprocess.CompletedProcess[str]:
         sys.exit(1)
 
 
-def download_remote_manifest(dry_run: bool) -> dict[str, object] | None:
-    # delete=False because the aws CLI runs as a separate process and re-opens
-    # the path by name on Windows; cleanup happens in the ``finally`` below so
-    # the temp file cannot leak even on dry-run / error paths.
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
-        tmp_path = Path(tmp.name)
-
-    try:
-        if dry_run:
-            print("  [DRY-RUN] would download remote manifest")
-            return None
-
-        if _aws_cli_available():
-            result = run_aws_raw(
-                [
-                    "s3",
-                    "cp",
-                    s3_uri("manifest.json"),
-                    str(tmp_path),
-                    "--profile",
-                    S3_PROFILE,
-                    "--endpoint-url",
-                    S3_ENDPOINT,
-                ]
-            )
-
-            if result.returncode != 0:
-                if "404" in result.stderr or "NoSuchKey" in result.stderr:
-                    print("  Remote manifest not found (first deployment)")
-                    return None
-                print("ERROR: failed to download remote manifest", file=sys.stderr)
-                print(result.stderr, file=sys.stderr)
-                sys.exit(1)
-        else:
-            # Linux operators have no pwsh/aws CLI pair — fall back to the
-            # same boto3 transport the upload path already uses.
-            import botocore.exceptions
-
-            try:
-                response = _s3_upload_client().get_object(
-                    Bucket=S3_BUCKET, Key="manifest.json"
-                )
-                tmp_path.write_bytes(response["Body"].read())
-            except botocore.exceptions.ClientError as e:
-                if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
-                    print("  Remote manifest not found (first deployment)")
-                    return None
-                print(
-                    f"ERROR: failed to download remote manifest: {e}", file=sys.stderr
-                )
-                sys.exit(1)
-
-        content = tmp_path.read_text(encoding="utf-8")
-        return json.loads(content)
-    finally:
-        tmp_path.unlink(missing_ok=True)
-
-
 def _aws_cli_available() -> bool:
     """True when the pwsh+aws CLI pair this script shells out to exists."""
     return shutil.which("pwsh") is not None and shutil.which("aws") is not None
@@ -162,184 +89,12 @@ def filter_safe_keys(keys: list[str]) -> tuple[list[str], list[str]]:
     return safe, unsafe
 
 
-def _list_key_page(
-    token: str | None, prefix: str | None = None
-) -> tuple[list[str], str | None, bool]:
-    """Fetch one list-objects-v2 page.
-
-    Returns the page's keys, the continuation token for the next page (None if
-    not truncated), and whether more pages remain.
-    """
-    args = [
-        "s3api",
-        "list-objects-v2",
-        "--bucket",
-        S3_BUCKET,
-        "--profile",
-        S3_PROFILE,
-        "--endpoint-url",
-        S3_ENDPOINT,
-    ]
-    if prefix:
-        args += ["--prefix", prefix]
-    if token:
-        args += ["--continuation-token", token]
-    result = run_aws_raw(args)
-    if result.returncode != 0:
-        print("ERROR: list-objects-v2 failed", file=sys.stderr)
-        print(result.stderr, file=sys.stderr)
-        sys.exit(1)
-
-    data = json.loads(result.stdout) if result.stdout.strip() else {}
-    keys = [
-        obj["Key"]
-        for obj in data.get("Contents", [])
-        if isinstance(obj.get("Key"), str)
-    ]
-    return keys, data.get("NextContinuationToken"), bool(data.get("IsTruncated"))
-
-
-def list_keys(prefix: str | None = None) -> tuple[list[str], int]:
-    """List object keys (optionally under ``prefix``), paginating fully.
-
-    Returns the safe keys plus a count of keys dropped as unsafe (shell
-    metacharacters). Aborts if S3 signals truncation without a continuation
-    token — that would silently lose keys.
-    """
-    raw: list[str] = []
-    token: str | None = None
-    while True:
-        keys, next_token, truncated = _list_key_page(token, prefix)
-        raw.extend(keys)
-        if not truncated:
-            break
-        if not next_token:
-            print(
-                "ERROR: S3 returned IsTruncated without NextContinuationToken; "
-                "cannot paginate safely",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-        token = next_token
-
-    safe, unsafe = filter_safe_keys(raw)
-    for key in unsafe:
-        print(f"  WARNING: dropping unsafe key: {key!r}", file=sys.stderr)
-    return safe, len(unsafe)
-
-
-def head_object(key: str) -> ObjectMetadata | None:
-    result = run_aws_raw(
-        [
-            "s3api",
-            "head-object",
-            "--bucket",
-            S3_BUCKET,
-            "--key",
-            key,
-            "--profile",
-            S3_PROFILE,
-            "--endpoint-url",
-            S3_ENDPOINT,
-        ]
-    )
-    if result.returncode != 0:
-        print(f"  WARNING: head-object failed for {key}", file=sys.stderr)
-        print(result.stderr, file=sys.stderr)
-        return None
-    data = json.loads(result.stdout) if result.stdout.strip() else {}
-    length = data.get("ContentLength")
-    return ObjectMetadata(
-        cache_control=data.get("CacheControl"),
-        content_length=int(length) if isinstance(length, int) else None,
-    )
-
-
-def stat_object(key: str, *, with_checksum: bool = False) -> ObjectMetadata | None:
-    """HEAD one object via boto3 — unlike :func:`head_object`, no pwsh/aws CLI
-    wrapper, so this works on the Linux CI runner.
-
-    ``with_checksum=True`` adds ``ChecksumMode=ENABLED`` so stores that keep
-    upload checksums return them; a store that chokes on the mode makes the
-    call fail and returns None, leaving the caller free to fall back to a
-    plain stat. Returns None (with a printed warning) on any error, mirroring
-    :func:`head_object` semantics.
-    """
-    from botocore.exceptions import BotoCoreError, ClientError
-
-    params: dict[str, object] = {"Bucket": S3_BUCKET, "Key": key}
-    if with_checksum:
-        params["ChecksumMode"] = "ENABLED"
-    try:
-        data = _s3_upload_client().head_object(**params)
-    except (BotoCoreError, ClientError) as exc:
-        print(f"  WARNING: boto3 head-object failed for {key}: {exc}", file=sys.stderr)
-        return None
-    length = data.get("ContentLength")
-    return ObjectMetadata(
-        cache_control=data.get("CacheControl"),
-        content_length=int(length) if isinstance(length, int) else None,
-        checksum_sha256=data.get("ChecksumSHA256"),
-    )
-
-
-def download_object(key: str, target: Path) -> str:
-    """Stream one S3 object to ``target`` and return its SHA256 hex digest.
-
-    ``target`` must be a fresh temporary path: the caller compares the digest
-    and decides whether to replace a local file, so a partial download can
-    never overwrite a good copy. Uses the same credential contract as the
-    upload path (env keys over the ``[origa-t3]`` profile).
-    """
-    response = _s3_upload_client().get_object(Bucket=S3_BUCKET, Key=key)
-    hasher = hashlib.sha256()
-    with target.open("wb") as output, response["Body"] as body:
-        while chunk := body.read(DOWNLOAD_CHUNK_SIZE):
-            hasher.update(chunk)
-            output.write(chunk)
-    return hasher.hexdigest()
-
-
-def copy_object_cache_control(key: str, target_cc: str, dry_run: bool) -> bool:
-    """Rewrite one object's Cache-Control via a server-side self-copy.
-
-    Returns True if applied (or previewed in dry-run), False if the copy
-    failed — the caller continues with the remaining objects rather than
-    aborting the whole walk.
-    """
-    args = [
-        "s3api",
-        "copy-object",
-        "--bucket",
-        S3_BUCKET,
-        "--key",
-        key,
-        "--copy-source",
-        f"{S3_BUCKET}/{key}",
-        "--profile",
-        S3_PROFILE,
-        "--endpoint-url",
-        S3_ENDPOINT,
-        "--metadata-directive",
-        "REPLACE",
-        "--cache-control",
-        target_cc,
-    ]
-    if dry_run:
-        return True
-    result = run_aws_raw(args)
-    if result.returncode != 0:
-        print(f"  ERROR: copy-object failed for {key}", file=sys.stderr)
-        print(result.stderr, file=sys.stderr)
-        return False
-    return True
-
-
 # Tigris (T3 Storage) single-PUT body limit ~24KB. Files above this must
 # use multipart upload. 16KB threshold/chunk size verified to pass.
 MULTIPART_THRESHOLD_BYTES = (
     8 * 1024 * 1024
 )  # single-PUT verified on t3.storage.dev (200KB/2MB probes, 2026-09-19); the legacy 24KB single-PUT limit of t3.storageapi.dev is gone
+
 
 # Explicit pins for extensions whose canonical type matters and that mimetypes
 # either cannot guess (woff/woff2) or resolves inconsistently across minimal
@@ -353,41 +108,9 @@ _CONTENT_TYPE_OVERRIDES: dict[str, str] = {
 }
 
 
-class RemoteObject(NamedTuple):
-    size: int
-    last_modified_epoch: float
-
-
-# Reasons a sync-plan entry is scheduled for upload (uwuwu #423 gate).
-SYNC_REASON_NEW_KEY = "new-key"
-SYNC_REASON_SIZE_DIFFERS = "size-differs"
-SYNC_REASON_SAME_SIZE_NEWER_MTIME = "same-size-newer-mtime"
-SYNC_REASON_FORCE = "force"
-
-
-class SyncPlanEntry(NamedTuple):
-    """One file scheduled for upload by :func:`build_sync_plan`."""
-
-    key: str
-    local_path: Path
-    reason: str
-    local_mtime: float
-    size: int
-
-
-class SyncPlan(NamedTuple):
-    """Pure diff result for one sync directory: uploads + skip count."""
-
-    prefix: str
-    entries: tuple[SyncPlanEntry, ...]
-    skipped: int = 0
-
-    @property
-    def keys(self) -> list[str]:
-        return [entry.key for entry in self.entries]
-
-
 _s3_client: BaseClient | None = None
+
+
 _transfer_configs: dict[int, "TransferConfig"] = {}
 
 
@@ -479,263 +202,3 @@ def _upload_via_boto3(
         ExtraArgs=extra_args,
         Config=_transfer_config(chunk_size),
     )
-
-
-def upload_file(
-    local_path: Path,
-    key: str,
-    cache_control: str,
-    dry_run: bool,
-    *,
-    chunk_size: int = MULTIPART_THRESHOLD_BYTES,
-    checksum_algorithm: str | None = None,
-) -> None:
-    """Upload one file to S3 via boto3 with a forced-low multipart threshold.
-
-    A fresh PUT carries CacheControl/ContentType through ExtraArgs directly, so
-    no separate metadata copy is needed. The 16KB threshold makes any body
-    larger than that upload as multipart parts, sidestepping T3 Storage's
-    single-PUT limit that breaks the aws CLI for 24KB-8MB files. boto3 errors
-    abort the deploy with the offending key rather than a raw traceback.
-
-    ``chunk_size`` overrides the multipart threshold/chunk (see
-    :func:`_transfer_config`). ``checksum_algorithm`` (e.g. ``"SHA256"``)
-    requests a stored checksum; S3-compatible stores that reject the checksum
-    extension fail the upload — in that case it is retried once WITHOUT the
-    checksum (a wide catch is deliberate: a non-checksum failure simply fails
-    the retry identically) and integrity then rests on the caller's GET-side
-    verification.
-    """
-    size = local_path.stat().st_size
-    content_type = content_type_for(local_path)
-    if dry_run:
-        print(
-            f"  [DRY-RUN] boto3 upload {local_path.name} -> {s3_uri(key)} "
-            f"({size} B) [CacheControl={cache_control}, "
-            f"ContentType={content_type}]"
-        )
-        return
-    from boto3.exceptions import S3UploadFailedError as Boto3S3UploadFailedError
-    from botocore.exceptions import BotoCoreError, ClientError
-    from s3transfer.exceptions import RetriesExceededError, S3UploadFailedError
-
-    # boto3 wraps transfer failures in its OWN S3UploadFailedError
-    # (boto3.exceptions), distinct from s3transfer's class of the same name —
-    # catching only the s3transfer flavor lets real upload failures escape
-    # as raw tracebacks (seen live: UploadPart InternalError on T3).
-    upload_errors = (
-        BotoCoreError,
-        ClientError,
-        RetriesExceededError,
-        S3UploadFailedError,
-        Boto3S3UploadFailedError,
-    )
-    extra_args: dict[str, str] = {
-        "CacheControl": cache_control,
-        "ContentType": content_type,
-    }
-    if checksum_algorithm is not None:
-        extra_args["ChecksumAlgorithm"] = checksum_algorithm
-    try:
-        _upload_via_boto3(local_path, key, extra_args, chunk_size)
-    except upload_errors as exc:
-        if checksum_algorithm is None:
-            print(f"ERROR: boto3 upload failed for {key}: {exc}", file=sys.stderr)
-            sys.exit(1)
-        print(
-            f"WARNING: checksum-enabled upload failed for {key} ({exc}); "
-            "retrying without checksum",
-            file=sys.stderr,
-        )
-        retry_args = {
-            name: value
-            for name, value in extra_args.items()
-            if name != "ChecksumAlgorithm"
-        }
-        try:
-            _upload_via_boto3(local_path, key, retry_args, chunk_size)
-        except upload_errors as retry_exc:
-            print(
-                f"ERROR: boto3 upload failed for {key}: {retry_exc}",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-
-
-def list_remote_objects(prefix: str) -> dict[str, RemoteObject]:
-    """Map remote object keys under ``prefix`` to size + last-modified time.
-
-    Paginates list-objects-v2 fully. ``sync_directory`` diffs this against
-    local files. Change detection depends on the directory's cache tier:
-    release-updated dirs compare size + mtime; truly-static dirs (immutable
-    content — audio, models, stroke art, fonts) compare byte size only,
-    because a git checkout refreshes local mtimes in bulk and the mtime rule
-    would otherwise re-upload 100k+ unchanged files on every deploy (#551).
-    """
-    client = _s3_upload_client()
-    normalized = prefix if prefix.endswith("/") else prefix + "/"
-    objects: dict[str, RemoteObject] = {}
-    paginator = client.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=S3_BUCKET, Prefix=normalized):
-        for obj in page.get("Contents", []):
-            obj_key = obj.get("Key")
-            if not isinstance(obj_key, str):
-                continue
-            last_modified = obj.get("LastModified")
-            last_modified_epoch = (
-                last_modified.timestamp()
-                if isinstance(last_modified, datetime)
-                else 0.0
-            )
-            objects[obj_key] = RemoteObject(
-                int(obj.get("Size", 0)), last_modified_epoch
-            )
-    return objects
-
-
-def build_sync_plan(
-    local_dir: Path,
-    prefix: str,
-    remote_objects: dict[str, RemoteObject] | None,
-    ignore_mtime: bool = False,
-    force: bool = False,
-    exclude_prefixes: list[str] | None = None,
-) -> SyncPlan:
-    """Pure diff of a local sync dir against a remote listing snapshot.
-
-    Mirrors the decision ``sync_directory`` historically made inline: a file
-    is scheduled when the remote key is absent, its size differs, or (unless
-    ``ignore_mtime``) its local mtime is newer than the remote LastModified.
-    ``force`` schedules every file. Each scheduled entry carries the reason
-    (``SYNC_REASON_*``) so the deploy gate (uwuwu #423) can summarise and
-    scope-check the plan before anything is uploaded.
-    """
-    base_prefix = prefix.rstrip("/") + "/"
-    excludes = tuple(exclude_prefixes or [])
-    remote = remote_objects or {}
-    entries: list[SyncPlanEntry] = []
-    skipped = 0
-    for local_path in sorted(local_dir.rglob("*")):
-        if not local_path.is_file() or local_path.name == "README.md":
-            continue
-        rel = local_path.relative_to(local_dir).as_posix()
-        if any(rel.startswith(e) for e in excludes):
-            continue
-        key = base_prefix + rel
-        stat_result = local_path.stat()
-        info = remote.get(key)
-        if force:
-            reason = SYNC_REASON_FORCE
-        elif info is None:
-            reason = SYNC_REASON_NEW_KEY
-        elif info.size != stat_result.st_size:
-            reason = SYNC_REASON_SIZE_DIFFERS
-        elif not ignore_mtime and stat_result.st_mtime > info.last_modified_epoch:
-            reason = SYNC_REASON_SAME_SIZE_NEWER_MTIME
-        else:
-            skipped += 1
-            continue
-        entries.append(
-            SyncPlanEntry(
-                key=key,
-                local_path=local_path,
-                reason=reason,
-                local_mtime=stat_result.st_mtime,
-                size=stat_result.st_size,
-            )
-        )
-    return SyncPlan(prefix=prefix, entries=tuple(entries), skipped=skipped)
-
-
-def sync_directory(
-    local_dir: Path,
-    prefix: str,
-    cache_control: str,
-    dry_run: bool,
-    ignore_mtime: bool = False,
-    force: bool = False,
-    exclude_prefixes: list[str] | None = None,
-    plan: SyncPlan | None = None,
-    exclude_keys: frozenset[str] | set[str] | None = None,
-) -> None:
-    """Upload new/changed local files under ``local_dir`` to a bucket prefix.
-
-    Mirrors ``aws s3 sync``: walk local files recursively, skip README.md, and
-    upload only objects that are absent remotely, differ in byte size, or whose
-    local mtime is newer than the remote LastModified. Prints an upload
-    progress line (done/total, skipped, rate, elapsed) every 500 files
-    for each directory.
-
-    ``force`` skips the diff entirely and re-uploads every file — the
-    recovery path when a size-only directory (see ``deploy_cdn``) receives a
-    same-size content edit that the size comparison cannot see.
-
-    ``ignore_mtime`` drops the mtime comparison and trusts matching byte
-    sizes. It is the standing policy for truly-static directories (see
-    ``deploy_cdn.SIZE_ONLY_SYNC_DIRS``) and an opt-in for the rest via
-    ``--ignore-mtime``: a cdn/ checkout copied *after* the last deploy has
-    fresh mtimes for every file, and the mtime rule would otherwise
-    re-upload the entire static tree.
-
-    ``plan`` (from :func:`build_sync_plan`) executes a pre-built diff without
-    re-listing remote; when ``plan`` is given it takes full precedence and
-    ``ignore_mtime``/``force``/``exclude_prefixes`` are ignored (they only
-    shape the diff built in the ``plan is None`` branch) — callers must pass
-    a plan built with the same options they mean to apply. ``exclude_keys``
-    drops keys already uploaded by an
-    earlier step (versioned ∩ sync overlap, uwuwu #423) so a stale listing
-    snapshot cannot force a duplicate upload.
-    """
-    if dry_run:
-        return
-    import time as _time
-
-    if plan is None:
-        # force skips the diff entirely, so the remote listing would be dead
-        # work (a minute+ of pagination across 100k+ objects on recovery).
-        remote = {} if force else list_remote_objects(prefix)
-        plan = build_sync_plan(
-            local_dir,
-            prefix,
-            remote,
-            ignore_mtime=ignore_mtime,
-            force=force,
-            exclude_prefixes=exclude_prefixes,
-        )
-    start = _time.time()
-
-    excluded = exclude_keys or frozenset()
-    to_upload = [
-        (entry.local_path, entry.key)
-        for entry in plan.entries
-        if entry.key not in excluded
-    ]
-    skipped = plan.skipped + (len(plan.entries) - len(to_upload))
-
-    # Upload pass: files in parallel. Sequential upload_file calls capped at
-    # ~6 files/s on a 250ms-RTT link (one request per file); 24 workers push
-    # the small-file fleet (157k kanji SVGs) through at 50+ files/s.
-    from concurrent.futures import ThreadPoolExecutor
-
-    uploaded = 0
-    lock = __import__("threading").Lock()
-
-    def _upload_one(item: tuple[Path, str]) -> None:
-        nonlocal uploaded
-        local_path, key = item
-        upload_file(local_path, key, cache_control, dry_run=False)
-        with lock:
-            uploaded += 1
-            done = uploaded
-            if done % 500 == 0 or done == len(to_upload):
-                elapsed = _time.time() - start
-                rate = (skipped + done) / elapsed if elapsed > 0 else 0
-                print(
-                    f"    [up {done}/{len(to_upload)}] skip={skipped}  "
-                    f"{rate:.0f} files/s  {elapsed:.0f}s",
-                    flush=True,
-                )
-
-    if to_upload:
-        with ThreadPoolExecutor(max_workers=24) as pool:
-            list(pool.map(_upload_one, to_upload))

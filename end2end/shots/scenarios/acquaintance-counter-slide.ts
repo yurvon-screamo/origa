@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { runAcquaintancePresentation } from "../../helpers/lesson.ts";
+import { runAcquaintancePresentation } from "../../helpers/lesson-acquaintance.ts";
 
 import { descriptors } from "../inventory.generated.ts";
 import { readStoredUser, writeStoredUser } from "../seed.ts";

@@ -35,10 +35,11 @@ fn resolve_env_uses_explicit_value_when_set() {
     );
 }
 
-/// Names of env vars read via `var("…")` in `origa_landing/build.rs`,
-/// minus the cargo-set `CARGO_MANIFEST_DIR` (not user env; no directive
-/// is owed for it). Deriving the checked set from the source keeps a new
-/// env read from slipping in without its rerun watch.
+/// Names of env vars read via `var("…")` in the build script sources
+/// (`build.rs` plus its `#[path]` modules), minus the cargo-set
+/// `CARGO_MANIFEST_DIR` (not user env; no directive is owed for it).
+/// Deriving the checked set from the source keeps a new env read from
+/// slipping in without its rerun watch.
 fn build_script_read_vars(source: &str) -> std::collections::BTreeSet<String> {
     let mut vars = std::collections::BTreeSet::new();
     let mut rest = source;
@@ -52,7 +53,7 @@ fn build_script_read_vars(source: &str) -> std::collections::BTreeSet<String> {
     vars
 }
 
-/// Every env var read by `origa_landing/build.rs` must have a matching
+/// Every env var read by the build script must have a matching
 /// `cargo:rerun-if-env-changed` directive printed by `main` (uwuwu#2729).
 /// The scan proves the literal directive line exists in `main`; actual
 /// emission on an env change is covered by the live `cargo build` probe
@@ -61,10 +62,21 @@ fn build_script_read_vars(source: &str) -> std::collections::BTreeSet<String> {
 #[test]
 fn every_read_env_var_declares_a_rerun_watch() {
     // Arrange
-    let source = std::fs::read_to_string(
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("build.rs"),
-    )
-    .expect("origa_landing/build.rs must be readable");
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut source = String::new();
+    for file in [
+        "build.rs",
+        "build_config.rs",
+        "css_rebuild.rs",
+        "css_build.rs",
+        "sitemap_build.rs",
+        "sitemap_articles.rs",
+    ] {
+        source.push_str(
+            &std::fs::read_to_string(manifest_dir.join(file))
+                .unwrap_or_else(|e| panic!("{file} must be readable: {e}")),
+        );
+    }
     let read_vars = build_script_read_vars(&source);
 
     // Assert: the anchor proves the scan saw the script's real inputs.

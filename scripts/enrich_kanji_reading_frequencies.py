@@ -25,25 +25,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import audit_kanji_readings as audit  # noqa: E402
+import furigana_spans as spans  # noqa: E402
+import kanji_reading_coverage as coverage  # noqa: E402
 from _cdn_corpus import corpus_dir  # noqa: E402 — after sys.path bootstrap
+from reading_frequency_checks import (  # noqa: E402
+    RARE_THRESHOLD,
+    sanity_overcount,
+    validate_coverage,
+    validate_spotlight,
+)
 
-FURIGANA_PATH = audit.FURIGANA_PATH
+FURIGANA_PATH = corpus_dir() / "dictionaries" / "JmdictFurigana.txt"
 KANJI_PATH = corpus_dir() / "dictionary" / "kanji.json"
-
-RARE_THRESHOLD = 5
-
-# (kanji, reading, type, expected_min_freq, expected_rare)
-# Anchors derived from analyze_reading_frequencies.py spotlight output.
-SPOTLIGHT: list[tuple[str, str, str, int, bool]] = [
-    ("生", "セイ", "on", 1000, False),
-    ("生", "なる", "kun", 10, False),
-    ("中", "うち", "kun", 1, False),
-    ("子", "ね", "kun", 1, False),
-    ("上", "ショウ", "on", 1, False),
-    ("厳", "おごそか", "kun", 0, True),
-    ("厳", "いかめしい", "kun", 0, True),
-]
 
 
 def compute_frequencies(
@@ -58,23 +51,19 @@ def compute_frequencies(
         corpus_words = words_by_kanji.get(kanji, [])
         freqs: dict[str, int] = {}
 
-        for r in entry["on_readings"]:
-            r_hira = audit.kata_to_hira(r)
-            freq = sum(
-                1
-                for w in corpus_words
-                if audit.word_covers_reading(w, kanji, r_hira, "on", furigana_lookup)
-            )
-            freqs[r] = freq
-
-        for r in entry["kun_readings"]:
-            r_hira = audit.kata_to_hira(r)
-            freq = sum(
-                1
-                for w in corpus_words
-                if audit.word_covers_reading(w, kanji, r_hira, "kun", furigana_lookup)
-            )
-            freqs[r] = freq
+        for rtype, readings in (
+            ("on", entry["on_readings"]),
+            ("kun", entry["kun_readings"]),
+        ):
+            for r in readings:
+                r_hira = spans.kata_to_hira(r)
+                freqs[r] = sum(
+                    1
+                    for w in corpus_words
+                    if coverage.word_covers_reading(
+                        w, kanji, r_hira, rtype, furigana_lookup
+                    )
+                )
 
         result[kanji] = freqs
     return result
@@ -92,74 +81,7 @@ def build_words_by_kanji(
     return out
 
 
-def validate_coverage(
-    kanji_list: list[dict], freq_map: dict[str, dict[str, int]]
-) -> list[str]:
-    """Coverage post-condition: every reading has a frequency entry."""
-    errors: list[str] = []
-    for entry in kanji_list:
-        kanji = entry["kanji"]
-        all_readings = set(entry["on_readings"]) | set(entry["kun_readings"])
-        freqs = freq_map.get(kanji, {})
-        missing = all_readings - set(freqs.keys())
-        extra = set(freqs.keys()) - all_readings
-        if missing:
-            errors.append(f"  {kanji}: missing frequencies for {sorted(missing)}")
-        if extra:
-            errors.append(
-                f"  {kanji}: frequency map has stale keys not in readings: {sorted(extra)}"
-            )
-    return errors
-
-
-def validate_spotlight(freq_map: dict[str, dict[str, int]]) -> list[str]:
-    """Spotlight anchors: known kanji/reading frequency bounds."""
-    errors: list[str] = []
-    for kanji, reading, _rtype, min_freq, expected_rare in SPOTLIGHT:
-        freq = freq_map.get(kanji, {}).get(reading)
-        if freq is None:
-            errors.append(f"  spotlight {kanji}/{reading}: not in frequency map")
-            continue
-        if freq < min_freq:
-            errors.append(
-                f"  spotlight {kanji}/{reading}: freq={freq} < expected min {min_freq}"
-            )
-        is_rare = freq <= RARE_THRESHOLD
-        if is_rare != expected_rare:
-            errors.append(
-                f"  spotlight {kanji}/{reading}: rare={is_rare}, expected={expected_rare} "
-                f"(freq={freq}, threshold={RARE_THRESHOLD})"
-            )
-    return errors
-
-
-def sanity_overcount(
-    kanji_list: list[dict],
-    freq_map: dict[str, dict[str, int]],
-    words_by_kanji: dict[str, list[str]],
-) -> list[str]:
-    """Warn if sum(freq) exceeds corpus_words for a kanji.
-
-    One corpus word can contribute to multiple readings of the same kanji only
-    if it contains the kanji multiple times (rare). Anything beyond that hints
-    at prefix-match inflation from word_covers_reading.
-    """
-    warnings: list[str] = []
-    for entry in kanji_list:
-        kanji = entry["kanji"]
-        freqs = freq_map.get(kanji, {})
-        total = sum(freqs.values())
-        corpus_n = len(words_by_kanji.get(kanji, []))
-        # Allow 2x headroom: a word with this kanji twice can cover 2 readings.
-        if total > corpus_n * 2 and corpus_n > 0:
-            warnings.append(
-                f"  {kanji}: sum(freq)={total} > 2x corpus_words={corpus_n} "
-                f"(possible prefix-match inflation)"
-            )
-    return warnings
-
-
-def main() -> int:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--apply", action="store_true", help="Write enriched kanji.json"
@@ -167,34 +89,30 @@ def main() -> int:
     parser.add_argument(
         "--validate", action="store_true", help="Run validation checks only"
     )
-    args = parser.parse_args()
+    return parser.parse_args()
 
-    if args.validate and args.apply:
-        print("error: --validate and --apply are mutually exclusive", file=sys.stderr)
-        return 2
 
-    print("=== enrich_kanji_reading_frequencies ===")
-    print(
-        f"Mode: {'APPLY' if args.apply else 'VALIDATE' if args.validate else 'DRY-RUN'}"
-    )
-    print()
-
+def load_kanji_list():
     print("Loading kanji.json...")
     with open(KANJI_PATH, "r", encoding="utf-8") as f:
         kanji_data = json.load(f)
     kanji_list = kanji_data["kanji"]
     print(f"  Total kanji: {len(kanji_list)}")
+    return kanji_data, kanji_list
 
+
+def build_indexes():
     print("Building furigana lookup (this takes a few seconds)...")
-    furigana_lookup = audit.build_furigana_lookup(FURIGANA_PATH)
+    furigana_lookup = spans.build_furigana_lookup(FURIGANA_PATH)
     print(f"  Words in furigana lookup: {len(furigana_lookup)}")
 
     print("Building kanji -> words index...")
     words_by_kanji = build_words_by_kanji(furigana_lookup)
     print(f"  Kanji chars in corpus: {len(words_by_kanji)}")
+    return furigana_lookup, words_by_kanji
 
-    print("Computing per-reading frequencies...")
-    freq_map = compute_frequencies(kanji_list, furigana_lookup, words_by_kanji)
+
+def report_frequency_totals(freq_map: dict[str, dict[str, int]]) -> None:
     total_readings = sum(len(f) for f in freq_map.values())
     rare_count = sum(
         1 for f in freq_map.values() for freq in f.values() if freq <= RARE_THRESHOLD
@@ -205,6 +123,9 @@ def main() -> int:
         f"({100 * rare_count / total_readings:.1f}%)"
     )
 
+
+def run_coverage_check(kanji_list, freq_map) -> bool:
+    """Print the coverage verdict; False stops the run."""
     print()
     print("Coverage check: every reading has a frequency entry...")
     coverage_errors = validate_coverage(kanji_list, freq_map)
@@ -214,9 +135,13 @@ def main() -> int:
             print(e)
         if len(coverage_errors) > 20:
             print(f"  ... and {len(coverage_errors) - 20} more")
-        return 1
+        return False
     print("  OK")
+    return True
 
+
+def run_spotlight_check(freq_map) -> bool:
+    """Print the spotlight verdict; False stops the run."""
     print()
     print("Spotlight validation (known frequency anchors)...")
     spotlight_errors = validate_spotlight(freq_map)
@@ -224,9 +149,13 @@ def main() -> int:
         print("  FAIL:")
         for e in spotlight_errors:
             print(e)
-        return 1
+        return False
     print("  OK")
+    return True
 
+
+def report_overcount_warnings(kanji_list, freq_map, words_by_kanji) -> None:
+    """Non-fatal sanity warnings, truncated at ten lines."""
     print()
     print("Sanity: over-counting check (prefix-match inflation)...")
     warnings = sanity_overcount(kanji_list, freq_map, words_by_kanji)
@@ -239,16 +168,8 @@ def main() -> int:
     else:
         print("  OK (no warnings)")
 
-    if args.validate:
-        print()
-        print("Validation passed.")
-        return 0
 
-    if not args.apply:
-        print()
-        print("Dry-run complete. Re-run with --apply to write kanji.json.")
-        return 0
-
+def apply_enrichment(kanji_data, kanji_list, freq_map) -> None:
     print()
     print("Applying enrichment to kanji.json...")
     size_before = KANJI_PATH.stat().st_size
@@ -267,6 +188,45 @@ def main() -> int:
     size_after = KANJI_PATH.stat().st_size
     print(f"  Size: {size_before} -> {size_after} bytes (+{size_after - size_before})")
     print("Done.")
+
+
+def main() -> int:
+    args = parse_args()
+
+    if args.validate and args.apply:
+        print("error: --validate and --apply are mutually exclusive", file=sys.stderr)
+        return 2
+
+    print("=== enrich_kanji_reading_frequencies ===")
+    print(
+        f"Mode: {'APPLY' if args.apply else 'VALIDATE' if args.validate else 'DRY-RUN'}"
+    )
+    print()
+
+    kanji_data, kanji_list = load_kanji_list()
+    furigana_lookup, words_by_kanji = build_indexes()
+
+    print("Computing per-reading frequencies...")
+    freq_map = compute_frequencies(kanji_list, furigana_lookup, words_by_kanji)
+    report_frequency_totals(freq_map)
+
+    if not run_coverage_check(kanji_list, freq_map):
+        return 1
+    if not run_spotlight_check(freq_map):
+        return 1
+    report_overcount_warnings(kanji_list, freq_map, words_by_kanji)
+
+    if args.validate:
+        print()
+        print("Validation passed.")
+        return 0
+
+    if not args.apply:
+        print()
+        print("Dry-run complete. Re-run with --apply to write kanji.json.")
+        return 0
+
+    apply_enrichment(kanji_data, kanji_list, freq_map)
     return 0
 
 

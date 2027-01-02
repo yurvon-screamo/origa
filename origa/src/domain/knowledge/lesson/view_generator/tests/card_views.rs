@@ -204,7 +204,7 @@ mod kanji_view_tests {
         let entries = dict.lookup_prefixed(&kanji.to_string());
 
         // Act
-        let segment = generation::kun_segment(kanji, full_reading, &entries);
+        let segment = generation::kun_reading::kun_segment(kanji, full_reading, &entries);
 
         // Assert
         assert_eq!(segment.as_deref(), expected);
@@ -232,7 +232,8 @@ mod kanji_view_tests {
             crate::dictionary::kanji::get_kanji_info("語").expect("語 is in the kanji dictionary");
 
         // Act
-        let candidates = generation::target_reading_candidates('語', info, slot_reading, dict);
+        let candidates =
+            generation::kun_reading::target_reading_candidates('語', info, slot_reading, dict);
 
         // Assert
         assert!(

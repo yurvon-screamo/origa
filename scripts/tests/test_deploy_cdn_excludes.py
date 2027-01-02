@@ -22,8 +22,8 @@ import pytest
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from _cdn_s3 import sync_directory  # noqa: E402
-from deploy_cdn import _child_sync_dir_prefixes  # noqa: E402
+from _cdn_s3_sync import sync_directory  # noqa: E402
+from _cdn_deploy_scope import _child_sync_dir_prefixes  # noqa: E402
 
 
 def test_child_prefixes_examples():
@@ -77,7 +77,9 @@ def test_sync_directory_excludes_child_subtree(monkeypatch, examples_tree):
 
     import _cdn_s3
 
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload_file)
+    import _cdn_s3_sync
+
+    monkeypatch.setattr(_cdn_s3_sync, "upload_file", fake_upload_file)
     sync_directory(
         examples_tree,
         "examples",
@@ -104,7 +106,9 @@ def test_sync_directory_without_excludes_walks_everything(monkeypatch, examples_
 
     import _cdn_s3
 
-    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload_file)
+    import _cdn_s3_sync
+
+    monkeypatch.setattr(_cdn_s3_sync, "upload_file", fake_upload_file)
     sync_directory(
         examples_tree,
         "examples",

@@ -9,7 +9,7 @@
 
 #[cfg(target_arch = "wasm32")]
 use crate::repository::HybridUserRepository;
-use crate::routes::PipelineOutcome;
+use crate::routes::startup_pipeline::PipelineOutcome;
 #[cfg(target_arch = "wasm32")]
 use crate::store::auth_store::AuthStore;
 #[cfg(target_arch = "wasm32")]
@@ -59,8 +59,9 @@ pub fn spawn_recovery_task(
                         offline_store.clone(),
                     );
                     Box::pin(async move {
-                        let run_generation = crate::routes::restart_load(&auth_store);
-                        let outcome = crate::routes::run_startup_pipeline(
+                        let run_generation =
+                            crate::routes::startup_pipeline::restart_load(&auth_store);
+                        let outcome = crate::routes::startup_pipeline::run_startup_pipeline(
                             &auth_store,
                             &repository,
                             &connectivity,

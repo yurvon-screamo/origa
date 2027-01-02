@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-
 import {
-  allowedPitchEm,
-  brokenKinsokuLines,
-  chainLines,
-  minRubyInkGap,
-  rubyOverlapPx,
   SMALL_KANA,
-  type CellGeometry,
-  type CellGlyph,
+  brokenKinsokuLines,
   type LineGlyph,
-  type RubyInkBox,
-} from "./kinsoku.ts";
+} from "./kinsoku_lines.ts";
+import { chainLines, rubyOverlapPx } from "./kinsoku_chains.ts";
+import type { CellGeometry, CellGlyph } from "./kinsoku_cells.ts";
+import { minRubyInkGap, type RubyInkBox } from "./kinsoku_ruby.ts";
+import { allowedPitchEm } from "./kinsoku_pitch.ts";
 
 function ink(left: number, right: number, top = 0, bottom = 10): RubyInkBox {
   return { left, right, top, bottom };

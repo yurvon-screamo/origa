@@ -31,6 +31,12 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  checkFixmeInventory,
+  readScenarioInventory,
+} from "./ci-matrix-inventory.mjs";
+import { parseMatrix } from "./ci-matrix-parse.mjs";
+
 const END2END_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const REPO_ROOT = path.dirname(END2END_ROOT);
 const CI_YML_PATH = path.join(REPO_ROOT, ".github", "workflows", "ci.yml");
@@ -39,21 +45,6 @@ const PW_CLI = path.join("node_modules", "@playwright", "test", "cli.js");
 
 const violations = [];
 const fail = (message) => violations.push(message);
-
-// Known @fixme scenarios (review follow-up: a fixme without a reminder
-// mechanism silently rots). Adding a new @fixme requires an explicit entry
-// here; removing a fixme requires removing its entry — the guard fails
-// loudly either way. Keep entries coupled to their tracking issues.
-const KNOWN_FIXME = new Set([
-  // n1_stress.feature / «Синхронизация тяжёлого пользователя между
-  // устройствами»: a fresh device restoring the full-corpus (~11k cards)
-  // record ends up in the onboarding wizard with a locally seeded user
-  // missing the __onboarding_completed__ sentinel. Reproduced on a clean
-  // release/static stack (no dev tooling); a light N5 user restores
-  // cleanly — suspected partial/failed IndexedDB local.save of the
-  // multi-MB row. Tracked in #492.
-  "n1_stress.feature|Синхронизация тяжёлого пользователя между устройствами",
-]);
 
 // ---------------------------------------------------------------------------
 // 1. Fresh bddgen output (guards against stale .features-gen)
@@ -88,105 +79,17 @@ const featureFiles = (await readdir(FEATURES_DIR))
   .filter((name) => name.endsWith(".feature"))
   .sort();
 
-const expected = new Set();
-const actualFixme = new Set();
-for (const name of featureFiles) {
-  const text = await readFile(path.join(FEATURES_DIR, name), "utf8");
-  // Tag lines carry over to the following scenario; @fixme marks it.
-  let pendingTags = "";
-  for (const line of text.split("\n")) {
-    const tags = line.match(/^\s*(@\S+(?:\s+@\S+)*)\s*$/);
-    if (tags) {
-      pendingTags = tags[1];
-      continue;
-    }
-    // Russian Gherkin: «Сценарий:». Scenario Outlines («Структура
-    // сценария:») are NOT supported by this guard: playwright-bdd
-    // titles outline examples differently, which would surface as
-    // false unknown/DEAD. Fail loudly instead of lying silently.
-    if (/^\s*Структура сценария:/.test(line)) {
-      fail(
-        `${name} uses a Scenario Outline — extend the guard inventory ` +
-          `before adding outlines (example titling differs)`,
-      );
-      continue;
-    }
-    const match = line.match(/^\s*Сценарий:\s*(.+?)\s*$/);
-    if (match) {
-      expected.add(`${name}|${match[1]}`);
-      if (pendingTags.includes("@fixme"))
-        actualFixme.add(`${name}|${match[1]}`);
-      pendingTags = "";
-    }
-  }
-}
-if (expected.size === 0) fail(`no scenarios found in ${FEATURES_DIR}`);
+const { expected, actualFixme } = await readScenarioInventory(
+  featureFiles,
+  FEATURES_DIR,
+  fail,
+);
 
 // ---------------------------------------------------------------------------
 // 3. Matrix groups and grep patterns from ci.yml
 // ---------------------------------------------------------------------------
 const ciYml = await readFile(CI_YML_PATH, "utf8");
-
-const matrixBlock = ciYml.match(
-  /matrix:\s*\n\s*group:\s*\n((?:\s*-\s+[\w-]+\s*\n)+)/,
-);
-const matrixGroups = matrixBlock
-  ? [...matrixBlock[1].matchAll(/-\s+([\w-]+)/g)].map((m) => m[1])
-  : [];
-if (matrixGroups.length === 0)
-  fail(
-    "could not parse `matrix.group` entries from ci.yml (unexpected format)",
-  );
-
-const caseBlock = ciYml.match(
-  /case "\$\{\{ matrix\.group \}\}" in([\s\S]*?)\n\s*esac/,
-);
-const caseLabels = caseBlock
-  ? [...caseBlock[1].matchAll(/^\s*([\w-]+)\)\s*$/gm)].map((m) => m[1])
-  : [];
-if (caseLabels.length === 0)
-  fail(
-    'could not parse `case "${{ matrix.group }}"` arms from ci.yml (unexpected format)',
-  );
-
-// Per-arm extraction (not two parallel arrays): a grep is attributed to
-// the arm block it lives in, so two greps in one arm and none in another
-// produce an explicit "arm without grep" violation instead of silently
-// shifting the group mapping.
-const armBlocks = caseBlock
-  ? caseBlock[1].split(/^\s*([\w-]+)\)\s*$/m).slice(1)
-  : [];
-const groupPatterns = new Map();
-for (let i = 0; i + 1 < armBlocks.length; i += 2) {
-  const label = armBlocks[i];
-  const greps = [...armBlocks[i + 1].matchAll(/--grep "([^"]+)"/g)].map(
-    (m) => m[1],
-  );
-  if (greps.length !== 1) {
-    fail(
-      `case arm "${label}" must carry exactly one --grep, found ${greps.length}`,
-    );
-    continue;
-  }
-  groupPatterns.set(label, greps[0]);
-}
-
-// Structural validation: every arm must bind to a declared group and own a grep.
-const labelSet = new Set(caseLabels);
-for (const group of matrixGroups)
-  if (!labelSet.has(group))
-    fail(`matrix group "${group}" has no case arm in ci.yml`);
-for (const label of caseLabels)
-  if (!matrixGroups.includes(label))
-    fail(`case arm "${label}" is not a declared matrix group in ci.yml`);
-
-for (const [label, pattern] of groupPatterns) {
-  try {
-    new RegExp(pattern);
-  } catch (error) {
-    fail(`group "${label}" has an invalid --grep regex: ${error.message}`);
-  }
-}
+const { groupPatterns } = parseMatrix(ciYml, fail);
 
 // ---------------------------------------------------------------------------
 // 4. Listing per group
@@ -273,17 +176,7 @@ for (const key of expected) {
   if (!matchedBy.has(key)) fail(`DEAD scenario — no CI group runs "${key}"`);
 }
 
-// Known-fixme inventory: exact match with the tagged set.
-for (const key of actualFixme)
-  if (!KNOWN_FIXME.has(key))
-    fail(
-      `new @fixme "${key}" — track it in an issue and add to KNOWN_FIXME in this script`,
-    );
-for (const key of KNOWN_FIXME)
-  if (!actualFixme.has(key))
-    fail(
-      `KNOWN_FIXME entry "${key}" is no longer tagged @fixme — remove the entry`,
-    );
+checkFixmeInventory(actualFixme, fail);
 
 // Report
 const width = Math.max(...groupSizes.map(([name]) => name.length), 5);

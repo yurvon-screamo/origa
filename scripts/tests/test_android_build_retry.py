@@ -27,6 +27,8 @@ import tempfile
 from pathlib import Path
 
 import android_build_retry as wrapper
+import android_build_retry_log_classifier as classifier
+import android_build_retry_wiring as wiring
 
 MAVEN2 = "https://repo.maven.apache.org/maven2"
 
@@ -101,7 +103,7 @@ def test_classifier_transient_codes_beyond_self_test_table():
         ),
     ]
     for lines, expected in cases:
-        got = wrapper.classify_lines(lines)
+        got = classifier.classify_lines(lines)
         assert got == expected, f"classify {lines!r}: got {got!r}, want {expected!r}"
 
 
@@ -112,7 +114,7 @@ def test_classifier_code_boundaries_outside_transient_set_are_permanent():
             f"Could not GET '{MAVEN2}/org/example/lib/1.0/lib-1.0.pom'.",
             f"Received status code {code} from server: Boundary",
         ]
-        got = wrapper.classify_lines(lines)
+        got = classifier.classify_lines(lines)
         assert got is None, f"status {code} paired as transient: {got!r}"
 
 
@@ -122,7 +124,7 @@ def test_status_before_request_on_same_line_does_not_pair():
         f"Received status code 429 from server: Too Many Requests "
         f"Could not GET '{MAVEN2}/org/example/lib/1.0/lib-1.0.pom'."
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_non_get_head_request_verb_does_not_pair():
@@ -132,7 +134,7 @@ def test_non_get_head_request_verb_does_not_pair():
         "org/example/lib/1.0/lib-1.0.pom'. "
         "Received status code 429 from server: Too Many Requests"
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_plain_http_request_does_not_pair():
@@ -142,7 +144,7 @@ def test_plain_http_request_does_not_pair():
         "org/example/lib/1.0/lib-1.0.pom'. "
         "Received status code 429 from server: Too Many Requests"
     ]
-    assert wrapper.classify_lines(lines) is None
+    assert classifier.classify_lines(lines) is None
 
 
 def test_cli_usage_errors_exit_2():
@@ -190,10 +192,10 @@ def test_wiring_call_error_classification():
         'python3 "$GITHUB_WORKSPACE/.github/scripts/android_build_retry.py"'
         " -- cargo tauri android build --debug --apk"
     )
-    assert wrapper._call_error("ci.yml", wrapped) is None
+    assert wiring.call_error("ci.yml", wrapped) is None
 
     bare = "run: cargo tauri android build --debug --apk"
-    assert wrapper._call_error("ci.yml", bare) is not None
+    assert wiring.call_error("ci.yml", bare) is not None
 
     reversed_call = "x -- cargo tauri android build && python3 android_build_retry.py"
-    assert wrapper._call_error("ci.yml", reversed_call) is not None
+    assert wiring.call_error("ci.yml", reversed_call) is not None

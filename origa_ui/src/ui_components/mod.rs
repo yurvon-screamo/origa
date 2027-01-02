@@ -7,6 +7,7 @@ mod bottom_nav;
 mod button;
 mod card;
 mod card_action_bar;
+mod chart_scale;
 mod checkbox;
 mod collapsible;
 mod confirm_modal;
@@ -140,8 +141,10 @@ pub use level_selector::LevelSelector;
 pub use loading::{LoadingOverlay, Spinner};
 pub use logo::{Logo, LogoSize};
 pub use markdown::{MarkdownText, MarkdownVariant};
+pub mod markdown_glue;
 pub use markdown_examples::{example_fences_to_paragraphs, strip_emphasis_markers};
 pub use modal::Modal;
+mod modal_visual_viewport;
 pub use multi_line_chart::{ChartLine, MultiLineChart};
 pub use nav_config::NavRoute;
 pub use ocr_loading_stage::{

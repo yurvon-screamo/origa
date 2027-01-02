@@ -9,13 +9,8 @@ import {
 } from "../pin.ts";
 import type { LessonKind } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import {
-  ADVANCES,
-  REVEALS,
-  advanceStep,
-  isVisible,
-  settledKind,
-} from "./review-body.ts";
+import { ADVANCES, REVEALS, advanceStep } from "./review-body.ts";
+import { isVisible, settledKind } from "./review-body-detection.ts";
 
 /**
  * The three outcomes of the single word quiz (uwuwu#2994): a miss shows

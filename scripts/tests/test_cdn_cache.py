@@ -14,7 +14,8 @@ import pytest
 
 import _cdn_cache
 from _cdn_cache import IMMUTABLE, NO_CACHE, RELEASE_UPDATED, cache_control_for
-from deploy_cdn import SYNC_DIRS, VERSIONED_FILES
+from _cdn_deploy_scope import SYNC_DIRS
+from _cdn_manifest import VERSIONED_FILES
 
 # Expected category per SYNC_DIR — pins the homogeneous-policy assumption that
 # deploy_cdn relies on (one Cache-Control per directory sync).

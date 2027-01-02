@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { answerTrainingForgot } from "../../helpers/lesson.ts";
+import { answerTrainingForgot } from "../../helpers/lesson-training.ts";
 import { waitForFontsReady } from "../../helpers/wait.ts";
 import { descriptors } from "../inventory.generated.ts";
 import type { ShotScenario } from "../scenario.ts";

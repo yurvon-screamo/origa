@@ -182,7 +182,7 @@ export class LessonPage extends BasePage {
    * Playwright retries the stale handle until the TEST timeout. Callers
    * (completeLessonFlexible) re-resolve locators on the next loop
    * iteration, so a bounded failure just retries against the fresh DOM.
-   * Mirrors ACTION_TIMEOUT from helpers/lesson.ts (that module imports
+   * Mirrors ACTION_TIMEOUT from helpers/lesson-completion.ts (that module imports
    * this page; keeping the constant here avoids a cycle).
    */
   private static readonly CARD_ACTION_TIMEOUT = 10_000;

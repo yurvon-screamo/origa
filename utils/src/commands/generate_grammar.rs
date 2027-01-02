@@ -1,200 +1,57 @@
-use crate::api::{ReasoningConfig, generate_grammar_description};
-use futures::stream::{FuturesUnordered, StreamExt};
-use origa::domain::OrigaError;
-use serde_json::Value;
-use std::fs;
+//! Generate grammar descriptions for selected rules: select rules,
+//! fan out generation with retries (generation submodule), apply the
+//! results (rule_update) and save. Rule selection, the corpus store
+//! and one rule's generation live in submodules.
+
+mod generation;
+mod rule_selection;
+mod rule_update;
+mod store;
+
 use std::path::PathBuf;
 use std::sync::Arc;
+
+use futures::stream::{FuturesUnordered, StreamExt};
+use origa::domain::OrigaError;
 use tokio::sync::Semaphore;
 
-fn resolve_grammar_path(custom_path: Option<&PathBuf>) -> PathBuf {
-    match custom_path {
-        Some(p) => p.clone(),
-        None => crate::utils::cdn_dir()
-            .join("grammar")
-            .join("grammar_v3.json"),
-    }
+use crate::api::{BilingualGrammarContent, ReasoningConfig};
+
+use generation::{GenerationRequest, generate_with_retries};
+use rule_selection::collect_rules;
+use rule_update::update_rule_content;
+use store::{load_grammar_json, resolve_grammar_path, save_grammar_json};
+
+/// CLI inputs of the generation run (one struct instead of an
+/// eleven-argument list).
+pub struct GenerateGrammarOptions {
+    pub rule_id: Option<String>,
+    pub all: bool,
+    pub indices: Option<String>,
+    pub level: Option<String>,
+    pub api_base: String,
+    pub api_key: String,
+    pub workers: usize,
+    pub dry_run: bool,
+    pub grammar_path: Option<PathBuf>,
+    pub model: Option<String>,
+    pub reasoning: bool,
 }
 
-fn load_grammar_json(path: &PathBuf) -> Result<Value, OrigaError> {
-    let content = fs::read_to_string(path).map_err(|e| OrigaError::TokenizerError {
-        reason: format!("Failed to read {}: {}", path.display(), e),
-    })?;
-    // Strip UTF-8 BOM if present
-    let content = content.strip_prefix('\u{FEFF}').unwrap_or(&content);
-    serde_json::from_str(content).map_err(|e| OrigaError::TokenizerError {
-        reason: format!("Failed to parse {}: {}", path.display(), e),
-    })
-}
-
-fn save_grammar_json(path: &PathBuf, data: &Value) -> Result<(), OrigaError> {
-    let json = serde_json::to_string_pretty(data).map_err(|e| OrigaError::TokenizerError {
-        reason: format!("Failed to serialize grammar JSON: {}", e),
-    })?;
-    fs::write(path, json).map_err(|e| OrigaError::TokenizerError {
-        reason: format!("Failed to write {}: {}", path.display(), e),
-    })
-}
-
-struct RuleInfo {
-    index: usize,
-    rule_id: String,
-    level: String,
-    title: String,
-}
-
-struct GeneratedContent {
-    ru_title: String,
-    ru_short_description: String,
-    ru_explanation: String,
-    ru_how_to_form: String,
-    ru_examples: String,
-    ru_nuances: String,
-    ru_pro_tip: String,
-    ru_related_patterns: Option<String>,
-    en_title: String,
-    en_short_description: String,
-    en_explanation: String,
-    en_how_to_form: String,
-    en_examples: String,
-    en_nuances: String,
-    en_pro_tip: String,
-    en_related_patterns: Option<String>,
-}
-
-fn collect_rules(
-    grammar: &[Value],
-    rule_id: Option<&str>,
-    all: bool,
-    level: Option<&str>,
-) -> Result<Vec<RuleInfo>, OrigaError> {
-    let mut rules = Vec::new();
-
-    if let Some(target_id) = rule_id {
-        let found = grammar
-            .iter()
-            .enumerate()
-            .find(|(_, rule)| {
-                rule.get("rule_id")
-                    .and_then(|v| v.as_str())
-                    .is_some_and(|id| id == target_id)
-            })
-            .ok_or_else(|| OrigaError::TokenizerError {
-                reason: format!("Rule with id '{}' not found", target_id),
-            })?;
-
-        let (index, rule) = found;
-        rules.push(RuleInfo {
-            index,
-            rule_id: target_id.to_string(),
-            level: extract_level(rule),
-            title: extract_title(rule),
-        });
-        return Ok(rules);
-    }
-
-    if all {
-        for (index, rule) in grammar.iter().enumerate() {
-            let rule_level = extract_level(rule);
-            if let Some(filter_level) = level {
-                if rule_level != filter_level {
-                    continue;
-                }
-            }
-            rules.push(RuleInfo {
-                index,
-                rule_id: extract_rule_id(rule),
-                level: rule_level,
-                title: extract_title(rule),
-            });
-        }
-    }
-
-    Ok(rules)
-}
-
-fn extract_rule_id(rule: &Value) -> String {
-    rule.get("rule_id")
-        .and_then(|v| v.as_str())
-        .unwrap_or("unknown")
-        .to_string()
-}
-
-fn extract_level(rule: &Value) -> String {
-    rule.get("level")
-        .and_then(|v| v.as_str())
-        .unwrap_or("N5")
-        .to_string()
-}
-
-fn extract_title(rule: &Value) -> String {
-    rule.get("content")
-        .and_then(|c| c.get("Russian"))
-        .and_then(|r| r.get("title"))
-        .and_then(|v| v.as_str())
-        .or_else(|| {
-            rule.get("content")
-                .and_then(|c| c.get("English"))
-                .and_then(|e| e.get("title"))
-                .and_then(|v| v.as_str())
-        })
-        .unwrap_or("unknown")
-        .to_string()
-}
-
-#[allow(clippy::too_many_arguments)]
-fn update_rule_content(
-    rule: &mut Value,
-    language: &str,
-    title: &str,
-    short_desc: &str,
-    explanation: &str,
-    how_to_form: &str,
-    examples: &str,
-    nuances: &str,
-    pro_tip: &str,
-    related_patterns: Option<&str>,
-) {
-    let content = rule.get_mut("content").and_then(|c| c.get_mut(language));
-
-    if let Some(lang_obj) = content {
-        // Title convention (#501): the corpus title is curated by hand
-        // (pattern + localized qualifier) and must survive LLM enrichment.
-        // Only a hollow rule (empty title) takes the generated one.
-        let existing_title = lang_obj.get("title").and_then(|v| v.as_str()).unwrap_or("");
-        if existing_title.trim().is_empty() {
-            lang_obj["title"] = Value::String(title.to_string());
-        }
-        lang_obj["short_description"] = Value::String(short_desc.to_string());
-        lang_obj["explanation"] = Value::String(explanation.to_string());
-        lang_obj["how_to_form"] = Value::String(how_to_form.to_string());
-        lang_obj["examples"] = Value::String(examples.to_string());
-        lang_obj["nuances"] = Value::String(nuances.to_string());
-        lang_obj["pro_tip"] = Value::String(pro_tip.to_string());
-        if let Some(rp) = related_patterns {
-            lang_obj["related_patterns"] = Value::String(rp.to_string());
-        } else {
-            lang_obj
-                .as_object_mut()
-                .map(|obj| obj.remove("related_patterns"));
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub async fn run_generate_grammar(
-    rule_id: Option<String>,
-    all: bool,
-    indices: Option<String>,
-    level: Option<String>,
-    api_base: String,
-    api_key: String,
-    workers: usize,
-    dry_run: bool,
-    grammar_path: Option<PathBuf>,
-    model: Option<String>,
-    reasoning: bool,
-) -> Result<(), OrigaError> {
+pub async fn run_generate_grammar(options: GenerateGrammarOptions) -> Result<(), OrigaError> {
+    let GenerateGrammarOptions {
+        rule_id,
+        all,
+        indices,
+        level,
+        api_base,
+        api_key,
+        workers,
+        dry_run,
+        grammar_path,
+        model,
+        reasoning,
+    } = options;
     let model = model.as_deref().unwrap_or("llm").to_string();
     let reasoning_config = if reasoning {
         Some(ReasoningConfig::high())
@@ -295,97 +152,30 @@ pub async fn run_generate_grammar(
                     );
                 };
 
-                const MAX_RETRIES: u32 = 3;
-                let mut result = Err(OrigaError::TokenizerError {
-                    reason: "not attempted".to_string(),
-                });
-
-                for attempt in 0..MAX_RETRIES {
-                    let res = generate_grammar_description(
-                        &api_base,
-                        &api_key,
-                        &model,
-                        &rule_info.title,
-                        &rule_info.level,
-                        None,
-                        reasoning_config.clone(),
-                    )
-                    .await;
-
-                    match res {
-                        Ok(_) => {
-                            result = res;
-                            break;
-                        },
-                        Err(e) => {
-                            if attempt + 1 < MAX_RETRIES {
-                                tracing::warn!(
-                                    "[{}/{}] {} ({}) failed (attempt {}/{}): {}, retrying...",
-                                    task_index + 1,
-                                    total,
-                                    rule_info.title,
-                                    rule_info.level,
-                                    attempt + 1,
-                                    MAX_RETRIES,
-                                    e,
-                                );
-                            }
-                        },
-                    }
-                }
-
-                if result.is_err() {
-                    tracing::error!(
-                        "[{}/{}] {} ({}) failed after {} attempts",
-                        task_index + 1,
-                        total,
-                        rule_info.title,
-                        rule_info.level,
-                        MAX_RETRIES,
-                    );
-                } else {
-                    tracing::info!(
-                        "[{}/{}] Generated: {} ({})",
-                        task_index + 1,
-                        total,
-                        rule_info.title,
-                        rule_info.level
-                    );
-                }
+                let result = generate_with_retries(GenerationRequest {
+                    task_index,
+                    total,
+                    title: &rule_info.title,
+                    level: &rule_info.level,
+                    api_base: &api_base,
+                    api_key: &api_key,
+                    model: &model,
+                    reasoning: reasoning_config.clone(),
+                })
+                .await;
 
                 (task_index, rule_info.index, result)
             }
         })
         .collect();
 
-    let mut results: Vec<(usize, usize, Result<GeneratedContent, OrigaError>)> = Vec::new();
+    let mut results: Vec<(usize, usize, Result<BilingualGrammarContent, OrigaError>)> = Vec::new();
     let mut errors: Vec<String> = Vec::new();
 
     while let Some((task_index, rule_index, result)) = tasks.next().await {
         match result {
             Ok(bilingual) => {
-                results.push((
-                    task_index,
-                    rule_index,
-                    Ok(GeneratedContent {
-                        ru_title: bilingual.ru.title,
-                        ru_short_description: bilingual.ru.short_description,
-                        ru_explanation: bilingual.ru.explanation,
-                        ru_how_to_form: bilingual.ru.how_to_form,
-                        ru_examples: bilingual.ru.examples,
-                        ru_nuances: bilingual.ru.nuances,
-                        ru_pro_tip: bilingual.ru.pro_tip,
-                        ru_related_patterns: bilingual.ru.related_patterns,
-                        en_title: bilingual.en.title,
-                        en_short_description: bilingual.en.short_description,
-                        en_explanation: bilingual.en.explanation,
-                        en_how_to_form: bilingual.en.how_to_form,
-                        en_examples: bilingual.en.examples,
-                        en_nuances: bilingual.en.nuances,
-                        en_pro_tip: bilingual.en.pro_tip,
-                        en_related_patterns: bilingual.en.related_patterns,
-                    }),
-                ));
+                results.push((task_index, rule_index, Ok(bilingual)));
             },
             Err(e) => {
                 let msg = format!("Rule index {}: {}", rule_index, e);
@@ -417,30 +207,8 @@ pub async fn run_generate_grammar(
     for (_, rule_index, content_result) in results {
         let content = content_result?;
         if let Some(rule) = grammar_array.get_mut(rule_index) {
-            update_rule_content(
-                rule,
-                "Russian",
-                &content.ru_title,
-                &content.ru_short_description,
-                &content.ru_explanation,
-                &content.ru_how_to_form,
-                &content.ru_examples,
-                &content.ru_nuances,
-                &content.ru_pro_tip,
-                content.ru_related_patterns.as_deref(),
-            );
-            update_rule_content(
-                rule,
-                "English",
-                &content.en_title,
-                &content.en_short_description,
-                &content.en_explanation,
-                &content.en_how_to_form,
-                &content.en_examples,
-                &content.en_nuances,
-                &content.en_pro_tip,
-                content.en_related_patterns.as_deref(),
-            );
+            update_rule_content(rule, "Russian", &content.ru);
+            update_rule_content(rule, "English", &content.en);
         }
     }
 

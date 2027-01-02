@@ -8,7 +8,7 @@ blanked). These tests drive the production write path (``write_corpus``,
 the same function ``main()`` calls) on a gapped sid space like the real
 corpus, so removing either the sid-range grouping or the hash recompute
 turns them red. The hash recipe has a single source in
-``build_examples.py``; the filler imports it.
+examples_old_corpus; the filler imports it.
 """
 
 from __future__ import annotations

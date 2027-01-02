@@ -3,7 +3,8 @@ import type { Page } from "@playwright/test";
 import { descriptors } from "../inventory.generated.ts";
 import { pinnedLessonRoute, requiredPin } from "../pin.ts";
 import type { ShotScenario } from "../scenario.ts";
-import { ADVANCES, isVisible } from "./review-body.ts";
+import { ADVANCES } from "./review-body.ts";
+import { isVisible } from "./review-body-detection.ts";
 import { walkPinnedHand } from "./lesson-view-walk.ts";
 
 /** The audio-driven question side is the scenario's only goal. */

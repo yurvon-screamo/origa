@@ -28,7 +28,7 @@ pub use collapse_kanji_readings::run_collapse_kanji_readings;
 pub use dedup_kanji_readings::run_dedup_kanji_readings;
 pub use enrich_phrases_with_grammar::run_enrich_phrases_with_grammar;
 pub use find_missing::run_find_missing;
-pub use generate_grammar::run_generate_grammar;
+pub use generate_grammar::{GenerateGrammarOptions, run_generate_grammar};
 pub use generate_grammar_prompt::run_generate_grammar_prompt;
 pub use guard_kana_dups::run_guard_kana_dups;
 pub use ndlocr::run_ndlocr;

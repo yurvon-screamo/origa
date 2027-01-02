@@ -11,26 +11,43 @@ stable because the filler only appends.
 Usage: python scripts/generate_missing_examples.py
 Requires vLLM tr600k on :8091 (translator) — the judge is not used here:
 algorithmic checks only (ja language, word present, length, sentence end).
+
+Language detection is shared with translate_examples via
+translation_language_check; corpus writing is write_corpus below.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
 from _cdn_corpus import corpus_dir
-from build_examples import CHUNK_SIZE, index_self_hash
+from examples_carry_over import CHUNK_SIZE, index_self_hash
+from translation_language_check import detect_language
 
-REPO = Path(__file__).resolve().parent.parent
-DATA = corpus_dir() / "examples" / "data"
 INDEX = corpus_dir() / "examples" / "index.json"
+DATA = corpus_dir() / "examples" / "data"
 TR_URL = "http://127.0.0.1:8091/v1/chat/completions"
 LOCALES = ("ru", "vi", "ko")
+SENT_END = ("。", "？", "！")
+GEN_ATTEMPTS = 3
+GEN_WORKERS = 8
+
+GEN_SYS = (
+    "You are a Japanese teacher writing textbook example sentences. "
+    "Write ONE short, simple, self-contained Japanese sentence that uses "
+    "the given word naturally. JLPT-appropriate grammar and vocabulary "
+    "only. End with 。 Do not add explanations."
+)
+GEN_INSTR = (
+    "Word: {word}\n"
+    "Write one textbook example sentence (JLPT {level} level) using this "
+    "word. Only the sentence, nothing else."
+)
 
 
 def atomic_write(path: Path, payload: str) -> None:
@@ -97,49 +114,6 @@ def word_offsets(ja: str, word: str) -> tuple[int, int]:
     return -1, -1
 
 
-GEN_SYS = (
-    "You are a Japanese teacher writing textbook example sentences. "
-    "Write ONE short, simple, self-contained Japanese sentence that uses "
-    "the given word naturally. JLPT-appropriate grammar and vocabulary "
-    "only. End with 。 Do not add explanations."
-)
-GEN_INSTR = (
-    "Word: {word}\n"
-    "Write one textbook example sentence (JLPT {level} level) using this "
-    "word. Only the sentence, nothing else."
-)
-
-RE_HANGUL = re.compile(r"[가-힣]")
-RE_CYR = re.compile(r"[А-ЯЁа-яё]")
-RE_KANA = re.compile(r"[ひ-んア-ンー]")
-RE_CJK = re.compile(r"[一-龥]")
-RE_LATIN = re.compile(r"[A-Za-z]")
-RE_VI_MARK = re.compile(
-    r"[ăâêôơưđĂÂÊÔƠƯĐ]|[áàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]"
-)
-SENT_END = ("。", "？", "！")
-
-
-def detect_language(text: str) -> str:
-    t = (text or "").strip()
-    if not t:
-        return "empty"
-    n = max(len(t), 1)
-    c = {
-        "ko": len(RE_HANGUL.findall(t)),
-        "ru": len(RE_CYR.findall(t)),
-        "ja": len(RE_KANA.findall(t)) + len(RE_CJK.findall(t)),
-        "vi": len(RE_VI_MARK.findall(t)),
-        "en": len(RE_LATIN.findall(t)),
-    }
-    for k in ("ko", "ru", "ja", "vi"):
-        if c[k] / n >= 0.25:
-            return k
-    if c["vi"] >= 2:
-        return "vi"
-    return "en" if c["en"] / n >= 0.5 else "other"
-
-
 def call_chat(system: str, user: str, temperature: float = 0.0) -> str:
     r = requests.post(
         TR_URL,
@@ -171,12 +145,11 @@ def translate_one(ja: str, lang: str) -> str:
     return call_chat(sys_en, instr)
 
 
-def main() -> int:
-    index = json.loads(INDEX.read_text(encoding="utf-8"))
-    words: dict[str, dict] = index["words"]
+def load_popular_words() -> tuple[set[str], dict[str, str]]:
+    """Popular vocabulary = union of all well_known_set files, with levels.
 
-    # popular vocabulary = union of all well_known_set files; the filler
-    # targets words that build_examples.py left out of the index entirely.
+    Unreadable files are skipped; a word's level is the first file's.
+    """
     popular: set[str] = set()
     level_by_word: dict[str, str] = {}
     for sf in sorted((corpus_dir() / "well_known_set").rglob("*.json")):
@@ -188,72 +161,93 @@ def main() -> int:
             for w in d["words"]:
                 popular.add(w)
                 level_by_word.setdefault(w, d.get("level", "N3"))
+    return popular, level_by_word
 
-    # existing sentence count = next sid base
-    files = sorted(DATA.glob("s*.json"))
+
+def load_existing_rows() -> tuple[dict[Path, list], int]:
+    """Chunk rows by file, and the highest existing sid (-1 when empty)."""
     rows_by_file: dict[Path, list] = {}
     max_sid = -1
-    for f in files:
+    for f in sorted(DATA.glob("s*.json")):
         part = json.loads(f.read_text(encoding="utf-8"))
         rows_by_file[f] = part
         for r in part:
             max_sid = max(max_sid, r["i"])
+    return rows_by_file, max_sid
 
-    # words absent from the index = no examples yet
-    holes = sorted(popular - set(words))
-    print(f"words without examples: {len(holes)}", flush=True)
 
-    next_sid = max_sid + 1
-    generated: list[dict] = []
+def passes_generation_gates(ja: str, word: str) -> bool:
+    """Algorithmic gates: ja language, length, sentence end, word present.
 
-    def gen_one(word: str) -> list[dict]:
-        level = level_by_word.get(word, "N3")
-        out = []
-        for _ in range(3):
-            try:
-                ja = call_chat(
-                    GEN_SYS,
-                    GEN_INSTR.format(word=word, level=level),
-                    temperature=0.8,
-                )
-            except Exception:
-                continue
-            # Algorithmic gates: ja language, length, sentence end, and
-            # the target word actually present (dictionary form or its
-            # stem for conjugated usages) — an example the learner cannot
-            # locate the word in is unanswerable.
-            start, end = word_offsets(ja, word)
-            ok = (
-                ja
-                and len(ja) <= 60
-                and ja.endswith(SENT_END)
-                and detect_language(ja) == "ja"
-                and start >= 0
+    The target word must actually be in the sentence (dictionary form
+    or its stem for conjugated usages) — an example the learner cannot
+    locate the word in is unanswerable.
+    """
+    start, _end = word_offsets(ja, word)
+    return bool(
+        ja
+        and len(ja) <= 60
+        and ja.endswith(SENT_END)
+        and detect_language(ja) == "ja"
+        and start >= 0
+    )
+
+
+def generate_for_word(word: str, level: str) -> list[dict]:
+    """Up to GEN_ATTEMPTS gated, fully translated sentences for one word.
+
+    Per-attempt LLM and translation failures are swallowed by design:
+    the word simply yields fewer rows.
+    """
+    out: list[dict] = []
+    for _ in range(GEN_ATTEMPTS):
+        try:
+            ja = call_chat(
+                GEN_SYS,
+                GEN_INSTR.format(word=word, level=level),
+                temperature=0.8,
             )
-            if not ok:
-                continue
-            row = {
-                "i": 0,
-                "x": ja,
-                "en": "",
-                "ru": "",
-                "vi": "",
-                "ko": "",
-                "f": [],
-                "w": word,
-            }
-            for lang in LOCALES:
-                try:
-                    row[lang] = translate_one(ja, lang)
-                except Exception:
-                    row[lang] = ""
-            if not all(row[lang] for lang in LOCALES):
-                continue
-            out.append(row)
-        return out
+        except Exception:
+            continue
+        if not passes_generation_gates(ja, word):
+            continue
+        row = {
+            "i": 0,
+            "x": ja,
+            "en": "",
+            "ru": "",
+            "vi": "",
+            "ko": "",
+            "f": [],
+            "w": word,
+        }
+        for lang in LOCALES:
+            try:
+                row[lang] = translate_one(ja, lang)
+            except Exception:
+                row[lang] = ""
+        if not all(row[lang] for lang in LOCALES):
+            continue
+        out.append(row)
+    return out
 
-    with ThreadPoolExecutor(8) as ex:
-        for rows in ex.map(gen_one, holes):
+
+def collect_generated(
+    holes: list[str],
+    level_by_word: dict[str, str],
+    words: dict[str, dict],
+    next_sid: int,
+) -> tuple[list[dict], int]:
+    """Generate for every hole word, assign sids and index refs in order.
+
+    Workers run in parallel; sid assignment happens in hole order on the
+    main thread, so ids are stable.
+    """
+    generated: list[dict] = []
+    with ThreadPoolExecutor(GEN_WORKERS) as ex:
+        for rows in ex.map(
+            lambda w: generate_for_word(w, level_by_word.get(w, "N3")), holes
+        ):
             if not rows:
                 continue
             word = rows[0]["w"]
@@ -267,8 +261,24 @@ def main() -> int:
                 generated.append(row)
                 next_sid += 1
             words[word] = {"refs": refs}
+    return generated, next_sid
 
-    all_rows = []
+
+def main() -> int:
+    index = json.loads(INDEX.read_text(encoding="utf-8"))
+    words: dict[str, dict] = index["words"]
+
+    # The filler targets words that build_examples.py left out of the index.
+    popular, level_by_word = load_popular_words()
+    rows_by_file, max_sid = load_existing_rows()
+
+    # words absent from the index = no examples yet
+    holes = sorted(popular - set(words))
+    print(f"words without examples: {len(holes)}", flush=True)
+
+    generated, _next_sid = collect_generated(holes, level_by_word, words, max_sid + 1)
+
+    all_rows: list[dict] = []
     for part in rows_by_file.values():
         all_rows.extend(part)
     all_rows.extend(generated)

@@ -2,16 +2,18 @@ import { expect, type Page } from "@playwright/test";
 import { Given, When, Then } from "../fixtures";
 import { HomePage, LessonPage, WordsPage } from "../../pages";
 import {
-  answerTrainingForgot,
-  answerTrainingRemember,
   awaitHandVisible,
   completeAcquaintanceHandIfPresent,
-  completeLessonFlexible,
-  completeTrainingUntilCriterion,
   runAcquaintancePresentation,
-} from "../../helpers/lesson";
+} from "../../helpers/lesson-acquaintance";
+import { completeLessonFlexible } from "../../helpers/lesson-completion";
+import {
+  answerTrainingForgot,
+  answerTrainingRemember,
+  completeTrainingUntilCriterion,
+} from "../../helpers/lesson-training";
 import { readStoredUser, writeStoredUser } from "../../shots/seed.ts";
-import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku.ts";
+import { measureWordLines, SMALL_KANA } from "../../helpers/kinsoku_lines.ts";
 import { expectCenteredInLessonCard } from "../../helpers/lesson-centering.ts";
 
 When(

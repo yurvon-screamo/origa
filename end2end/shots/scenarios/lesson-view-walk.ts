@@ -8,13 +8,8 @@ import {
   type LessonKind,
   type LessonPin,
 } from "../pin.ts";
-import {
-  REVEALS,
-  advanceStep,
-  detectKindNow,
-  settledKind,
-  type StepControls,
-} from "./review-body.ts";
+import { REVEALS, advanceStep, type StepControls } from "./review-body.ts";
+import { detectKindNow, settledKind } from "./review-body-detection.ts";
 
 /** What the scenario contributes to a pinned walk. */
 export interface PinnedWalk {

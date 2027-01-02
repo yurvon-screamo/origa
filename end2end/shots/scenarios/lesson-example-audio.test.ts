@@ -10,7 +10,7 @@ import {
   lessonExampleAudioScenario,
   questionReadsAsText,
 } from "./lesson-example-audio.ts";
-import { QUESTION_MARKERS } from "./review-body.ts";
+import { QUESTION_MARKERS } from "./review-body-detection.ts";
 
 /**
  * The example-audio view is reached by the pinned walk, not by a reroll

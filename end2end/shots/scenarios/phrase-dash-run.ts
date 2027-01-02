@@ -139,7 +139,7 @@ export const phraseDashRunScenario: ShotScenario = {
 
     // ── Surface 2: the lesson question card (the bug's surface) ──
     const { completeAcquaintanceHandIfPresent } = await import(
-      "../../helpers/lesson.ts"
+      "../../helpers/lesson-acquaintance.ts"
     );
     const pin = requiredPin("phrase-dash-run");
     await page.goto(pinnedLessonRoute(pin));

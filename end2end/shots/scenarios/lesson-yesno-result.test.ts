@@ -14,7 +14,8 @@ import {
  * The pinned hand of `lesson-yesno-result` is kanji-only; these fakes pin
  * which result surfaces the visit frames, that the run walks the hand, and
  * that a hand without the single-select quiz fails as a drift instead of
- * passing without the frame.
+ * passing without the frame. Kanji yes/no was removed from the product
+ * (6896e7c89), so the visit no longer frames it.
  */
 function fakeSink(): ShotSink & {
   markers: Array<{ name: string; marker: string }>;
@@ -42,19 +43,6 @@ function context(hand: FakeHand): ShotContext {
   } as unknown as ShotContext;
 }
 
-test("the yes/no result frames the plain and the expanded card", async () => {
-  const hand = new FakeHand([{ kind: "yesno" }]);
-  const sink = fakeSink();
-
-  const captured = await visitCard(asPage(hand), sink, new Set());
-
-  assert.deepEqual(captured, ["yesno", "yesno-expanded"]);
-  assert.deepEqual(sink.markers, [
-    { name: "yesno-result", marker: "yesno-full-card-expand" },
-    { name: "yesno-result-expanded", marker: "kanji-details-toggle" },
-  ]);
-});
-
 test("the single-select quiz result is framed on its result body", async () => {
   const hand = new FakeHand([{ kind: "quiz" }]);
   const sink = fakeSink();
@@ -79,9 +67,9 @@ test("a multi-select quiz is left to the walk — no frame, no goal", async () =
 });
 
 test("a captured goal is not framed twice", async () => {
-  const hand = new FakeHand([{ kind: "yesno" }]);
+  const hand = new FakeHand([{ kind: "quiz" }]);
   const sink = fakeSink();
-  const done = new Set(["yesno", "yesno-expanded"]);
+  const done = new Set(["quiz", "quiz-expanded"]);
 
   const captured = await visitCard(asPage(hand), sink, done);
 
@@ -89,28 +77,26 @@ test("a captured goal is not framed twice", async () => {
   assert.deepEqual(sink.markers, []);
 });
 
-test("the ordered hand captures all four frames in one walk", async () => {
-  // The single-select quiz first, then yesno — the hand of the catalog seed.
-  const hand = new FakeHand([{ kind: "quiz" }, { kind: "yesno" }]);
+test("the ordered hand captures both quiz frames in one walk", async () => {
+  const hand = new FakeHand([{ kind: "quiz" }]);
   const sink = fakeSink();
 
   await lessonYesnoResultScenario.run(context(hand), sink);
 
   assert.deepEqual(
     sink.markers.map((marker) => marker.name),
-    [
-      "quiz-result",
-      "quiz-result-expanded",
-      "yesno-result",
-      "yesno-result-expanded",
-    ],
+    ["quiz-result", "quiz-result-expanded"],
   );
 });
 
 test("a hand without the single-select quiz is a drift naming the quiz goals", async () => {
-  // The hand ends after the yes/no card: the quiz frames never come, and a
-  // pinned hand must not pass on a shorter walk.
-  const hand = new FakeHand([{ kind: "yesno" }, { kind: "complete" }]);
+  // The hand deals only a multi-select quiz: the kind is seen (the expect
+  // passes) but the single-select frames never come, and a pinned hand must
+  // not pass on a shorter walk.
+  const hand = new FakeHand([
+    { kind: "quiz", multi: true },
+    { kind: "complete" },
+  ]);
   const sink = fakeSink();
 
   await assert.rejects(
@@ -118,12 +104,9 @@ test("a hand without the single-select quiz is a drift naming the quiz goals", a
     /pinned lesson drifted: scenario goals \[quiz, quiz-expanded\] not captured within 10 cards/,
   );
 
-  assert.deepEqual(
-    GOALS,
-    new Set(["yesno", "yesno-expanded", "quiz", "quiz-expanded"]),
-  );
+  assert.deepEqual(GOALS, new Set(["quiz", "quiz-expanded"]));
   assert.deepEqual(
     sink.markers.map((marker) => marker.name),
-    ["yesno-result", "yesno-result-expanded"],
+    [],
   );
 });

@@ -11,6 +11,7 @@ import hashlib
 import pytest
 
 import build_kanji_components as builder
+import stroke_frames
 
 NS = 'xmlns:kvg="http://kanjivg.tagaini.net"'
 LEFT = '<path d="M10,10 C10,20 12,30 14,40"/>'
@@ -138,7 +139,7 @@ def test_tile_of_keeps_strokes_verbatim_and_frames_the_curves() -> None:
 
 
 def test_path_points_reads_relative_lines_h_v_and_close() -> None:
-    points = builder.path_points("M5,5h10v3l-2,-1z")
+    points = stroke_frames.path_points("M5,5h10v3l-2,-1z")
 
     assert points == [(5.0, 5.0), (15.0, 5.0), (15.0, 8.0), (13.0, 7.0), (13.0, 7.0)]
 

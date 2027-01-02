@@ -38,7 +38,6 @@ import argparse
 import gzip
 import hashlib
 import json
-import re
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -46,6 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cdn_corpus import corpus_dir  # noqa: E402
+from stroke_frames import bbox  # noqa: E402
 
 REL_PATH = Path("dictionary") / "kanji_components.json"
 RADICALS_PATH = Path("dictionary") / "radicals.json"
@@ -122,71 +122,6 @@ def cut(root: ET.Element, corpus: set[str]) -> list[ET.Element]:
         else:
             tiles.append(child)
     return tiles
-
-
-def _numbers(d: str) -> list[float]:
-    """Numeric arguments of one SVG command chunk, signs included."""
-    return [float(n) for n in re.findall(r"-?\d*\.?\d+(?:[eE]-?\d+)?", d)]
-
-
-def path_points(d: str) -> list[tuple[float, float]]:
-    """Vertices and curve controls of one stroke ``d``: M, L, C, S, Q, H, V, Z.
-
-    A point of a curve (control or end) bounds the curve no worse than its
-    polygon: a cubic stays inside the convex hull of its four points.
-    """
-    points: list[tuple[float, float]] = []
-    tokens: list[tuple[str, list[float]]] = []
-    current = ""
-    buf = ""
-    for ch in d:
-        if ch.isalpha():
-            if current:
-                tokens.append((current, _numbers(buf)))
-            current, buf = ch, ""
-        else:
-            buf += ch
-    if current:
-        tokens.append((current, _numbers(buf)))
-    step_of = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4}
-    x = y = 0.0
-    for command, args in tokens:
-        upper = command.upper()
-        if upper == "Z":
-            points.append((x, y))
-            continue
-        step = step_of[upper]
-        for start in range(0, len(args) - step + 1, step):
-            chunk = args[start : start + step]
-            if command.islower():  # relative form: offsets from the current point
-                if upper == "H":
-                    chunk = [x + chunk[0]]
-                elif upper == "V":
-                    chunk = [y + chunk[0]]
-                else:
-                    chunk = [v + (x if k % 2 == 0 else y) for k, v in enumerate(chunk)]
-            if upper == "H":
-                x = chunk[0]
-            elif upper == "V":
-                y = chunk[0]
-            else:
-                points.extend(zip(chunk[0::2], chunk[1::2]))
-                x, y = points[-1]
-                continue
-            points.append((x, y))
-    return points
-
-
-def bbox(strokes: list[str]) -> list[float]:
-    """Tile frame ``[x, y, w, h]`` on the 109×109 canvas, rounded to 0.1."""
-    xs: list[float] = []
-    ys: list[float] = []
-    for d in strokes:
-        for px, py in path_points(d):
-            xs.append(px)
-            ys.append(py)
-    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-    return [round(x0, 1), round(y0, 1), round(x1 - x0, 1), round(y1 - y0, 1)]
 
 
 def rest_of(root: ET.Element) -> list[str]:

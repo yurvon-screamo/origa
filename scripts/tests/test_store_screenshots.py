@@ -16,14 +16,22 @@ from pathlib import Path
 
 import pytest
 
-import _store_screenshots_contract as contract
+import _store_screenshots_catalog as contract
+import _store_screenshots_deletion as paths
+import _store_screenshots_frames as frames
+import _store_screenshots_manifest as manifest
+import _store_screenshots_base_movement as movement
+import _store_screenshots_import_closure as closure
+import _store_screenshots_proof_gate as gate
+import _store_screenshots_reproducibility as repro
+import _store_screenshots_prepare as prepare_mod
 import store_screenshots as ss
 
 
 @pytest.fixture(autouse=True)
 def _git_facts(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tmp fixture is not a git tree: pin the two tree-dependent facts."""
-    monkeypatch.setattr(ss, "head_commit", lambda root: "a" * 40)
+    monkeypatch.setattr(prepare_mod, "head_commit", lambda root: "a" * 40)
 
 
 def _png(width: int, height: int) -> bytes:
@@ -55,7 +63,7 @@ def _stamped(png: bytes, commit: str, screen: str) -> bytes:
 
 def _frame_path(root: Path, key: str) -> Path:
     scenario = key.split("--")[0]
-    return root / contract.FEATURES_RELPATH / scenario / "screenshots" / f"{key}.png"
+    return root / paths.FEATURES_RELPATH / scenario / "screenshots" / f"{key}.png"
 
 
 def _write_frame(root: Path, key: str, png: bytes, commit: str, screen: str) -> Path:
@@ -86,7 +94,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, dict, bytes]:
     }
     registry = {"assets": [{"channel": "app-store-iphone-ru", "sha256": "b" * 64}]}
 
-    ss.write_json(root / contract.CATALOG_RELPATH, catalog)
+    ss.write_json(root / paths.CATALOG_RELPATH, catalog)
     ss.write_json(root / contract.STORE_ASSETS_RELPATH, registry)
     _write_frame(root, frame, picture, "a" * 40, "one")
     _write_fragment(
@@ -116,7 +124,7 @@ def test_pixel_digest_matches_the_shared_fixture(tmp_path: Path) -> None:
 
 
 def _fragment_path(root: Path, slot_id: str) -> Path:
-    return root / contract.fragment_relpath(slot_id)
+    return root / manifest.fragment_relpath(slot_id)
 
 
 def _read_fragment(root: Path, slot_id: str) -> dict:
@@ -132,7 +140,7 @@ def test_prepare_writes_fragments_and_validate_passes(tmp_path: Path) -> None:
     assert not (root / ss.MANIFEST_RELPATH).exists()
     entry = _read_fragment(root, slot["id"])
     assert entry["id"] == slot["id"]
-    assert set(entry.keys()) == set(contract.FRAGMENT_FIELDS)
+    assert set(entry.keys()) == set(manifest.FRAGMENT_FIELDS)
     assert ss.validate(root) == []
 
 
@@ -212,7 +220,7 @@ def _git_root(tmp_path: Path) -> Path:
         for name, frame in (("one", frame_a), ("two", frame_b))
     ]
     ss.write_json(
-        root / contract.CATALOG_RELPATH,
+        root / paths.CATALOG_RELPATH,
         {
             "schema": 1,
             "stores": [
@@ -376,9 +384,9 @@ def test_absent_frame_is_found(tmp_path: Path) -> None:
 
 def test_unknown_channel_is_found(tmp_path: Path) -> None:
     root, slot, _ = _fixture(tmp_path)
-    catalog = ss.read_json(root / contract.CATALOG_RELPATH)
+    catalog = ss.read_json(root / paths.CATALOG_RELPATH)
     catalog["slots"][0]["channel"] = "rustore"
-    ss.write_json(root / contract.CATALOG_RELPATH, catalog)
+    ss.write_json(root / paths.CATALOG_RELPATH, catalog)
     assert any("unknown registry channel" in issue for issue in ss.validate(root))
 
 
@@ -429,7 +437,7 @@ def _base_frame_digest(root: Path, base_commit: str, key: str) -> str:
 
     if not object_present(root, base_commit):
         return EMPTY_DIGEST
-    relpath = contract.frame_relpath(root, key)
+    relpath = frames.frame_relpath(root, key)
     data = git_show_bytes(root, base_commit, relpath)
     if data is None:
         data = git_show_bytes(
@@ -476,7 +484,7 @@ def _write_proof(
 
 def test_a_ui_change_without_a_proof_is_red(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    issues = contract.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], [])
+    issues = gate.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], [])
     assert any("without exactly one proof" in issue for issue in issues)
 
 
@@ -494,7 +502,7 @@ def test_a_full_proof_without_changed_frames_is_green(tmp_path: Path) -> None:
     }
     relpath = _write_proof(root, base_commit, verdicts, scope="full")
     _commit_all(root, "proof")
-    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    assert gate.proof_issues(root, "HEAD", [relpath], []) == []
 
 
 def test_a_stale_changed_frame_is_red(tmp_path: Path) -> None:
@@ -512,7 +520,7 @@ def test_a_stale_changed_frame_is_red(tmp_path: Path) -> None:
     _commit_all(root, "proof")
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
     _commit_all(root, "base moved")
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("base moved for changed frame" in issue for issue in issues)
 
 
@@ -533,7 +541,7 @@ def test_a_moved_unchanged_frame_only_asks_to_merge(tmp_path: Path) -> None:
     _commit_all(root, "base moved")
     # An unmerged branch still holds the old frame while master moved on.
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(390, 844))
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("no recapture needed" in issue for issue in issues)
 
 
@@ -547,7 +555,7 @@ def test_an_old_proof_in_the_tree_is_ignored(tmp_path: Path) -> None:
     ).stdout.strip()
     _write_proof(root, base_commit, {})
     _commit_all(root, "old proof")
-    assert contract.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], []) == [
+    assert gate.proof_issues(root, "HEAD", ["origa_ui/src/a.rs"], []) == [
         "UI or store carrier changed without exactly one proof file (found 0)"
     ]
 
@@ -562,7 +570,7 @@ def test_partial_proof_does_not_cover_a_ui_change(tmp_path: Path) -> None:
     ).stdout.strip()
     relpath = _write_proof(root, base, {})
     _commit_all(root, "partial proof")
-    issues = contract.proof_issues(root, "HEAD", [relpath, "origa_ui/src/a.rs"], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath, "origa_ui/src/a.rs"], [])
     assert any("scope=full" in issue for issue in issues)
 
 
@@ -577,15 +585,15 @@ def test_an_unverified_changed_slot_is_red(tmp_path: Path) -> None:
     relpath = _write_proof(root, base, {})
     _commit_all(root, "partial proof")
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
-    issues = contract.proof_issues(
-        root, "HEAD", [relpath, contract.fragment_relpath("app-store/one")], []
+    issues = gate.proof_issues(
+        root, "HEAD", [relpath, manifest.fragment_relpath("app-store/one")], []
     )
     assert any("changed without a verdict" in issue for issue in issues)
 
 
 def test_a_documentation_only_pr_is_green(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    issues = contract.proof_issues(
+    issues = gate.proof_issues(
         root, "HEAD", ["end2end/documentation/inventory.toml"], []
     )
     assert issues == []
@@ -594,7 +602,7 @@ def test_a_documentation_only_pr_is_green(tmp_path: Path) -> None:
 def test_a_tool_only_pr_is_green(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
     assert (
-        contract.proof_issues(
+        gate.proof_issues(
             root, "HEAD", ["end2end/shots/proof.ts", "scripts/store_screenshots.py"], []
         )
         == []
@@ -617,7 +625,7 @@ def test_a_changed_documentation_png_of_an_unchanged_frame_is_red(
     )
     _commit_all(root, "proof")
     _frame_path(root, key).write_bytes(_png(500, 900))
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("screenshots/" in issue for issue in issues)
 
 
@@ -631,7 +639,7 @@ def test_an_incomplete_full_proof_is_red(tmp_path: Path) -> None:
     ).stdout.strip()
     relpath = _write_proof(root, base, {}, scope="full")
     _commit_all(root, "proof")
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("no verdict for frame" in issue for issue in issues)
 
 
@@ -656,20 +664,18 @@ def test_a_capture_at_the_base_commit_is_red(tmp_path: Path) -> None:
         },
     )
     _commit_all(root, "proof")
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("no new capture" in issue for issue in issues)
 
 
 def test_the_store_readme_can_be_edited(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    assert (
-        contract.proof_issues(root, "HEAD", [contract.STORE_README_RELPATH], []) == []
-    )
+    assert gate.proof_issues(root, "HEAD", [paths.STORE_README_RELPATH], []) == []
 
 
 def test_an_old_proof_can_be_deleted(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    issues = contract.proof_issues(
+    issues = gate.proof_issues(
         root, "HEAD", [], ["docs/store-screenshots/proofs/issue-2108.json"]
     )
     assert issues == []
@@ -692,7 +698,7 @@ def test_a_merged_base_with_a_moved_unchanged_frame_is_green(tmp_path: Path) -> 
     # Master moves a frame; the branch has already merged it.
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(_png(500, 900))
     _commit_all(root, "master moved")
-    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    assert gate.proof_issues(root, "HEAD", [relpath], []) == []
 
 
 def test_prepare_with_a_partial_proof_restores_slots_without_verdicts(
@@ -746,7 +752,7 @@ def test_a_new_frame_without_a_base_file_is_allowed(
     ).stdout.strip()
     capture = "c" * 40
     new_key = "new--new--desktop--ru-RU"
-    catalog = ss.read_json(root / contract.CATALOG_RELPATH)
+    catalog = ss.read_json(root / paths.CATALOG_RELPATH)
     catalog["slots"].append(
         {
             "id": "app-store/new",
@@ -758,7 +764,7 @@ def test_a_new_frame_without_a_base_file_is_allowed(
             "channel": "app-store-iphone-ru",
         }
     )
-    ss.write_json(root / contract.CATALOG_RELPATH, catalog)
+    ss.write_json(root / paths.CATALOG_RELPATH, catalog)
     png = _png(1280, 800)
     stamped = _stamped(png, capture, "new")
     _write_frame(root, new_key, png, capture, "new")
@@ -798,7 +804,7 @@ def test_a_new_frame_without_a_base_file_is_allowed(
     monkeypatch.setattr(
         contract, "read_proof", lambda path: {"commit": capture, "screen": "new"}
     )
-    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    assert gate.proof_issues(root, "HEAD", [relpath], []) == []
 
 
 def _git_tree_with_proof(tmp_path: Path) -> tuple[Path, str, str]:
@@ -914,35 +920,35 @@ def test_the_changed_frame_block_is_checked(
         {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
         scope="partial",
     )
-    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    assert gate.proof_issues(root, "HEAD", [relpath], []) == []
 
     image.write_bytes(_png(501, 900))
     assert any(
         "tracked image" in issue
-        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+        for issue in gate.proof_issues(root, "HEAD", [relpath], [])
     )
     image.write_bytes(stamped)
     _write_frame(root, key, png, "e" * 40, "one")
     assert any(
         "documentation frame is not from" in issue
-        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+        for issue in gate.proof_issues(root, "HEAD", [relpath], [])
     )
     image.write_bytes(stamped)
     entry["commit"] = "e" * 40
     _write_fragment(root, "app-store/one", entry)
     assert any(
         "manifest entry" in issue
-        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+        for issue in gate.proof_issues(root, "HEAD", [relpath], [])
     )
     entry["commit"] = capture
     _write_fragment(root, "app-store/one", entry)
     target.write_bytes(_png(502, 900))
     assert any(
         "pixelDigest" in issue
-        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+        for issue in gate.proof_issues(root, "HEAD", [relpath], [])
     )
     target.write_bytes(stamped)
-    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    assert gate.proof_issues(root, "HEAD", [relpath], []) == []
 
 
 def test_proof_reader_normalizes_schema1_and_accepts_schema2(
@@ -1030,7 +1036,7 @@ def test_a_restamp_on_master_does_not_kill_a_changed_verdict(
         {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
         scope="partial",
     )
-    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    assert gate.proof_issues(root, "HEAD", [relpath], []) == []
     _commit_all(root, "capture")
 
     git = lambda *args: subprocess.run(  # noqa: E731
@@ -1043,7 +1049,7 @@ def test_a_restamp_on_master_does_not_kill_a_changed_verdict(
     assert ss.prepare(root, None) == 0
     _commit_all(root, "master restamp")
     git("checkout", "-q", "master")
-    issues = contract.proof_issues(root, "restamped", [relpath], [])
+    issues = gate.proof_issues(root, "restamped", [relpath], [])
     assert not any("base moved" in issue for issue in issues)
 
     # Master actually moves the pixels: the verdict is left behind.
@@ -1052,7 +1058,7 @@ def test_a_restamp_on_master_does_not_kill_a_changed_verdict(
     assert ss.prepare(root, None) == 0
     _commit_all(root, "master pixel move")
     git("checkout", "-q", "master")
-    issues = contract.proof_issues(root, "pixelmoved", [relpath], [])
+    issues = gate.proof_issues(root, "pixelmoved", [relpath], [])
     assert any("base moved for changed frame" in issue for issue in issues)
 
 
@@ -1092,13 +1098,13 @@ def test_schema2_file_base_digest_drives_the_gate(tmp_path: Path) -> None:
         {key: {"changed": True, "pixelDigest": hashlib.sha256(png).hexdigest()}},
         scope="partial",
     )
-    assert contract.proof_issues(root, "HEAD", [relpath], []) == []
+    assert gate.proof_issues(root, "HEAD", [relpath], []) == []
     proof = ss.read_json(root / relpath)
     proof["frames"][key]["basePixelDigest"] = "e" * 64
     ss.write_json(root / relpath, proof)
     assert any(
         "base moved for changed frame" in issue
-        for issue in contract.proof_issues(root, "HEAD", [relpath], [])
+        for issue in gate.proof_issues(root, "HEAD", [relpath], [])
     )
 
 
@@ -1128,7 +1134,7 @@ def test_branch_restamp_of_an_unchanged_slotless_frame_is_red(
     finding, exactly as the pre-API gate judged it."""
     root, base, relpath, key = _slotless_proof_tree(tmp_path)
     _write_frame(root, key, _png(1280, 800), "e" * 40, "extra")
-    issues = contract.proof_issues(root, base, [relpath], [])
+    issues = gate.proof_issues(root, base, [relpath], [])
     assert any(f"frame {key}" in issue and "differs from" in issue for issue in issues)
 
     # The same restamp performed by master (branch keeps the old bytes)
@@ -1141,7 +1147,7 @@ def test_branch_restamp_of_an_unchanged_slotless_frame_is_red(
     _write_frame(root, key, _png(1280, 800), "e" * 40, "extra")
     _commit_all(root, "master restamp")
     git("checkout", "-q", "master")
-    issues = contract.proof_issues(root, "restamped", [relpath], [])
+    issues = gate.proof_issues(root, "restamped", [relpath], [])
     assert not any(f"frame {key}" in issue for issue in issues)
 
 
@@ -1169,10 +1175,10 @@ def test_a_touched_schema1_proof_is_red(tmp_path: Path) -> None:
         },
     )
     _commit_all(root, "legacy proof")
-    issues = contract.proof_issues(root, base, [relpath], [])
+    issues = gate.proof_issues(root, base, [relpath], [])
     assert any("schema 1" in issue for issue in issues)
     # Against a base that already carries the file, it is an anchor again.
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert not any("schema 1" in issue for issue in issues)
     # The main transition case: the schema 1 proof already sits in the
     # base and the branch modifies it — still red, not only for new files.
@@ -1186,7 +1192,7 @@ def test_a_touched_schema1_proof_is_red(tmp_path: Path) -> None:
     proof["frames"][key]["pixelDigest"] = "f" * 64
     ss.write_json(root / relpath, proof)
     _commit_all(root, "modify legacy proof")
-    issues = contract.proof_issues(root, carried_base, [relpath], [])
+    issues = gate.proof_issues(root, carried_base, [relpath], [])
     assert any("schema 1" in issue for issue in issues)
 
 
@@ -1214,7 +1220,7 @@ def test_one_verdict_captured_at_its_base_is_red(tmp_path: Path) -> None:
     proof["frames"][key]["captureCommit"] = base
     ss.write_json(root / relpath, proof)
     _commit_all(root, "proof")
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("no new capture" in issue for issue in issues)
 
 
@@ -1252,7 +1258,7 @@ def test_slot_anchor_orders_by_frame_verdicts(tmp_path: Path) -> None:
             {"frames": {frame: verdict("2026-12-14T00:00:00Z", head)}},
         ),
     ]
-    assert contract.slot_anchor(root, frame, "", proofs) == head
+    assert repro.slot_anchor(root, frame, "", proofs) == head
 
 
 def test_master_pixel_move_of_an_unchanged_slot_is_base_moved(
@@ -1295,7 +1301,7 @@ def test_master_pixel_move_of_an_unchanged_slot_is_base_moved(
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(
         _frame_path(root, key).read_bytes()
     )
-    issues = contract.proof_issues(root, "pixelmoved", [relpath], [])
+    issues = gate.proof_issues(root, "pixelmoved", [relpath], [])
     assert any(f"base moved for frame {key}" in issue for issue in issues)
 
 
@@ -1330,7 +1336,7 @@ def test_branch_restamp_of_an_unchanged_slot_is_red(tmp_path: Path) -> None:
     (root / ss.STORE_DIR / "app-store/one--ru.png").write_bytes(
         _frame_path(root, key).read_bytes()
     )
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("app-store/one" in issue and "differs from" in issue for issue in issues)
 
 
@@ -1449,7 +1455,7 @@ def test_a_changed_documentation_frame_of_an_unchanged_slot_is_red(
     )
     _commit_all(root, "proof")
     _write_frame(root, key, _png(390, 900), "a" * 40, "one")
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("screenshots/" in issue and "differs" in issue for issue in issues)
 
 
@@ -1461,14 +1467,14 @@ def test_an_unknown_proof_base_commit_is_a_named_error(tmp_path: Path) -> None:
         {"one--one--mobile--ru-RU": {"changed": False, "pixelDigest": "d" * 64}},
     )
     with pytest.raises(ValueError, match="not in this checkout"):
-        contract.proof_issues(root, "HEAD", [relpath], [])
+        gate.proof_issues(root, "HEAD", [relpath], [])
 
 
 def test_deleting_documentation_files_is_loud(tmp_path: Path) -> None:
     # No inventory in the fixture tree: the features deletion fails
     # closed (treated as claimed) and the store deletion is absolute.
     root = _git_root(tmp_path)
-    issues = contract.proof_issues(
+    issues = gate.proof_issues(
         root,
         "HEAD",
         [],
@@ -1481,7 +1487,7 @@ def test_deleting_documentation_files_is_loud(tmp_path: Path) -> None:
 
 
 def _write_inventory(root: Path, states_toml: str) -> None:
-    path = root / contract.INVENTORY_RELPATH
+    path = root / paths.INVENTORY_RELPATH
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(states_toml, encoding="utf-8")
 
@@ -1505,7 +1511,7 @@ def _state_toml(
 
 
 def _deletion_issues_for(root: Path, deleted: list[str]) -> list[str]:
-    issues = contract.proof_issues(root, "HEAD", [], deleted)
+    issues = gate.proof_issues(root, "HEAD", [], deleted)
     return [i for i in issues if "deletion" in i]
 
 
@@ -1584,7 +1590,7 @@ def test_a_changed_manifest_entry_of_an_unchanged_frame_is_red(
     entry = _read_fragment(root, "app-store/one")
     entry["capturedAt"] = "2026-12-11T00:00:00Z"
     _write_fragment(root, "app-store/one", entry)
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any("unchanged manifest entry" in issue for issue in issues)
 
 
@@ -1612,7 +1618,7 @@ def test_an_unverified_slot_with_a_moved_base_asks_to_merge(
     (root / ss.STORE_DIR / "app-store/two--ru.png").write_bytes(_png(500, 900))
     _commit_all(root, "master moves two")
     git("checkout", "-q", "master")
-    issues = contract.proof_issues(root, "movedbase", [relpath], [])
+    issues = gate.proof_issues(root, "movedbase", [relpath], [])
     assert any("base moved for frame" in issue for issue in issues)
     assert not any("changed without a verdict" in issue for issue in issues)
 
@@ -1658,14 +1664,14 @@ def test_a_slotless_changed_frame_digest_is_checked(tmp_path: Path) -> None:
     }
     relpath = _write_proof(root, base, verdicts, scope="full")
     _write_frame(root, key, _png(500, 900), capture, "extra")
-    issues = contract.proof_issues(root, "HEAD", [relpath], [])
+    issues = gate.proof_issues(root, "HEAD", [relpath], [])
     assert any(f"frame {key}" in issue and "pixelDigest" in issue for issue in issues)
     assert not any("documentation frame is not from" in issue for issue in issues)
 
 
 def test_a_deleted_frame_is_loud(tmp_path: Path) -> None:
     root = _git_root(tmp_path)
-    issues = contract.proof_issues(
+    issues = gate.proof_issues(
         root, "HEAD", [], ["docs/store-screenshots/app-store/one--ru.png"]
     )
     assert any("deletion" in issue for issue in issues)
@@ -1795,7 +1801,7 @@ def _write_repro_proof(
 
 def test_reproducibility_is_clean_on_a_fresh_carrier(tmp_path: Path) -> None:
     root, _ = _repro_root(tmp_path)
-    assert contract.reproducibility_issues(root) == []
+    assert repro.reproducibility_issues(root) == []
 
 
 def test_a_preset_change_after_the_anchor_is_red(tmp_path: Path) -> None:
@@ -1810,7 +1816,7 @@ def test_a_preset_change_after_the_anchor_is_red(tmp_path: Path) -> None:
     path = root / "end2end/shots/presets/p-one.ts"
     path.write_text(path.read_text(encoding="utf-8") + "// changed\n", encoding="utf-8")
     _commit_all(root, "preset change")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/one" in issue and "p-one.ts" in issue for issue in issues)
     assert not any("app-store/two" in issue for issue in issues)
     assert any("not reproducible" in issue for issue in ss.check(root, base))
@@ -1821,22 +1827,24 @@ def test_a_helper_reached_only_through_session_is_an_input(tmp_path: Path) -> No
     path = root / "end2end/shots/helper.ts"
     path.write_text("export const helper = 2;\n", encoding="utf-8")
     _commit_all(root, "helper change")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/one" in issue for issue in issues)
     assert any("app-store/two" in issue for issue in issues)
 
 
 def test_resolve_candidates_cover_directory_imports() -> None:
-    assert contract._resolve_candidates(
-        "end2end/helpers/onboarding.ts", "../pages"
-    ) == ["end2end/pages.ts", "end2end/pages/index.ts"]
-    assert contract._resolve_candidates(
+    assert closure._resolve_candidates("end2end/helpers/onboarding.ts", "../pages") == [
+        "end2end/pages.ts",
+        "end2end/pages/index.ts",
+    ]
+    assert closure._resolve_candidates(
         "end2end/shots/scenarios/words.ts", "../inventory.generated.ts"
     ) == ["end2end/shots/inventory.generated.ts"]
-    assert contract._resolve_candidates(
-        "end2end/pages/home.page.ts", "./base.page"
-    ) == ["end2end/pages/base.page.ts", "end2end/pages/base.page/index.ts"]
-    assert contract._resolve_candidates("end2end/shots/x.ts", "@playwright/test") == []
+    assert closure._resolve_candidates("end2end/pages/home.page.ts", "./base.page") == [
+        "end2end/pages/base.page.ts",
+        "end2end/pages/base.page/index.ts",
+    ]
+    assert closure._resolve_candidates("end2end/shots/x.ts", "@playwright/test") == []
 
 
 def test_a_page_object_via_directory_import_is_an_input(tmp_path: Path) -> None:
@@ -1849,7 +1857,7 @@ def test_a_page_object_via_directory_import_is_an_input(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     _commit_all(root, "page object change")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any(
         "app-store/one" in issue and "onboarding.page.ts" in issue for issue in issues
     )
@@ -1866,7 +1874,7 @@ def test_live_closures_include_page_objects() -> None:
     """
     root = ss.repo_root()
     cache: dict = {}
-    text = contract._cached_text(root, "HEAD", contract.END2END_CATALOG, cache)
+    text = repro._cached_text(root, "HEAD", repro.END2END_CATALOG, cache)
     for scenario in (
         "home",
         "words",
@@ -1875,14 +1883,14 @@ def test_live_closures_include_page_objects() -> None:
         "lesson-example",
         "sets",
     ):
-        preset = contract.preset_id(text, scenario)
-        closure = contract._import_closure(
-            root, "HEAD", contract._slot_starts(scenario, preset), cache
+        preset = repro.preset_id(text, scenario)
+        closure = repro._import_closure(
+            root, "HEAD", repro._slot_starts(scenario, preset), cache
         )
         assert "end2end/pages/onboarding.page.ts" in closure, scenario
-    preset = contract.preset_id(text, "onboarding-steps")
-    closure = contract._import_closure(
-        root, "HEAD", contract._slot_starts("onboarding-steps", preset), cache
+    preset = repro.preset_id(text, "onboarding-steps")
+    closure = repro._import_closure(
+        root, "HEAD", repro._slot_starts("onboarding-steps", preset), cache
     )
     assert not any(path.startswith("end2end/pages/") for path in closure)
 
@@ -1894,7 +1902,7 @@ def test_a_neighbour_scenario_change_stays_out_of_the_closure(
     path = root / "end2end/shots/scenarios/two.ts"
     path.write_text("export const twoScenario = 3;\n", encoding="utf-8")
     _commit_all(root, "two change")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/two" in issue for issue in issues)
     assert not any("app-store/one" in issue for issue in issues)
 
@@ -1904,7 +1912,7 @@ def test_a_barrel_change_is_an_input_for_every_slot(tmp_path: Path) -> None:
     path = root / "end2end/shots/scenarios/index.ts"
     path.write_text(path.read_text(encoding="utf-8") + "// barrel\n", encoding="utf-8")
     _commit_all(root, "barrel change")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/one" in issue for issue in issues)
     assert any("app-store/two" in issue for issue in issues)
 
@@ -1913,7 +1921,7 @@ def test_a_visual_core_change_is_red(tmp_path: Path) -> None:
     root, _ = _repro_root(tmp_path / "visual")
     _write_files(root, {"origa/src/lib.rs": "pub fn x() {}\n"})
     _commit_all(root, "core change")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/one" in issue for issue in issues)
 
 
@@ -1921,22 +1929,22 @@ def test_a_nonvisual_core_change_is_clean(tmp_path: Path) -> None:
     root, _ = _repro_root(tmp_path / "nonvisual")
     _write_files(root, {"origa/tests/it.rs": "// test\n"})
     _commit_all(root, "core test change")
-    assert contract.reproducibility_issues(root) == []
+    assert repro.reproducibility_issues(root) == []
 
 
 def test_is_visual_input_table() -> None:
-    assert contract.is_visual_input("origa_ui/src/a.rs")
-    assert contract.is_visual_input("origa/src/lib.rs")
-    assert not contract.is_visual_input("origa/tests/it.rs")
-    assert not contract.is_visual_input("origa/README.md")
-    assert not contract.is_visual_input("origa/src/x_test.rs")
-    assert not contract.is_visual_input("origa/src/use_cases/tests/mod.rs")
-    assert not contract.is_visual_input("origa/src/use_cases/tests/sample.apkg")
-    assert not contract.is_visual_input("origa/src/test_support.rs")
-    assert not contract.is_visual_input("origa/src/test_support/tests.rs")
-    assert contract.is_visual_input("origa/src/use_cases/mod.rs")
-    assert not contract.is_visual_input("end2end/shots/scenarios/one.ts")
-    assert not contract.is_visual_input("scripts/store_screenshots.py")
+    assert frames.is_visual_input("origa_ui/src/a.rs")
+    assert frames.is_visual_input("origa/src/lib.rs")
+    assert not frames.is_visual_input("origa/tests/it.rs")
+    assert not frames.is_visual_input("origa/README.md")
+    assert not frames.is_visual_input("origa/src/x_test.rs")
+    assert not frames.is_visual_input("origa/src/use_cases/tests/mod.rs")
+    assert not frames.is_visual_input("origa/src/use_cases/tests/sample.apkg")
+    assert not frames.is_visual_input("origa/src/test_support.rs")
+    assert not frames.is_visual_input("origa/src/test_support/tests.rs")
+    assert frames.is_visual_input("origa/src/use_cases/mod.rs")
+    assert not frames.is_visual_input("end2end/shots/scenarios/one.ts")
+    assert not frames.is_visual_input("scripts/store_screenshots.py")
 
 
 def test_a_proof_anchor_shifts_past_an_input_change(tmp_path: Path) -> None:
@@ -1944,12 +1952,10 @@ def test_a_proof_anchor_shifts_past_an_input_change(tmp_path: Path) -> None:
     path = root / "end2end/shots/presets/p-one.ts"
     path.write_text(path.read_text(encoding="utf-8") + "// changed\n", encoding="utf-8")
     capture = _commit_all(root, "preset change")
-    assert any(
-        "app-store/one" in issue for issue in contract.reproducibility_issues(root)
-    )
+    assert any("app-store/one" in issue for issue in repro.reproducibility_issues(root))
     _write_repro_proof(root, capture, "2026-12-14T00:00:00Z")
     _commit_all(root, "proof")
-    assert contract.reproducibility_issues(root) == []
+    assert repro.reproducibility_issues(root) == []
 
 
 def test_an_unreachable_anchor_with_same_inputs_is_clean(tmp_path: Path) -> None:
@@ -1970,20 +1976,20 @@ def test_an_unreachable_anchor_with_same_inputs_is_clean(tmp_path: Path) -> None
     )
     _write_repro_proof(root, side, "2026-12-14T00:00:00Z")
     _commit_all(root, "proof")
-    assert contract.reproducibility_issues(root) == []
+    assert repro.reproducibility_issues(root) == []
 
 
 def test_an_absent_proof_anchor_falls_back_to_the_manifest(tmp_path: Path) -> None:
     root, _ = _repro_root(tmp_path)
     _write_repro_proof(root, "e" * 40, "2026-12-14T00:00:00Z")
     _commit_all(root, "squash-merged proof")
-    assert contract.reproducibility_issues(root) == []
+    assert repro.reproducibility_issues(root) == []
 
 
 def test_all_anchors_absent_is_a_loud_finding(tmp_path: Path) -> None:
     root, _ = _repro_root(tmp_path)
     _point_carrier_at(root, "e" * 40)
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("no anchor commit" in issue for issue in issues)
 
 
@@ -2011,11 +2017,11 @@ def test_slot_anchor_orders_proofs_totally_and_falls_back(tmp_path: Path) -> Non
         ),
         ("docs/store-screenshots/proofs/b.json", proof("2026-12-14T00:00:00Z", head)),
     ]
-    assert contract.slot_anchor(root, frame, "f" * 40, proofs) == head
+    assert repro.slot_anchor(root, frame, "f" * 40, proofs) == head
     # Latest proof absent: the manifest fallback wins when present.
-    assert contract.slot_anchor(root, frame, head, proofs[:1]) == head
+    assert repro.slot_anchor(root, frame, head, proofs[:1]) == head
     # Nothing present at all: no anchor.
-    assert contract.slot_anchor(root, frame, "f" * 40, proofs[:1]) is None
+    assert repro.slot_anchor(root, frame, "f" * 40, proofs[:1]) is None
     # Equal capturedAt: captureCommit descending decides.
     other = "d" * 40
     _write_files(root, {"docs/note.txt": "x\n"})
@@ -2024,7 +2030,7 @@ def test_slot_anchor_orders_proofs_totally_and_falls_back(tmp_path: Path) -> Non
         ("docs/store-screenshots/proofs/a.json", proof("2026-12-14T00:00:00Z", head)),
         ("docs/store-screenshots/proofs/b.json", proof("2026-12-14T00:00:00Z", other)),
     ]
-    assert contract.slot_anchor(root, frame, "", tied) == max(head, other)
+    assert repro.slot_anchor(root, frame, "", tied) == max(head, other)
 
 
 def test_preset_id_parses_blocks_with_nested_braces() -> None:
@@ -2035,10 +2041,10 @@ def test_preset_id_parses_blocks_with_nested_braces() -> None:
         '  "two": {\n    id: "two",\n    preset: "p-two",\n  },\n'
         "};\n"
     )
-    assert contract.preset_id(text, "one") == "p-one"
-    assert contract.preset_id(text, "two") == "p-two"
-    assert contract.preset_id(text, "missing") is None
-    assert contract.preset_id(None, "one") is None
+    assert repro.preset_id(text, "one") == "p-one"
+    assert repro.preset_id(text, "two") == "p-two"
+    assert repro.preset_id(text, "missing") is None
+    assert repro.preset_id(None, "one") is None
 
 
 def test_a_head_side_preset_change_is_red(tmp_path: Path) -> None:
@@ -2053,7 +2059,7 @@ def test_a_head_side_preset_change_is_red(tmp_path: Path) -> None:
     preset = root / "end2end/shots/presets/p-two.ts"
     preset.write_text("export const pTwo = 3;\n", encoding="utf-8")
     _commit_all(root, "new preset change")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/one" in issue for issue in issues)
 
 
@@ -2065,16 +2071,14 @@ def test_removing_the_preset_from_inputs_turns_the_fixture_green(
     path = root / "end2end/shots/presets/p-one.ts"
     path.write_text(path.read_text(encoding="utf-8") + "// changed\n", encoding="utf-8")
     _commit_all(root, "preset change")
-    assert any(
-        "app-store/one" in issue for issue in contract.reproducibility_issues(root)
-    )
+    assert any("app-store/one" in issue for issue in repro.reproducibility_issues(root))
     monkeypatch.setattr(
-        contract,
+        closure,
         "preset_relpath",
         lambda preset: "end2end/shots/presets/absent.ts",
     )
     assert not any(
-        "app-store/one" in issue for issue in contract.reproducibility_issues(root)
+        "app-store/one" in issue for issue in repro.reproducibility_issues(root)
     )
 
 
@@ -2112,7 +2116,7 @@ def test_a_renamed_capture_input_counts_both_names_and_is_red(
     assert "end2end/pages/home.page.ts" in paths
     assert "end2end/pages/home-renamed.page.ts" in paths
 
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/one" in issue and "home" in issue for issue in issues)
     assert any("app-store/two" in issue and "home" in issue for issue in issues)
 
@@ -2124,7 +2128,7 @@ def test_a_deleted_capture_input_is_red_only_for_its_slot(tmp_path: Path) -> Non
     root, _ = _repro_root(tmp_path)
     (root / "end2end/pages/one.page.ts").unlink()
     _commit_all(root, "delete one page object")
-    issues = contract.reproducibility_issues(root)
+    issues = repro.reproducibility_issues(root)
     assert any("app-store/one" in issue and "one.page.ts" in issue for issue in issues)
     assert not any("app-store/two" in issue for issue in issues)
 
@@ -2143,9 +2147,9 @@ def test_nonvisual_ui_prefixes_are_not_visual_inputs() -> None:
         "origa_ui/.stylelintrc.json",
         "origa_ui/build_config.rs",
     ):
-        assert not contract.is_visual_input(path), path
-    assert contract.is_visual_input("origa_ui/build.rs")
-    assert contract.is_visual_input("origa_ui/public/logo.svg")
+        assert not frames.is_visual_input(path), path
+    assert frames.is_visual_input("origa_ui/build.rs")
+    assert frames.is_visual_input("origa_ui/public/logo.svg")
 
 
 def test_same_as_base_reads_the_legacy_images_path(tmp_path: Path) -> None:
@@ -2174,9 +2178,9 @@ def test_same_as_base_reads_the_legacy_images_path(tmp_path: Path) -> None:
     moved.parent.mkdir(parents=True)
     moved.write_bytes(_png(390, 844))
     relpath = f"end2end/documentation/features/one/screenshots/{key}.png"
-    assert contract._same_as_base(root, base, relpath, moved)
+    assert movement._same_as_base(root, base, relpath, moved)
     moved.write_bytes(_png(390, 900))
-    assert not contract._same_as_base(root, base, relpath, moved)
+    assert not movement._same_as_base(root, base, relpath, moved)
 
 
 def test_fragment_extra_field_is_a_loud_validation_error(tmp_path: Path) -> None:
@@ -2193,17 +2197,17 @@ def test_fragment_extra_field_is_a_loud_validation_error(tmp_path: Path) -> None
 def test_legacy_manifest_in_the_tree_is_a_validation_error(tmp_path: Path) -> None:
     """Per-slot fragments replace the single manifest; its presence is stale."""
     root, _, _ = _fixture(tmp_path)
-    ss.write_json(root / contract.MANIFEST_RELPATH, {"schema": 1, "entries": []})
+    ss.write_json(root / paths.MANIFEST_RELPATH, {"schema": 1, "entries": []})
     assert any("legacy manifest present" in issue for issue in ss.validate(root))
 
 
 def _legacy_manifest_base(root: Path) -> tuple[str, dict[str, dict]]:
     """Rewrites the fragments of ``root`` as a pre-PR1 single manifest."""
     entries = ss.read_manifest_entries(root)
-    for path in (root / contract.MANIFEST_DIR).glob("*/*.json"):
+    for path in (root / manifest.MANIFEST_DIR).glob("*/*.json"):
         path.unlink()
     ss.write_json(
-        root / contract.MANIFEST_RELPATH,
+        root / paths.MANIFEST_RELPATH,
         {
             "schema": 1,
             "generatedAt": "2026-12-01T00:00:00Z",
@@ -2223,7 +2227,7 @@ def test_gate_accepts_the_migration_from_a_legacy_base_manifest(
     root = _git_root(tmp_path)
     legacy_base, entries = _legacy_manifest_base(root)
     assert ss.base_manifest_entries(root, legacy_base) == entries
-    (root / contract.MANIFEST_RELPATH).unlink()
+    (root / paths.MANIFEST_RELPATH).unlink()
     for slot_id, entry in entries.items():
         _write_fragment(root, slot_id, entry)
     _commit_all(root, "fragments")
@@ -2246,7 +2250,7 @@ def test_prepare_with_proof_reads_a_legacy_base_manifest(tmp_path: Path) -> None
         },
     )
     assert ss.prepare_with_proof(root, [], relpath, legacy_base) == 0
-    assert not (root / contract.MANIFEST_RELPATH).exists()
+    assert not (root / paths.MANIFEST_RELPATH).exists()
     assert ss.read_manifest_entries(root) == entries
     assert ss.validate(root) == []
 
@@ -2404,14 +2408,14 @@ def _proof_payload(frames: list[str], captured_at: str, commit: str) -> dict:
 
 
 def _write_proofs(root: Path, payloads: dict[str, dict]) -> None:
-    directory = root / contract.PROOFS_DIR
+    directory = root / paths.PROOFS_DIR
     directory.mkdir(parents=True, exist_ok=True)
     for name, payload in payloads.items():
         ss.write_json(directory / name, payload)
 
 
 def _proof_names(root: Path) -> list[str]:
-    directory = root / contract.PROOFS_DIR
+    directory = root / paths.PROOFS_DIR
     if not directory.is_dir():
         return []
     return sorted(path.name for path in directory.glob("*.json"))
@@ -2476,7 +2480,7 @@ def test_compaction_is_idempotent_after_the_last_proof(tmp_path: Path) -> None:
 
 def test_compaction_without_a_proofs_directory_is_a_no_op(tmp_path: Path) -> None:
     assert ss.compact_proofs(tmp_path) == 0
-    assert not (tmp_path / contract.PROOFS_DIR).exists()
+    assert not (tmp_path / paths.PROOFS_DIR).exists()
 
 
 def test_compaction_reads_a_damaged_proof_loudly(tmp_path: Path) -> None:
@@ -2487,7 +2491,7 @@ def test_compaction_reads_a_damaged_proof_loudly(tmp_path: Path) -> None:
         root,
         {"issue-1.json": _proof_payload([FRAME_A], "2026-12-01T00:00:00Z", "e" * 40)},
     )
-    (root / contract.PROOFS_DIR / "issue-2.json").write_text("[]", encoding="utf-8")
+    (root / paths.PROOFS_DIR / "issue-2.json").write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="invalid proof"):
         redundant_proofs(root)
 
