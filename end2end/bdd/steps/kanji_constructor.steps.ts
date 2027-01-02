@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { Given, When, Then } from "../fixtures";
+import { Before, Given, When, Then } from "../fixtures";
 import { LessonPage } from "../../pages";
 import { LessonTriadPage } from "../../pages/lesson-triad.page";
 import { seedDueKanjiFor, reachKanjiQuiz } from "./kanji_triad.steps.ts";
@@ -93,6 +93,12 @@ async function pressAndWaitForPlacement(
     .toBe(placed);
 }
 
+// The two counters belong to one scenario; a fresh scenario starts clean.
+Before(() => {
+  expectedStrokes = 0;
+  secondZoneTile = null;
+});
+
 /** Strokes the canvas must draw: the sum over the tiles placed so far. */
 let expectedStrokes = 0;
 
@@ -101,8 +107,6 @@ let secondZoneTile: number | null = null;
 
 When("пользователь нажимает клавишу «1», затем «q»", async ({ page }) => {
   const triad = new LessonTriadPage(page);
-  expectedStrokes = 0;
-  secondZoneTile = null;
   await page.keyboard.press("1");
   const tile = await nextPlacedTile(triad, 0);
   await pressAndWaitForPlacement(page, triad, "q", 0, true);
@@ -148,11 +152,10 @@ When(
     const triad = new LessonTriadPage(page);
     expect(secondZoneTile, "zone 2 holds a tile").not.toBeNull();
     expectedStrokes -= await bankTileStrokes(triad, secondZoneTile!);
-    secondZoneTile = null;
     await triad.constructorZones.nth(1).click({ timeout: CARD_ACTION_TIMEOUT });
     await expect
       .poll(async () => (await triad.constructorZonesPlaced())[1], {
-        message: "the tile is back in the bank",
+        message: "the zone gives its tile back",
       })
       .toBe(false);
   },
@@ -166,12 +169,8 @@ Then(
     await expect
       .poll(() => triad.constructorStrokeCount())
       .toBe(expectedStrokes);
-    // Some bank tile is offered again.
-    expect(
-      await triad.constructorTiles.evaluateAll((tiles) =>
-        tiles.some((tile) => !(tile as HTMLButtonElement).disabled),
-      ),
-    ).toBe(true);
+    // The very tile that stood in zone 2 is offered again.
+    await expect(triad.constructorTiles.nth(secondZoneTile!)).toBeEnabled();
   },
 );
 
