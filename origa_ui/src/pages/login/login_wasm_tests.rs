@@ -576,51 +576,45 @@ async fn settings_card_renders_version_metadata() {
         .query_selector("[data-testid=\"sc1\"]")
         .unwrap()
         .unwrap();
-    // Version row renders on its own line; commit and build date are
-    // demoted to one muted mono sub-line (uwuwu#2648) — still rendered
-    // for bug reports, just no longer equal-weight rows.
+    // Each value on its own row (uwuwu#3569): version, commit hash and
+    // build date are equal-weight lines, and the hash is no longer cut
+    // with an ellipsis.
     let rows = card.query_selector_all(".font-mono").unwrap().length();
-    assert_eq!(
-        rows, 2,
-        "version row + demoted build-info line must render; got {rows}"
-    );
-    let build_info = card
-        .query_selector("[data-testid=\"profile-build-info\"]")
-        .unwrap()
-        .unwrap();
-    let text = build_info.text_content().unwrap_or_default();
-    // Structural check, not a `.contains("unknown")` value probe: on
-    // dev/CI builds COMMIT and BUILD_DATE are both the "unknown"
-    // fallback (build.rs), so each half of the sub-line must end with
-    // its value and carry a non-empty label before it (uwuwu#2648
-    // tester pin).
-    let parts: Vec<&str> = text.split('·').map(str::trim).collect();
-    assert_eq!(
-        parts.len(),
-        2,
-        "commit and build date share one sub-line separated by a middle dot; got: {text}"
-    );
-    let commit_part = parts[0];
-    let date_part = parts[1];
+    assert_eq!(rows, 3, "version, commit and build-date rows; got {rows}");
+    let row_text = |row_id: &str| {
+        card.query_selector(&format!("[data-testid=\"{row_id}\"]"))
+            .unwrap()
+            .unwrap_or_else(|| panic!("row {row_id} must render"))
+            .text_content()
+            .unwrap_or_default()
+    };
     let commit = crate::core::version::COMMIT;
     let date = crate::core::version::BUILD_DATE;
+    let commit_text = row_text("profile-about-commit");
     assert!(
-        commit_part.ends_with(commit),
-        "commit half must end with the COMMIT value ({commit:?}); got: {commit_part:?}"
+        commit_text.ends_with(commit),
+        "commit row must end with the COMMIT value ({commit:?}); got: {commit_text:?}"
     );
     assert!(
-        !commit_part[..commit_part.len() - commit.len()]
+        !commit_text[..commit_text.len() - commit.len()]
             .trim()
             .is_empty(),
-        "commit half must carry a label before the value; got: {commit_part:?}"
+        "commit row must carry a label before the value; got: {commit_text:?}"
+    );
+    let date_text = row_text("profile-about-build-date");
+    assert!(
+        date_text.ends_with(date),
+        "build-date row must end with the BUILD_DATE value ({date:?}); got: {date_text:?}"
     );
     assert!(
-        date_part.ends_with(date),
-        "build-date half must end with the BUILD_DATE value ({date:?}); got: {date_part:?}"
+        !date_text[..date_text.len() - date.len()].trim().is_empty(),
+        "build-date row must carry a label before the value; got: {date_text:?}"
     );
     assert!(
-        !date_part[..date_part.len() - date.len()].trim().is_empty(),
-        "build-date half must carry a label before the value; got: {date_part:?}"
+        card.query_selector("[data-testid=\"profile-build-info\"]")
+            .unwrap()
+            .is_none(),
+        "the single truncated build-info line is gone (uwuwu#3569)"
     );
 }
 

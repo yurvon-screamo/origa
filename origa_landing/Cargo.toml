@@ -37,6 +37,11 @@ http-body-util.workspace = true
 scraper.workspace = true
 
 [[test]]
+name = "assistant"
+path = "tests/assistant.rs"
+required-features = ["ssr"]
+
+[[test]]
 name = "redirect"
 path = "tests/redirect.rs"
 required-features = ["ssr"]
