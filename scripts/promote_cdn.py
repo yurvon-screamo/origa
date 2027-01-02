@@ -40,6 +40,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -319,6 +320,30 @@ def _quote(key: str) -> str:
     return urllib.parse.quote(key, safe="/-._~")
 
 
+def _retrying(what: str, fn: object) -> object:
+    """Run ``fn`` with three attempts on transient network failures.
+
+    A promotion HEAD/GET fleet crosses the public internet a few thousand
+    times per tag; one dropped connection must not red the release (found
+    live 2027-01-02: a read timeout on a prod HEAD escaped as a traceback
+    out of the worker pool). HTTP 4xx (except 429) is a verdict, not a
+    transient — it fails on the first attempt.
+    """
+    attempts = 3
+    for attempt in range(attempts):
+        try:
+            return fn()  # type: ignore[operator]
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 and exc.code < 500:
+                raise
+            last: BaseException = exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last = exc
+        if attempt + 1 < attempts:
+            time.sleep(2**attempt)
+    raise PromotionError(f"{what}: failed after {attempts} attempts: {last}")
+
+
 class LiveTransport:
     """Public-HTTPS dev reads; boto3 prod writes with the promotion keys."""
 
@@ -338,39 +363,49 @@ class LiveTransport:
     def _get_stream(self, url: str) -> BinaryIO:
         request = urllib.request.Request(url, method="GET")
         try:
-            response = urllib.request.urlopen(request, timeout=120)
+            return _retrying(
+                f"GET {url}",
+                lambda: urllib.request.urlopen(request, timeout=120),
+            )  # type: ignore[return-value]
         except urllib.error.HTTPError as exc:
             raise PromotionError(f"GET {url}: HTTP {exc.code}") from exc
-        except urllib.error.URLError as exc:
-            raise PromotionError(f"GET {url}: {exc.reason}") from exc
-        return response  # type: ignore[return-value]
 
     def dev_get_bytes(self, key: str) -> bytes:
         with self._get_stream(self._dev_url(key)) as stream:
             return stream.read()
 
     def _head_size(self, url: str) -> int | None:
-        request = urllib.request.Request(url, method="HEAD")
+        def once() -> int | None:
+            request = urllib.request.Request(url, method="HEAD")
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    length = response.headers.get("Content-Length")
+                    return int(length) if length is not None else None
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    return None
+                raise
+
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                length = response.headers.get("Content-Length")
-                return int(length) if length is not None else None
+            return _retrying(f"HEAD {url}", once)  # type: ignore[return-value]
         except urllib.error.HTTPError as exc:
-            if exc.code == 404:
-                return None
             raise PromotionError(f"HEAD {url}: HTTP {exc.code}") from exc
-        except urllib.error.URLError as exc:
-            raise PromotionError(f"HEAD {url}: {exc.reason}") from exc
 
     def dev_head(self, key: str) -> int | None:
         return self._head_size(self._dev_url(key))
 
     def dev_hash(self, key: str) -> str:
-        hasher = hashlib.sha256()
-        with self._get_stream(self._dev_url(key)) as stream:
-            while chunk := stream.read(DOWNLOAD_CHUNK):
-                hasher.update(chunk)
-        return hasher.hexdigest()
+        def once() -> str:
+            hasher = hashlib.sha256()
+            with self._get_stream(self._dev_url(key)) as stream:
+                while chunk := stream.read(DOWNLOAD_CHUNK):
+                    hasher.update(chunk)
+            return hasher.hexdigest()
+
+        try:
+            return _retrying(f"hash {key}", once)  # type: ignore[return-value]
+        except (TimeoutError, OSError) as exc:
+            raise PromotionError(f"hash {key}: {exc}") from exc
 
     def _require_prod(self) -> object:
         if self._prod is None:

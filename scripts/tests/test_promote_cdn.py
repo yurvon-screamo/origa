@@ -209,3 +209,35 @@ def test_rollback_refuses_when_a_listed_object_is_absent():
         promote_cdn.apply_rollback(transport, "v1", dry_run=False)
 
     assert "manifest.json" not in transport.prod
+
+
+def test_retrying_recovers_from_transient_failures(monkeypatch):
+    """One dropped connection must not red the release (live find, 2027-01-02)."""
+    import urllib.error
+
+    monkeypatch.setattr(promote_cdn.time, "sleep", lambda _s: None)
+    calls = {"n": 0}
+
+    def flaky() -> str:
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise urllib.error.URLError("connection reset")
+        return "ok"
+
+    assert promote_cdn._retrying("HEAD x", flaky) == "ok"
+    assert calls["n"] == 3
+
+
+def test_retrying_does_not_retry_http_verdicts(monkeypatch):
+    import urllib.error
+
+    monkeypatch.setattr(promote_cdn.time, "sleep", lambda _s: None)
+    calls = {"n": 0}
+
+    def verdict() -> None:
+        calls["n"] += 1
+        raise urllib.error.HTTPError("u", 403, "Forbidden", None, None)  # type: ignore[arg-type]
+
+    with pytest.raises(urllib.error.HTTPError):
+        promote_cdn._retrying("HEAD x", verdict)
+    assert calls["n"] == 1
