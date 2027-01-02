@@ -1619,14 +1619,6 @@
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
       "capturedAt": "2027-01-02T17:45:28.579Z"
     },
-    "token-popup-add--token-popup-add-after--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "1bd16ade659a579992b90eff932c41a498df07663081ed7b9693bf5b4403e7ce",
-      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "235b93626a9af826ceb94c521e574d1e5924390a",
-      "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:45:28.579Z"
-    },
     "token-popup-add--token-popup-add-hidden--desktop--ru-RU": {
       "changed": true,
       "pixelDigest": "c409ce0a5b0790080c7ab5e7f82333d1a7cc1d1c80deff3d0c789b9fdb14f9ad",
@@ -1635,26 +1627,10 @@
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
       "capturedAt": "2027-01-02T17:45:28.579Z"
     },
-    "token-popup-add--token-popup-add-hidden--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "ceb326bce80e34458d64855dab73421bba496311880b8a49ce2e2f8b0d8af42c",
-      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "captureCommit": "235b93626a9af826ceb94c521e574d1e5924390a",
-      "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:45:28.579Z"
-    },
     "token-popup-add--token-popup-add-visible--desktop--ru-RU": {
       "changed": true,
       "pixelDigest": "706579ac346e5452b67a4ad1ba8fd79256ed57c01154d5cba568ceec27ed3bf4",
       "basePixelDigest": "9f6dc205ce147723a35a4f3c30aeaaa563116762034379dfb0172aae611aaeef",
-      "captureCommit": "235b93626a9af826ceb94c521e574d1e5924390a",
-      "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
-      "capturedAt": "2027-01-02T17:45:28.579Z"
-    },
-    "token-popup-add--token-popup-add-visible--mobile--ru-RU": {
-      "changed": true,
-      "pixelDigest": "1048c014d8c4a087676a3d1643198a31bdd209df3bef1260d07fd8d140309112",
-      "basePixelDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "captureCommit": "235b93626a9af826ceb94c521e574d1e5924390a",
       "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
       "capturedAt": "2027-01-02T17:45:28.579Z"
