@@ -4,9 +4,9 @@ import type { PresetContext } from "./index.ts";
 /**
  * A profile with the Irodori Nyuumon lessons only.
  *
- * The JFT-Basic readiness card reads the Irodori catalog and the
- * Nyuumon progress, so the import consists of the Irodori sets — no JLPT
- * level is selected and the app step picks Irodori with the ninth lesson.
+ * The import consists of the Irodori sets — no JLPT level is selected
+ * and the app step picks Irodori with the ninth lesson. An Irodori-only
+ * profile for screens that need textbook learners.
  */
 export async function irodoriNyuumon(context: PresetContext): Promise<void> {
   const page = context.page;

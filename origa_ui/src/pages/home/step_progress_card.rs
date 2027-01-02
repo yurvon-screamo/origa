@@ -82,14 +82,16 @@ pub fn StepProgressCard(
             .clone()
     });
 
-    let suffix = move || {
+    // Test ids follow the page convention `<test_id>-<part>`.
+    let part = move |name: &str| {
         let val = test_id.get();
         if val.is_empty() {
-            String::new()
+            name.to_string()
         } else {
-            format!("-{val}")
+            format!("{val}-{name}")
         }
     };
+    let prefix = test_id;
     let words_label =
         Signal::derive(move || td_string!(i18n.get_locale(), home.words_label).to_string());
     let kanji_label =
@@ -103,12 +105,12 @@ pub fn StepProgressCard(
             class=Signal::derive(|| "p-4 sm:p-6 lg:p-8".to_string())
             test_id=test_id
         >
-            <div class="flex flex-wrap items-center gap-4 sm:gap-6" data-testid=move || format!("band{}", suffix())>
+            <div class="flex flex-wrap items-center gap-4 sm:gap-6" data-testid=move || part("band")>
                 <div class="flex flex-col items-start gap-1">
                     <Tag
                         variant=Signal::from(TagVariant::Terracotta)
                         class=Signal::derive(|| "font-display text-2xl px-4 py-2".to_string())
-                        test_id=Signal::derive(move || format!("band-stamp{}", suffix()))
+                        test_id=Signal::derive(move || part("band-stamp"))
                     >
                         {move || band.get().to_string()}
                     </Tag>
@@ -121,7 +123,7 @@ pub fn StepProgressCard(
                         each=move || indexed_tracks(tracks.get())
                         key=|(index, _)| *index
                         children=move |(index, track)| {
-                            view! { <Track learned=track.0 projected=track.1 test_id=Signal::derive(move || format!("band-track-{index}{}", suffix())) /> }
+                            view! { <Track learned=track.0 projected=track.1 test_id=Signal::derive(move || format!("{}-band-track-{index}", prefix.get())) /> }
                         }
                     />
                 </div>
@@ -129,10 +131,10 @@ pub fn StepProgressCard(
 
             <div class="border-b border-[var(--border-dark)] my-5"></div>
 
-            <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3" data-testid=move || format!("categories{}", suffix())>
-                <CategoryTrack label=words_label counts=words test_id=Signal::derive(move || format!("words{}", suffix())) />
-                <CategoryTrack label=kanji_label counts=kanji test_id=Signal::derive(move || format!("kanji{}", suffix())) />
-                <CategoryTrack label=grammar_label counts=grammar test_id=Signal::derive(move || format!("grammar{}", suffix())) />
+            <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3" data-testid=move || part("categories")>
+                <CategoryTrack label=words_label counts=words test_id=Signal::derive(move || part("words")) />
+                <CategoryTrack label=kanji_label counts=kanji test_id=Signal::derive(move || part("kanji")) />
+                <CategoryTrack label=grammar_label counts=grammar test_id=Signal::derive(move || part("grammar")) />
             </div>
         </Card>
     }

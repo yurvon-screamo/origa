@@ -58,13 +58,7 @@
     "home:home": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
-    "home-jlpt-details:home-jlpt-details": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
-    },
-    "jft-card:home-jft": {
-      "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
-    },
-    "jft-card:sets-jft-badge": {
+    "home-level:home-level": {
       "questions": ["text-overlap", "tofu-glyphs", "broken-state"]
     },
     "lesson-acquaintance-grammar:grammar-answer": {

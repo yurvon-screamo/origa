@@ -11,10 +11,9 @@ import { grammarDetailScenario } from "./grammar-detail.ts";
 import { grammarPageScenario } from "./grammar-page.ts";
 import { homeNewCardsScenario } from "./home-new-cards.ts";
 import { homeAccuracyChartScenario } from "./home-accuracy-chart.ts";
-import { homeJlptDetailsScenario } from "./home-jlpt-details.ts";
+import { homeLevelScenario } from "./home-level.ts";
 import { homeScenario } from "./home.ts";
 import { homeStudiedExamplesScenario } from "./home-studied-examples.ts";
-import { jftCardScenario } from "./jft-card.ts";
 import { kanjiScenario } from "./kanji.ts";
 import { lessonKanjiTriadScenario } from "./lesson-kanji-triad.ts";
 import { kanjiDetailScenario } from "./kanji-detail.ts";
@@ -70,13 +69,12 @@ export const implementations: Record<string, ShotScenario> = {
   [counterScoringScenario.id]: counterScoringScenario,
   [homeNewCardsScenario.id]: homeNewCardsScenario,
   [homeAccuracyChartScenario.id]: homeAccuracyChartScenario,
-  [homeJlptDetailsScenario.id]: homeJlptDetailsScenario,
+  [homeLevelScenario.id]: homeLevelScenario,
   [homeStudiedExamplesScenario.id]: homeStudiedExamplesScenario,
   [feedbackFormScenario.id]: feedbackFormScenario,
   [tokenPopupScenario.id]: tokenPopupScenario,
   [recoveryBannerScenario.id]: recoveryBannerScenario,
   [tokenPopupAddScenario.id]: tokenPopupAddScenario,
-  [jftCardScenario.id]: jftCardScenario,
   [lessonAcquaintanceGrammarScenario.id]: lessonAcquaintanceGrammarScenario,
   [lessonAcquaintanceKanjiScenario.id]: lessonAcquaintanceKanjiScenario,
   [lessonAcquaintanceWordScenario.id]: lessonAcquaintanceWordScenario,

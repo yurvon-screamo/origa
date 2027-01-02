@@ -210,13 +210,14 @@ async fn login_identifies_once_with_id_and_session_data() {
         user.id().to_string()
     );
     assert!(same_receiver(0), "the receiver is the tracker object");
-    assert_eq!(data_keys(0), ["locale", "jlpt", "platform"]);
+    assert_eq!(data_keys(0), ["locale", "jlpt", "step", "platform"]);
     assert_eq!(
         data_value(0, "locale"),
         crate::i18n::locale_code(&fx.locale),
         "session locale is the settled interface locale"
     );
     assert_eq!(data_value(0, "jlpt"), "N5", "the domain's current level");
+    assert_eq!(data_value(0, "step"), "A1-1", "the Origa step (uwuwu#3164)");
     assert_eq!(
         data_value(0, "platform"),
         crate::core::platform::platform_name(),

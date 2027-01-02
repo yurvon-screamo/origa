@@ -102,8 +102,8 @@ preset = "onboarded-history"
 feature = "home"
 
 [[scenarios]]
-id = "home-jlpt-details"
-title = "JLPT-карточка: раскрытая матрица категорий"
+id = "home-level"
+title = "Карточка уровня: полоса, трети и категории"
 route = "/home"
 locale = "ru-RU"
 preset = "onboarded"
@@ -124,14 +124,6 @@ route = "/home"
 locale = "ru-RU"
 preset = "studied-today-examples"
 feature = "home"
-
-[[scenarios]]
-id = "jft-card"
-title = "Карточка готовности JFT-Basic"
-route = "/home"
-locale = "ru-RU"
-preset = "irodori-nyuumon"
-feature = "capture"
 
 [[scenarios]]
 id = "kanji"
@@ -655,12 +647,12 @@ status = "covered"
 feature = "home"
 
 [[states]]
-id = "variation:home-jlpt"
+id = "variation:home-level"
 kind = "variation"
 route = "/home"
-source = "home-jlpt-progress"
-scenario = "home-jlpt-details"
-screens = ["home-jlpt-details"]
+source = "home-level-progress"
+scenario = "home-level"
+screens = ["home-level"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "home"
@@ -686,28 +678,6 @@ screens = ["studied-examples"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "home"
-
-[[states]]
-id = "variation:home-jft"
-kind = "variation"
-route = "/home"
-source = "home-jft-readiness"
-scenario = "jft-card"
-screens = ["home-jft"]
-viewports = ["desktop", "mobile"]
-status = "covered"
-feature = "home"
-
-[[states]]
-id = "variation:sets-jft-badge"
-kind = "variation"
-route = "/sets"
-source = "Sets"
-scenario = "jft-card"
-screens = ["sets-jft-badge"]
-viewports = ["desktop", "mobile"]
-status = "covered"
-feature = "sets"
 
 [[states]]
 id = "variation:words-grid"

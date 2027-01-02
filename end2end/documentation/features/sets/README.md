@@ -3,7 +3,6 @@
 ## Что видит пользователь
 
 - Сеты: фильтры и предпросмотр импорта (экран /sets) — sets-list; размеры: desktop, mobile.
-- Карточка готовности JFT-Basic (экран /sets) — sets-jft-badge; размеры: desktop, mobile.
 - Сеты: фильтры и предпросмотр импорта (экран /sets) — sets-filters, sets-import-found; размеры: desktop, mobile.
 
 Состояния, которые здесь не снимаются:
@@ -19,7 +18,6 @@
 | Состояние | Маршрут | Статус |
 | --- | --- | --- |
 | page-sets | /sets | covered |
-| variation-sets-jft-badge | /sets | covered |
 | variation-sets-import | /sets | covered |
 | variation-sets-import-empty | /sets | excluded |
 

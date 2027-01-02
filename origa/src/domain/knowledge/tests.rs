@@ -631,15 +631,9 @@ fn recalculate_daily_stats_preserves_new_cards_on_delete_card() {
 #[test]
 fn new_cards_sorted_by_jlpt_level() {
     let mut step_content = StepContent::new();
-    for item in ["食べる".to_string()].into_iter() {
-        step_content.insert_word(item.as_ref(), Step::A1_1);
-    }
-    for item in ["走る".to_string()].into_iter() {
-        step_content.insert_word(item.as_ref(), Step::A2_1);
-    }
-    for item in ["挑戦する".to_string()].into_iter() {
-        step_content.insert_word(item.as_ref(), Step::B1_1);
-    }
+    step_content.insert_word("食べる", Step::A1_1);
+    step_content.insert_word("走る", Step::A2_1);
+    step_content.insert_word("挑戦する", Step::B1_1);
 
     let mut knowledge_set = KnowledgeSet::new();
     let study_chousen = knowledge_set
@@ -677,9 +671,7 @@ fn new_cards_sorted_by_jlpt_level() {
 #[test]
 fn new_cards_unknown_level_go_last() {
     let mut step_content = StepContent::new();
-    for item in ["食べる".to_string()].into_iter() {
-        step_content.insert_word(item.as_ref(), Step::A1_1);
-    }
+    step_content.insert_word("食べる", Step::A1_1);
 
     let mut knowledge_set = KnowledgeSet::new();
     let study_michigo = knowledge_set
@@ -710,12 +702,8 @@ fn new_cards_unknown_level_go_last() {
 #[test]
 fn new_cards_jlpt_sort_does_not_affect_other_categories() {
     let mut step_content = StepContent::new();
-    for item in ["食べる".to_string()].into_iter() {
-        step_content.insert_word(item.as_ref(), Step::A1_1);
-    }
-    for item in ["走る".to_string()].into_iter() {
-        step_content.insert_word(item.as_ref(), Step::A2_1);
-    }
+    step_content.insert_word("食べる", Step::A1_1);
+    step_content.insert_word("走る", Step::A2_1);
     step_content.insert_kanji("日", Step::A1_1);
 
     let mut knowledge_set = KnowledgeSet::new();

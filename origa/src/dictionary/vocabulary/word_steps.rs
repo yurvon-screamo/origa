@@ -143,7 +143,7 @@ pub fn parse_model_step(label: &str) -> Option<(Step, bool)> {
         Some(rest) => (rest, true),
         None => (label, false),
     };
-    if let Some(step) = Step::from_str(label).ok() {
+    if let Ok(step) = Step::from_str(label) {
         return Some((step, excluded));
     }
     // Метка полосы без трети (`A1*`, `B2-x`): третья ступень полосы.

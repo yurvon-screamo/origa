@@ -248,7 +248,7 @@ impl<'de> Deserialize<'de> for StepProgress {
             .ok()
             .filter(|data| data.v == STEP_PROGRESS_VERSION)
             .map(|data| StepProgress::from_counts(data.words, data.kanji, data.grammar))
-            .unwrap_or_else(StepProgress::new);
+            .unwrap_or_default();
         Ok(parsed)
     }
 }
