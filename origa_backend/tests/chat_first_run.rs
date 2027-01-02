@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)] // integration tests: expect() is the assertion language here
 //! The account that is born inside the chat connection (MCP-3165-1): the user
-//! registers on `/oauth/login`, approves the consent and never opened the
-//! app. Pins of the tester round of origa#3165: the day queue after an
-//! import, the text tools after the production dictionary load, the
-//! first-use tools without a learning row, the sign-up message when the
-//! upstream wants the email confirmed first. Skips without
+//! signs in through the application login, bridges the session, approves
+//! the consent and never opened the app's learning surfaces. Pins of the
+//! tester round of origa#3165: the day queue after an import, the text
+//! tools after the production dictionary load, the first-use tools
+//! without a learning row. Skips without
 //! `ORIGA_TEST_DATABASE_URL`; the tools that read the corpus also skip
 //! without the local corpus.
 mod common;
@@ -35,26 +35,11 @@ use tower::ServiceExt;
 
 const SUB: &str = "A2rIWFcSTym4bqxjoG0H2Q==";
 const ISSUER: &str = "http://127.0.0.1:8787";
-const EN: &str = include_str!("../../origa_landing/content/assistant/en/ui/strings.json");
-const RU: &str = include_str!("../../origa_landing/content/assistant/ru/ui/strings.json");
-const JA: &str = include_str!("../../origa_landing/content/assistant/ja/ui/strings.json");
-const KO: &str = include_str!("../../origa_landing/content/assistant/ko/ui/strings.json");
-const VI: &str = include_str!("../../origa_landing/content/assistant/vi/ui/strings.json");
-
-/// The service strings of every locale the sign-up page is pinned in:
-/// (`accept-language`, the raw `strings.json`).
-const SIGN_UP_LOCALES: [(&str, &str); 5] =
-    [("en", EN), ("ru", RU), ("ja", JA), ("ko", KO), ("vi", VI)];
-
 /// The mock TrailBase: no learning row until one is created, and the sign-up
 /// route that asks for the email confirmation before the first login.
 #[derive(Default)]
 struct MockState {
     row: Option<Value>,
-    /// Logins answer 401 after a sign-up, like an upstream that wants the
-    /// email confirmed first.
-    confirm_before_login: bool,
-    signed_up: bool,
     posts: usize,
     /// The list endpoint refuses with 503 (a transport failure of the
     /// upstream, not a missing row).
@@ -111,32 +96,27 @@ async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
             StatusCode::OK.into_response()
         }
     };
-    let by_signup = state.clone();
-    let signup = move || {
-        let state = by_signup.clone();
-        async move {
-            state.lock().expect("mock lock").signed_up = true;
-            StatusCode::OK.into_response()
-        }
+    let login = || async move {
+        Json(json!({
+            "auth_token": access_token(SUB, "probe@example.org"),
+            "refresh_token": "refresh-1"
+        }))
+        .into_response()
     };
-    let by_login = state.clone();
-    let login = move || {
-        let state = by_login.clone();
-        async move {
-            let guard = state.lock().expect("mock lock");
-            if guard.confirm_before_login && guard.signed_up {
-                return StatusCode::UNAUTHORIZED.into_response();
-            }
+    let refresh = move |Json(body): Json<Value>| async move {
+        if body.get("refresh_token").and_then(Value::as_str) == Some("refresh-1") {
             Json(json!({
                 "auth_token": access_token(SUB, "probe@example.org"),
                 "refresh_token": "refresh-1"
             }))
             .into_response()
+        } else {
+            StatusCode::UNAUTHORIZED.into_response()
         }
     };
     let router = Router::new()
         .route("/api/auth/v1/login", post(login))
-        .route("/api/auth/v1/register", post(signup))
+        .route("/api/auth/v1/refresh", post(refresh))
         .route("/api/records/v1/domain_user", get(list).post(create))
         .route(
             "/api/records/v1/domain_user/{id}",
@@ -204,6 +184,7 @@ async fn app(
         listen_addr: "127.0.0.1:0".into(),
         database_url: url.into(),
         api_url: ISSUER.into(),
+        app_url: "http://127.0.0.1:1420".into(),
         trailbase_url: "http://127.0.0.1:9".into(),
         cdn_base_url: "https://cdn.example.org".into(),
         cdn_dir: None,
@@ -317,13 +298,6 @@ async fn tool(router: &Router, token: &str, name: &str, arguments: Value) -> Val
         .unwrap_or_else(|| panic!("{name} answers with structuredContent: {body}"))
         .clone()
         .into()
-}
-
-fn string(text: &str, key: &str) -> String {
-    serde_json::from_str::<HashMap<String, String>>(text)
-        .expect("strings.json parses")
-        .remove(key)
-        .unwrap_or_else(|| panic!("{key} is in strings.json"))
 }
 
 /// A chat-only account: no learning row, the client app never ran. The
@@ -474,153 +448,6 @@ async fn text_tools_tokenize_after_the_production_dictionary_load() {
     assert_eq!(writing["ok"], json!(true), "{writing}");
 }
 
-/// Sign-up inside the connection when the upstream wants the email confirmed
-/// first: the page names the confirmation, it does not blame the password.
-#[tokio::test]
-async fn sign_up_names_the_email_confirmation_instead_of_a_wrong_password() {
-    let Some(url) = test_database_url() else {
-        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
-        return;
-    };
-    let mock_state = Arc::new(Mutex::new(MockState {
-        confirm_before_login: true,
-        ..MockState::default()
-    }));
-    let (router, _host) = app(&url, mock_state.clone(), MIGRATION_LOCK_KEY).await;
-    mock_state.lock().expect("mock lock").signed_up = false;
-
-    let mut form = HashMap::new();
-    form.insert("action", "register");
-    form.insert("email", "new@example.org");
-    form.insert("password", "Probe-pass-12345");
-    form.insert("next", "/");
-    let (status, _headers, html) = post_form(&router, "/oauth/login", form, "en").await;
-    assert_eq!(status, StatusCode::OK, "{html}");
-    assert!(
-        mock_state.lock().expect("mock lock").signed_up,
-        "the sign-up reached the upstream"
-    );
-    let shown = visible_text(&html);
-    assert!(
-        shown.contains(&string(EN, "register_confirm_email")),
-        "the page tells the user to confirm the email: {shown}"
-    );
-    assert!(
-        !shown.contains("Wrong email or password."),
-        "the password is right, the email is just not confirmed yet: {shown}"
-    );
-
-    let mut form = HashMap::new();
-    form.insert("action", "register");
-    form.insert("email", "new@example.org");
-    form.insert("password", "Probe-pass-12345");
-    form.insert("next", "/");
-    let (status, _headers, html) = post_form(&router, "/oauth/login", form, "ru").await;
-    assert_eq!(status, StatusCode::OK, "{html}");
-    let shown = visible_text(&html);
-    assert!(
-        shown.contains(&string(RU, "register_confirm_email")),
-        "the sign-up page names the email confirmation in Russian too: {shown}"
-    );
-    assert!(
-        !shown.contains("Неверная почта или пароль."),
-        "the password alone is not blamed in Russian either: {shown}"
-    );
-
-    // The remaining locales of the page, the same assertion (test review
-    // round 2: a mixed-language string in `ja` passed the EN/RU pin).
-    for (locale, strings) in SIGN_UP_LOCALES.into_iter().skip(2) {
-        let mut form = HashMap::new();
-        form.insert("action", "register");
-        form.insert("email", "new@example.org");
-        form.insert("password", "Probe-pass-12345");
-        form.insert("next", "/");
-        let (status, _headers, html) = post_form(&router, "/oauth/login", form, locale).await;
-        assert_eq!(status, StatusCode::OK, "{locale}: {html}");
-        let shown = visible_text(&html);
-        assert!(
-            shown.contains(&string(strings, "register_confirm_email")),
-            "the sign-up page names the email confirmation in {locale}: {shown}"
-        );
-    }
-}
-
-/// The Japanese service strings are Japanese: no Hangul syllables (test
-/// round 5 found `register_confirm_email` ending in a Korean word).
-#[test]
-fn japanese_service_strings_carry_no_hangul() {
-    let hangul = JA
-        .char_indices()
-        .filter(|(_, character)| ('\u{AC00}'..='\u{D7A3}').contains(character))
-        .collect::<Vec<_>>();
-    assert!(
-        hangul.is_empty(),
-        "ja/ui/strings.json carries Hangul at {:?}: {}",
-        hangul.iter().map(|(offset, _)| offset).collect::<Vec<_>>(),
-        JA.lines()
-            .find(|line| line.contains("register_confirm_email"))
-            .unwrap_or_default()
-    );
-}
-
-async fn post_form(
-    router: &Router,
-    uri: &str,
-    form: HashMap<&str, &str>,
-    language: &str,
-) -> (StatusCode, axum::http::HeaderMap, String) {
-    // ASCII values only: `key=value` pairs need no percent-encoding here.
-    let body = form
-        .iter()
-        .map(|(key, value)| format!("{key}={value}"))
-        .collect::<Vec<_>>()
-        .join("&");
-    let request = Request::builder()
-        .method(Method::POST)
-        .uri(uri)
-        .header("content-type", "application/x-www-form-urlencoded")
-        .header("accept-language", language)
-        .body(Body::from(body))
-        .expect("request builds");
-    let response = router
-        .clone()
-        .oneshot(request)
-        .await
-        .expect("service answers");
-    let status = response.status();
-    let headers = response.headers().clone();
-    let bytes = response
-        .into_body()
-        .collect()
-        .await
-        .expect("body")
-        .to_bytes();
-    (
-        status,
-        headers,
-        String::from_utf8_lossy(&bytes).into_owned(),
-    )
-}
-
-/// The text a visitor reads on the page: tags and the style block removed.
-fn visible_text(html: &str) -> String {
-    let Some((_head, tail)) = html.split_once("<style>") else {
-        return tags_off(html);
-    };
-    let Some((_style, rest)) = tail.split_once("</style>") else {
-        return tags_off(html);
-    };
-    tags_off(rest)
-}
-
-fn tags_off(html: &str) -> String {
-    html.split('<')
-        .filter_map(|part| part.split_once('>').map(|(_, text)| text))
-        .flat_map(str::split_whitespace)
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 /// `rate_card` on an id the user does not have answers `not_found`
 /// (appendix A), not a malformed argument.
 #[tokio::test]
@@ -701,66 +528,10 @@ fn stored_row() -> Value {
     })
 }
 
-/// The plain sign-in form of an address that still needs confirmation: the
-/// upstream answers the same empty 401 for a wrong password and for an
-/// unconfirmed email, so the page names both instead of blaming the password.
-#[tokio::test]
-async fn plain_sign_in_names_the_unconfirmed_email_too() {
-    let Some(url) = test_database_url() else {
-        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
-        return;
-    };
-    let mock_state = Arc::new(Mutex::new(MockState {
-        confirm_before_login: true,
-        ..MockState::default()
-    }));
-    let (router, _host) = app(&url, mock_state.clone(), MIGRATION_LOCK_KEY).await;
-    mock_state.lock().expect("mock lock").signed_up = true;
-
-    let mut form = HashMap::new();
-    form.insert("action", "login");
-    form.insert("email", "new@example.org");
-    form.insert("password", "Probe-pass-12345");
-    form.insert("next", "/");
-    let (status, _headers, html) = post_form(&router, "/oauth/login", form, "en").await;
-    assert_eq!(status, StatusCode::OK, "{html}");
-    let shown = visible_text(&html);
-    assert!(
-        shown.contains(&string(EN, "login_failed_or_unconfirmed")),
-        "the plain form names the unconfirmed email as a possible cause: {shown}"
-    );
-    assert!(
-        !shown.contains(
-            // the retired text that blamed the password alone
-            "Wrong email or password."
-        ),
-        "the password alone is not blamed: {shown}"
-    );
-
-    let mut form = HashMap::new();
-    form.insert("action", "login");
-    form.insert("email", "new@example.org");
-    form.insert("password", "Probe-pass-12345");
-    form.insert("next", "/");
-    let (status, _headers, html) = post_form(&router, "/oauth/login", form, "ru").await;
-    assert_eq!(status, StatusCode::OK, "{html}");
-    let shown = visible_text(&html);
-    assert!(
-        shown.contains(&string(RU, "login_failed_or_unconfirmed")),
-        "the plain form names the unconfirmed email in Russian too: {shown}"
-    );
-    assert!(
-        !shown.contains(
-            // the retired text that blamed the password alone
-            "Неверная почта или пароль."
-        ),
-        "the password alone is not blamed in Russian either: {shown}"
-    );
-}
-
 /// The landing page of every locale and `llms.txt` describe the revocation
-/// the way the service works: the connections page asks for a confirmation
-/// (tester round 2, bug 2: the page promised a one-click revocation).
+/// the way the service works: the connections screen (in the application
+/// since task origa#3581) asks for a confirmation (tester round 2, bug 2:
+/// the page promised a one-click revocation).
 #[test]
 fn landing_describes_the_revocation_with_a_confirmation() {
     let pages = [
@@ -805,12 +576,12 @@ fn landing_describes_the_revocation_with_a_confirmation() {
     for (locale, page, confirmation) in pages {
         let revoke: Vec<&str> = page
             .lines()
-            .filter(|line| line.contains("oauth/connections"))
+            .filter(|line| line.contains("app.origa.jp/connections"))
             .collect();
         assert_eq!(
             revoke.len(),
             1,
-            "{locale}: one paragraph about the connections page"
+            "{locale}: one paragraph about the connections screen"
         );
         let paragraph = revoke[0].to_lowercase();
         assert!(

@@ -43,6 +43,16 @@ pub(crate) fn resolve_trailbase(env_value: Option<&str>) -> String {
 /// that the WebView resolved against its own origin (`tauri.localhost`)
 /// instead of the CDN, causing `CacheFirstCdnProvider` to wrap locally-served
 /// resources in blob URLs. See ADR-023.
+/// Resolve the MCP backend API URL to emit via `cargo:rustc-env`. Falls
+/// back to the production default when the env var is unset OR empty —
+/// same empty-handling contract as `resolve_trailbase` (ADR-020/024).
+pub(crate) fn resolve_api(env_value: Option<&str>) -> String {
+    match env_value {
+        Some(v) if !v.is_empty() => v.to_string(),
+        _ => defaults::DEFAULT_API.to_string(),
+    }
+}
+
 pub(crate) fn resolve_cdn(env_value: Option<&str>) -> String {
     match env_value {
         Some(v) if !v.is_empty() => v.to_string(),

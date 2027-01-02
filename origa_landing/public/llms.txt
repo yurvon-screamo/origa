@@ -68,5 +68,5 @@ What the chatbot can do once connected:
 - Prepare vocabulary for a situation: an interview, a doctor visit, a city
   office, a trip.
 
-Revoking access: https://api.origa.jp/oauth/connections lists every
+Revoking access: https://app.origa.jp/connections lists every
 connected application and revokes it after a confirmation.

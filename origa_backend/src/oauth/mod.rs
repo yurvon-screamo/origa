@@ -2,8 +2,8 @@
 //! `oauth-as` with Postgres-persisted clients and consents, the TrailBase
 //! login behind one door, and the consent screen.
 
+pub mod lang;
 pub mod mcp;
-pub mod pages;
 pub mod routes;
 pub mod sessions;
 pub mod store;
@@ -37,6 +37,9 @@ pub struct HostState {
     pub session_store: SessionStore,
     /// Public base URL of this service, no trailing slash.
     pub issuer: String,
+    /// Public origin of the application UI (login and consent screens),
+    /// no trailing slash.
+    pub app_url: String,
 }
 
 pub async fn build(
@@ -59,6 +62,12 @@ pub async fn build(
     server_config.scopes_supported = Some(SCOPES.iter().map(|s| s.to_string()).collect());
     server_config.allowed_resources =
         Some(vec![config.mcp_resource().into_boxed_str()].into_boxed_slice());
+    // The library default authorization-code TTL is 60 seconds; a manual
+    // consent round trip (the user reads the consent screen, the chat
+    // exchanges the code when it wakes up) routinely exceeds it and the
+    // exchange dies with invalid_grant (task origa#3581, C0a/C5). 600
+    // seconds is the RFC 6749 ceiling for authorization codes.
+    server_config.authorization_code_ttl = std::time::Duration::from_secs(600);
     let server = Arc::new(
         AuthorizationServer::new(server_config, storage)
             .with_registration_policy(Box::new(OpenRegistration)),
@@ -90,6 +99,7 @@ pub async fn build(
         trailbase,
         session_store,
         issuer,
+        app_url: config.app_url().to_string(),
     });
     let _ = host_slot.set(Arc::clone(&host));
     Ok(host)

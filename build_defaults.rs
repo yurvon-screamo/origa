@@ -30,3 +30,10 @@ pub(crate) const DEFAULT_TRAILBASE: &str = "https://app.origa.uwuwu.net";
 /// `s3.origa.uwuwu.net` keeps serving older releases (JP-3235-3). The app
 /// host stays on `uwuwu.net` by the owner's decision of 29.12.2026.
 pub(crate) const DEFAULT_CDN: &str = "https://s3.origa.jp";
+
+/// Production MCP backend (OAuth authorization server) URL. Used as the
+/// fallback when the `ORIGA_API_URL` env var is unset OR empty. The UI
+/// bridge and the consent/connections screens talk to this host
+/// (task origa#3581); the old UI leg bakes it too, where the bridge code
+/// stays dormant until an external `next` arrives.
+pub(crate) const DEFAULT_API: &str = "https://api.origa.jp";

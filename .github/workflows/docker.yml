@@ -62,6 +62,18 @@ jobs:
                           ORIGA_CDN_BASE_URL=${{ vars.ORIGA_CDN_BASE_URL }}
                           ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
                           TRAILBASE_URL=${{ vars.ORIGA_API_BASE_URL }}
+                          ORIGA_API_URL=${{ vars.ORIGA_API_URL }}
+                    - image: app
+                      dockerfile: ./origa_ui/Dockerfile
+                      target: static
+                      build_args: |
+                          ORIGA_VERSION=${{ needs.version.outputs.version }}
+                          ORIGA_COMMIT=${{ needs.version.outputs.commit_sha }}
+                          ORIGA_BUILD_DATE=${{ needs.version.outputs.build_date }}
+                          ORIGA_CDN_BASE_URL=${{ vars.ORIGA_CDN_BASE_URL }}
+                          ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
+                          TRAILBASE_URL=${{ vars.ORIGA_API_BASE_URL }}
+                          ORIGA_API_URL=${{ vars.ORIGA_API_URL }}
                     - image: backend
                       dockerfile: ./origa_backend/Dockerfile
                       build_args: ""
@@ -95,6 +107,7 @@ jobs:
               with:
                   context: .
                   file: ${{ matrix.dockerfile }}
+                  target: ${{ matrix.target }}
                   push: true
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
@@ -153,6 +166,18 @@ jobs:
                 --service ${{ secrets.RAILWAY_SERVICE_ID_UI }}
                 --project ${{ secrets.RAILWAY_PROJECT_ID_UI }}
                 --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_UI }}
+              env:
+                  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+            # Application UI on its own host (app.origa.jp, uwuwu#3581):
+            # the first deploy of a fresh service has no bound image yet,
+            # so --from-source pulls ghcr .../app:latest from the image
+            # source the owner binds at service creation.
+            - name: Deploy app
+              run: railway redeploy -y --json --from-source
+                --service ${{ secrets.RAILWAY_SERVICE_ID_APP }}
+                --project ${{ secrets.RAILWAY_PROJECT_ID_APP }}
+                --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_APP }}
               env:
                   RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 

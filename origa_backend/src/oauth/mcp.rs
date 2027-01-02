@@ -24,21 +24,21 @@ mod prompts;
 
 /// The server instructions of the user's language, from the landing canon
 /// (`content/assistant/<locale>/instructions.md`, task origa#3165 section 6).
-pub fn instructions(lang: super::pages::Lang) -> &'static str {
+pub fn instructions(lang: super::lang::Lang) -> &'static str {
     match lang {
-        super::pages::Lang::En => {
+        super::lang::Lang::En => {
             include_str!("../../../origa_landing/content/assistant/en/instructions.md")
         },
-        super::pages::Lang::Ru => {
+        super::lang::Lang::Ru => {
             include_str!("../../../origa_landing/content/assistant/ru/instructions.md")
         },
-        super::pages::Lang::Ko => {
+        super::lang::Lang::Ko => {
             include_str!("../../../origa_landing/content/assistant/ko/instructions.md")
         },
-        super::pages::Lang::Vi => {
+        super::lang::Lang::Vi => {
             include_str!("../../../origa_landing/content/assistant/vi/instructions.md")
         },
-        super::pages::Lang::Ja => {
+        super::lang::Lang::Ja => {
             include_str!("../../../origa_landing/content/assistant/ja/instructions.md")
         },
     }
@@ -51,7 +51,7 @@ pub struct Caller {
     pub scopes: Vec<String>,
     /// The language of the request: the native language of a learning row
     /// created for a chat account.
-    pub lang: super::pages::Lang,
+    pub lang: super::lang::Lang,
 }
 
 impl Caller {
@@ -124,7 +124,7 @@ pub async fn authenticate(host: &Arc<HostState>, headers: &HeaderMap) -> Result<
             .split_whitespace()
             .map(str::to_string)
             .collect(),
-        lang: super::pages::Lang::from_headers(headers),
+        lang: super::lang::Lang::from_headers(headers),
     })
 }
 
@@ -151,10 +151,10 @@ async fn handle(
     let result = match method {
         "initialize" => Ok(initialize(
             &params,
-            super::pages::Lang::from_headers(&headers),
+            super::lang::Lang::from_headers(&headers),
         )),
-        "prompts/list" => Ok(prompts::list(super::pages::Lang::from_headers(&headers))),
-        "prompts/get" => prompts::get(&params, super::pages::Lang::from_headers(&headers)),
+        "prompts/list" => Ok(prompts::list(super::lang::Lang::from_headers(&headers))),
+        "prompts/get" => prompts::get(&params, super::lang::Lang::from_headers(&headers)),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(tools::list()),
         "tools/call" => match Box::pin(tools::call(&app, &caller, &params)).await {
@@ -172,7 +172,7 @@ async fn handle(
     }
 }
 
-fn initialize(params: &Value, lang: super::pages::Lang) -> Value {
+fn initialize(params: &Value, lang: super::lang::Lang) -> Value {
     let declared = params
         .get("_meta")
         .and_then(|meta| meta.get(META_KEY).or_else(|| meta.get("protocolVersion")))

@@ -10,6 +10,9 @@ pub struct Config {
     pub listen_addr: String,
     pub database_url: String,
     pub api_url: String,
+    /// Public origin of the application UI (login and consent screens,
+    /// task origa#3581). No trailing slash.
+    pub app_url: String,
     pub trailbase_url: String,
     pub cdn_base_url: String,
     pub cdn_dir: Option<String>,
@@ -33,6 +36,7 @@ impl fmt::Debug for Config {
             .field("listen_addr", &self.listen_addr)
             .field("database_url", &"<set>")
             .field("api_url", &self.api_url)
+            .field("app_url", &self.app_url)
             .field("trailbase_url", &self.trailbase_url)
             .field("cdn_base_url", &self.cdn_base_url)
             .field("cdn_dir", &self.cdn_dir)
@@ -82,6 +86,11 @@ impl Config {
         &self.api_url
     }
 
+    /// The application UI origin without a trailing slash.
+    pub fn app_url(&self) -> &str {
+        self.app_url.trim_end_matches('/')
+    }
+
     /// Canonical MCP resource identifier: tokens are bound to it (RFC 8707).
     pub fn mcp_resource(&self) -> String {
         format!("{}/mcp", self.api_url.trim_end_matches('/'))
@@ -97,6 +106,8 @@ impl Config {
                 .unwrap_or_else(|| "127.0.0.1:8787".to_string()),
             database_url: required("DATABASE_URL")?,
             api_url: required("ORIGA_API_URL")?,
+            app_url: read_env("ORIGA_APP_URL")?
+                .unwrap_or_else(|| "https://app.origa.jp".to_string()),
             trailbase_url: required("TRAILBASE_URL")?,
             cdn_base_url: required("ORIGA_CDN_BASE_URL")?,
             cdn_dir: read_env("ORIGA_CDN_DIR")?,
@@ -117,6 +128,7 @@ mod tests {
             listen_addr: String::new(),
             database_url: String::new(),
             api_url: String::new(),
+            app_url: String::new(),
             trailbase_url: String::new(),
             cdn_base_url: String::new(),
             cdn_dir: None,

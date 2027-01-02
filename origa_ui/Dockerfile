@@ -19,6 +19,7 @@ ARG ORIGA_BUILD_DATE=unknown
 ARG ORIGA_CDN_BASE_URL
 ARG ORIGA_CDN_REGION=auto
 ARG TRAILBASE_URL=http://localhost:8080
+ARG ORIGA_API_URL
 
 ENV ORIGA_VERSION=${ORIGA_VERSION}
 ENV ORIGA_COMMIT=${ORIGA_COMMIT}
@@ -26,6 +27,7 @@ ENV ORIGA_BUILD_DATE=${ORIGA_BUILD_DATE}
 ENV ORIGA_CDN_BASE_URL=${ORIGA_CDN_BASE_URL}
 ENV ORIGA_CDN_REGION=${ORIGA_CDN_REGION}
 ENV TRAILBASE_URL=${TRAILBASE_URL}
+ENV ORIGA_API_URL=${ORIGA_API_URL}
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -211,6 +213,26 @@ RUN apk add --no-cache gcc musl-dev
 COPY origa_ui/thp_off.c /tmp/thp_off.c
 
 RUN gcc -O2 -Wall -Wextra -s -static -o /tmp/thp_off /tmp/thp_off.c
+
+# Static: the application UI alone on its own host (app.origa.jp, task
+# origa#3581). nginx serves the trunk dist with an SPA fallback; no
+# TrailBase binary, no entrypoint machinery. Railway injects PORT.
+FROM nginx:1.27-alpine AS static
+
+COPY --from=builder /app/origa_ui/dist /usr/share/nginx/html
+
+RUN printf '%s\n' \
+      'server {' \
+      '  listen 8080;' \
+      '  server_name _;' \
+      '  root /usr/share/nginx/html;' \
+      '  location / { try_files $uri $uri/ /index.html; }' \
+      '  location ~* \.(wasm|js|css)$ { expires 1y; add_header Cache-Control "public, immutable"; try_files $uri =404; }' \
+      '}' > /etc/nginx/conf.d/default.conf
+
+EXPOSE 8080
+
+CMD ["sh", "-c", "sed -i \"s/listen 8080/listen ${PORT:-8080}/\" /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
 
 # Runtime: official TrailBase release artifacts + SPA static files.
 # TrailBase publishes no official Docker image, so the runtime stage

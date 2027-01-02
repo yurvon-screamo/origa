@@ -85,6 +85,17 @@ async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
             StatusCode::OK.into_response()
         }
     };
+    let refresh = move |Json(body): Json<Value>| async move {
+        if body.get("refresh_token").and_then(Value::as_str) == Some("refresh-1") {
+            Json(json!({
+                "auth_token": access_token(SUB, "probe@example.org"),
+                "refresh_token": "refresh-1"
+            }))
+            .into_response()
+        } else {
+            StatusCode::UNAUTHORIZED.into_response()
+        }
+    };
     let router = Router::new()
         .route(
             "/api/auth/v1/login",
@@ -95,6 +106,7 @@ async fn mock_trailbase(state: Arc<Mutex<MockState>>) -> TrailBase {
                 }))
             }),
         )
+        .route("/api/auth/v1/refresh", post(refresh))
         .route("/api/records/v1/domain_user", get(list))
         .route(
             "/api/records/v1/domain_user/{id}",
@@ -140,6 +152,7 @@ async fn app(url: &str, mock_state: Arc<Mutex<MockState>>) -> (Router, Arc<oauth
         listen_addr: "127.0.0.1:0".into(),
         database_url: url.into(),
         api_url: ISSUER.into(),
+        app_url: "http://127.0.0.1:1420".into(),
         trailbase_url: "http://127.0.0.1:9".into(),
         cdn_base_url: "https://cdn.example.org".into(),
         cdn_dir: None,
@@ -426,14 +439,17 @@ async fn get_uri(router: &Router, uri: &str, cookie: Option<&str>) -> (StatusCod
     (status, location)
 }
 
+/// The bridge the application login performs: a top-level form POST of
+/// the TrailBase pair. Returns the planted backend session cookie.
 async fn sign_in(router: &Router) -> String {
     let request = Request::builder()
         .method(Method::POST)
-        .uri("/oauth/login")
+        .uri("/oauth/session")
         .header("content-type", "application/x-www-form-urlencoded")
-        .body(Body::from(
-            "email=probe%40example.org&password=pw&next=%2Foauth%2Fconnections".to_string(),
-        ))
+        .body(Body::from(format!(
+            "auth_token={}&refresh_token=refresh-1&next=%2Foauth%2Fconnections",
+            access_token(SUB, "probe@example.org")
+        )))
         .expect("request builds");
     let response = router
         .clone()
@@ -469,7 +485,8 @@ async fn anonymous_authorize_goes_to_login_then_mints_a_code() {
         percent_encode(redirect_uri)
     );
 
-    // Anonymous: sent to the login page, the authorize URI kept as `next`.
+    // Anonymous: sent to the application login, the authorize URI kept
+    // as an absolute `next` on this host's origin.
     let (status, location) = get_uri(&router, &authorize_uri, None).await;
     assert_eq!(
         status,
@@ -478,58 +495,46 @@ async fn anonymous_authorize_goes_to_login_then_mints_a_code() {
     );
     let location = location.expect("location");
     assert!(
-        location.starts_with("/oauth/login?next=%2Fauthorize"),
+        location.starts_with(
+            "http://127.0.0.1:1420/login?next=http%3A%2F%2F127.0.0.1%3A8787%2Fauthorize"
+        ),
         "location: {location}"
     );
 
-    // Signed in: consent page renders, then the code on approve.
+    // Signed in (bridge): authorize redirects to the application's
+    // consent screen carrying client, name, scope and return target.
     let cookie = sign_in(&router).await;
-    let request = Request::builder()
-        .method(Method::GET)
-        .uri(&authorize_uri)
-        .header("cookie", &cookie)
-        .body(Body::empty())
-        .expect("request builds");
-    let response = router
-        .clone()
-        .oneshot(request)
-        .await
-        .expect("service answers");
-    assert_eq!(response.status(), StatusCode::OK, "consent page");
-    let bytes = response
-        .into_body()
-        .collect()
-        .await
-        .expect("body")
-        .to_bytes();
-    let page = String::from_utf8_lossy(&bytes).into_owned();
-    assert!(page.contains(&client_id), "consent names the client id");
+    let (status, location) = get_uri(&router, &authorize_uri, Some(&cookie)).await;
+    assert_eq!(
+        status,
+        StatusCode::SEE_OTHER,
+        "consent redirect: {location:?}"
+    );
+    let location = location.expect("consent location");
     assert!(
-        page.contains("MCP Test Bot"),
-        "consent shows the client's registered name read from the store: {page}"
+        location.starts_with("http://127.0.0.1:1420/consent?"),
+        "consent lives in the application: {location}"
     );
-    let csrf = page
-        .split("name=\"csrf\" value=\"")
-        .nth(1)
-        .and_then(|rest| rest.split('"').next())
-        .expect("csrf")
-        .to_string();
-    let form = format!(
-        "csrf={csrf}&client_id={client_id}&scope=read&return_to=%2Fauthorize%3Fresponse_type%3Dcode%26client_id%3D{client_id}%26redirect_uri%3Dhttps%253A%252F%252Fclient.example.org%252Fcallback%26scope%3Dread%26code_challenge%3D{challenge}%26code_challenge_method%3DS256%26state%3Ds&decision=once"
+    assert!(
+        location.contains(&format!("client_id={client_id}")),
+        "{location}"
     );
-    let request = Request::builder()
-        .method(Method::POST)
-        .uri("/oauth/consent")
-        .header("cookie", &cookie)
-        .header("content-type", "application/x-www-form-urlencoded")
-        .body(Body::from(form))
-        .expect("request builds");
-    let response = router
-        .clone()
-        .oneshot(request)
-        .await
-        .expect("service answers");
-    assert_eq!(response.status(), StatusCode::SEE_OTHER, "consent submit");
+    assert!(
+        location.contains("MCP%20Test%20Bot"),
+        "the registered name rides along: {location}"
+    );
+    assert!(location.contains("return_to=%2Fauthorize"), "{location}");
+
+    // The consent screen answers with the JSON call (Bearer pair).
+    let (status, body) = call(
+        &router,
+        "/oauth/consent",
+        Some(&access_token(SUB, "probe@example.org")),
+        json!({ "client_id": client_id, "scope": "read",
+                "decision": "once", "refresh_token": "refresh-1" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "consent submit: {body}");
     let request = Request::builder()
         .method(Method::GET)
         .uri(&authorize_uri)
@@ -556,6 +561,20 @@ async fn anonymous_authorize_goes_to_login_then_mints_a_code() {
         "code minted: {location}"
     );
     let _ = verifier;
+
+    // The approval was one-shot: a fresh authorize asks again.
+    let (status, location) = get_uri(&router, &authorize_uri, Some(&cookie)).await;
+    assert_eq!(
+        status,
+        StatusCode::SEE_OTHER,
+        "second authorize: {location:?}"
+    );
+    assert!(
+        location
+            .expect("location")
+            .starts_with("http://127.0.0.1:1420/consent?"),
+        "the one-shot approval was consumed"
+    );
 }
 
 fn pkce_pair() -> (String, String) {
@@ -620,12 +639,16 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
         "before revoke: {body}"
     );
 
-    // The connections page shows when the access was granted (today).
-    let cookie = sign_in(&router).await;
+    // The connections JSON shows when the access was granted (today).
+    let _cookie = sign_in(&router).await;
     let request = Request::builder()
         .method(Method::GET)
         .uri("/oauth/connections")
-        .header("cookie", &cookie)
+        .header(
+            "authorization",
+            format!("Bearer {}", access_token(SUB, "probe@example.org")),
+        )
+        .header("x-refresh-token", "refresh-1")
         .body(Body::empty())
         .expect("request builds");
     let response = router
@@ -633,6 +656,7 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
         .oneshot(request)
         .await
         .expect("service answers");
+    assert_eq!(response.status(), StatusCode::OK, "connections JSON");
     let bytes = response
         .into_body()
         .collect()
@@ -642,10 +666,29 @@ async fn revoked_consent_kills_the_access_token_and_tool_contract() {
     let page = String::from_utf8_lossy(&bytes).into_owned();
     assert!(
         page.contains(&chrono::Utc::now().date_naive().to_string()),
-        "the connections page shows the grant date: {page}"
+        "the connections JSON shows the grant date: {page}"
+    );
+    assert!(page.contains("MCP Test Bot"), "the client name: {page}");
+
+    // A forged refresh token lists nothing.
+    let request = Request::builder()
+        .method(Method::GET)
+        .uri("/oauth/connections")
+        .header("x-refresh-token", "forged")
+        .body(Body::empty())
+        .expect("request builds");
+    let response = router
+        .clone()
+        .oneshot(request)
+        .await
+        .expect("service answers");
+    assert_eq!(
+        response.status(),
+        StatusCode::UNAUTHORIZED,
+        "forged pair refused"
     );
 
-    // The user revokes the connection on /oauth/connections.
+    // The user revokes the connection (JSON).
     let now = std::time::SystemTime::now();
     host.server
         .store()
