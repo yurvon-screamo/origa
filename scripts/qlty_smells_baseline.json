@@ -18,7 +18,6 @@
     "origa/src/domain/knowledge/tests.rs": 92,
     "origa/src/use_cases/seed_ready_phrases.rs": 95,
     "origa_backend/src/oauth/routes.rs": 50,
-    "origa_landing/build.rs": 61,
     "origa_ui/src/pages/onboarding/progress/parsers.rs": 61,
     "scripts/_format_map_check.py": 54,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
