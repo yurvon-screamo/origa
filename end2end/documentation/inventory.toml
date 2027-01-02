@@ -966,12 +966,6 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png"
-uploadedSha256 = "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762"
-uploadedAt = "2026-12-22T04:08:37.788Z"
-
 [[states]]
 id = "variation:acquaintance-grammar-presentation"
 kind = "variation"
@@ -990,22 +984,10 @@ uploadedSha256 = "420bf10f2b9f75a1d3d5b170c49dc8ff39aac8cb8a42fab058b4a3a2c081aa
 uploadedAt = "2026-12-22T04:08:31.127Z"
 
 [[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--desktop-1729c544.png"
-uploadedSha256 = "1729c544cf91080d2c8647df5d87e75edd73668f859939d4d4d230cead7ff6d9"
-uploadedAt = "2026-12-22T04:08:34.837Z"
-
-[[states.published]]
 frame = "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU"
 url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--mobile-1976de73.png"
 uploadedSha256 = "1976de73bf0c0166e1f8914483ae569d479eedcc4d8933387b356f6365ad4f6f"
 uploadedAt = "2026-12-22T04:08:36.507Z"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png"
-uploadedSha256 = "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489"
-uploadedAt = "2026-12-22T04:08:39.043Z"
 
 [[states]]
 id = "variation:acquaintance-counter-slide"

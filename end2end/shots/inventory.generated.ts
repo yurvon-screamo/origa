@@ -2677,14 +2677,7 @@ export const states: InventoryState[] = [
     ],
     "status": "covered",
     "feature": "lesson",
-    "published": [
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png",
-        "uploadedSha256": "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762",
-        "uploadedAt": "2026-12-22T04:08:37.788Z"
-      }
-    ]
+    "published": []
   },
   {
     "id": "variation:acquaintance-grammar-presentation",
@@ -2710,22 +2703,10 @@ export const states: InventoryState[] = [
         "uploadedAt": "2026-12-22T04:08:31.127Z"
       },
       {
-        "frame": "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--desktop-1729c544.png",
-        "uploadedSha256": "1729c544cf91080d2c8647df5d87e75edd73668f859939d4d4d230cead7ff6d9",
-        "uploadedAt": "2026-12-22T04:08:34.837Z"
-      },
-      {
         "frame": "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU",
         "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--mobile-1976de73.png",
         "uploadedSha256": "1976de73bf0c0166e1f8914483ae569d479eedcc4d8933387b356f6365ad4f6f",
         "uploadedAt": "2026-12-22T04:08:36.507Z"
-      },
-      {
-        "frame": "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU",
-        "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png",
-        "uploadedSha256": "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489",
-        "uploadedAt": "2026-12-22T04:08:39.043Z"
       }
     ]
   },
@@ -3518,30 +3499,15 @@ export const publishedByFrame: Record<
     "uploadedSha256": "8d0157d454d69405efee6a93fb1f4bf902fc052fbc26d49ab846893d1f495191",
     "uploadedAt": "2026-12-22T04:08:42.851Z"
   },
-  "lesson-acquaintance-grammar--grammar-answer--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-answer--mobile-fbabe729.png",
-    "uploadedSha256": "fbabe7297c3f4c7d4b514b765214504a448e87a197993e536758cbfc57cb6762",
-    "uploadedAt": "2026-12-22T04:08:37.788Z"
-  },
   "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--desktop-420bf10f.png",
     "uploadedSha256": "420bf10f2b9f75a1d3d5b170c49dc8ff39aac8cb8a42fab058b4a3a2c081aa79",
     "uploadedAt": "2026-12-22T04:08:31.127Z"
   },
-  "lesson-acquaintance-grammar--grammar-details--desktop--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--desktop-1729c544.png",
-    "uploadedSha256": "1729c544cf91080d2c8647df5d87e75edd73668f859939d4d4d230cead7ff6d9",
-    "uploadedAt": "2026-12-22T04:08:34.837Z"
-  },
   "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--mobile-1976de73.png",
     "uploadedSha256": "1976de73bf0c0166e1f8914483ae569d479eedcc4d8933387b356f6365ad4f6f",
     "uploadedAt": "2026-12-22T04:08:36.507Z"
-  },
-  "lesson-acquaintance-grammar--grammar-details--mobile--ru-RU": {
-    "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-details--mobile-bf4088fa.png",
-    "uploadedSha256": "bf4088fa1f8c5f8c8eb79217e8bbe8842734757d33d579b0a2080484f3bbc489",
-    "uploadedAt": "2026-12-22T04:08:39.043Z"
   },
   "acquaintance-counter-slide--counter-presentation--desktop--ru-RU": {
     "url": "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/acquaintance-counter-slide--counter-presentation--desktop-a77ec617.png",
