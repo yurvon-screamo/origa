@@ -2049,3 +2049,88 @@ async fn text_tools_honest_contracts() {
         "level_note on the user's language: {writing}"
     );
 }
+/// Slice 7 (item 18): situation matching is by exact word, honest when
+/// empty.
+#[tokio::test]
+async fn situation_matches_by_exact_word() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let vocab = |w: &str| {
+        origa::domain::Card::Vocabulary(origa::domain::VocabularyCard::new_with_pos(
+            origa::domain::Question::new(w.to_string()).expect("question"),
+            None,
+            None,
+        ))
+    };
+    let (ks, _) = knowledge_set_json(
+        origa::domain::NativeLanguage::English,
+        vec![vocab("医者"), vocab("病院"), vocab("医者さん"), vocab("猫")],
+    );
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks, 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let doctor = mcp_tool(
+        &router,
+        "r-token",
+        "get_situation_set",
+        json!({ "situation": "doctor" }),
+    )
+    .await;
+    let data = &doctor["data"];
+    assert_eq!(data["match_basis"], "exact_word", "{doctor}");
+    let items = data["items"].as_array().expect("items");
+    let mut fronts: Vec<&str> = items
+        .iter()
+        .map(|i| i["front"].as_str().expect("front"))
+        .collect();
+    fronts.sort_unstable();
+    assert_eq!(
+        fronts,
+        ["医者", "病院"],
+        "exact words only, no substring hits: {doctor}"
+    );
+    for item in items {
+        let matched = item["matched_keywords"]
+            .as_array()
+            .expect("matched_keywords");
+        assert!(!matched.is_empty(), "{item}");
+    }
+
+    let custom = mcp_tool(
+        &router,
+        "r-token",
+        "get_situation_set",
+        json!({ "situation": "custom", "custom_text": "鳥が好き" }),
+    )
+    .await;
+    assert_eq!(
+        custom["data"]["items"].as_array().expect("items").len(),
+        0,
+        "honest empty: {custom}"
+    );
+    assert!(
+        custom["data"]["note"]
+            .as_str()
+            .is_some_and(|n| !n.is_empty()),
+        "empty result says so: {custom}"
+    );
+}

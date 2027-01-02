@@ -1142,7 +1142,7 @@ pub async fn situation_set(
         .unwrap_or("custom");
     let keywords: Vec<&str> = match situation {
         "interview" => vec!["面接", "履歴書", "志望"],
-        "doctor" => vec!["医者", "病院", "薬", "痛い"],
+        "doctor" => vec!["医者", "病院", "薬", "痛い", "診察", "症状", "治療"],
         "city_office" => vec!["市役所", "区役所", "届出", "住所"],
         "travel" => vec!["旅行", "ホテル", "空港", "切符"],
         _ => Vec::new(),
@@ -1154,26 +1154,61 @@ pub async fn situation_set(
         .to_string();
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
-    let matched: Vec<&StudyCard> = snapshot
-        .user
-        .knowledge_set()
-        .study_cards()
-        .values()
-        .filter(|card| {
-            let key = card.card().content_key();
-            keywords.iter().any(|kw| key.contains(kw))
-                || (!custom.is_empty() && custom.contains(&key))
-        })
-        .collect();
-    dictionary::ensure_chunks(source, &matched).await;
+    // Exact-word matching (task #3582 slice 7): a card matches when its
+    // surface equals a situation keyword, or when the surface is a word
+    // form tokenized from the custom text. Substring hits are gone; an
+    // empty result is honest and says so in `note`.
+    let custom_words: std::collections::HashSet<String> = if custom.is_empty() {
+        Default::default()
+    } else {
+        tokenize_text(&custom)
+            .map(|tokens| {
+                tokens
+                    .iter()
+                    .map(|t| t.orthographic_base_form().to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut matched: Vec<(&StudyCard, Vec<String>)> = Vec::new();
+    for card in snapshot.user.knowledge_set().study_cards().values() {
+        let surface = card.card().content_key();
+        let mut hits: Vec<String> = keywords
+            .iter()
+            .filter(|kw| **kw == surface)
+            .map(|kw| kw.to_string())
+            .collect();
+        if hits.is_empty() && custom_words.contains(&surface) {
+            hits.push(surface.clone());
+        }
+        if !hits.is_empty() {
+            matched.push((card, hits));
+        }
+    }
+    let refs: Vec<&StudyCard> = matched.iter().map(|(card, _)| *card).collect();
+    dictionary::ensure_chunks(source, &refs).await;
     let items: Vec<Value> = matched
         .into_iter()
-        .map(|card| card_json(card, &lang))
+        .map(|(card, hits)| {
+            let mut value = card_json(card, &lang);
+            value["matched_keywords"] = json!(hits);
+            value
+        })
         .collect();
-    Ok(ok(
-        json!({ "situation": situation, "items": items }),
-        &snapshot.snapshot_at,
-    ))
+    let mut data = json!({
+        "situation": situation,
+        "match_basis": "exact_word",
+        "items": items,
+    });
+    if data["items"]
+        .as_array()
+        .is_some_and(|items| items.is_empty())
+    {
+        data["note"] = json!(
+            "no cards match this situation by exact word; the set is empty rather than filled with unrelated words"
+        );
+    }
+    Ok(ok(data, &snapshot.snapshot_at))
 }
 
 #[cfg(test)]
