@@ -1,46 +1,60 @@
-//! Stored TrailBase sessions: one row per TrailBase user, tokens encrypted
-//! at rest, refreshed when the access token is about to expire.
+//! The backend's own TrailBase session: one service account pair, owned
+//! solely by this process (task origa#3581 round 2). The learning tools
+//! read and write `domain_user` rows through it, filtered by the OAuth
+//! subject of the caller — never by a token the caller supplied.
+//!
+//! The service account must be a TrailBase ADMIN (or hold equivalent
+//! cross-user record rights): reading and writing `domain_user` rows of
+//! every user goes through this one privileged pair, and the
+//! `filter[trailbase_id][$eq]` subject taken from the caller's verified
+//! OAuth token is the only boundary between users — there is no second
+//! per-user token check in TrailBase anymore (task origa#3581, C7 probes
+//! this on the production instance).
+//!
+//! The user's own TrailBase pair is deliberately NOT stored any more:
+//! TrailBase rotates the refresh token on every `/refresh`, so two
+//! owners of one chain (the application behind its single-flight
+//! RefreshGate, and this backend) strand each other — whoever refreshes
+//! first kills the other's copy with a 401. The bridge therefore only
+//! validates the application-supplied access token (records read) and
+//! plants the browser cookie; the service pair rotates here alone,
+//! serialized behind one lock, and a fresh login replaces a rejected
+//! chain instead of sharing it.
 
-use crate::db::Db;
-use crate::secrets::Cipher;
 use crate::trailbase::jwt::JwtClaims;
 use crate::trailbase::{Session, TrailBase, TrailBaseError};
-use deadpool_postgres::Client;
+use std::sync::RwLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Refresh when less than this remains on the access token.
 const EXPIRY_MARGIN: i64 = 120;
-/// TrailBase issues refresh tokens for 30 days (`refresh_token_ttl_sec`).
-const REFRESH_TTL_SECS: i64 = 30 * 24 * 3600;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SessionError {
-    #[error("database connection failed: {0}")]
-    Connect(String),
-    #[error("database query failed: {0}")]
-    Query(String),
+    #[error("TrailBase is unreachable: {0}")]
+    Transport(String),
     #[error(transparent)]
     Upstream(#[from] TrailBaseError),
-    #[error("no session is stored for this user")]
+    #[error("no service session credentials are configured")]
     Missing,
     #[error("the TrailBase refresh token is missing or rejected")]
     RefreshRejected,
-    #[error(transparent)]
-    Cipher(#[from] crate::secrets::CipherError),
     #[error(transparent)]
     Jwt(#[from] crate::trailbase::jwt::JwtError),
 }
 
 #[derive(Clone)]
-pub struct SessionStore {
-    pool: deadpool_postgres::Pool,
-    cipher: Cipher,
+pub struct ServiceSessions {
     trailbase: TrailBase,
+    email: Option<String>,
+    password: Option<String>,
+    current: std::sync::Arc<RwLock<Option<Session>>>,
+    flight: std::sync::Arc<tokio::sync::Mutex<()>>,
 }
 
-impl std::fmt::Debug for SessionStore {
+impl std::fmt::Debug for ServiceSessions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("SessionStore")
+        f.write_str("ServiceSessions")
     }
 }
 
@@ -55,123 +69,101 @@ pub fn provider_name(id: u8) -> &'static str {
     }
 }
 
-impl SessionStore {
-    pub fn new(db: &Db, cipher: Cipher, trailbase: TrailBase) -> Self {
+impl ServiceSessions {
+    pub fn new(trailbase: TrailBase, email: Option<String>, password: Option<String>) -> Self {
         Self {
-            pool: db.pool().clone(),
-            cipher,
             trailbase,
+            email: email.filter(|v| !v.is_empty()),
+            password: password.filter(|v| !v.is_empty()),
+            current: std::sync::Arc::new(RwLock::new(None)),
+            flight: std::sync::Arc::new(tokio::sync::Mutex::new(())),
         }
     }
 
-    /// Stores or replaces the session of a TrailBase user.
-    pub async fn save(&self, session: &Session) -> Result<(), SessionError> {
-        let client = self.client().await?;
-        let now = now();
-        let access_expires_at = session.claims.exp.unwrap_or(now + 3600).max(now);
-        let refresh = session.refresh_token.clone().unwrap_or_default();
-        let query = "INSERT INTO trailbase_user (
-                trailbase_id, provider, email, email_verified, access_token, refresh_token,
-                access_expires_at, refresh_expires_at, created_at, updated_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
-             ON CONFLICT (trailbase_id) DO UPDATE SET
-                provider = EXCLUDED.provider, email = EXCLUDED.email,
-                email_verified = EXCLUDED.email_verified, access_token = EXCLUDED.access_token,
-                refresh_token = EXCLUDED.refresh_token,
-                access_expires_at = EXCLUDED.access_expires_at,
-                refresh_expires_at = EXCLUDED.refresh_expires_at,
-                updated_at = EXCLUDED.updated_at";
-        client
-            .execute(
-                query,
-                &[
-                    &session.claims.sub,
-                    &provider_name(session.claims.provider),
-                    &session.claims.email,
-                    &email_verified(session),
-                    &self.cipher.encrypt(session.auth_token.as_bytes())?,
-                    &self.cipher.encrypt(refresh.as_bytes())?,
-                    &access_expires_at,
-                    &(now + REFRESH_TTL_SECS),
-                    &now,
-                ],
-            )
-            .await
-            .map_err(|e| SessionError::Query(e.to_string()))?;
-        Ok(())
+    fn cached_fresh(&self) -> Option<Session> {
+        let guard = self.current.read().unwrap_or_else(|e| e.into_inner());
+        let session = guard.as_ref()?;
+        let expires = session.claims.exp.unwrap_or_else(|| {
+            // TrailBase always sends `exp`; a token without it gets the
+            // historical one-hour assumption instead of refreshing on
+            // every call, and the oddity is logged once per process.
+            static WARNED: std::sync::Once = std::sync::Once::new();
+            WARNED.call_once(|| {
+                tracing::warn!("service session token carries no exp claim; assuming one hour");
+            });
+            now() + 3600
+        });
+        (expires - now() >= EXPIRY_MARGIN).then(|| session.clone())
     }
 
-    /// Returns a session with a usable access token, refreshing it when it
-    /// is about to expire. A rejected refresh surfaces as `RefreshRejected`.
-    pub async fn load(&self, trailbase_id: &str) -> Result<Session, SessionError> {
-        let client = self.client().await?;
-        let row = client
-            .query_opt(
-                "SELECT access_token, refresh_token, access_expires_at FROM trailbase_user
-                 WHERE trailbase_id = $1",
-                &[&trailbase_id],
+    /// The service session, logging in or refreshing (single flight)
+    /// when the cached pair is missing or expiring. A rejected refresh
+    /// falls back to a fresh password login on the backend's own chain.
+    pub async fn session(&self) -> Result<Session, SessionError> {
+        if let Some(session) = self.cached_fresh() {
+            return Ok(session);
+        }
+        let _flight = self.flight.lock().await;
+        if let Some(session) = self.cached_fresh() {
+            return Ok(session);
+        }
+        let stale = self
+            .current
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(refresh_token) = stale.and_then(|s| s.refresh_token) {
+            match self.trailbase.refresh(&refresh_token).await {
+                Ok(fresh) => {
+                    self.store(fresh.clone());
+                    return Ok(fresh);
+                },
+                Err(e) => {
+                    tracing::warn!(error = %e, "service session refresh rejected, logging in again");
+                },
+            }
+        }
+        let (email, password) = match (&self.email, &self.password) {
+            (Some(email), Some(password)) => (email.clone(), password.clone()),
+            _ => return Err(SessionError::Missing),
+        };
+        let fresh = self.login(&email, &password).await?;
+        self.store(fresh.clone());
+        Ok(fresh)
+    }
+
+    fn store(&self, session: Session) {
+        *self.current.write().unwrap_or_else(|e| e.into_inner()) = Some(session);
+    }
+
+    async fn login(&self, email: &str, password: &str) -> Result<Session, SessionError> {
+        let value = self
+            .trailbase
+            .request_json(
+                reqwest::Method::POST,
+                "/api/auth/v1/login",
+                None,
+                None,
+                Some(serde_json::json!({ "email": email, "password": password })),
             )
-            .await
-            .map_err(|e| SessionError::Query(e.to_string()))?;
-        let row = row.ok_or(SessionError::Missing)?;
-        let access_token = self.decrypt_text(row.get("access_token"))?;
-        let claims = JwtClaims::decode(&access_token)?;
-        let refresh_token = self.decrypt_text(row.get("refresh_token"))?;
-        let mut session = Session {
-            auth_token: access_token,
-            refresh_token: (!refresh_token.is_empty()).then_some(refresh_token),
+            .await?;
+        let auth_token = value
+            .get("auth_token")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| {
+                SessionError::Transport("service login response carries no auth_token".into())
+            })?
+            .to_string();
+        let claims = JwtClaims::decode(&auth_token)?;
+        Ok(Session {
+            auth_token,
+            refresh_token: value
+                .get("refresh_token")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string),
             claims,
-        };
-        if row.get::<_, i64>("access_expires_at") - now() < EXPIRY_MARGIN {
-            session = self.refresh(trailbase_id, &session).await?;
-        }
-        Ok(session)
+        })
     }
-
-    async fn refresh(
-        &self,
-        trailbase_id: &str,
-        session: &Session,
-    ) -> Result<Session, SessionError> {
-        let refresh_token = session
-            .refresh_token
-            .clone()
-            .ok_or(SessionError::RefreshRejected)?;
-        let refreshed = match self.trailbase.refresh(&refresh_token).await {
-            Ok(refreshed) => refreshed,
-            Err(
-                TrailBaseError::Status { status: 401, .. }
-                | TrailBaseError::Status { status: 403, .. },
-            ) => {
-                return Err(SessionError::RefreshRejected);
-            },
-            Err(e) => return Err(e.into()),
-        };
-        if refreshed.claims.sub != trailbase_id {
-            return Err(SessionError::RefreshRejected);
-        }
-        self.save(&refreshed).await?;
-        Ok(refreshed)
-    }
-
-    fn decrypt_text(&self, blob: Vec<u8>) -> Result<String, SessionError> {
-        let bytes = self.cipher.decrypt(&blob)?;
-        String::from_utf8(bytes).map_err(|_| crate::secrets::CipherError::Decrypt.into())
-    }
-
-    async fn client(&self) -> Result<Client, SessionError> {
-        self.pool
-            .get()
-            .await
-            .map_err(|e| SessionError::Connect(e.to_string()))
-    }
-}
-
-/// TrailBase refuses an unverified OAuth user, so a provider login is
-/// verified by construction; a password account is not until the email is
-/// confirmed, which the JWT does not carry.
-fn email_verified(session: &Session) -> bool {
-    session.claims.provider != 0
 }
 
 fn now() -> i64 {

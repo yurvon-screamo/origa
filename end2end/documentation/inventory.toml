@@ -4,6 +4,46 @@
 #   npm run shots -- gen-inventory
 
 [[scenarios]]
+id = "access-connections"
+title = "Подключения приложения: список чатботов"
+route = "/connections"
+locale = "ru-RU"
+preset = "fresh"
+feature = "auth"
+
+[[scenarios]]
+id = "access-connections-empty"
+title = "Подключения приложения: пустой список"
+route = "/connections"
+locale = "ru-RU"
+preset = "fresh"
+feature = "auth"
+
+[[scenarios]]
+id = "access-connections-error"
+title = "Подключения приложения: ошибка загрузки"
+route = "/connections"
+locale = "ru-RU"
+preset = "fresh"
+feature = "auth"
+
+[[scenarios]]
+id = "access-consent"
+title = "Consent приложения: запрос чатбота на доступ"
+route = "/consent?client_id=shots-bot&client_name=Shot%20Bot&scope=read%20review%20write&return_to=%2Fauthorize%3Fresponse_type%3Dcode"
+locale = "ru-RU"
+preset = "fresh"
+feature = "auth"
+
+[[scenarios]]
+id = "access-consent-error"
+title = "Consent приложения: битый запрос"
+route = "/consent"
+locale = "ru-RU"
+preset = "fresh"
+feature = "auth"
+
+[[scenarios]]
 id = "acquaintance-counter-slide"
 title = "Рука знакомства: слайд счётного суффикса и ответ"
 route = "/lesson"
@@ -447,6 +487,61 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 aliasOf = "/home"
 feature = "home"
+
+[[states]]
+id = "page:access-consent"
+kind = "page"
+route = "/consent"
+source = "AccessConsent"
+scenario = "access-consent"
+screens = ["access-consent"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "auth"
+
+[[states]]
+id = "variation:access-consent-error"
+kind = "variation"
+route = "/consent"
+source = "access-consent-error"
+scenario = "access-consent-error"
+screens = ["access-consent-error"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "auth"
+
+[[states]]
+id = "page:access-connections"
+kind = "page"
+route = "/connections"
+source = "AccessConnections"
+scenario = "access-connections"
+screens = ["access-connections"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "auth"
+
+[[states]]
+id = "variation:access-connections-empty"
+kind = "variation"
+route = "/connections"
+source = "access-connections-empty"
+scenario = "access-connections-empty"
+screens = ["access-connections-empty"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "auth"
+
+[[states]]
+id = "variation:access-connections-error"
+kind = "variation"
+route = "/connections"
+source = "access-connections-error"
+scenario = "access-connections-error"
+screens = ["access-connections-error"]
+viewports = ["desktop", "mobile"]
+status = "covered"
+feature = "auth"
 
 [[states]]
 id = "page:login"

@@ -441,7 +441,9 @@
     "login_retry_error": "Network problem. Check your connection and try again.",
     "oauth_unavailable": "This sign-in method is not available on this device. Sign in another way.",
     "oauth_exchange_failed": "Sign-in did not complete. Try again or choose another method.",
-    "oauth_login_failed": "Could not sign in. Please try again."
+    "oauth_login_failed": "Could not sign in. Please try again.",
+    "backend_bridge_failed": "Could not reach the chat-bot backend, so your connection was not completed. You are signed in to Origa; retry when the backend is reachable.",
+    "backend_bridge_retry": "Retry connection"
   },
   "words": {
     "add_words": "Add words",
@@ -788,5 +790,25 @@
     "bindings_learned": "Bindings: {}",
     "not_found": "Suffix not found",
     "examples_title": "Examples"
+  },
+  "access": {
+    "consent_title": "Allow access?",
+    "consent_intro": "{} wants to connect to your Origa account from a chat bot.",
+    "consent_deny": "Deny",
+    "consent_once": "Allow once",
+    "consent_remember": "Allow and remember",
+    "consent_remember_hint": "Remembering applies to this chat bot and these permissions only. You can revoke it any time on the connections screen.",
+    "consent_failed": "Could not send your answer. Check your connection and try again.",
+    "consent_bad_params": "This consent request is incomplete or expired. Open the link from your chat bot again.",
+    "scope_read": "Read your learning data (cards, progress, profile)",
+    "scope_review": "Review cards and record your answers in chats",
+    "scope_write": "Change your daily load and import word sets",
+    "connections_title": "Connected applications",
+    "connections_empty": "No applications are connected yet.",
+    "connections_revoke": "Revoke",
+    "connections_revoke_confirm": "Revoke access for {}? Its token stops working immediately.",
+    "connections_granted": "Granted on {}",
+    "connections_error": "Could not load your connections. Check your connection and try again.",
+    "connections_revoke_failed": "Could not revoke the connection. Check your connection and try again."
   }
 }

@@ -441,7 +441,9 @@
     "login_retry_error": "Sự cố mạng. Vui lòng kiểm tra kết nối và thử lại.",
     "oauth_unavailable": "Cách đăng nhập này không khả dụng trên thiết bị này. Hãy đăng nhập bằng cách khác.",
     "oauth_exchange_failed": "Đăng nhập chưa hoàn tất. Hãy thử lại hoặc chọn cách khác.",
-    "oauth_login_failed": "Không thể đăng nhập. Vui lòng thử lại."
+    "oauth_login_failed": "Không thể đăng nhập. Vui lòng thử lại.",
+    "backend_bridge_failed": "Không kết nối được với máy chủ chatbot nên chưa hoàn tất kết nối. Bạn đã đăng nhập Origa; hãy thử lại khi máy chủ khả dụng.",
+    "backend_bridge_retry": "Thử kết nối lại"
   },
   "words": {
     "add_words": "Thêm từ",
@@ -788,5 +790,25 @@
     "bindings_learned": "Kết hợp: {}",
     "not_found": "Không tìm thấy hậu tố",
     "examples_title": "Ví dụ"
+  },
+  "access": {
+    "consent_title": "Cho phép truy cập?",
+    "consent_intro": "{} muốn kết nối với tài khoản Origa của bạn từ một chatbot.",
+    "consent_deny": "Từ chối",
+    "consent_once": "Cho phép một lần",
+    "consent_remember": "Cho phép và ghi nhớ",
+    "consent_remember_hint": "Ghi nhớ chỉ áp dụng cho chatbot này và các quyền này. Bạn có thể thu hồi bất cứ lúc nào ở màn hình kết nối.",
+    "consent_failed": "Không gửi được câu trả lời. Hãy kiểm tra kết nối và thử lại.",
+    "consent_bad_params": "Yêu cầu đồng ý này không đầy đủ hoặc đã hết hạn. Hãy mở lại liên kết từ chatbot của bạn.",
+    "scope_read": "Đọc dữ liệu học tập (thẻ, tiến độ, hồ sơ)",
+    "scope_review": "Ôn thẻ và ghi lại câu trả lời trong chat",
+    "scope_write": "Thay đổi tải học hằng ngày và nhập bộ từ vựng",
+    "connections_title": "Ứng dụng đã kết nối",
+    "connections_empty": "Chưa có ứng dụng nào được kết nối.",
+    "connections_revoke": "Thu hồi",
+    "connections_revoke_confirm": "Thu hồi quyền truy cập của {}? Token của nó sẽ ngừng hoạt động ngay.",
+    "connections_granted": "Đã cấp vào {}",
+    "connections_error": "Không tải được các kết nối. Hãy kiểm tra kết nối và thử lại.",
+    "connections_revoke_failed": "Không thu hồi được kết nối. Hãy kiểm tra kết nối và thử lại."
   }
 }

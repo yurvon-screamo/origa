@@ -107,7 +107,7 @@ function ctxFor(
 
 test("the router table has every application route", async () => {
   const input = await staticInput();
-  assert.equal(input.routePatterns.length, 17);
+  assert.equal(input.routePatterns.length, 19);
   assert.ok(input.routePatterns.includes("/login"));
   assert.ok(input.routePatterns.includes("/grammar/:id"));
 });

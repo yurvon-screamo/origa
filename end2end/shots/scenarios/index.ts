@@ -1,4 +1,9 @@
 import type { ShotScenario } from "../scenario.ts";
+import { accessConnectionsScenario } from "./access-connections.ts";
+import { accessConnectionsEmptyScenario } from "./access-connections-empty.ts";
+import { accessConnectionsErrorScenario } from "./access-connections-error.ts";
+import { accessConsentScenario } from "./access-consent.ts";
+import { accessConsentErrorScenario } from "./access-consent-error.ts";
 import { acquaintanceCounterSlideScenario } from "./acquaintance-counter-slide.ts";
 import { consentScenario } from "./consent.ts";
 import { counterScoringScenario } from "./counter-scoring.ts";
@@ -99,6 +104,11 @@ export const implementations: Record<string, ShotScenario> = {
   [loginScenario.id]: loginScenario,
   [loginOauthErrorScenario.id]: loginOauthErrorScenario,
   [consentScenario.id]: consentScenario,
+  [accessConsentScenario.id]: accessConsentScenario,
+  [accessConsentErrorScenario.id]: accessConsentErrorScenario,
+  [accessConnectionsScenario.id]: accessConnectionsScenario,
+  [accessConnectionsEmptyScenario.id]: accessConnectionsEmptyScenario,
+  [accessConnectionsErrorScenario.id]: accessConnectionsErrorScenario,
   [examplesScenario.id]: examplesScenario,
   [countersScenario.id]: countersScenario,
   [kanjiScenario.id]: kanjiScenario,

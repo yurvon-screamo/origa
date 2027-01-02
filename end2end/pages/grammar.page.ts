@@ -123,22 +123,40 @@ export class GrammarPage extends BasePage {
     await expect(this.drawer).toBeVisible({ timeout: 5000 });
   }
 
+  /**
+   * Drawer step selector (uwuwu#3164): the JLPT level maps to the first
+   * tier chip of its band (N5→A1-1 … N1→C1-1); C2 has no grammar.
+   */
   async selectLevel(level: GrammarLevel): Promise<void> {
-    await this.page.getByTestId("grammar-level-" + level.toLowerCase()).click();
+    const firstTier: Record<GrammarLevel, string> = {
+      N5: "a1-1",
+      N4: "a2-1",
+      N3: "b1-1",
+      N2: "b2-1",
+      N1: "c1-1",
+    };
+    await this.page.getByTestId("grammar-level-" + firstTier[level]).click();
     const ruleItem = this.drawer.getByTestId("grammar-drawer-item").first();
     const emptyMsg = this.drawer.getByTestId("grammar-drawer-empty");
     await expect(ruleItem.or(emptyMsg)).toBeVisible({ timeout: 10_000 });
   }
 
   /**
-   * JLPT filter button on the MAIN /grammar page (card_list_view renders
-   * `grammar-filter-jlpt-<level>`). Not to be confused with selectLevel —
-   * that one drives the LevelSelector inside the add-grammar DRAWER and
-   * waits for drawer items, so it hangs forever on the main page.
+   * Step band filter on the MAIN /grammar page (card_list_view renders
+   * `grammar-filter-step-<step>` chips, only for steps present in the
+   * list). Clicks the first present tier chip of the band. Not to be
+   * confused with selectLevel — that one drives the LevelSelector inside
+   * the add-grammar DRAWER and waits for drawer items, so it hangs
+   * forever on the main page.
    */
-  async selectJlptFilter(level: GrammarLevel): Promise<void> {
+  async selectBandFilter(band: string): Promise<void> {
+    const tiers =
+      band === "C2"
+        ? ["c2"]
+        : [`${band.toLowerCase()}-1`, `${band.toLowerCase()}-2`, `${band.toLowerCase()}-3`];
     await this.page
-      .getByTestId(`grammar-filter-jlpt-${level.toLowerCase()}`)
+      .locator(tiers.map((tier) => `[data-testid="grammar-filter-step-${tier}"]`).join(", "))
+      .first()
       .click({ timeout: 30_000 });
   }
 

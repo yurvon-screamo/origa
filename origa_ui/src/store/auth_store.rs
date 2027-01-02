@@ -53,6 +53,11 @@ pub struct AuthStore {
     /// Last OAuth error message (shown on login page)
     pub oauth_error: RwSignal<Option<String>>,
 
+    /// The cross-origin backend bridge (task origa#3581) could not run
+    /// (backend unreachable at preflight): the login page shows the
+    /// failure alert with a retry; the stashed `next` is restored.
+    pub bridge_failed: RwSignal<bool>,
+
     /// Sync operation in progress
     pub is_syncing: RwSignal<bool>,
 
@@ -110,6 +115,7 @@ impl AuthStore {
             is_checking_session: RwSignal::new(true),
             is_oauth_loading: RwSignal::new(false),
             oauth_error: RwSignal::new(None),
+            bridge_failed: RwSignal::new(false),
             is_syncing: RwSignal::new(false),
             is_vocabulary_loaded: RwSignal::new(false),
             is_kanji_loaded: RwSignal::new(false),
@@ -472,6 +478,9 @@ impl AuthStore {
         self.is_logging_out.set(true);
 
         let _ = self.client.logout().await;
+
+        crate::repository::backend_api::clear_external_next();
+        self.bridge_failed.set(false);
 
         self.clear_auth_state().await;
 

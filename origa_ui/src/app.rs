@@ -118,52 +118,67 @@ pub fn App() -> impl IntoView {
         }
     });
 
-    // AD-3: SPA navigate Effect — always mounted in App() (unlike the Login
-    // page which can unmount). Watches is_authenticated() and navigates to
-    // /home ONLY when the user is on /login. This covers the OAuth path where
-    // set_oauth_session writes the session asynchronously via IPC + Store and
-    // the /login route renders Login directly (outside ProtectedRoute), so
-    // without an explicit navigate the user would stay on /login after
-    // authentication.
-    //
-    // The email/password path does NOT need this Effect: the user is on /
-    // (root), which renders <ProtectedRoute><Home/></ProtectedRoute>. After
-    // user.set(Some), ProtectedRoute renders Home, and Home's onboarding guard
-    // redirects new users to /onboarding. Navigating to /home from / would
-    // create a transient /home URL that races with E2E waitForURL assertions.
-    //
-    // The URL guard also prevents the Effect from clobbering deep links when a
-    // user reloads on a protected route (/words, /kanji, ...): check_session
-    // flips is_authenticated false→true, but current_path is /words (not
-    // /login), so no navigate fires. The pathname is read via web_sys (no
-    // reactive subscription) so the Effect only re-runs when is_authenticated
-    // actually changes.
-    //
-    // KNOWN LIMITATION: the OAuth path still produces a transient /home URL
-    // (/login → /home → /onboarding for new users). This is the same race
-    // window that was fixed for email/password, but there are currently no
-    // OAuth E2E tests with URL assertions that would catch it. If such tests
-    // are added, the OAuth callback handler should navigate directly to
-    // /onboarding for new users (or the Effect should be replaced with a
-    // route-level guard).
-    const LOGIN_REDIRECT_PATH: &str = "/login";
+    // AD-3 + bridge (task origa#3581): SPA navigate Effect — always
+    // mounted in App() (unlike the Login page which can unmount). Watches
+    // is_authenticated() and decides ONCE per flip (path + stash are read
+    // untracked, so deep-link reloads are unaffected):
+    // - a stashed absolute backend next → the cross-origin bridge runs
+    //   (top-level form POST plants the backend session — the source of
+    //   the flip does not matter: email/password, OAuth callback or
+    //   check_session of an already signed-in user opening
+    //   /login?next=… from a chat bot);
+    // - a stashed relative next (/consent, /connections) → navigate
+    //   there (plan review finding 6);
+    // - no stash on /login → the historical /home navigation (OAuth
+    //   path where /login renders outside ProtectedRoute).
+    // The email/password path from / does not need navigation: user.set
+    // flips ProtectedRoute to Home directly.
     let auth_store_for_nav = auth_store.clone();
     Effect::new(move |_| {
         if auth_store_for_nav.is_authenticated().get() {
             let current_path = web_sys::window()
                 .and_then(|w| w.location().pathname().ok())
                 .unwrap_or_default();
-            if current_path == LOGIN_REDIRECT_PATH {
-                debug!(
-                    current_path,
-                    "redirect_decision: on /login → navigate to /home"
-                );
-                navigate("/home", Default::default());
-            } else {
-                trace!(
-                    current_path,
-                    "redirect_decision: authenticated but not on /login, no navigate"
-                );
+            let api_base = crate::core::config::backend_api_url();
+            let stash = crate::repository::backend_api::peek_external_next();
+            match crate::repository::backend_api::login_redirect_decision(
+                &current_path,
+                true,
+                stash.as_deref(),
+                &api_base,
+            ) {
+                crate::repository::backend_api::RedirectDecision::Bridge(raw) => {
+                    crate::repository::backend_api::take_external_next();
+                    debug!(
+                        current_path,
+                        "redirect_decision: external next → backend bridge"
+                    );
+                    crate::repository::backend_api::run_bridge(
+                        auth_store_for_nav.bridge_failed,
+                        raw,
+                    );
+                },
+                crate::repository::backend_api::RedirectDecision::NavigateTo(relative) => {
+                    crate::repository::backend_api::take_external_next();
+                    debug!(
+                        current_path,
+                        relative, "redirect_decision: external relative next → navigate"
+                    );
+                    navigate(&relative, Default::default());
+                },
+                crate::repository::backend_api::RedirectDecision::NavigateHome => {
+                    debug!(
+                        current_path,
+                        "redirect_decision: on /login → navigate to /home"
+                    );
+                    navigate("/home", Default::default());
+                },
+                crate::repository::backend_api::RedirectDecision::Nothing => {
+                    trace!(
+                        current_path,
+                        "redirect_decision: authenticated but not on /login, no navigate"
+                    );
+                },
             }
         }
     });

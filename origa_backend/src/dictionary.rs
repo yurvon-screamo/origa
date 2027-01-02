@@ -8,15 +8,15 @@
 //! (task origa#3165, slice 2).
 
 use origa::dictionary::counters::init_counters;
-use origa::dictionary::furigana_dict::init_furigana_dict;
+use origa::dictionary::furigana_dict::{init_furigana_dict, install_archived_furigana};
+use origa::dictionary::vocabulary::word_steps::WordStepTable;
 use origa::dictionary::grammar::{GrammarData, init_grammar};
 use origa::dictionary::kanji::{KanjiData, init_kanji};
 use origa::dictionary::kanji_components::init_kanji_components;
-use origa::dictionary::vocabulary::word_steps::WordStepTable;
 use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 use origa::domain::{
-    JapaneseLevel, JlptContent, StepContent, StudyCard, jlpt_set_id, resolve_set_path,
-    set_jlpt_content, set_step_content,
+    JapaneseLevel, JlptContent, StepContent, StudyCard, jlpt_set_id, jlpt_set_level,
+    loaded_jlpt_content, resolve_set_path, set_jlpt_content, set_step_content,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -25,25 +25,37 @@ use std::path::PathBuf;
 use std::sync::{OnceLock, RwLock};
 use std::time::Duration;
 
-/// Words of the well-known sets loaded at startup (JLPT sets today),
-/// keyed by set id. Read by `import_set` and `list_sets`.
-static SET_WORDS: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
-
-/// Words of a loaded well-known set, when the id is known.
+/// Words of a loaded well-known set, when the id is known. Derived from
+/// the installed `JlptContent` (the single copy of the set words since
+/// task origa#3581: a second cloned index duplicated every word list).
+/// The content holds a hash set, so the returned order is sorted for
+/// determinism; `import_set` only cares about the word set.
 pub fn set_words(set_id: &str) -> Option<Vec<String>> {
-    SET_WORDS.get().and_then(|sets| sets.get(set_id).cloned())
+    let level = jlpt_set_level(set_id)?;
+    let mut words: Vec<String> = loaded_jlpt_content()?
+        .words_by_level
+        .get(&level)?
+        .iter()
+        .cloned()
+        .collect();
+    words.sort();
+    Some(words)
 }
 
 /// Set ids loaded at startup, with their sizes.
 pub fn loaded_sets() -> Vec<(String, usize)> {
-    SET_WORDS
-        .get()
-        .map(|sets| {
-            sets.iter()
-                .map(|(id, words)| (id.clone(), words.len()))
-                .collect()
+    let Some(content) = loaded_jlpt_content() else {
+        return Vec::new();
+    };
+    JapaneseLevel::ALL
+        .iter()
+        .filter_map(|level| {
+            content
+                .words_by_level
+                .get(level)
+                .map(|words| (jlpt_set_id(*level), words.len()))
         })
-        .unwrap_or_default()
+        .collect()
 }
 
 const WORD_PIN: &str = include_str!("../../origa/tests/fixtures/word_identity_corpus.sha256");
@@ -503,9 +515,69 @@ async fn install_example_index(
     origa::dictionary::example::init_example_index(&text).map_err(|e| e.to_string())
 }
 
+/// Furigana from the CDN rkyv blob when the corpus carries one (the
+/// zero-copy archived view replaces the owned text dictionary: measured
+/// ~175 MB owned vs ~83 MB archived on the local corpus, task
+/// origa#3581 C0b/C6). The blob bytes must match the manifest entry and
+/// the header guard must match the manifest hash of the text source,
+/// exactly like the client's loader; any rejection falls back to the
+/// verified text file.
+async fn init_furigana(
+    source: &Source,
+    pinned: &HashMap<String, String>,
+    manifest: &Manifest,
+) -> Result<(), DictionaryError> {
+    use origa::dictionary::cdn_blob::{guard_expectation, guard_matches, split_blob};
+    const TEXT_PATH: &str = "dictionaries/JmdictFurigana.txt";
+    const BLOB_PATH: &str = "dictionaries/JmdictFurigana.rkyv";
+    match source.bytes(BLOB_PATH).await {
+        Ok(bytes) => match verify_bytes(BLOB_PATH, &bytes, pinned, manifest) {
+            Ok(()) => match split_blob(&bytes) {
+                Ok((header, payload)) => {
+                    let expectation =
+                        guard_expectation(Some(&[manifest.files.get(TEXT_PATH).cloned()]));
+                    if guard_matches(&header, &expectation) {
+                        match origa::dictionary::furigana_dict::access_furigana_payload(payload) {
+                            Ok(view) => {
+                                return install_archived_furigana(view)
+                                    .map_err(|e| DictionaryError::Parse(e.to_string()));
+                            },
+                            Err(e) => {
+                                tracing::warn!(error = %e, "furigana rkyv payload rejected, falling back to text");
+                            },
+                        }
+                    } else {
+                        tracing::warn!(
+                            "furigana rkyv blob stale against the manifest guard, falling back to text"
+                        );
+                    }
+                },
+                Err(e) => {
+                    tracing::warn!(error = %e, "furigana rkyv blob header rejected, falling back to text");
+                },
+            },
+            Err(e) => {
+                tracing::warn!(error = %e, "furigana rkyv blob failed verification, falling back to text");
+            },
+        },
+        Err(e) => {
+            tracing::warn!(error = %e, "furigana rkyv blob unavailable, falling back to text");
+        },
+    }
+    let text = {
+        let bytes = source.bytes(TEXT_PATH).await?;
+        verify_bytes(TEXT_PATH, &bytes, pinned, manifest)?;
+        String::from_utf8(bytes).map_err(|e| DictionaryError::Parse(format!("{TEXT_PATH}: {e}")))?
+    };
+    init_furigana_dict(&text).map_err(|e| DictionaryError::Parse(e.to_string()))
+}
+
 /// Loads the whole dictionary and installs it into the `origa` globals.
-/// Fails before installing anything when a pin disagrees with the manifest
-/// or with the bytes read.
+/// Every file is hash-gated (pin or manifest) before it is parsed, and
+/// files load interleaved: a pin disagreement fails the startup, but
+/// dictionaries installed before the failing file stay installed in
+/// this process — moot, because the caller treats the error as fatal
+/// and the process does not serve.
 pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     let started = std::time::Instant::now();
     let manifest: Manifest = serde_json::from_slice(&source.bytes("manifest.json").await?)
@@ -527,92 +599,95 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
         }
     }
 
-    // Dictionary files through one gate: bytes hash must equal the pin for
-    // pinned paths and the manifest for the rest.
-    let mut verified: HashMap<String, Vec<u8>> = HashMap::new();
-    let mut read_verified = |path: &str, bytes: Vec<u8>| -> Result<(), DictionaryError> {
-        verify_bytes(path, &bytes, &pinned, &manifest)?;
-        verified.insert(path.to_string(), bytes);
-        Ok(())
-    };
+    // Dictionary files through one gate, interleaved: each file is read,
+    // verified and parsed before the next is read, so the raw corpus
+    // bytes never all sit in memory at once (task origa#3581, C6: the
+    // previous read-all-then-parse-all staging held every file's bytes
+    // in one map on top of the structures being built).
+    async fn read_text(
+        source: &Source,
+        path: &str,
+        pinned: &HashMap<String, String>,
+        manifest: &Manifest,
+    ) -> Result<String, DictionaryError> {
+        let bytes = source.bytes(path).await?;
+        verify_bytes(path, &bytes, pinned, manifest)?;
+        String::from_utf8(bytes).map_err(|e| DictionaryError::Parse(format!("{path}: {e}")))
+    }
 
+    let mut chunks: Vec<String> = Vec::with_capacity(11);
     for index in 1..=11 {
         let path = format!("dictionary/chunk_{index:02}.json");
-        let bytes = source.bytes(&path).await?;
-        read_verified(&path, bytes)?;
+        chunks.push(read_text(source, &path, &pinned, &manifest).await?);
     }
-    let furigana = source.bytes("dictionaries/JmdictFurigana.txt").await?;
-    read_verified("dictionaries/JmdictFurigana.txt", furigana)?;
-    for path in [
-        "dictionary/kanji.json",
-        "grammar/grammar_v3.json",
-        "dictionary/kanji_components.json",
-        "counters/counters.json",
-    ] {
-        let bytes = source.bytes(path).await?;
-        read_verified(path, bytes)?;
-    }
-    for level in JapaneseLevel::ALL {
-        let path = resolve_set_path(&jlpt_set_id(level));
-        let bytes = source.bytes(&path).await?;
-        read_verified(&path, bytes)?;
-    }
-
-    let mut text = |path: &str| -> Result<String, DictionaryError> {
-        let bytes = verified
-            .remove(path)
-            .ok_or_else(|| DictionaryError::Parse(format!("{path}: not read")))?;
-        String::from_utf8(bytes).map_err(|e| DictionaryError::Parse(format!("{path}: {e}")))
-    };
-    let mut chunk = |index: usize| -> Result<String, DictionaryError> {
-        text(&format!("dictionary/chunk_{index:02}.json"))
-    };
-
+    let [
+        chunk_01,
+        chunk_02,
+        chunk_03,
+        chunk_04,
+        chunk_05,
+        chunk_06,
+        chunk_07,
+        chunk_08,
+        chunk_09,
+        chunk_10,
+        chunk_11,
+    ]: [String; 11] = chunks
+        .try_into()
+        .map_err(|_| DictionaryError::Parse("vocabulary chunks: expected 11".to_string()))?;
     init_vocabulary(VocabularyChunkData {
-        chunk_01: chunk(1)?,
-        chunk_02: chunk(2)?,
-        chunk_03: chunk(3)?,
-        chunk_04: chunk(4)?,
-        chunk_05: chunk(5)?,
-        chunk_06: chunk(6)?,
-        chunk_07: chunk(7)?,
-        chunk_08: chunk(8)?,
-        chunk_09: chunk(9)?,
-        chunk_10: chunk(10)?,
-        chunk_11: chunk(11)?,
+        chunk_01,
+        chunk_02,
+        chunk_03,
+        chunk_04,
+        chunk_05,
+        chunk_06,
+        chunk_07,
+        chunk_08,
+        chunk_09,
+        chunk_10,
+        chunk_11,
     })
     .map_err(|e| DictionaryError::Parse(e.to_string()))?;
-    init_furigana_dict(&text("dictionaries/JmdictFurigana.txt")?)
-        .map_err(|e| DictionaryError::Parse(e.to_string()))?;
+
+    init_furigana(source, &pinned, &manifest).await?;
+
     init_kanji(KanjiData {
-        kanji_json: text("dictionary/kanji.json")?,
+        kanji_json: read_text(source, "dictionary/kanji.json", &pinned, &manifest).await?,
     })
     .map_err(|e| DictionaryError::Parse(e.to_string()))?;
     init_grammar(GrammarData {
-        grammar_json: text("grammar/grammar_v3.json")?,
+        grammar_json: read_text(source, "grammar/grammar_v3.json", &pinned, &manifest).await?,
     })
     .map_err(|e| DictionaryError::Parse(e.to_string()))?;
-    init_kanji_components(&text("dictionary/kanji_components.json")?)
-        .map_err(|e| DictionaryError::Parse(e.to_string()))?;
+    init_kanji_components(
+        &read_text(
+            source,
+            "dictionary/kanji_components.json",
+            &pinned,
+            &manifest,
+        )
+        .await?,
+    )
+    .map_err(|e| DictionaryError::Parse(e.to_string()))?;
     init_tokenizer_dictionary(source, &manifest, &pinned).await?;
-    init_counters(&text("counters/counters.json")?).map_err(DictionaryError::Parse)?;
+    init_counters(&read_text(source, "counters/counters.json", &pinned, &manifest).await?)
+        .map_err(DictionaryError::Parse)?;
 
     // JLPT content mirrors the client loader: index what is installed,
     // then the word lists themselves.
     let mut content = JlptContent::new();
     content.index_kanji();
     content.index_grammar();
-    let mut loaded_sets_map: HashMap<String, Vec<String>> = HashMap::new();
     for level in JapaneseLevel::ALL {
         let path = resolve_set_path(&jlpt_set_id(level));
-        let json = text(&path)?;
+        let json = read_text(source, &path, &pinned, &manifest).await?;
         #[derive(Deserialize)]
         struct WordsFile {
             words: Vec<String>,
         }
         let file: WordsFile = serde_json::from_str(&json)
             .map_err(|e| DictionaryError::Parse(format!("{path}: {e}")))?;
-        loaded_sets_map.insert(jlpt_set_id(level), file.words.clone());
         content
             .words_by_level
             .entry(level)
@@ -621,12 +696,11 @@ pub async fn load(source: &Source) -> Result<(), DictionaryError> {
     }
     content.index_counters();
     set_jlpt_content(content);
-    let _ = SET_WORDS.set(loaded_sets_map);
 
     // Step content (uwuwu#3164): the word steps table joined with the kanji
     // and grammar installed above. An older corpus without the table or
     // the marking leaves the step content empty; MCP tools read JLPT.
-    match text("dictionary/word_steps.json") {
+    match read_text(source, "dictionary/word_steps.json", &pinned, &manifest).await {
         Ok(json) => match WordStepTable::parse(&json) {
             Ok(words) => {
                 let content = StepContent::from_dictionaries(

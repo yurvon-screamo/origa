@@ -538,26 +538,55 @@ Given("у пользователя есть грамматика несколь�
   await expect(grammarPage.grammarGrid).toBeVisible({ timeout: 30_000 });
 });
 
+const JLPT_BANDS: Record<string, string[]> = {
+  N5: ["a1-1", "a1-2", "a1-3"],
+  N4: ["a2-1", "a2-2", "a2-3"],
+  N3: ["b1-1", "b1-2", "b1-3"],
+  N2: ["b2-1", "b2-2", "b2-3"],
+  N1: ["c1-1", "c1-2", "c1-3"],
+};
+const ALL_STEP_SUFFIXES = [
+  "a1-1", "a1-2", "a1-3", "a2-1", "a2-2", "a2-3",
+  "b1-1", "b1-2", "b1-3", "b2-1", "b2-2", "b2-3",
+  "c1-1", "c1-2", "c1-3", "c2", "other",
+];
+
 When(
   "выбирает фильтр уровня грамматики {string}",
   async ({ page }, level: string) => {
-    const testid = `grammar-filter-jlpt-${level.toLowerCase()}`;
-    await page.getByTestId(testid).click();
+    const tiers = JLPT_BANDS[level];
+    await page
+      .locator(
+        tiers
+          .map((tier) => `[data-testid="grammar-filter-step-${tier}"]`)
+          .join(", "),
+      )
+      .first()
+      .click({ timeout: 30_000 });
   },
 );
 
 Then(
   "отображается только группа грамматики уровня {string}",
   async ({ page }, level: string) => {
-    await expect(page.getByTestId(`grammar-grid-${level}`)).toBeVisible({
-      timeout: 10_000,
-    });
-    for (const other of ["N5", "N4", "N3", "N2", "N1", "other"]) {
-      if (other !== level) {
-        await expect(
-          page.getByTestId(`grammar-grid-${other}`),
-        ).not.toBeVisible();
+    const bandTiers = JLPT_BANDS[level];
+    const visible: string[] = [];
+    for (const suffix of ALL_STEP_SUFFIXES) {
+      if (
+        await page
+          .getByTestId(`grammar-grid-${suffix}`)
+          .isVisible()
+          .catch(() => false)
+      ) {
+        visible.push(suffix);
       }
+    }
+    expect(visible.length, "хотя бы одна группа полосы видна").toBeGreaterThan(0);
+    for (const suffix of visible) {
+      expect(
+        bandTiers,
+        `видимая группа ${suffix} принадлежит полосе уровня ${level}`,
+      ).toContain(suffix);
     }
   },
 );

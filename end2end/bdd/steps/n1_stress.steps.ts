@@ -156,13 +156,13 @@ Then("поиск находит слово из корпуса N1", async ({ pag
   });
 });
 
-When("открывается раздел кандзи уровня N1", async ({ page }) => {
+When("открывается раздел кандзи полосы C1", async ({ page }) => {
   const kanji = new KanjiPage(page);
   await kanji.goto();
   await expect(kanji.kanjiPage).toBeVisible();
   // The MAIN page filter (card_list_view), NOT the drawer's LevelSelector:
   // kanji-level-* only exists inside the add-kanji drawer.
-  await kanji.selectJlptFilter("N1");
+  await kanji.selectBandFilter("C1");
 });
 
 Then("сетка кандзи отображается", async ({ page }) => {
@@ -176,7 +176,7 @@ Then("карточка кандзи открывается", async ({ page }) =>
   await expect(page).toHaveURL(/\/kanji\/.+/, { timeout: 30_000 });
 });
 
-When("открывается раздел грамматики уровня N2", async ({ page }) => {
+When("открывается раздел грамматики полосы B2", async ({ page }) => {
   const grammar = new GrammarPage(page);
   await grammar.goto();
   await expect(grammar.grammarPage).toBeVisible();
@@ -184,10 +184,10 @@ When("открывается раздел грамматики уровня N2",
   // the v2/v3 corpora); N1 grammar content has since landed, but the
   // scenario keeps exercising N2 — switching the level is a separate
   // decision from this cleanup.
-  await grammar.selectJlptFilter("N2");
+  await grammar.selectBandFilter("B2");
 });
 
-Then("список правил грамматики уровня N2 отображается", async ({ page }) => {
+Then("список правил грамматики полосы B2 отображается", async ({ page }) => {
   const grammar = new GrammarPage(page);
   // N2 ships 123 rules — the list must render a real subset of them
   // (progressive render: wait for the first item, then require a

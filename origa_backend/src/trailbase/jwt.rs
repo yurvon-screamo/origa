@@ -1,7 +1,12 @@
-//! Reading the TrailBase access token's claims. The token arrives directly
-//! from TrailBase over the connection the backend opened itself, so the
-//! claims are read without signature verification, exactly as the client
-//! does (`origa_ui/src/repository/trailbase_auth.rs`).
+//! Reading a TrailBase access token's claims. Two trust shapes exist:
+//! tokens TrailBase issued on this backend's own connection (login and
+//! refresh responses) are decoded as-is, exactly as the client does
+//! (`origa_ui/src/repository/trailbase_auth.rs`). Caller-supplied tokens
+//! (the bridge form, the Bearer of the JSON calls) are NEVER trusted
+//! from the claims alone: the subject is read to locate the records
+//! probe, and TrailBase verifies the signature itself on that records
+//! read before any claim is acted on (`validate_subject` in
+//! `oauth/routes.rs`).
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct JwtClaims {

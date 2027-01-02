@@ -15,8 +15,8 @@ use crate::pages::shared::{
     LoadErrorScreen, ResourceDownloadConsent, is_resource_download_consented,
 };
 use crate::pages::{
-    Counters, CountersDetail, Examples, Grammar, GrammarDetail, Home, Kanji, KanjiDetail, Lesson,
-    Login, Onboarding, Phrases, Profile, Sets, WordDetail, Words,
+    AccessConnections, AccessConsent, Counters, CountersDetail, Examples, Grammar, GrammarDetail,
+    Home, Kanji, KanjiDetail, Lesson, Login, Onboarding, Phrases, Profile, Sets, WordDetail, Words,
 };
 use crate::store::auth_store::AuthStore;
 use crate::store::connectivity::ConnectivityStore;
@@ -879,6 +879,8 @@ pub fn AppRoutes() -> impl IntoView {
                 <Route path=path!("kanji") view=|| view! { <ProtectedRoute><Kanji/></ProtectedRoute> } />
                 <Route path=path!("lesson") view=|| view! { <ProtectedRoute><Lesson/></ProtectedRoute> } />
                 <Route path=path!("sets") view=|| view! { <ProtectedRoute><Sets/></ProtectedRoute> } />
+                <Route path=path!("consent") view=AccessConsent />
+                <Route path=path!("connections") view=AccessConnections />
             </Routes>
             <BottomTabBar test_id="bottom-tab" />
         </main>

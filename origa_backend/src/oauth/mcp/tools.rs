@@ -583,8 +583,8 @@ async fn execute(
 }
 
 /// The native language of a learning row created for a chat account.
-fn native_language(lang: crate::oauth::pages::Lang) -> origa::domain::NativeLanguage {
-    use crate::oauth::pages::Lang;
+fn native_language(lang: crate::oauth::lang::Lang) -> origa::domain::NativeLanguage {
+    use crate::oauth::lang::Lang;
     use origa::domain::NativeLanguage;
     match lang {
         Lang::Ru => NativeLanguage::Russian,
