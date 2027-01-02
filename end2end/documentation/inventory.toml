@@ -899,18 +899,6 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
-[[states.published]]
-frame = "lesson-acquaintance-word-reading--word-presentation--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--desktop-6a83c152.png"
-uploadedSha256 = "6a83c152403623640dca223840e98c3b25d802b73966cef128a44d99329ef1d4"
-uploadedAt = "2026-12-22T04:08:40.526Z"
-
-[[states.published]]
-frame = "lesson-acquaintance-word-reading--word-presentation--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-word-reading--word-presentation--mobile-8d0157d4.png"
-uploadedSha256 = "8d0157d454d69405efee6a93fb1f4bf902fc052fbc26d49ab846893d1f495191"
-uploadedAt = "2026-12-22T04:08:42.851Z"
-
 [[states]]
 id = "variation:acquaintance-word-audio-front"
 kind = "variation"
@@ -976,18 +964,6 @@ screens = ["grammar-presentation", "grammar-details"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-presentation--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--desktop-420bf10f.png"
-uploadedSha256 = "420bf10f2b9f75a1d3d5b170c49dc8ff39aac8cb8a42fab058b4a3a2c081aa79"
-uploadedAt = "2026-12-22T04:08:31.127Z"
-
-[[states.published]]
-frame = "lesson-acquaintance-grammar--grammar-presentation--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-acquaintance-grammar--grammar-presentation--mobile-1976de73.png"
-uploadedSha256 = "1976de73bf0c0166e1f8914483ae569d479eedcc4d8933387b356f6365ad4f6f"
-uploadedAt = "2026-12-22T04:08:36.507Z"
 
 [[states]]
 id = "variation:acquaintance-counter-slide"
@@ -1231,30 +1207,6 @@ viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
 
-[[states.published]]
-frame = "lesson-grammar-mutated--grammar-mutated-front--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--desktop-8494fd3b.png"
-uploadedSha256 = "8494fd3b047c0db35763a8c02c80ffb6591c4cc9eaa09a9dfca4adfded90e4c4"
-uploadedAt = "2026-12-22T04:08:48.387Z"
-
-[[states.published]]
-frame = "lesson-grammar-mutated--grammar-mutated-answer--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--desktop-77197106.png"
-uploadedSha256 = "7719710621488835481bf480307ef595df5107f4a864e719d02947c9194ead36"
-uploadedAt = "2026-12-22T04:08:49.528Z"
-
-[[states.published]]
-frame = "lesson-grammar-mutated--grammar-mutated-front--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-front--mobile-351c8881.png"
-uploadedSha256 = "351c888102cfc1aacb5c3fec8f27d440d13745355f57ed8ee2b0285b22523e52"
-uploadedAt = "2026-12-22T04:08:50.401Z"
-
-[[states.published]]
-frame = "lesson-grammar-mutated--grammar-mutated-answer--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-grammar-mutated--grammar-mutated-answer--mobile-db6c55ef.png"
-uploadedSha256 = "db6c55efd0935969e40ed499bf16f2ec3677d34b4e3bd4857152404d7ed0b5f6"
-uploadedAt = "2026-12-22T04:08:51.271Z"
-
 [[states]]
 id = "variation:lesson-grammar-quiz"
 kind = "variation"
@@ -1319,18 +1271,6 @@ screens = ["lesson-empty"]
 viewports = ["desktop", "mobile"]
 status = "covered"
 feature = "lesson"
-
-[[states.published]]
-frame = "lesson-empty--lesson-empty--desktop--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--desktop-f519dfd5.png"
-uploadedSha256 = "f519dfd5a27e5016395d6394d71cb01938f483f40ad1262d2aefb07c64ad3a0c"
-uploadedAt = "2026-12-22T04:08:45.568Z"
-
-[[states.published]]
-frame = "lesson-empty--lesson-empty--mobile--ru-RU"
-url = "https://s3.origa.uwuwu.net/pr-screenshots/restore-published-2865c/lesson-empty--lesson-empty--mobile-209e4680.png"
-uploadedSha256 = "209e4680d6e6d28db600129cf8c6119f85f5054ec08f6b43699d8460972711e9"
-uploadedAt = "2026-12-22T04:08:47.316Z"
 
 [[states]]
 id = "surface:lists-empty"
