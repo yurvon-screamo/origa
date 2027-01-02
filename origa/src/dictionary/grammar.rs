@@ -3,7 +3,7 @@ use std::{collections::HashMap, collections::HashSet, sync::OnceLock};
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
 
-use crate::domain::{JapaneseLevel, NativeLanguage, OrigaError, PartOfSpeech};
+use crate::domain::{JapaneseLevel, NativeLanguage, OrigaError, PartOfSpeech, Step};
 
 pub static GRAMMAR_RULES: OnceLock<Vec<GrammarRule>> = OnceLock::new();
 
@@ -72,6 +72,10 @@ pub fn get_rules_by_level(level: &JapaneseLevel) -> Vec<&'static GrammarRule> {
 pub struct GrammarRule {
     rule_id: Ulid,
     level: JapaneseLevel,
+    /// Ступень Origa (uwuwu#3164): поле `step` корпуса; в провод не пишется,
+    /// у корпуса без разметки `None`.
+    #[serde(default, skip_serializing)]
+    step: Option<Step>,
     content: HashMap<NativeLanguage, GrammarRuleContent>,
     format_map: Option<HashMap<PartOfSpeech, Vec<FormatAction>>>,
     #[serde(default)]
@@ -503,6 +507,7 @@ impl GrammarRule {
         Self {
             rule_id,
             level,
+            step: None,
             content,
             format_map,
             keywords: vec![],
@@ -520,6 +525,7 @@ impl GrammarRule {
         Self {
             rule_id,
             level,
+            step: None,
             content,
             format_map,
             keywords,
@@ -532,6 +538,10 @@ impl GrammarRule {
 
     pub fn level(&self) -> &JapaneseLevel {
         &self.level
+    }
+
+    pub fn step(&self) -> Option<Step> {
+        self.step
     }
 
     pub fn content(&self, lang: &NativeLanguage) -> &GrammarRuleContent {
@@ -1063,5 +1073,52 @@ mod tests_language_fallback {
         // GrammarContentNotFound.
         assert_eq!(rule.content(&NativeLanguage::English).title(), "");
         assert_eq!(rule.content(&NativeLanguage::Korean).explanation(), "");
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::*;
+
+    fn rule(step_field: &str) -> String {
+        format!(
+            r#"{{"rule_id":"01G000000000000000WG000000","level":"N4",{step_field}"content":{{}},"format_map":null}}"#
+        )
+    }
+
+    #[test]
+    fn grammar_step_reads_the_marked_corpus_field() {
+        let parsed: GrammarRule =
+            serde_json::from_str(&rule(r#""step":"A2-1","#)).expect("marked rule");
+        assert_eq!(parsed.step(), Some(Step::A2_1));
+        assert_eq!(parsed.level(), &JapaneseLevel::N4);
+    }
+
+    #[test]
+    fn grammar_step_is_none_for_a_corpus_without_marking() {
+        let parsed: GrammarRule = serde_json::from_str(&rule("")).expect("unmarked rule");
+        assert_eq!(parsed.step(), None);
+    }
+
+    /// The step stays out of the wire form: a serialized rule is unchanged.
+    #[test]
+    fn grammar_step_is_not_serialized() {
+        let parsed: GrammarRule =
+            serde_json::from_str(&rule(r#""step":"A2-1","#)).expect("marked rule");
+        let json = serde_json::to_string(&parsed).expect("serialize");
+        assert!(!json.contains("\"step\""), "{json}");
+    }
+
+    /// Released clients deserialize `grammar_v3.json` with the previous
+    /// struct: the extra `step` field is ignored (LV-3164-9).
+    #[test]
+    fn previous_grammar_shape_reads_the_marked_file() {
+        #[derive(Deserialize)]
+        struct PreviousRule {
+            level: String,
+        }
+        let parsed: PreviousRule = serde_json::from_str(&rule(r#""step":"A2-1","#))
+            .expect("released shape reads the file");
+        assert_eq!(parsed.level, "N4");
     }
 }
