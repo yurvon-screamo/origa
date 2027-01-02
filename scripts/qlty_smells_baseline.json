@@ -52,7 +52,6 @@
     "scripts/revise_grammar_content.py": 111,
     "scripts/store_screenshots.py": 78,
     "scripts/subset_fonts.py": 81,
-    "scripts/translate_examples.py": 80,
     "tauri/gen/apple/ShareExtension/ShareViewController.swift": 50,
     "tauri/scripts/check_release_dex.py": 50,
     "translator/judge/train_d1.py": 58,
