@@ -6,15 +6,17 @@ import {
   canaryFrames,
   checkCanaryExpectations,
   loadCanaryFixtures,
+  type CanaryFixture,
+} from "../shots/examiner/static-canary.ts";
+import {
   registryFrame,
-  renderStaticReport,
-  runStaticExam,
   selectFrames,
   verifyFramePins,
-  type CanaryFixture,
   type ShardSpec,
   type StaticFrame,
-} from "../shots/examiner/static.ts";
+} from "../shots/examiner/static-frames.ts";
+import { renderStaticReport } from "../shots/examiner/static-report.ts";
+import { runStaticExam } from "../shots/examiner/static.ts";
 import { loadExamModel } from "../shots/examiner/model.ts";
 import { collectUnanswered } from "../shots/examiner/report.ts";
 import {

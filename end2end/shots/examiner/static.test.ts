@@ -4,15 +4,17 @@ import { test } from "node:test";
 import type { ExamRecord, ExamVerdict } from "./examine.ts";
 import { parseExamModel } from "./model.ts";
 import {
-  assertPngPin,
   checkCanaryExpectations,
-  examStaticFrame,
-  renderStaticReport,
+  type CanaryFixture,
+} from "./static-canary.ts";
+import {
+  assertPngPin,
   selectFrames,
   staticState,
-  type CanaryFixture,
   type StaticFrame,
-} from "./static.ts";
+} from "./static-frames.ts";
+import { renderStaticReport } from "./static-report.ts";
+import { examStaticFrame } from "./static.ts";
 import { classifyTiers, isHardFailure } from "./tiers.ts";
 
 function frame(overrides: Partial<StaticFrame> = {}): StaticFrame {
