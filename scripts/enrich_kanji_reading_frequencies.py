@@ -25,10 +25,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import audit_kanji_readings as audit  # noqa: E402
+import furigana_spans as spans  # noqa: E402
+import kanji_reading_coverage as audit  # noqa: E402
 from _cdn_corpus import corpus_dir  # noqa: E402 — after sys.path bootstrap
 
-FURIGANA_PATH = audit.FURIGANA_PATH
+FURIGANA_PATH = corpus_dir() / "dictionaries" / "JmdictFurigana.txt"
 KANJI_PATH = corpus_dir() / "dictionary" / "kanji.json"
 
 RARE_THRESHOLD = 5
@@ -59,7 +60,7 @@ def compute_frequencies(
         freqs: dict[str, int] = {}
 
         for r in entry["on_readings"]:
-            r_hira = audit.kata_to_hira(r)
+            r_hira = spans.kata_to_hira(r)
             freq = sum(
                 1
                 for w in corpus_words
@@ -68,7 +69,7 @@ def compute_frequencies(
             freqs[r] = freq
 
         for r in entry["kun_readings"]:
-            r_hira = audit.kata_to_hira(r)
+            r_hira = spans.kata_to_hira(r)
             freq = sum(
                 1
                 for w in corpus_words
@@ -186,7 +187,7 @@ def main() -> int:
     print(f"  Total kanji: {len(kanji_list)}")
 
     print("Building furigana lookup (this takes a few seconds)...")
-    furigana_lookup = audit.build_furigana_lookup(FURIGANA_PATH)
+    furigana_lookup = spans.build_furigana_lookup(FURIGANA_PATH)
     print(f"  Words in furigana lookup: {len(furigana_lookup)}")
 
     print("Building kanji -> words index...")
