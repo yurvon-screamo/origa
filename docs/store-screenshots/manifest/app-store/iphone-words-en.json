@@ -2,8 +2,8 @@
   "id": "app-store/iphone-words-en",
   "store": "app-store",
   "file": "app-store/iphone-words--en.png",
-  "sha256": "9e04bc61fb4d867e7c4a2bf974c27c5b97737c0e20463be1223190fc9e86457f",
-  "bytes": 156005,
+  "sha256": "ba97a809ecf869714a89dc0d5d8b31f521e7452aa0782da0d361300316efc1dc",
+  "bytes": 163139,
   "width": 390,
   "height": 844,
   "frame": "words--words--mobile--en-US",
@@ -11,6 +11,6 @@
   "locale": "en-US",
   "channel": "app-store-iphone-en",
   "proof": "stamped",
-  "capturedAt": "2026-12-31T19:06:30.623Z",
-  "commit": "153069a2f4372d8c4c14fe734c51b842afa4b5ae"
+  "capturedAt": "2027-01-02T03:17:34.459Z",
+  "commit": "5386d12a3b7526c294be1a794f1146c8486b4d5f"
 }

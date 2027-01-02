@@ -154,10 +154,10 @@ export function seedTypicalUserState(userJson: string): string {
 }
 
 /**
- * Card kinds the due counter counts (issue #809, uwuwu#2487): phrases
- * and examples have their own review pipelines and stay out — the
- * positive list mirrors `is_counted_card_type` in the product, so a
- * new domain kind cannot slip in silently.
+ * Card kinds the seed counts toward its due target (issue #809,
+ * uwuwu#2487): phrases and examples have their own review pipelines
+ * and stay out, so their dates are parked in the future. The list
+ * serves seeding only; no product predicate mirrors it.
  */
 const COUNTED_KINDS = new Set(["Vocabulary", "Kanji", "Grammar", "Counter"]);
 

@@ -10,7 +10,7 @@
   @variation-onboarding-counter-scoring
   Сценарий: Карточка счётчика в разметке
     Допустим пользователь открыл экран /onboarding
-    Тогда пользователь видит: card-* (размеры: desktop, mobile).
+    Тогда пользователь видит: card-after (размеры: desktop, mobile).
 
   @variation-onboarding-import-progress
   Сценарий: Онбординг: прогресс импорта корпуса

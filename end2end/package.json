@@ -24,13 +24,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.60.0",
-    "@types/node": "^25.9.3",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^25.9.13",
     "eslint": "^10.17.0",
-    "playwright-bdd": "^9.2.0",
+    "playwright-bdd": "^9.2.1",
     "serve": "^14.2.8",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.79.0"
   },
   "dependencies": {
     "dotenv": "^17.4.2"

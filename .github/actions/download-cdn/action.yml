@@ -3,7 +3,7 @@ description: "Download and cache CDN test data with integrity verification"
 
 inputs:
   cache-key:
-    description: "Full cache key. Empty (the default) resolves cdn-data-v15-<sha256 of the production manifest.json>"
+    description: "Full cache key. Empty (the default) resolves cdn-data-v15-<sha256 of the production manifest files map>"
     required: false
     default: ""
   cdn-base-url:
@@ -51,7 +51,14 @@ runs:
           fi
           curl -sSf --retry 3 --retry-all-errors --connect-timeout 10 --max-time 60 \
             -o "$RUNNER_TEMP/cdn-manifest.json" "${CDN_BASE}/manifest.json"
-          digest="$(sha256sum "$RUNNER_TEMP/cdn-manifest.json" | cut -c1-64)"
+          # Digest of the canonical files map, not of the raw manifest
+          # bytes: a rewrite with the same entries (new generated_at,
+          # reformatting) must keep the key. Raw-byte hashing split
+          # cdn-download (hit, no artifact upload) from the consumer
+          # jobs (miss, no artifact) when the manifest was rewritten
+          # mid-run on 2027-01-02 — every E2E group failed with
+          # "Artifact not found for name: cdn-data" (uwuwu#3308).
+          digest="$(jq -cS '.files' "$RUNNER_TEMP/cdn-manifest.json" | sha256sum | cut -c1-64)"
           echo "key=cdn-data-v15-${digest}" >> "$GITHUB_OUTPUT"
           echo "CDN cache key: cdn-data-v15-${digest}"
 

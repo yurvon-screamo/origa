@@ -54,7 +54,8 @@ MASTER_SEEDS = re.compile(
     r"|trunk-tools-v\d+"
     r"|trailbase-v\d+\.\d+\.\d+(-verified)?"
     r"|frontend-tools-(Linux|macOS|Windows)-(X64|ARM64)-(binstall|trunk|tauri-cli)-v\d+"
-    r"|wasm-pack-(Linux|macOS|Windows)-(X64|ARM64)-v\d+\.\d+\.\d+)$"
+    r"|wasm-pack-(Linux|macOS|Windows)-(X64|ARM64)-v\d+\.\d+\.\d+"
+    r"|swiftpm-mirror-macOS-swift-rs-v\d+\.\d+\.\d+-tauri-v\d+\.\d+\.\d+-v\d+)$"
 )
 
 
@@ -90,6 +91,12 @@ def fetch_all_caches() -> list[Cache]:
 # older family members are unreachable and exist only as dead
 # weight (issue #803).
 def family_of(key: str) -> str | None:
+    if key.startswith("swiftpm-mirror-"):
+        # One constant family across swift-rs/tauri version bumps:
+        # Rule 2 (newest wins) is what reaps the superseded-pin entry
+        # after a bump; the generic rsplit below would put each
+        # version in its own family and never dedupe them.
+        return "swiftpm-mirror"
     if key.startswith("codeql-overlay-base-database-"):
         # CodeQL default setup: ...-<dbhash>-<lang>-<version>-<commit>-<runid>-1
         return key.rsplit("-", 3)[0]

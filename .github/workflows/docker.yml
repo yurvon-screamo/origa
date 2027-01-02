@@ -62,6 +62,9 @@ jobs:
                           ORIGA_CDN_BASE_URL=${{ vars.ORIGA_CDN_BASE_URL }}
                           ORIGA_CDN_REGION=${{ vars.ORIGA_CDN_REGION }}
                           TRAILBASE_URL=${{ vars.ORIGA_API_BASE_URL }}
+                    - image: backend
+                      dockerfile: ./origa_backend/Dockerfile
+                      build_args: ""
 
         steps:
             - name: Checkout repository
@@ -134,8 +137,9 @@ jobs:
             # (`--project` / `--environment`; verified in the same image
             # 2027-01-01: `railway status --project … --environment …`
             # resolves the context with no link). Each service names its
-            # own pair of secrets; the two pairs hold the same values today
-            # because both services sit in one project and environment.
+            # own pair of secrets; the three pairs hold the same project
+            # and environment values today because all services sit in one
+            # project and environment (uwuwu#3490).
             - name: Deploy landing
               run: railway redeploy -y --json
                 --service ${{ secrets.RAILWAY_SERVICE_ID_LANDING }}
@@ -149,6 +153,19 @@ jobs:
                 --service ${{ secrets.RAILWAY_SERVICE_ID_UI }}
                 --project ${{ secrets.RAILWAY_PROJECT_ID_UI }}
                 --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_UI }}
+              env:
+                  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+            # Backend last (uwuwu#3490): notify-indexnow needs this whole
+            # job, and a backend failure is the release signal worth
+            # going red for. --from-source pulls the fresh backend:latest
+            # from the configured image source; a plain redeploy would
+            # re-roll the existing image as-is.
+            - name: Deploy backend
+              run: railway redeploy -y --json --from-source
+                --service ${{ secrets.RAILWAY_SERVICE_ID_BACKEND }}
+                --project ${{ secrets.RAILWAY_PROJECT_ID_BACKEND }}
+                --environment ${{ secrets.RAILWAY_ENVIRONMENT_ID_BACKEND }}
               env:
                   RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
