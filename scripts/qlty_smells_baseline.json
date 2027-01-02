@@ -5,7 +5,6 @@
     "end2end/bdd/steps/home.steps.ts": 50,
     "end2end/bdd/steps/kbd_hints.steps.ts": 94,
     "end2end/bdd/steps/lesson.steps.ts": 59,
-    "end2end/shots/bundle.ts": 51,
     "end2end/shots/inventory-toml-values.ts": 70,
     "end2end/shots/png-decode.ts": 51,
     "origa/src/domain/furigana.rs": 50,
