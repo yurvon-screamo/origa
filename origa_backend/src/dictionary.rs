@@ -9,14 +9,14 @@
 
 use origa::dictionary::counters::init_counters;
 use origa::dictionary::furigana_dict::init_furigana_dict;
-use origa::dictionary::vocabulary::word_steps::WordStepTable;
 use origa::dictionary::grammar::{GrammarData, init_grammar};
 use origa::dictionary::kanji::{KanjiData, init_kanji};
 use origa::dictionary::kanji_components::init_kanji_components;
+use origa::dictionary::vocabulary::word_steps::WordStepTable;
 use origa::dictionary::vocabulary::{VocabularyChunkData, init_vocabulary};
 use origa::domain::{
-    JapaneseLevel, JlptContent, StepContent, StudyCard, jlpt_set_id, resolve_set_path, set_jlpt_content,
-    set_step_content,
+    JapaneseLevel, JlptContent, StepContent, StudyCard, jlpt_set_id, resolve_set_path,
+    set_jlpt_content, set_step_content,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
