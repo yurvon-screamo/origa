@@ -16,9 +16,10 @@ Three modes:
   credentials, and is the gate before anything is deleted from the tree.
 
 The upload itself goes through ``_cdn_s3.upload_file``: the credential
-contract (``AWS_ACCESS_KEY_ID`` from the environment wins over the
-``origa-t3`` profile) and the multipart threshold that works around the T3
-single-PUT limit are inherited from the existing CDN tooling.
+contract (``AWS_ACCESS_KEY_ID`` from the environment — the uwuwu secrets
+dev key — wins; ``ORIGA_CDN_PROFILE`` is the explicit laptop fallback) and
+the multipart threshold that works around the T3 single-PUT limit are
+inherited from the existing CDN tooling.
 """
 
 from __future__ import annotations

@@ -54,6 +54,10 @@ import {
 } from "../shots/manifest.ts";
 import { runPreflight } from "../shots/preflight.ts";
 import {
+  resolveUploadCredentials,
+  UPLOAD_CREDENTIALS_HINT,
+} from "../shots/probe.ts";
+import {
   documentationDir,
   dropPublishedLinksFromInventory,
   mergeFrame,
@@ -80,10 +84,11 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 loadDotenv({ path: join(end2endRoot, ".env"), override: true, quiet: true });
 
-const CDN_HOST = "https://s3.origa.jp";
-const CDN_BUCKET = "origa";
+// Captures are PR evidence, not client content: they publish to the dev
+// bucket and are served from its public address (uwuwu #3578).
+const CDN_HOST = "https://dev-origa-content.t3.tigrisbucket.io";
+const CDN_BUCKET = "dev-origa-content";
 const CDN_ENDPOINT = "https://t3.storage.dev";
-const CDN_PROFILE = "origa-t3";
 const DEFAULT_APP_BASE_URL = `http://localhost:${APP_PORT}`;
 
 interface Options {
@@ -829,24 +834,22 @@ async function uploadEntry(
   label: string,
 ): Promise<UploadInfo> {
   const key = `pr-screenshots/${label}/${entry.scenario}--${entry.screen}--${entry.viewport}-${entry.sha256.slice(0, 8)}.png`;
-  await run(
-    "aws",
-    [
-      "s3",
-      "cp",
-      entry.file,
-      `s3://${CDN_BUCKET}/${key}`,
-      "--profile",
-      CDN_PROFILE,
-      "--endpoint-url",
-      CDN_ENDPOINT,
-      "--cache-control",
-      "public,max-age=31536000,immutable",
-      "--content-type",
-      "image/png",
-    ],
-    { timeout: 120_000 },
-  );
+  const credentials = resolveUploadCredentials();
+  if (!credentials) throw new Error(UPLOAD_CREDENTIALS_HINT);
+  const args = [
+    "s3",
+    "cp",
+    entry.file,
+    `s3://${CDN_BUCKET}/${key}`,
+    ...(credentials.profile ? ["--profile", credentials.profile] : []),
+    "--endpoint-url",
+    CDN_ENDPOINT,
+    "--cache-control",
+    "public,max-age=31536000,immutable",
+    "--content-type",
+    "image/png",
+  ];
+  await run("aws", args, { timeout: 120_000 });
   return {
     url: `${CDN_HOST}/${key}`,
     sha256: entry.sha256,

@@ -3,8 +3,10 @@
 
 The deploy used for uwuwu#2035 is kept here so the recipe in ``tts/README.md``
 is runnable from a checkout. It never touches the CDN manifest, never overwrites
-a v1 key, and refuses a partial or mismatched corpus. The S3 profile name and
-endpoint are arguments; no credentials live in this file.
+a v1 key, and refuses a partial or mismatched corpus. The bucket and the
+credential route follow the shared CDN transport contract (uwuwu #3578):
+dev bucket by default, env credentials from the uwuwu secrets win, and a
+profile is only the explicit ``ORIGA_CDN_PROFILE`` laptop fallback.
 
     python3 tts/deploy_counter_audio.py \
         --manifest out/final/manifest.json --opus-dir opus-final --dry-run
@@ -15,26 +17,49 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+# The shared CDN transport owns the bucket resolver, the prod-write guard
+# and the credential hint (uwuwu #3578) — import it instead of copying the
+# contract a second time. boto3 stays lazy inside _cdn_s3.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from _cdn_s3 import credentials_hint, guard_prod_bucket, resolve_bucket  # noqa: E402
 
 PREFIX = "counters/audio/"
 CACHE_CONTROL = "public, max-age=31536000, immutable"
 ENDPOINT = "https://t3.storage.dev"
-PROFILE = "origa-t3"
 EXPECTED_CLIPS = 840
+
+
+def _env(name: str) -> str:
+    # ADR-024: an empty env value counts as unset.
+    return os.environ.get(name) or ""
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--opus-dir", required=True, type=Path)
-    parser.add_argument("--profile", default=PROFILE)
+    parser.add_argument(
+        "--profile", default=None, help="AWS profile (default: ORIGA_CDN_PROFILE env)"
+    )
     parser.add_argument("--endpoint", default=ENDPOINT)
-    parser.add_argument("--bucket", default="origa-content")
+    parser.add_argument(
+        "--bucket",
+        default=resolve_bucket(),
+        help="target bucket (default: ORIGA_CDN_TARGET/ORIGA_CDN_BUCKET, else dev)",
+    )
     parser.add_argument("--expect", type=int, default=EXPECTED_CLIPS)
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
+
+
+def guard_prod(bucket: str) -> None:
+    """A prod write needs ORIGA_CDN_TARGET=prod plus ORIGA_CDN_PROD_OK=1."""
+    guard_prod_bucket(bucket, f"upload {PREFIX}")
 
 
 def load_corpus(manifest_path: Path, opus_dir: Path, expect: int) -> dict[str, bytes]:
@@ -62,7 +87,13 @@ def upload_corpus(args: argparse.Namespace, corpus: dict[str, bytes]) -> None:
     # Imported here so the pure corpus checks run without boto3 in CI.
     import boto3
 
-    session = boto3.Session(profile_name=args.profile)
+    profile = args.profile or _env("ORIGA_CDN_PROFILE") or None
+    if _env("AWS_ACCESS_KEY_ID"):
+        session = boto3.Session()
+    elif profile:
+        session = boto3.Session(profile_name=profile)
+    else:
+        raise SystemExit(credentials_hint())
     client = session.client("s3", endpoint_url=args.endpoint, region_name="auto")
 
     def upload(item: tuple[str, bytes]) -> str:
@@ -86,10 +117,12 @@ def upload_corpus(args: argparse.Namespace, corpus: dict[str, bytes]) -> None:
 
 def main() -> None:
     args = parse_args()
+    if not args.dry_run:
+        guard_prod(args.bucket)
     corpus = load_corpus(args.manifest, args.opus_dir, args.expect)
     if args.dry_run:
         print(
-            f"dry run: {len(corpus)} keys under {PREFIX}, profile {args.profile}, "
+            f"dry run: {len(corpus)} keys under {PREFIX}, bucket {args.bucket}, "
             f"Cache-Control {CACHE_CONTROL}",
             flush=True,
         )

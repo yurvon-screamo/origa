@@ -1,0 +1,135 @@
+name: Promote CDN to production
+
+# The only writer of the production bucket (uwuwu #3578): on a stable or
+# prerelease tag, before any artifact build, scripts/promote_cdn.py
+# verifies the dev bucket against the tag's three lists (client manifest,
+# sync-manifest, media registry) and only then copies what production
+# lacks, archives the client manifest as manifests/<tag>.json and
+# publishes manifest.json last. A verification failure reddens the release
+# before artifacts and leaves the production manifest untouched.
+#
+# Callable from tauri.yml and docker.yml (serialized through the shared
+# cdn-promote concurrency group — both workflows fire on the same tag).
+# Also dispatchable directly for rollback: --rollback <tag> republishes
+# manifests/<tag>.json (pre-cutover for the first release).
+
+on:
+    workflow_call:
+        inputs:
+            tag:
+                description: "Release tag being published (archive name)"
+                required: true
+                type: string
+            dev_base_url:
+                description: "Public dev bucket base URL"
+                required: false
+                type: string
+                default: "https://dev-origa-content.t3.tigrisbucket.io"
+        secrets:
+            CDN_PROD_ACCESS_KEY_ID:
+                required: true
+            CDN_PROD_SECRET_ACCESS_KEY:
+                required: true
+    workflow_dispatch:
+        inputs:
+            rollback_tag:
+                description: "Archive tag to roll back to (e.g. pre-cutover)"
+                required: true
+                type: string
+            dry_run:
+                description: "Verify only, do not write manifest.json"
+                required: false
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+
+jobs:
+    promote:
+        name: Promote CDN (dev -> prod)
+        if: github.event_name == 'workflow_call'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
+        concurrency:
+            group: cdn-promote
+            cancel-in-progress: false
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Promotion secrets must be configured
+              env:
+                  CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
+                  CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
+              run: |
+                  if [ -z "$CDN_PROD_ACCESS_KEY_ID" ] || [ -z "$CDN_PROD_SECRET_ACCESS_KEY" ]; then
+                      echo "::error::CDN_PROD_ACCESS_KEY_ID / CDN_PROD_SECRET_ACCESS_KEY are empty — the promotion secrets are not configured (see the Deployment doc, uwuwu #3578 cutover step 2)."
+                      exit 1
+                  fi
+
+            - name: Setup uv
+              uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+            - name: Validate the tag shape
+              env:
+                  TAG: ${{ inputs.tag }}
+              run: |
+                  if [[ ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "$TAG" == *".."* ]]; then
+                      echo "::error::unsafe tag '$TAG'"
+                      exit 1
+                  fi
+
+            - name: Promote CDN content
+              env:
+                  CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
+                  CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
+                  ORIGA_CDN_DEV_BASE_URL: ${{ inputs.dev_base_url }}
+                  TAG: ${{ inputs.tag }}
+              run: >-
+                  uv run --project scripts python scripts/promote_cdn.py
+                  --apply --tag "$TAG"
+
+    rollback:
+        name: Roll back CDN manifest
+        if: github.event_name == 'workflow_dispatch'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        concurrency:
+            group: cdn-promote
+            cancel-in-progress: false
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Promotion secrets must be configured
+              env:
+                  CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
+                  CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
+              run: |
+                  if [ -z "$CDN_PROD_ACCESS_KEY_ID" ] || [ -z "$CDN_PROD_SECRET_ACCESS_KEY" ]; then
+                      echo "::error::CDN_PROD_ACCESS_KEY_ID / CDN_PROD_SECRET_ACCESS_KEY are empty — the promotion secrets are not configured (see the Deployment doc, uwuwu #3578 cutover step 2)."
+                      exit 1
+                  fi
+
+            - name: Setup uv
+              uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+            - name: Validate the rollback tag shape
+              env:
+                  ROLLBACK_TAG: ${{ inputs.rollback_tag }}
+              run: |
+                  if [[ ! "$ROLLBACK_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "$ROLLBACK_TAG" == *".."* ]]; then
+                      echo "::error::unsafe rollback_tag '$ROLLBACK_TAG'"
+                      exit 1
+                  fi
+
+            - name: Roll back the client manifest
+              env:
+                  CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
+                  CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
+                  ROLLBACK_TAG: ${{ inputs.rollback_tag }}
+              run: >-
+                  uv run --project scripts python scripts/promote_cdn.py
+                  --rollback "$ROLLBACK_TAG"
+                  ${{ inputs.dry_run && '--dry-run' || '' }}

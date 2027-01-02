@@ -54,11 +54,33 @@ jobs:
               id: version
               uses: ./.github/actions/version
 
+    # Content before artifacts (uwuwu #3578): on stable/prerelease tags the
+    # CDN promotion runs first and reddens the release on a dev mismatch;
+    # on manual dispatch it is skipped and the build proceeds as before.
+    promote-cdn:
+        name: Promote CDN
+        needs: [version]
+        if: >-
+            github.ref_type == 'tag' &&
+            (needs.version.outputs.version_type == 'stable' ||
+            needs.version.outputs.version_type == 'prerelease')
+        uses: ./.github/workflows/_promote-cdn.yml
+        with:
+            tag: ${{ github.ref_name }}
+            dev_base_url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+        secrets:
+            CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
+            CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
+
     build-frontend:
         name: Build Frontend
         permissions:
             contents: read
-        needs: [version]
+        needs: [version, promote-cdn]
+        if: >-
+            ${{ !cancelled() && needs.version.result == 'success' &&
+            (needs.promote-cdn.result == 'success' ||
+            needs.promote-cdn.result == 'skipped') }}
         runs-on: ubuntu-24.04
         env:
             ORIGA_VERSION: ${{ needs.version.outputs.version }}

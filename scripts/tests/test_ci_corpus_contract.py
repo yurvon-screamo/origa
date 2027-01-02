@@ -245,3 +245,76 @@ def test_missing_unpack_step_fails_loud():
 def test_job_missing_fails_loud():
     with pytest.raises(AssertionError, match="disappeared from ci.yml"):
         _steps_of("nonexistent-job")
+
+
+# --- One manifest snapshot per run + dev corpus (uwuwu #3578) ----------------
+
+
+def test_cdn_download_publishes_the_snapshot_cache_key():
+    """Consumers must take the key from cdn-download, never re-derive it."""
+    outputs = _workflow()["jobs"]["cdn-download"].get("outputs") or {}
+    assert outputs.get("cache_key") == "${{ steps.cdn.outputs.cache_key }}", (
+        "cdn-download must publish steps.cdn.outputs.cache_key: without it "
+        "every consumer re-hashes the live dev manifest and a mid-run dev "
+        "deploy splits the run (uwuwu #3571)"
+    )
+
+
+def test_every_consumer_passes_the_snapshot_cache_key():
+    for job_name in RESTORE_ONLY_JOBS:
+        needs = _workflow()["jobs"][job_name].get("needs") or []
+        assert "cdn-download" in needs, (
+            f"{job_name}: must need cdn-download directly — its cache-key "
+            "input reads needs.cdn-download.outputs (actionlint pins the "
+            "reference; the e2e job historically reached the corpus "
+            "transitively through e2e-build)"
+        )
+        steps = _steps_of(job_name)
+        restore = steps[_step_index(job_name, RESTORE_STEP)]
+        assert (
+            restore.get("with", {}).get("cache-key")
+            == "${{ needs.cdn-download.outputs.cache_key }}"
+        ), (
+            f"{job_name}: must pass cache-key from cdn-download outputs — "
+            "an empty key re-derives the digest from the live manifest"
+        )
+
+
+@pytest.mark.parametrize(
+    "workflow_name",
+    ["ci.yml", "seed-cache.yml", "weekly-quality.yml"],
+)
+def test_non_release_workflows_read_the_dev_corpus(workflow_name: str):
+    text = (_REPO_ROOT / ".github" / "workflows" / workflow_name).read_text(
+        encoding="utf-8"
+    )
+    assert "vars.ORIGA_CDN_DEV_BASE_URL" in text, (
+        f"{workflow_name}: the corpus must come from the dev bucket (uwuwu #3578 R-3)"
+    )
+    assert "vars.ORIGA_CDN_BASE_URL" not in text, (
+        f"{workflow_name}: the production CDN var must not appear outside "
+        "the release workflows (tauri.yml, docker.yml)"
+    )
+
+
+@pytest.mark.parametrize("workflow_name", ["tauri.yml", "docker.yml"])
+def test_release_workflows_keep_the_production_cdn(workflow_name: str):
+    text = (_REPO_ROOT / ".github" / "workflows" / workflow_name).read_text(
+        encoding="utf-8"
+    )
+    assert "vars.ORIGA_CDN_BASE_URL" in text, (
+        f"{workflow_name}: release builds keep baking the production CDN"
+    )
+
+
+def test_composite_exposes_and_honours_the_snapshot_key():
+    action = (
+        _REPO_ROOT / ".github" / "actions" / "download-cdn" / "action.yml"
+    ).read_text(encoding="utf-8")
+    assert "cache_key:" in action and "steps.resolve.outputs.key" in action, (
+        "the composite must output the resolved cache key"
+    )
+    assert "SNAPSHOT_KEY" in action and "--snapshot" in action, (
+        "with a pinned cache-key the verify step must judge freshness "
+        "against the snapshot manifest inside the corpus, not the live one"
+    )

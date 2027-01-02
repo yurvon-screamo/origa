@@ -345,3 +345,62 @@ def test_download_and_final_verification_are_conditional():
     assert _cond(steps["Final verification"], "if") == (
         "inputs.restore-only != 'true' || steps.verify.outputs.cache_miss != 'true'"
     )
+
+
+def _run_snapshot(cdn_dir: Path, file_list: Path) -> tuple[int, str]:
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--cdn-dir",
+            str(cdn_dir),
+            "--file-list",
+            str(file_list),
+            "--snapshot",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return completed.returncode, completed.stdout + completed.stderr
+
+
+def test_snapshot_mode_judges_against_the_corpus_manifest(tmp_path: Path) -> None:
+    """uwuwu #3578/#3571: with a pinned snapshot key the consumer verifies
+    against cdn/manifest.json inside the restored corpus — a newer live
+    dev manifest mid-run must not invalidate this run's corpus."""
+    cdn_dir = tmp_path / "cdn"
+    files = {"a.txt": ALPHA, "sub/b.txt": BETA, "manifest.json": b"{}"}
+    write_cdn(cdn_dir, files)
+    snapshot = {
+        name: sha256(data) for name, data in files.items() if name != "manifest.json"
+    }
+    write_hash_manifest(cdn_dir / "manifest.json", snapshot)
+    file_list = write_file_list(tmp_path / "list.txt", ["a.txt", "sub/b.txt"])
+
+    code, out = _run_snapshot(cdn_dir, file_list)
+
+    assert code == 0, out
+
+
+def test_snapshot_mode_catches_corruption_against_the_snapshot(tmp_path: Path) -> None:
+    cdn_dir = tmp_path / "cdn"
+    files = {"a.txt": ALPHA, "manifest.json": b"{}"}
+    write_cdn(cdn_dir, files)
+    write_hash_manifest(cdn_dir / "manifest.json", {"a.txt": sha256(b"other")})
+    file_list = write_file_list(tmp_path / "list.txt", ["a.txt"])
+
+    code, out = _run_snapshot(cdn_dir, file_list)
+
+    assert code == 1
+    assert "STALE" in out
+
+
+def test_snapshot_mode_without_inner_manifest_fails_loud(tmp_path: Path) -> None:
+    cdn_dir = tmp_path / "cdn"
+    write_cdn(cdn_dir, {"a.txt": ALPHA})
+    file_list = write_file_list(tmp_path / "list.txt", ["a.txt"])
+
+    code, out = _run_snapshot(cdn_dir, file_list)
+
+    assert code == 1
+    assert "ERROR" in out

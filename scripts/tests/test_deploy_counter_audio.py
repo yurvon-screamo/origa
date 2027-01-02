@@ -66,3 +66,22 @@ def test_deploy_recipe_points_to_a_committed_script() -> None:
     readme = (REPO_ROOT / "tts" / "README.md").read_text(encoding="utf-8")
     assert "tts/deploy_counter_audio.py" in readme
     assert "deploy_v2.py" not in readme
+
+
+def test_guard_prod_refuses_production_without_both_envs(
+    deploy: ModuleType, monkeypatch
+) -> None:
+    monkeypatch.delenv("ORIGA_CDN_TARGET", raising=False)
+    monkeypatch.delenv("ORIGA_CDN_PROD_OK", raising=False)
+    with pytest.raises(SystemExit):
+        deploy.guard_prod("origa-content")
+    # Dev (the default) passes silently.
+    deploy.guard_prod("dev-origa-content")
+
+
+def test_guard_prod_allows_production_with_both_envs(
+    deploy: ModuleType, monkeypatch
+) -> None:
+    monkeypatch.setenv("ORIGA_CDN_TARGET", "prod")
+    monkeypatch.setenv("ORIGA_CDN_PROD_OK", "1")
+    deploy.guard_prod("origa-content")  # warns on stderr, does not raise

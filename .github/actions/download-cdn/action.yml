@@ -21,6 +21,12 @@ outputs:
   cache_miss:
     description: '"true" when cdn/ was not restored from a fresh cache entry"'
     value: ${{ steps.verify.outputs.cache_miss }}
+  cache_key:
+    description: >-
+      "The resolved full cache key. The cdn-download job publishes it; every
+      consumer passes it back as cache-key so one manifest snapshot serves
+      the whole run (uwuwu #3578, absorbing #3571)."
+    value: ${{ steps.resolve.outputs.key }}
 
 runs:
   using: "composite"
@@ -98,6 +104,10 @@ runs:
         # empty output, so an empty pair is a miss by construction.
         RESTORE_HIT: ${{ steps.restore-cdn.outputs.cache-hit }}
         CACHE_HIT: ${{ steps.cache-cdn.outputs.cache-hit }}
+        # Non-empty when the caller pinned the run's snapshot key: freshness
+        # is then judged against the snapshot manifest inside the restored
+        # corpus, never against the live dev manifest (uwuwu #3578/#3571).
+        SNAPSHOT_KEY: ${{ inputs.cache-key }}
       run: |
         set -euo pipefail
         VERIFY="$GITHUB_ACTION_PATH/scripts/verify_cdn_integrity.py"
@@ -117,7 +127,22 @@ runs:
           exit 0
         fi
 
-        # Freshness: compare cached SHA256 against the fresh prod manifest.
+        # Freshness against the run's snapshot: cdn/manifest.json inside the
+        # restored corpus is the manifest the snapshot key was computed from,
+        # so a dev deploy mid-run cannot invalidate this consumer.
+        if [ -n "$SNAPSHOT_KEY" ]; then
+          if ! python3 "$VERIFY" --cdn-dir cdn --file-list end2end/cdn-manifest.txt --snapshot; then
+            echo "Cache stale vs snapshot manifest — discarding"
+            rm -rf cdn
+            echo "cache_miss=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Cache verified against the run snapshot"
+          echo "cache_miss=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        # Freshness: compare cached SHA256 against the fresh dev manifest.
         # A transient manifest download failure must NOT discard a valid cache.
         if ! curl -sSf --connect-timeout 10 --max-time 30 -o /tmp/fresh_manifest.json "${CDN_BASE}/manifest.json"; then
           echo "WARN: Could not download fresh manifest, keeping cache"
