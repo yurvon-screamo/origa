@@ -2376,3 +2376,106 @@ async fn grammar_search_and_material_total() {
     );
     assert!(!material["data"]["next_cursor"].is_null(), "{material}");
 }
+
+/// Round-2 pin (task #3582 review): the queue scan must skip a phrase
+/// card whose chunk cannot be loaded instead of emitting empty sides.
+/// The app source is an empty directory, so the phrase chunk fetch
+/// fails; the phrase is picked from a chunk no other test loads.
+#[tokio::test]
+async fn due_queue_skips_phrase_cards_with_unavailable_chunks() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    // A phrase from the highest chunk that is not already in the
+    // process-wide cache (other tests load their own chunks).
+    let phrase_id = origa::dictionary::phrase::iter_index_entries()
+        .expect("phrase index")
+        .filter(|entry| !origa::dictionary::phrase::is_chunk_loaded(entry.chunk_id()))
+        .max_by_key(|entry| entry.chunk_id())
+        .expect("an unloaded phrase")
+        .id()
+        .to_owned();
+    let lang = origa::domain::NativeLanguage::English;
+    let mut user = origa::domain::User::new("probe@example.org".to_string(), lang, None);
+    let phrase_card = user
+        .create_card(origa::domain::Card::Phrase(origa::domain::PhraseCard::new(
+            phrase_id,
+        )))
+        .expect("phrase card");
+    let vocab_card = user
+        .create_card(origa::domain::Card::Vocabulary(
+            origa::domain::VocabularyCard::from_known_word("食べる", &lang).expect("word"),
+        ))
+        .expect("vocab card");
+    for id in [phrase_card.card_id(), vocab_card.card_id()] {
+        user.rate_card(
+            *id,
+            origa::domain::Rating::Again,
+            origa::domain::RateMode::StandardLesson,
+            origa::domain::RatingContext::Explicit,
+        )
+        .expect("rates again");
+    }
+    let mut ks: Value =
+        serde_json::from_str(&serde_json::to_string(user.knowledge_set()).expect("ks"))
+            .expect("ks parses");
+    let today = chrono::Utc::now().date_naive();
+    let cards = ks["study_cards"].as_object_mut().expect("study map");
+    for card in cards.values_mut() {
+        let hour = if card["card"].get("Phrase").is_some() {
+            "01"
+        } else {
+            "02"
+        };
+        card["memory_history"]["current_state"]["next_review_date"] =
+            json!(format!("{today}T{hour}:00:00+00:00"));
+    }
+    let empty = std::env::temp_dir().join("origa-3582-nochunks");
+    std::fs::create_dir_all(&empty).expect("empty source dir");
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks.to_string(), 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app_with_source(
+        &url,
+        mock_state,
+        origa_backend::dictionary::Source::Dir(empty),
+    )
+    .await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let queue = mcp_tool(&router, "r-token", "get_due_queue", json!({})).await;
+    assert_eq!(queue["ok"], true, "{queue}");
+    let data = &queue["data"];
+    let fronts: Vec<&str> = data["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .map(|c| c["front"].as_str().expect("front"))
+        .collect();
+    assert_eq!(
+        fronts,
+        ["食べる"],
+        "the unplayable phrase is not emitted: {queue}"
+    );
+    assert_eq!(data["unplayable_skipped"], 1, "{queue}");
+    assert_eq!(
+        data["due_today_count"], 1,
+        "raw today cards minus skipped: {queue}"
+    );
+    assert_eq!(data["backlog_count"], 0, "{queue}");
+}

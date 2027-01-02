@@ -135,7 +135,7 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "get_due_queue",
             "read",
-            "Cards due at `date` (default: today, UTC; YYYY-MM-DD) in buckets: due_today first, then overdue backlog, then new cards only with `include_new=true` (default false). Optional `kind` filter. Counts per bucket ride along; pages by `cursor`.",
+            "Cards due at `date` (default: today, UTC; YYYY-MM-DD) in buckets: due_today first, then overdue backlog, then new cards only with `include_new=true` (default false). Optional `kind` filter. Bucket counts subtract only the unplayable cards this page's scan reached, so on later pages they can drop; `count` is the raw issuable total. Pages by `cursor`.",
             json!({"type":"object","properties":{"date":{"type":"string"},"kind":{"type":"string","enum":["vocabulary","kanji","grammar","phrase","counter","example"]},"include_new":{"type":"boolean","default":false},"limit":page["limit"],"cursor":page["cursor"]}}),
         ),
         (

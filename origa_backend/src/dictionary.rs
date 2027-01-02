@@ -164,7 +164,12 @@ fn verify_bytes(
 /// `http:<base>`), so a directory corpus and an HTTP base never share an
 /// entry. `fetch_verified` used to re-download the manifest (about 100 KB)
 /// on every call; lazy chunk loading would multiply that per chunk.
-static MANIFEST_CACHE: OnceLock<RwLock<HashMap<String, Manifest>>> = OnceLock::new();
+static MANIFEST_CACHE: OnceLock<RwLock<HashMap<String, (std::time::Instant, Manifest)>>> =
+    OnceLock::new();
+
+/// A cached manifest older than this is refetched on next use, so a
+/// corpus redeploy reaches lazy chunk verification without a restart.
+const MANIFEST_TTL: Duration = Duration::from_secs(600);
 
 fn source_key(source: &Source) -> String {
     match source {
@@ -177,14 +182,16 @@ async fn manifest_for(source: &Source) -> Result<Manifest, DictionaryError> {
     let key = source_key(source);
     let cache = MANIFEST_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
     if let Ok(guard) = cache.read() {
-        if let Some(manifest) = guard.get(&key) {
-            return Ok(manifest.clone());
+        if let Some((fetched_at, manifest)) = guard.get(&key) {
+            if fetched_at.elapsed() < MANIFEST_TTL {
+                return Ok(manifest.clone());
+            }
         }
     }
     let manifest: Manifest = serde_json::from_slice(&source.fetch_bytes("manifest.json").await?)
         .map_err(|e| DictionaryError::Parse(format!("manifest.json: {e}")))?;
     if let Ok(mut guard) = cache.write() {
-        guard.insert(key, manifest.clone());
+        guard.insert(key, (std::time::Instant::now(), manifest.clone()));
     }
     Ok(manifest)
 }
@@ -192,7 +199,10 @@ async fn manifest_for(source: &Source) -> Result<Manifest, DictionaryError> {
 fn seed_manifest_cache(source: &Source, manifest: &Manifest) {
     let cache = MANIFEST_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
     if let Ok(mut guard) = cache.write() {
-        guard.insert(source_key(source), manifest.clone());
+        guard.insert(
+            source_key(source),
+            (std::time::Instant::now(), manifest.clone()),
+        );
     }
 }
 
@@ -225,34 +235,56 @@ pub async fn ensure_chunks(source: &Source, cards: &[&StudyCard]) {
             _ => {},
         }
     }
-    for chunk in phrase_chunks {
-        let path = format!("phrases/data/p{chunk:04}.json");
-        let loaded = match source.bytes(&path).await {
-            Ok(bytes) => String::from_utf8(bytes)
-                .map_err(|e| e.to_string())
-                .and_then(|text| {
-                    origa::dictionary::phrase::cache_phrase_details(chunk, &text)
-                        .map_err(|e| e.to_string())
-                }),
-            Err(e) => Err(e.to_string()),
-        };
-        if let Err(e) = loaded {
-            tracing::warn!(path, error = %e, "phrase chunk not loaded; its cards stay unplayable");
-        }
+    // Bounded-parallel fetch: a first page of 50 phrase cards is up to 50
+    // chunk downloads; sequentially that stretches one tool call over
+    // minutes on a slow CDN. Batches of 8 in flight, deduped above.
+    #[derive(Clone, Copy)]
+    enum ChunkJob {
+        Phrase(u32),
+        Example(u32),
     }
-    for chunk in example_chunks {
-        let path = format!("examples/data/s{chunk:04}.json");
-        let loaded = match fetch_verified(source, &path).await {
-            Ok(bytes) => String::from_utf8(bytes)
-                .map_err(|e| e.to_string())
-                .and_then(|text| {
-                    origa::dictionary::example::cache_example_details(&text)
-                        .map_err(|e| e.to_string())
-                }),
-            Err(e) => Err(e.to_string()),
-        };
-        if let Err(e) = loaded {
-            tracing::warn!(path, error = %e, "example chunk not loaded; its cards stay unplayable");
+    let jobs: Vec<ChunkJob> = phrase_chunks
+        .into_iter()
+        .map(ChunkJob::Phrase)
+        .chain(example_chunks.into_iter().map(ChunkJob::Example))
+        .collect();
+    for batch in jobs.chunks(8) {
+        let mut tasks = tokio::task::JoinSet::new();
+        for job in batch.iter().copied() {
+            let source = source.clone();
+            tasks.spawn(async move {
+                match job {
+                    ChunkJob::Phrase(chunk) => {
+                        let path = format!("phrases/data/p{chunk:04}.json");
+                        let bytes = source.bytes(&path).await.map_err(|e| e.to_string())?;
+                        let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+                        origa::dictionary::phrase::cache_phrase_details(chunk, &text)
+                            .map_err(|e| e.to_string())?;
+                        Ok::<(), String>(())
+                    },
+                    ChunkJob::Example(chunk) => {
+                        let path = format!("examples/data/s{chunk:04}.json");
+                        let bytes = fetch_verified(&source, &path)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+                        origa::dictionary::example::cache_example_details(&text)
+                            .map_err(|e| e.to_string())?;
+                        Ok::<(), String>(())
+                    },
+                }
+            });
+        }
+        while let Some(joined) = tasks.join_next().await {
+            match joined {
+                Ok(Ok(())) => {},
+                Ok(Err(e)) => {
+                    tracing::warn!(error = %e, "chunk not loaded; its cards stay unplayable")
+                },
+                Err(e) => {
+                    tracing::warn!(error = %e, "chunk load task failed; its cards stay unplayable")
+                },
+            }
         }
     }
 }
@@ -375,11 +407,8 @@ async fn install_phrase_index(
     manifest: &Manifest,
     pinned: &HashMap<String, String>,
 ) -> Result<(), String> {
-    use origa::dictionary::cdn_blob::{guard_expectation, guard_matches, split_blob};
-    use origa::dictionary::phrase::{
-        access_phrase_blob, access_phrase_blob_v3, init_phrase_index,
-        install_archived_phrase_index, install_archived_phrase_index_v3, is_phrases_loaded,
-    };
+    use origa::dictionary::cdn_blob::guard_expectation;
+    use origa::dictionary::phrase::{init_phrase_index, is_phrases_loaded};
     if is_phrases_loaded() {
         return Ok(());
     }
@@ -387,30 +416,15 @@ async fn install_phrase_index(
         .files
         .get("phrases/phrase_index.json")
         .cloned()]));
-    if let Ok(deflated) = source.bytes("phrases/phrase_index.v3.rkyv").await {
-        if verify_bytes("phrases/phrase_index.v3.rkyv", &deflated, pinned, manifest).is_ok() {
-            if let Ok(inflated) = inflate(&deflated) {
-                if let Ok((header, payload)) = split_blob(&inflated) {
-                    if guard_matches(&header, &expectation) {
-                        if let Ok(view) = access_phrase_blob_v3(payload) {
-                            return install_archived_phrase_index_v3(view)
-                                .map_err(|e| e.to_string());
-                        }
-                    }
-                }
-            }
-        }
+    // Each layer reports why it rejected the blob before the fallthrough,
+    // so a stale or torn CDN file is diagnosable from the log.
+    if let Err(e) = install_phrase_blob_v3(source, manifest, pinned, &expectation).await {
+        tracing::warn!(error = %e, "phrase index v3 blob rejected, falling back");
+    } else {
+        return Ok(());
     }
-    if let Ok(blob) = source.bytes("phrases/phrase_index.rkyv").await {
-        if verify_bytes("phrases/phrase_index.rkyv", &blob, pinned, manifest).is_ok() {
-            if let Ok((header, payload)) = split_blob(&blob) {
-                if guard_matches(&header, &expectation) {
-                    if let Ok(view) = access_phrase_blob(payload) {
-                        return install_archived_phrase_index(view).map_err(|e| e.to_string());
-                    }
-                }
-            }
-        }
+    if let Err(e) = install_phrase_blob_v2(source, manifest, pinned, &expectation).await {
+        tracing::warn!(error = %e, "phrase index v2 blob rejected, falling back to JSON");
     }
     let bytes = source
         .bytes("phrases/phrase_index.json")
@@ -420,6 +434,53 @@ async fn install_phrase_index(
         .map_err(|e| e.to_string())?;
     let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
     init_phrase_index(&text).map_err(|e| e.to_string())
+}
+
+/// The v3 layer: deflated blob, hash-verified, inflated, guard-checked
+/// against the manifest, then installed as the archived view.
+async fn install_phrase_blob_v3(
+    source: &Source,
+    manifest: &Manifest,
+    pinned: &HashMap<String, String>,
+    expectation: &origa::dictionary::cdn_blob::GuardExpectation,
+) -> Result<(), String> {
+    use origa::dictionary::cdn_blob::{guard_matches, split_blob};
+    let deflated = source
+        .bytes("phrases/phrase_index.v3.rkyv")
+        .await
+        .map_err(|e| e.to_string())?;
+    verify_bytes("phrases/phrase_index.v3.rkyv", &deflated, pinned, manifest)
+        .map_err(|e| e.to_string())?;
+    let inflated = inflate(&deflated)?;
+    let (header, payload) = split_blob(&inflated).map_err(|e| e.to_string())?;
+    if !guard_matches(&header, expectation) {
+        return Err("manifest guard mismatch".to_string());
+    }
+    let view =
+        origa::dictionary::phrase::access_phrase_blob_v3(payload).map_err(|e| e.to_string())?;
+    origa::dictionary::phrase::install_archived_phrase_index_v3(view).map_err(|e| e.to_string())
+}
+
+/// The v2 layer: raw blob (the client does not inflate it), same gate.
+async fn install_phrase_blob_v2(
+    source: &Source,
+    manifest: &Manifest,
+    pinned: &HashMap<String, String>,
+    expectation: &origa::dictionary::cdn_blob::GuardExpectation,
+) -> Result<(), String> {
+    use origa::dictionary::cdn_blob::{guard_matches, split_blob};
+    let blob = source
+        .bytes("phrases/phrase_index.rkyv")
+        .await
+        .map_err(|e| e.to_string())?;
+    verify_bytes("phrases/phrase_index.rkyv", &blob, pinned, manifest)
+        .map_err(|e| e.to_string())?;
+    let (header, payload) = split_blob(&blob).map_err(|e| e.to_string())?;
+    if !guard_matches(&header, expectation) {
+        return Err("manifest guard mismatch".to_string());
+    }
+    let view = origa::dictionary::phrase::access_phrase_blob(payload).map_err(|e| e.to_string())?;
+    origa::dictionary::phrase::install_archived_phrase_index(view).map_err(|e| e.to_string())
 }
 
 /// Installs the example index (`examples/index.json`, manifest-verified).

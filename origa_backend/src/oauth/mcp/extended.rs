@@ -211,7 +211,9 @@ pub async fn mine_text(store: &LearningStore, subject: &str, arguments: &Value) 
             .entry(token.orthographic_base_form().to_string())
             .or_default();
         entry.0 += 1;
-        entry.1 = *token.part_of_speech() == origa::domain::PartOfSpeech::ProperNoun;
+        // Any proper-noun occurrence marks the base form proper: a
+        // homograph tokenized both ways is excluded conservatively.
+        entry.1 |= *token.part_of_speech() == origa::domain::PartOfSpeech::ProperNoun;
     }
     let unknown: std::collections::HashSet<&str> =
         scored.unknown_words().iter().map(String::as_str).collect();
