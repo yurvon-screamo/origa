@@ -376,9 +376,10 @@ async fn fresh_chat_account_lists_sets_and_imports_without_the_app() {
     assert!(profile["data"]["cards_total"].as_u64().unwrap_or(0) > 0);
 }
 
-/// The day queue after an import: 600 new cards and a daily load, the bot
-/// asks for today's queue and gets the new cards of the day (plan, appendix
-/// A: `get_due_queue` follows the `lesson_builder` rules).
+/// The day queue after an import: 600 new cards and a daily load. By
+/// default the queue holds no new cards (task #3582 slice 3); with
+/// `include_new=true` the bot gets the new cards of the day up to the
+/// daily budget (the `lesson_builder` rule).
 #[tokio::test]
 async fn day_queue_offers_the_new_cards_after_an_import() {
     let Some(url) = test_database_url() else {
@@ -407,18 +408,41 @@ async fn day_queue_offers_the_new_cards_after_an_import() {
     .await;
     assert_eq!(imported["ok"], json!(true), "{imported}");
 
-    let queue = tool(&router, "queue-token", "get_due_queue", json!({})).await;
+    // `daily_load: 2` is the Medium load: 21 new cards a day in the domain
+    // (`DailyBudget::new_cards_per_day`), the same budget the app's lesson
+    // builder spends.
+    let budget =
+        origa::domain::DailyBudget::from_load(origa::domain::DailyLoad::Medium).new_cards_per_day();
+    let default_queue = tool(&router, "queue-token", "get_due_queue", json!({})).await;
+    assert_eq!(default_queue["ok"], json!(true), "{default_queue}");
+    assert_eq!(
+        default_queue["data"]["cards"]
+            .as_array()
+            .expect("cards")
+            .len(),
+        0,
+        "new cards are out of the default queue: {default_queue}"
+    );
+    assert_eq!(
+        default_queue["data"]["new_count"].as_u64().unwrap_or(0) as usize,
+        budget,
+        "new_count names today's issuable new cards: {default_queue}"
+    );
+
+    let queue = tool(
+        &router,
+        "queue-token",
+        "get_due_queue",
+        json!({ "include_new": true }),
+    )
+    .await;
     assert_eq!(queue["ok"], json!(true), "{queue}");
     let count = queue["data"]["count"].as_u64().unwrap_or(0);
     assert!(
         count > 0,
         "a day with only new cards still has a queue: {queue}"
     );
-    // `daily_load: 2` is the Medium load: 21 new cards a day in the domain
-    // (`DailyBudget::new_cards_per_day`), the same budget the app's lesson
-    // builder spends. The queue never offers more new cards than that.
-    let budget =
-        origa::domain::DailyBudget::from_load(origa::domain::DailyLoad::Medium).new_cards_per_day();
+    // The queue never offers more new cards than the daily budget.
     assert_eq!(
         count as usize, budget,
         "the queue of the day follows the daily load: {queue}"

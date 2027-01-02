@@ -139,18 +139,27 @@ fn add_items(
 fn coverage(user: &User, text: &str) -> ToolResult {
     let scored = score_content(text, user.knowledge_set().study_cards())
         .map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
-    let known = scored.known_words().len() + scored.known_kanji().len();
-    let unknown = scored.unknown_words().len() + scored.unknown_kanji().len();
-    let pct = if known + unknown == 0 {
-        100.0
-    } else {
-        known as f64 * 100.0 / (known + unknown) as f64
+    // Words and kanji never share a percentage (task #3582 slice 6): the
+    // word coverage counts distinct word forms, the kanji coverage the
+    // distinct kanji characters, each with its named denominator.
+    let word_total = scored.known_words().len() + scored.unknown_words().len();
+    let kanji_total = scored.known_kanji().len() + scored.unknown_kanji().len();
+    let pct = |known: usize, total: usize| {
+        let value = if total == 0 {
+            100.0
+        } else {
+            known as f64 * 100.0 / total as f64
+        };
+        (value * 10.0).round() / 10.0
     };
     let tokens_total = tokenize_text(text).map(|tokens| tokens.len()).unwrap_or(0);
     Ok(json!({
-        "coverage_pct": (pct * 10.0).round() / 10.0,
+        "coverage_pct": pct(scored.known_words().len(), word_total),
+        "word_tokens_total": word_total,
         "known_words": scored.known_words(),
         "unknown_words": scored.unknown_words(),
+        "kanji_coverage_pct": pct(scored.known_kanji().len(), kanji_total),
+        "distinct_kanji_total": kanji_total,
         "known_kanji": scored.known_kanji(),
         "unknown_kanji": scored.unknown_kanji(),
         "tokens_total": tokens_total,
@@ -184,28 +193,85 @@ pub async fn mine_text(store: &LearningStore, subject: &str, arguments: &Value) 
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let scored = score_content(&text, snapshot.user.knowledge_set().study_cards())
         .map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
+    let tokens =
+        tokenize_text(&text).map_err(|e| invalid(format!("text does not tokenize: {e}")))?;
     let lang = *snapshot.user.native_language();
+    let include_proper = arguments
+        .get("include_proper_nouns")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    // Occurrences and parts of speech per base form, from the same
+    // tokenization `score_content` classified (task #3582 slice 6).
+    let mut stats: std::collections::BTreeMap<String, (usize, bool)> = Default::default();
+    for token in &tokens {
+        if !token.part_of_speech().is_vocabulary_word() {
+            continue;
+        }
+        let entry = stats
+            .entry(token.orthographic_base_form().to_string())
+            .or_default();
+        entry.0 += 1;
+        // Any proper-noun occurrence marks the base form proper: a
+        // homograph tokenized both ways is excluded conservatively.
+        entry.1 |= *token.part_of_speech() == origa::domain::PartOfSpeech::ProperNoun;
+    }
+    let unknown: std::collections::HashSet<&str> =
+        scored.unknown_words().iter().map(String::as_str).collect();
+    let mut proposals: Vec<Value> = Vec::new();
+    for (word, (occurrences, proper)) in &stats {
+        if !unknown.contains(word.as_str()) {
+            continue;
+        }
+        if *proper && !include_proper {
+            continue;
+        }
+        let in_dictionary = VocabularyCard::from_known_word(word, &lang).is_ok();
+        let mut proposal = json!({
+            "surface": word,
+            "kind": "vocabulary",
+            "occurrences": occurrences,
+            "in_dictionary": in_dictionary,
+            "card_proposal": { "kind": "vocabulary", "surface": word },
+        });
+        if let Some(reading) = super::tools::word_reading(word) {
+            proposal["reading"] = json!(reading);
+        }
+        if in_dictionary {
+            if let Some(translations) = origa::dictionary::vocabulary::get_translations(word, &lang)
+            {
+                proposal["translations"] = json!(translations);
+            }
+        }
+        proposals.push(proposal);
+    }
+    for kanji in scored.unknown_kanji() {
+        let in_dictionary = KanjiCard::new(kanji.clone()).is_ok();
+        let mut proposal = json!({
+            "surface": kanji,
+            "kind": "kanji",
+            "occurrences": text.matches(kanji.as_str()).count(),
+            "in_dictionary": in_dictionary,
+            "card_proposal": { "kind": "kanji", "surface": kanji },
+        });
+        if let Ok(info) = origa::dictionary::kanji::get_kanji_info(kanji) {
+            proposal["on_readings"] = json!(info.on_readings());
+            proposal["kun_readings"] = json!(info.kun_readings());
+        }
+        proposals.push(proposal);
+    }
+    proposals.sort_by(|a, b| {
+        b["occurrences"]
+            .as_u64()
+            .unwrap_or(0)
+            .cmp(&a["occurrences"].as_u64().unwrap_or(0))
+            .then_with(|| {
+                a["surface"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .cmp(b["surface"].as_str().unwrap_or_default())
+            })
+    });
     let (limit, offset) = super::tools::page(arguments);
-    let proposals: Vec<Value> = scored
-        .unknown_words()
-        .iter()
-        .map(|word| {
-            json!({
-                "surface": word,
-                "kind": "vocabulary",
-                "in_dictionary": VocabularyCard::from_known_word(word, &lang).is_ok(),
-                "card_proposal": { "kind": "vocabulary", "surface": word },
-            })
-        })
-        .chain(scored.unknown_kanji().iter().map(|kanji| {
-            json!({
-                "surface": kanji,
-                "kind": "kanji",
-                "in_dictionary": KanjiCard::new(kanji.clone()).is_ok(),
-                "card_proposal": { "kind": "kanji", "surface": kanji },
-            })
-        }))
-        .collect();
     let total = proposals.len();
     let next = super::tools::next_cursor(offset + limit, total);
     let proposals: Vec<Value> = proposals.into_iter().skip(offset).take(limit).collect();
@@ -232,11 +298,28 @@ pub async fn check_writing(store: &LearningStore, subject: &str, arguments: &Val
             })
         })
         .collect();
+    // Honest scope (task #3582 slice 6): only unknown words are checked,
+    // never grammar; the note speaks the user's native language.
+    let level_note = match snapshot.user.native_language() {
+        NativeLanguage::Russian => {
+            "Проверяются только незнакомые слова: каждое предлагается как карточка, отправьте их через commit_cards. Грамматика не проверяется."
+        },
+        NativeLanguage::Korean => {
+            "모르는 단어만 검사합니다. 각 단어는 카드로 제안되며 commit_cards로 확정합니다. 문법은 검사하지 않습니다."
+        },
+        NativeLanguage::Vietnamese => {
+            "Chỉ kiểm tra những từ chưa biết: mỗi từ được đề xuất thành thẻ, gửi qua commit_cards. Ngữ pháp không được kiểm tra."
+        },
+        NativeLanguage::English => {
+            "Unknown words only: each is proposed as a card; commit them with commit_cards. Grammar is not checked."
+        },
+    };
     Ok(ok(
         json!({
             "corrections": corrections,
             "coverage_pct": data["coverage_pct"],
-            "level_note": "Unknown words are proposed as cards; commit them with commit_cards.",
+            "scope": "unknown_words_only",
+            "level_note": level_note,
         }),
         &snapshot.snapshot_at,
     ))
@@ -422,7 +505,16 @@ pub async fn list_sets(
     let next = super::tools::next_cursor(offset + limit, total);
     let sets: Vec<Value> = sets.into_iter().skip(offset).take(limit).collect();
     Ok(ok(
-        json!({ "sets": sets, "total": total, "next_cursor": next }),
+        json!({
+            "sets": sets,
+            "total": total,
+            // The loaded catalogue size and how many sets the user has
+            // imported (not only loaded ones) read side by side, so the
+            // two numbers stop looking contradictory (task #3582 slice 4).
+            "loaded_total": total,
+            "imported_count": imported.len(),
+            "next_cursor": next,
+        }),
         &snapshot.snapshot_at,
     ))
 }
@@ -441,6 +533,73 @@ fn set_title(set_id: &str, lang: &NativeLanguage) -> String {
     format!("{level}: {name}")
 }
 
+/// How a mock-test item asks its question, by card kind (task #3582
+/// slice 8).
+fn question_type(card: &Card) -> &'static str {
+    match card {
+        Card::Vocabulary(_) | Card::Phrase(_) | Card::Example(_) => "recall_translation",
+        Card::Kanji(_) | Card::Counter(_) => "recall_reading_form",
+        Card::Grammar(_) => "recall_rule",
+    }
+}
+
+/// Grammar rule search over the loaded corpus (task #3582 slice 9): a
+/// case-insensitive substring over the rule pattern and its keywords,
+/// an optional JLPT level, paged like the other lists.
+pub async fn search_grammar_rules(
+    store: &LearningStore,
+    subject: &str,
+    arguments: &Value,
+) -> ToolResult {
+    let snapshot = store.read(subject).await.map_err(map_learning)?;
+    let lang = *snapshot.user.native_language();
+    let query = arguments
+        .get("query")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_lowercase();
+    let level_filter = match arguments.get("level").and_then(Value::as_str) {
+        Some(raw) => Some(
+            raw.parse::<JapaneseLevel>()
+                .map_err(|_| invalid("level must be N5..N1"))?,
+        ),
+        None => None,
+    };
+    let matched: Vec<Value> = origa::dictionary::grammar::iter_grammar_rules()
+        .filter(|rule| level_filter.is_none_or(|level| *rule.level() == level))
+        .filter(|rule| {
+            query.is_empty()
+                || rule
+                    .content(&lang)
+                    .pattern()
+                    .to_lowercase()
+                    .contains(&query)
+                || rule
+                    .keywords()
+                    .iter()
+                    .flatten()
+                    .any(|k| k.to_lowercase().contains(&query))
+        })
+        .map(|rule| {
+            let content = rule.content(&lang);
+            json!({
+                "rule_id": rule.rule_id().to_string(),
+                "pattern": content.pattern(),
+                "level": format!("{:?}", rule.level()),
+                "short_description": content.short_description(),
+            })
+        })
+        .collect();
+    let (limit, offset) = super::tools::page(arguments);
+    let total = matched.len();
+    let next = super::tools::next_cursor(offset + limit, total);
+    let items: Vec<Value> = matched.into_iter().skip(offset).take(limit).collect();
+    Ok(ok(
+        json!({ "items": items, "total": total, "next_cursor": next }),
+        &snapshot.snapshot_at,
+    ))
+}
+
 fn weak_cards(user: &User) -> Vec<&StudyCard> {
     let mut cards: Vec<&StudyCard> = user
         .knowledge_set()
@@ -452,7 +611,12 @@ fn weak_cards(user: &User) -> Vec<&StudyCard> {
     cards
 }
 
-pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
+pub async fn insights(
+    store: &LearningStore,
+    source: &dictionary::Source,
+    subject: &str,
+    arguments: &Value,
+) -> ToolResult {
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
@@ -481,9 +645,10 @@ pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -
             })
         })
         .collect();
-    let weak: Vec<Value> = weak_cards(user)
+    let weak_refs: Vec<&StudyCard> = weak_cards(user).into_iter().take(20).collect();
+    dictionary::ensure_chunks(source, &weak_refs).await;
+    let weak: Vec<Value> = weak_refs
         .into_iter()
-        .take(20)
         .map(|card| {
             let mut value = card_json(card, &lang);
             value["reason"] = json!("repeated lapses");
@@ -507,6 +672,7 @@ pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -
 
 pub async fn error_breakdown(
     store: &LearningStore,
+    source: &dictionary::Source,
     subject: &str,
     arguments: &Value,
 ) -> ToolResult {
@@ -517,7 +683,7 @@ pub async fn error_breakdown(
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
-    let mut groups: std::collections::BTreeMap<String, (usize, u32, Vec<Value>)> =
+    let mut groups: std::collections::BTreeMap<String, (usize, u32, Vec<&StudyCard>)> =
         Default::default();
     for card in user.knowledge_set().study_cards().values() {
         let key = match group_by {
@@ -535,22 +701,45 @@ pub async fn error_breakdown(
         entry.0 += 1;
         entry.1 += card.memory().lapses();
         if entry.2.len() < 3 {
-            entry.2.push(card_json(card, &lang));
+            entry.2.push(card);
         }
     }
+    let example_refs: Vec<&StudyCard> = groups
+        .values()
+        .flat_map(|(_, _, examples)| examples.iter().copied())
+        .collect();
+    dictionary::ensure_chunks(source, &example_refs).await;
+    let groups: std::collections::BTreeMap<String, (usize, u32, Vec<Value>)> = groups
+        .into_iter()
+        .map(|(key, (count, lapses, examples))| {
+            (
+                key,
+                (
+                    count,
+                    lapses,
+                    examples.iter().map(|card| card_json(card, &lang)).collect(),
+                ),
+            )
+        })
+        .collect();
     let total: usize = groups.values().map(|(count, ..)| *count).sum();
+    let lapses_total: u32 = groups.values().map(|(_, lapses, _)| *lapses).sum();
+    let share = |part: f64, whole: f64| if whole == 0.0 { 0.0 } else { part / whole };
     let out: Vec<Value> = groups
         .into_iter()
         .map(|(key, (count, lapses, examples))| {
             json!({
                 "key": key, "count": count, "lapses": lapses,
-                "share": if total == 0 { 0.0 } else { count as f64 / total as f64 },
+                // Two named shares replace the old ambiguous `share`
+                // (task #3582 slice 4, breaking): of cards and of lapses.
+                "cards_share": share(count as f64, total as f64),
+                "lapses_share": share(lapses as f64, lapses_total as f64),
                 "examples": examples,
             })
         })
         .collect();
     Ok(ok(
-        json!({ "group_by": group_by, "groups": out }),
+        json!({ "group_by": group_by, "groups": out, "lapses_total": lapses_total }),
         &snapshot.snapshot_at,
     ))
 }
@@ -604,11 +793,37 @@ fn level_coverage(user: &User, level: JapaneseLevel) -> (usize, usize, Vec<Strin
             .is_some_and(|(_, card)| card.memory().is_known_card());
         if is_known {
             known += 1;
-        } else if gaps.len() < 20 {
+        } else {
+            // All gaps; callers page them with an explicit total instead
+            // of a silent cap (task #3582 slice 5).
             gaps.push(word.clone());
         }
     }
     (known, total, gaps)
+}
+
+/// Minutes per day behind each daily load: the upper bounds of the
+/// `load_for_minutes` bands in `tools.rs` (Maximum has no upper bound;
+/// 90 is the accepted value). The forecast projects at the minutes of
+/// the user's current load so forecast and load plan share one formula.
+fn minutes_for_load(load: origa::domain::DailyLoad) -> u64 {
+    use origa::domain::DailyLoad;
+    match load {
+        DailyLoad::Minimal => 10,
+        DailyLoad::Light => 20,
+        DailyLoad::Medium => 35,
+        DailyLoad::Hard => 50,
+        DailyLoad::Heavy => 70,
+        DailyLoad::Maximum => 90,
+    }
+}
+
+/// New cards per day and total days for `remaining` words at `minutes`
+/// per day, at 2 minutes per new card. The single day formula behind
+/// `get_readiness_forecast` and `get_load_plan`.
+fn days_for_minutes(remaining: usize, minutes: u64) -> (usize, usize) {
+    let per_day = ((minutes / 2) as usize).max(1);
+    (per_day, remaining.div_ceil(per_day))
 }
 
 fn remaining_to(user: &User, target: JapaneseLevel) -> usize {
@@ -629,15 +844,23 @@ pub async fn readiness_forecast(
     let target = parse_level(arguments)?;
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let user = &snapshot.user;
+    let gaps_offset = arguments
+        .get("gaps_cursor")
+        .and_then(Value::as_str)
+        .and_then(|c| c.parse::<usize>().ok())
+        .unwrap_or(0);
     let mut coverage = Vec::new();
     let mut remaining = 0usize;
     for level in levels_up_to(target) {
         let (known, total, gaps) = level_coverage(user, level);
         remaining += total - known;
+        let gaps_total = gaps.len();
+        let gaps_page: Vec<String> = gaps.into_iter().skip(gaps_offset).take(20).collect();
         coverage.push(json!({
             "level": format!("{level:?}"), "known": known, "total": total,
             "pct": if total == 0 { 100.0 } else { known as f64 * 100.0 / total as f64 },
-            "gaps": gaps,
+            "gaps_total": gaps_total,
+            "gaps": gaps_page,
         }));
     }
     let history = user.knowledge_set().lesson_history();
@@ -648,23 +871,25 @@ pub async fn readiness_forecast(
         .map(|item| item.total_ratings())
         .sum();
     let pace_per_day = recent_reviews as f64 / 7.0;
-    let projected_ready_date = if pace_per_day > 0.0 && remaining > 0 {
-        let days = (remaining as f64 / pace_per_day).ceil() as i64;
-        Some(
-            (chrono::Utc::now() + chrono::Duration::days(days))
-                .date_naive()
-                .to_string(),
-        )
-    } else {
-        None
-    };
+    // One day formula with the load plan (task #3582 slice 5): the
+    // projection runs at the minutes of the user's current daily load,
+    // not at the recent review pace (kept informational only).
+    let assumed_minutes = minutes_for_load(*user.daily_load());
+    let (_, days_required) = days_for_minutes(remaining, assumed_minutes);
+    let projected_ready_date = (chrono::Utc::now().date_naive()
+        + chrono::Duration::days(days_required as i64))
+    .to_string();
     Ok(ok(
         json!({
             "target": format!("{target:?}"),
             "coverage": coverage,
             "remaining_words": remaining,
             "reviews_per_day_recent": (pace_per_day * 10.0).round() / 10.0,
+            "assumed_minutes_per_day": assumed_minutes,
+            "days_required": days_required,
+            "basis": "2 minutes per new card at the current daily load",
             "projected_ready_date": projected_ready_date,
+            "day_boundary": "utc",
         }),
         &snapshot.snapshot_at,
     ))
@@ -678,8 +903,7 @@ pub async fn load_plan(store: &LearningStore, subject: &str, arguments: &Value) 
         .ok_or_else(|| invalid("minutes_per_day is required"))? as usize;
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let remaining = remaining_to(&snapshot.user, target);
-    let per_day = (minutes / 2).max(1);
-    let days = remaining.div_ceil(per_day);
+    let (per_day, days) = days_for_minutes(remaining, minutes as u64);
     Ok(ok(
         json!({
             "target": format!("{target:?}"),
@@ -687,6 +911,7 @@ pub async fn load_plan(store: &LearningStore, subject: &str, arguments: &Value) 
             "daily_new_cards": per_day,
             "days_required": days,
             "assumption": "2 minutes per new card",
+            "day_boundary": "utc",
         }),
         &snapshot.snapshot_at,
     ))
@@ -710,24 +935,39 @@ pub async fn create_mock_test(
         .map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
-    let mut items: Vec<Value> = weak_cards(user)
-        .into_iter()
-        .map(|card| card_json(card, &lang))
-        .collect();
+    let weak_refs: Vec<&StudyCard> = weak_cards(user).into_iter().collect();
     // Cards of the level the user already has but has not learned: the
     // body of a mock test for an account that just imported a set.
     let level_keys: std::collections::HashSet<String> = levels_up_to(target)
         .into_iter()
         .flat_map(level_coverage_words)
         .collect();
-    let mut level_cards: Vec<Value> = user
+    let level_refs: Vec<&StudyCard> = user
         .knowledge_set()
         .study_cards()
         .values()
         .filter(|card| {
             level_keys.contains(&card.card().content_key()) && !card.memory().is_known_card()
         })
-        .map(|card| card_json(card, &lang))
+        .collect();
+    let mut to_load: Vec<&StudyCard> = weak_refs.clone();
+    to_load.extend(level_refs.iter().copied());
+    dictionary::ensure_chunks(&app.dictionary_source, &to_load).await;
+    // Every item names how the question is asked and where it came from
+    // (task #3582 slice 8); the full projection stays server-side in the
+    // audit detail, the response below strips the answer fields.
+    let tag = |mut value: Value, card: &StudyCard, source: &str| {
+        value["question_type"] = json!(question_type(card.card()));
+        value["source"] = json!(source);
+        value
+    };
+    let mut items: Vec<Value> = weak_refs
+        .into_iter()
+        .map(|card| tag(card_json(card, &lang), card, "weak"))
+        .collect();
+    let mut level_cards: Vec<Value> = level_refs
+        .into_iter()
+        .map(|card| tag(card_json(card, &lang), card, "level_gap_card"))
         .collect();
     level_cards.truncate(size.saturating_sub(items.len()));
     items.extend(level_cards);
@@ -737,9 +977,10 @@ pub async fn create_mock_test(
                 break;
             }
             // A gap word is not a card yet: shown, never rated.
-            items.push(
-                json!({ "id": Value::Null, "kind": "vocabulary", "front": word, "status": "gap" }),
-            );
+            items.push(json!({
+                "id": Value::Null, "kind": "vocabulary", "front": word, "status": "gap",
+                "question_type": "recall_translation", "source": "gap_word",
+            }));
         }
     }
     items.truncate(size);
@@ -789,8 +1030,31 @@ pub async fn create_mock_test(
                 true,
             )
         })?;
+    // The response carries questions only (task #3582 slice 8): every
+    // field that would reveal the answer is stripped here, while the
+    // audit detail above keeps the full items server-side.
+    let response_items: Vec<Value> = items
+        .iter()
+        .map(|item| {
+            let mut item = item.clone();
+            if let Some(object) = item.as_object_mut() {
+                for field in [
+                    "back",
+                    "answers",
+                    "description",
+                    "on_readings",
+                    "kun_readings",
+                    "readings",
+                    "examples",
+                ] {
+                    object.remove(field);
+                }
+            }
+            item
+        })
+        .collect();
     Ok(ok(
-        json!({ "test_id": test_id, "target": format!("{target:?}"), "items": items, "rated_ids": rated_ids }),
+        json!({ "test_id": test_id, "target": format!("{target:?}"), "items": response_items, "rated_ids": rated_ids }),
         &snapshot.snapshot_at,
     ))
 }
@@ -967,14 +1231,19 @@ pub async fn submit_mock_test(
     ))
 }
 
-pub async fn situation_set(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
+pub async fn situation_set(
+    store: &LearningStore,
+    source: &dictionary::Source,
+    subject: &str,
+    arguments: &Value,
+) -> ToolResult {
     let situation = arguments
         .get("situation")
         .and_then(Value::as_str)
         .unwrap_or("custom");
     let keywords: Vec<&str> = match situation {
         "interview" => vec!["面接", "履歴書", "志望"],
-        "doctor" => vec!["医者", "病院", "薬", "痛い"],
+        "doctor" => vec!["医者", "病院", "薬", "痛い", "診察", "症状", "治療"],
         "city_office" => vec!["市役所", "区役所", "届出", "住所"],
         "travel" => vec!["旅行", "ホテル", "空港", "切符"],
         _ => Vec::new(),
@@ -986,20 +1255,83 @@ pub async fn situation_set(store: &LearningStore, subject: &str, arguments: &Val
         .to_string();
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
-    let items: Vec<Value> = snapshot
-        .user
-        .knowledge_set()
-        .study_cards()
-        .values()
-        .filter(|card| {
-            let key = card.card().content_key();
-            keywords.iter().any(|kw| key.contains(kw))
-                || (!custom.is_empty() && custom.contains(&key))
+    // Exact-word matching (task #3582 slice 7): a card matches when its
+    // surface equals a situation keyword, or when the surface is a word
+    // form tokenized from the custom text. Substring hits are gone; an
+    // empty result is honest and says so in `note`.
+    let custom_words: std::collections::HashSet<String> = if custom.is_empty() {
+        Default::default()
+    } else {
+        tokenize_text(&custom)
+            .map(|tokens| {
+                tokens
+                    .iter()
+                    .map(|t| t.orthographic_base_form().to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut matched: Vec<(&StudyCard, Vec<String>)> = Vec::new();
+    for card in snapshot.user.knowledge_set().study_cards().values() {
+        let surface = card.card().content_key();
+        let mut hits: Vec<String> = keywords
+            .iter()
+            .filter(|kw| **kw == surface)
+            .map(|kw| kw.to_string())
+            .collect();
+        if hits.is_empty() && custom_words.contains(&surface) {
+            hits.push(surface.clone());
+        }
+        if !hits.is_empty() {
+            matched.push((card, hits));
+        }
+    }
+    let refs: Vec<&StudyCard> = matched.iter().map(|(card, _)| *card).collect();
+    dictionary::ensure_chunks(source, &refs).await;
+    let items: Vec<Value> = matched
+        .into_iter()
+        .map(|(card, hits)| {
+            let mut value = card_json(card, &lang);
+            value["matched_keywords"] = json!(hits);
+            value
         })
-        .map(|card| card_json(card, &lang))
         .collect();
-    Ok(ok(
-        json!({ "situation": situation, "items": items }),
-        &snapshot.snapshot_at,
-    ))
+    let mut data = json!({
+        "situation": situation,
+        "match_basis": "exact_word",
+        "items": items,
+    });
+    if data["items"]
+        .as_array()
+        .is_some_and(|items| items.is_empty())
+    {
+        data["note"] = json!(
+            "no cards match this situation by exact word; the set is empty rather than filled with unrelated words"
+        );
+    }
+    Ok(ok(data, &snapshot.snapshot_at))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use origa::domain::DailyLoad;
+
+    #[test]
+    fn minutes_for_load_pins_the_upper_band_bounds() {
+        assert_eq!(minutes_for_load(DailyLoad::Minimal), 10);
+        assert_eq!(minutes_for_load(DailyLoad::Light), 20);
+        assert_eq!(minutes_for_load(DailyLoad::Medium), 35);
+        assert_eq!(minutes_for_load(DailyLoad::Hard), 50);
+        assert_eq!(minutes_for_load(DailyLoad::Heavy), 70);
+        assert_eq!(minutes_for_load(DailyLoad::Maximum), 90);
+    }
+
+    #[test]
+    fn days_for_minutes_matches_the_load_plan_arithmetic() {
+        // 1487 words at 20 minutes a day: 10 new cards a day, 149 days.
+        assert_eq!(days_for_minutes(1487, 20), (10, 149));
+        assert_eq!(days_for_minutes(0, 20), (10, 0));
+        assert_eq!(days_for_minutes(5, 1), (1, 5));
+    }
 }
