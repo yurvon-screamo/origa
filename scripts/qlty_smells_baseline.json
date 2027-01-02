@@ -47,7 +47,6 @@
     "scripts/build_examples.py": 165,
     "scripts/check_generation.py": 62,
     "scripts/enrich_kanji_reading_frequencies.py": 50,
-    "scripts/generate_missing_examples.py": 62,
     "scripts/rebuild_pitch_index.py": 188,
     "scripts/store_screenshots.py": 78,
     "scripts/subset_fonts.py": 81,
