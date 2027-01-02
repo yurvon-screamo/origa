@@ -452,7 +452,12 @@ fn weak_cards(user: &User) -> Vec<&StudyCard> {
     cards
 }
 
-pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
+pub async fn insights(
+    store: &LearningStore,
+    source: &dictionary::Source,
+    subject: &str,
+    arguments: &Value,
+) -> ToolResult {
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
@@ -481,9 +486,10 @@ pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -
             })
         })
         .collect();
-    let weak: Vec<Value> = weak_cards(user)
+    let weak_refs: Vec<&StudyCard> = weak_cards(user).into_iter().take(20).collect();
+    dictionary::ensure_chunks(source, &weak_refs).await;
+    let weak: Vec<Value> = weak_refs
         .into_iter()
-        .take(20)
         .map(|card| {
             let mut value = card_json(card, &lang);
             value["reason"] = json!("repeated lapses");
@@ -507,6 +513,7 @@ pub async fn insights(store: &LearningStore, subject: &str, arguments: &Value) -
 
 pub async fn error_breakdown(
     store: &LearningStore,
+    source: &dictionary::Source,
     subject: &str,
     arguments: &Value,
 ) -> ToolResult {
@@ -517,7 +524,7 @@ pub async fn error_breakdown(
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
-    let mut groups: std::collections::BTreeMap<String, (usize, u32, Vec<Value>)> =
+    let mut groups: std::collections::BTreeMap<String, (usize, u32, Vec<&StudyCard>)> =
         Default::default();
     for card in user.knowledge_set().study_cards().values() {
         let key = match group_by {
@@ -535,9 +542,27 @@ pub async fn error_breakdown(
         entry.0 += 1;
         entry.1 += card.memory().lapses();
         if entry.2.len() < 3 {
-            entry.2.push(card_json(card, &lang));
+            entry.2.push(card);
         }
     }
+    let example_refs: Vec<&StudyCard> = groups
+        .values()
+        .flat_map(|(_, _, examples)| examples.iter().copied())
+        .collect();
+    dictionary::ensure_chunks(source, &example_refs).await;
+    let groups: std::collections::BTreeMap<String, (usize, u32, Vec<Value>)> = groups
+        .into_iter()
+        .map(|(key, (count, lapses, examples))| {
+            (
+                key,
+                (
+                    count,
+                    lapses,
+                    examples.iter().map(|card| card_json(card, &lang)).collect(),
+                ),
+            )
+        })
+        .collect();
     let total: usize = groups.values().map(|(count, ..)| *count).sum();
     let out: Vec<Value> = groups
         .into_iter()
@@ -710,23 +735,30 @@ pub async fn create_mock_test(
         .map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
     let user = &snapshot.user;
-    let mut items: Vec<Value> = weak_cards(user)
-        .into_iter()
-        .map(|card| card_json(card, &lang))
-        .collect();
+    let weak_refs: Vec<&StudyCard> = weak_cards(user).into_iter().collect();
     // Cards of the level the user already has but has not learned: the
     // body of a mock test for an account that just imported a set.
     let level_keys: std::collections::HashSet<String> = levels_up_to(target)
         .into_iter()
         .flat_map(level_coverage_words)
         .collect();
-    let mut level_cards: Vec<Value> = user
+    let level_refs: Vec<&StudyCard> = user
         .knowledge_set()
         .study_cards()
         .values()
         .filter(|card| {
             level_keys.contains(&card.card().content_key()) && !card.memory().is_known_card()
         })
+        .collect();
+    let mut to_load: Vec<&StudyCard> = weak_refs.clone();
+    to_load.extend(level_refs.iter().copied());
+    dictionary::ensure_chunks(&app.dictionary_source, &to_load).await;
+    let mut items: Vec<Value> = weak_refs
+        .into_iter()
+        .map(|card| card_json(card, &lang))
+        .collect();
+    let mut level_cards: Vec<Value> = level_refs
+        .into_iter()
         .map(|card| card_json(card, &lang))
         .collect();
     level_cards.truncate(size.saturating_sub(items.len()));
@@ -967,7 +999,12 @@ pub async fn submit_mock_test(
     ))
 }
 
-pub async fn situation_set(store: &LearningStore, subject: &str, arguments: &Value) -> ToolResult {
+pub async fn situation_set(
+    store: &LearningStore,
+    source: &dictionary::Source,
+    subject: &str,
+    arguments: &Value,
+) -> ToolResult {
     let situation = arguments
         .get("situation")
         .and_then(Value::as_str)
@@ -986,7 +1023,7 @@ pub async fn situation_set(store: &LearningStore, subject: &str, arguments: &Val
         .to_string();
     let snapshot = store.read(subject).await.map_err(map_learning)?;
     let lang = *snapshot.user.native_language();
-    let items: Vec<Value> = snapshot
+    let matched: Vec<&StudyCard> = snapshot
         .user
         .knowledge_set()
         .study_cards()
@@ -996,6 +1033,10 @@ pub async fn situation_set(store: &LearningStore, subject: &str, arguments: &Val
             keywords.iter().any(|kw| key.contains(kw))
                 || (!custom.is_empty() && custom.contains(&key))
         })
+        .collect();
+    dictionary::ensure_chunks(source, &matched).await;
+    let items: Vec<Value> = matched
+        .into_iter()
         .map(|card| card_json(card, &lang))
         .collect();
     Ok(ok(

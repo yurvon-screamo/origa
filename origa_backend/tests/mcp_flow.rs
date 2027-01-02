@@ -1276,3 +1276,109 @@ async fn card_projection_carries_readings_and_translation_lists() {
         "grammar examples present: {grammar}"
     );
 }
+/// Slice 2 (items 2, 3): phrase and example cards render their sentence
+/// text and translation, loaded lazily from the corpus source.
+#[tokio::test]
+async fn phrase_and_example_cards_render_sentence_text() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let phrase_id = origa::dictionary::phrase::iter_index_entries()
+        .expect("phrase index installed at startup")
+        .next()
+        .expect("index has a phrase")
+        .id()
+        .clone();
+    let (word, sentence_id) = ["家族", "忙しい", "犬", "日本", "猫"]
+        .into_iter()
+        .find_map(|w| {
+            origa::dictionary::example::get_word_example_refs(w)
+                .first()
+                .map(|r| (w.to_string(), r.sentence_id()))
+        })
+        .expect("a word with example refs");
+    let (ks, _) = knowledge_set_json(
+        origa::domain::NativeLanguage::English,
+        vec![
+            origa::domain::Card::Phrase(origa::domain::PhraseCard::new(phrase_id)),
+            origa::domain::Card::Example(origa::domain::ExampleCard::new(
+                word.clone(),
+                sentence_id,
+            )),
+        ],
+    );
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row_with_knowledge_set(ks, 0)),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app_with_source(
+        &url,
+        mock_state,
+        origa_backend::dictionary::Source::Dir(dir.clone().into()),
+    )
+    .await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let phrases = mcp_tool(
+        &router,
+        "r-token",
+        "get_user_material",
+        json!({ "kind": "phrase" }),
+    )
+    .await;
+    let phrase = &phrases["data"]["cards"][0];
+    assert_eq!(
+        phrases["data"]["cards"].as_array().expect("cards").len(),
+        1,
+        "{phrases}"
+    );
+    assert!(
+        !phrase["front"].as_str().unwrap_or("").is_empty(),
+        "phrase front: {phrase}"
+    );
+    assert!(
+        !phrase["back"].as_str().unwrap_or("").is_empty(),
+        "phrase back: {phrase}"
+    );
+    assert_ne!(
+        phrase["front"], phrase["back"],
+        "phrase sides differ: {phrase}"
+    );
+
+    let examples = mcp_tool(
+        &router,
+        "r-token",
+        "get_user_material",
+        json!({ "kind": "example" }),
+    )
+    .await;
+    let example = &examples["data"]["cards"][0];
+    assert_eq!(example["word"], word, "{example}");
+    assert_ne!(
+        example["front"], word,
+        "example front is the sentence, not the word: {example}"
+    );
+    assert!(
+        example["front"].as_str().unwrap_or("").contains("。"),
+        "{example}"
+    );
+    assert!(
+        !example["back"].as_str().unwrap_or("").is_empty(),
+        "{example}"
+    );
+    assert_ne!(example["front"], example["back"], "{example}");
+}

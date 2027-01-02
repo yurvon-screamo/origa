@@ -343,10 +343,10 @@ async fn execute(
             let due = due_cards(&snapshot.user, arguments);
             let count = due.len();
             let next = next_cursor(offset + limit, count);
-            let cards: Vec<Value> = due
-                .into_iter()
-                .skip(offset)
-                .take(limit)
+            let page_cards: Vec<&StudyCard> = due.into_iter().skip(offset).take(limit).collect();
+            crate::dictionary::ensure_chunks(&app.dictionary_source, &page_cards).await;
+            let cards: Vec<Value> = page_cards
+                .iter()
                 .map(|card| card_json(card, &lang))
                 .collect();
             Ok(ok(
@@ -368,10 +368,10 @@ async fn execute(
                 .filter(|card| matches_status(card, status))
                 .collect();
             let next = next_cursor(offset + limit, cards.len());
-            let items: Vec<Value> = cards
-                .into_iter()
-                .skip(offset)
-                .take(limit)
+            let page_cards: Vec<&StudyCard> = cards.into_iter().skip(offset).take(limit).collect();
+            crate::dictionary::ensure_chunks(&app.dictionary_source, &page_cards).await;
+            let items: Vec<Value> = page_cards
+                .iter()
                 .map(|card| card_json(card, &lang))
                 .collect();
             Ok(ok(
@@ -424,10 +424,11 @@ async fn execute(
             }
             let snapshot = store.read(&caller.subject).await.map_err(map_learning)?;
             let lang = *snapshot.user.native_language();
-            let card = snapshot
-                .user
-                .knowledge_set()
-                .get_card(wanted)
+            let found = snapshot.user.knowledge_set().get_card(wanted);
+            if let Some(card) = found {
+                crate::dictionary::ensure_chunks(&app.dictionary_source, &[card]).await;
+            }
+            let card = found
                 .map(|card| card_json(card, &lang))
                 .unwrap_or_else(|| json!({ "id": id }));
             Ok(ok(card, &snapshot.snapshot_at))
@@ -486,9 +487,18 @@ async fn execute(
             super::extended::save_school_lesson(app, &caller.subject, arguments).await
         },
         "list_sets" => super::extended::list_sets(app, &caller.subject, arguments).await,
-        "get_insights" => super::extended::insights(store, &caller.subject, arguments).await,
+        "get_insights" => {
+            super::extended::insights(store, &app.dictionary_source, &caller.subject, arguments)
+                .await
+        },
         "get_error_breakdown" => {
-            super::extended::error_breakdown(store, &caller.subject, arguments).await
+            super::extended::error_breakdown(
+                store,
+                &app.dictionary_source,
+                &caller.subject,
+                arguments,
+            )
+            .await
         },
         "get_readiness_forecast" => {
             super::extended::readiness_forecast(store, &caller.subject, arguments).await
@@ -497,7 +507,13 @@ async fn execute(
         "create_mock_test" => super::extended::create_mock_test(app, caller, arguments).await,
         "submit_mock_test" => super::extended::submit_mock_test(app, caller, arguments).await,
         "get_situation_set" => {
-            super::extended::situation_set(store, &caller.subject, arguments).await
+            super::extended::situation_set(
+                store,
+                &app.dictionary_source,
+                &caller.subject,
+                arguments,
+            )
+            .await
         },
         _ => Err(ToolError::new(
             "invalid_argument",
