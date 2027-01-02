@@ -18,11 +18,8 @@ from pathlib import Path
 import _cdn_corpus
 import _cdn_s3
 import _cdn_verify
-from _cdn_blob_freshness import (
-    assert_rkyv_blobs_fresh,
-    regenerate_precompute_blobs,
-    regenerate_rkyv_blobs,
-)
+from _cdn_blob_freshness import assert_rkyv_blobs_fresh
+from _cdn_blob_rebuild import regenerate_precompute_blobs, regenerate_rkyv_blobs
 from _cdn_deploy_scope import (
     enforce_expect_only,
     normalize_expect_only_prefixes,

@@ -20,7 +20,7 @@ from _cdn_deploy_scope import _child_sync_dir_prefixes
 from _cdn_blob_freshness import assert_rkyv_blobs_fresh
 from _cdn_manifest import collect_versioned_files
 from _cdn_manifest import generate_manifest
-from _cdn_blob_freshness import regenerate_rkyv_blobs
+from _cdn_blob_rebuild import regenerate_rkyv_blobs
 
 
 def upload_every_versioned(cdn_dir: Path, dry_run: bool) -> int:

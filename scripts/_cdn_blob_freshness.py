@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import hashlib
-import subprocess
 import sys
 import zlib
 
@@ -161,6 +160,32 @@ def inflated_header(inflated: bytes) -> tuple[int, bytes]:
     return int.from_bytes(inflated[4:8], "little"), inflated[8:40]
 
 
+def read_fresh_header(
+    cdn_dir: Path, blob_rel: str, rebuild_hint: str, expected_schema: int
+) -> tuple[bytes, bytes] | list[str]:
+    """Inflate a stored blob and read its header, or name the problems.
+
+    Every deflated blob starts with the same 72-byte header, so one
+    reader serves them all: the file exists, inflates, carries the magic
+    and the expected schema. Returns the inflated bytes with the header's
+    source hash, or the problem list of the first failed step.
+    """
+    blob = cdn_dir / blob_rel
+    if not blob.is_file():
+        return [f"{blob_rel}: missing ({rebuild_hint})"]
+    try:
+        inflated = inflate_deflated(blob)
+    except zlib.error as e:
+        return [f"{blob_rel}: not deflated ({e})"]
+    try:
+        schema_version, header_source_sha = inflated_header(inflated)
+    except ValueError as e:
+        return [f"{blob_rel}: {e}"]
+    if schema_version != expected_schema:
+        return [f"{blob_rel}: schema {schema_version} != {expected_schema}"]
+    return inflated, header_source_sha
+
+
 def deflated_blob_freshness_problems(
     cdn_dir: Path,
     blob_rel: str,
@@ -175,20 +200,12 @@ def deflated_blob_freshness_problems(
     deflated-rkyv generation (vocabulary/pitch, uwuwu #1484), the
     deflated-JSON blobs (grammar/kanji/radicals, #1484) and the phrase data
     bundles (#1451)."""
-    blob = cdn_dir / blob_rel
-    if not blob.is_file():
-        return [f"{blob_rel}: missing (run utils build-cdn-rkyv)"]
-    try:
-        inflated = inflate_deflated(blob)
-    except zlib.error as e:
-        return [f"{blob_rel}: not deflated ({e})"]
-    try:
-        schema_version, header_source_sha = inflated_header(inflated)
-    except ValueError as e:
-        return [f"{blob_rel}: {e}"]
-    if schema_version != expected_schema:
-        return [f"{blob_rel}: schema {schema_version} != {expected_schema}"]
-
+    header = read_fresh_header(
+        cdn_dir, blob_rel, "run utils build-cdn-rkyv", expected_schema
+    )
+    if isinstance(header, list):
+        return header
+    inflated, header_source_sha = header
     hasher = hashlib.sha256()
     per_file_hex: list[str] = []
     for source_path in source_paths:
@@ -234,29 +251,20 @@ def grammar_precompute_freshness_problems(cdn_dir: Path) -> list[str]:
     then verify schema and the header source hash over grammar_v3.json
     plus the tokenizer inputs.
     """
-    blob = cdn_dir / "grammar/grammar_precompute_v3.rkyv"
-    if not blob.is_file():
-        return [
-            "grammar/grammar_precompute_v3.rkyv: missing "
-            "(run utils build-grammar-precompute)"
-        ]
-    try:
-        inflated = inflate_deflated(blob)
-    except zlib.error as e:
-        return [f"grammar/grammar_precompute_v3.rkyv: not deflated ({e})"]
-    if len(inflated) < RKYV_HEADER_LEN or inflated[:4] != RKYV_MAGIC:
-        return ["grammar/grammar_precompute_v3.rkyv: unreadable header"]
-    schema_version = int.from_bytes(inflated[4:8], "little")
-    if schema_version != RKYV_SCHEMA_VERSION:
-        return [
-            f"grammar/grammar_precompute_v3.rkyv: schema {schema_version} "
-            f"!= {RKYV_SCHEMA_VERSION}"
-        ]
+    header = read_fresh_header(
+        cdn_dir,
+        "grammar/grammar_precompute_v3.rkyv",
+        "run utils build-grammar-precompute",
+        RKYV_SCHEMA_VERSION,
+    )
+    if isinstance(header, list):
+        return header
+    inflated, header_source_sha = header
     source = grammar_precompute_source(cdn_dir)
     if source is None:
         return ["grammar/grammar_precompute_v3.rkyv: source inputs missing"]
     source_bytes, grammar_bytes = source
-    if hashlib.sha256(source_bytes).digest() != inflated[8:40]:
+    if hashlib.sha256(source_bytes).digest() != header_source_sha:
         return ["grammar/grammar_precompute_v3.rkyv: stale relative to its sources"]
     # Client-side symmetry: the builder embeds
     # manifest_guard = sha256(hex(sha256(grammar_v3.json))) — exactly what a
@@ -276,25 +284,19 @@ def phrase_index_v3_freshness_problems(cdn_dir: Path) -> list[str]:
     (schema + sha256 of phrases/phrase_index.json — the blob carries no
     tokenizer inputs, the index is derived from the JSON alone).
     """
-    blob = cdn_dir / "phrases/phrase_index.v3.rkyv"
-    if not blob.is_file():
-        return ["phrases/phrase_index.v3.rkyv: missing (run utils build-cdn-rkyv)"]
-    try:
-        inflated = inflate_deflated(blob)
-    except zlib.error as e:
-        return [f"phrases/phrase_index.v3.rkyv: not deflated ({e})"]
-    if len(inflated) < RKYV_HEADER_LEN or inflated[:4] != RKYV_MAGIC:
-        return ["phrases/phrase_index.v3.rkyv: unreadable header"]
-    schema_version = int.from_bytes(inflated[4:8], "little")
-    if schema_version != RKYV_SCHEMA_VERSION:
-        return [
-            f"phrases/phrase_index.v3.rkyv: schema {schema_version} "
-            f"!= {RKYV_SCHEMA_VERSION}"
-        ]
+    header = read_fresh_header(
+        cdn_dir,
+        "phrases/phrase_index.v3.rkyv",
+        "run utils build-cdn-rkyv",
+        RKYV_SCHEMA_VERSION,
+    )
+    if isinstance(header, list):
+        return header
+    _inflated, header_source_sha = header
     source = cdn_dir / "phrases/phrase_index.json"
     if not source.is_file():
         return ["phrases/phrase_index.v3.rkyv: source phrase_index.json not found"]
-    if hashlib.sha256(source.read_bytes()).digest() != inflated[8:40]:
+    if hashlib.sha256(source.read_bytes()).digest() != header_source_sha:
         return ["phrases/phrase_index.v3.rkyv: stale relative to phrase_index.json"]
     return []
 
@@ -326,41 +328,3 @@ def assert_rkyv_blobs_fresh(cdn_dir: Path) -> None:
         for problem in problems:
             print(f"ERROR: rkyv blob freshness: {problem}", file=sys.stderr)
         sys.exit(1)
-
-
-def regenerate_rkyv_blobs(project_root: Path) -> None:
-    """Rebuild rkyv blobs whose sources changed; fail the deploy on error."""
-    result = subprocess.run(
-        ["cargo", "run", "-p", "utils", "--", "build-cdn-rkyv"],
-        capture_output=True,
-        text=True,
-        cwd=str(project_root),
-        check=False,
-    )
-    for line in result.stdout.strip().splitlines():
-        print(f"  {line}")
-    if result.returncode != 0:
-        print(f"  build-cdn-rkyv FAILED: {result.stderr}", file=sys.stderr)
-        sys.exit(1)
-
-
-def regenerate_precompute_blobs(project_root: Path) -> None:
-    """Rebuild the #521 tokenization precompute blobs (grammar + phrases).
-
-    Both builders skip chunks/blobs whose header is fresh, so a routine
-    deploy only pays for what actually changed. A full rebuild takes
-    ~80s for the 156k phrase dataset (native lindera).
-    """
-    for command in ("build-grammar-precompute", "build-phrase-precompute"):
-        result = subprocess.run(
-            ["cargo", "run", "-p", "utils", "--", command],
-            capture_output=True,
-            text=True,
-            cwd=str(project_root),
-            check=False,
-        )
-        for line in result.stdout.strip().splitlines():
-            print(f"  {line}")
-        if result.returncode != 0:
-            print(f"  {command} FAILED: {result.stderr}", file=sys.stderr)
-            sys.exit(1)
