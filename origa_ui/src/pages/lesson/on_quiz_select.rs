@@ -30,19 +30,21 @@ pub fn create_on_quiz_select(lesson_state: RwSignal<LessonState>) -> Callback<us
         if let Some(lesson_card) = snapshot.cards.get(&card_id) {
             if let Some(is_correct) = lesson_card.view().single_choice_correct(option_index) {
                 // Kanji triad (uwuwu #3447): only the last step rates;
-                // earlier steps fold their correctness into the group
-                // flag and advance rating-free.
+                // earlier steps record their outcome and advance
+                // rating-free; the folding itself is the domain's rule
+                // (uwuwu#3501).
                 let kind = triad_kind(&snapshot, snapshot.current_index);
                 lesson_state.update(|state| {
                     state.waiting_for_next = true;
                     match kind {
                         TriadKind::Step => {
-                            state.triad_wrong |= !is_correct;
+                            state.triad_outcomes.push(is_correct);
                             state.pending_rating = None;
                         },
                         TriadKind::Last => {
-                            state.triad_wrong |= !is_correct;
-                            state.pending_rating = Some(Rating::from_outcome(!state.triad_wrong));
+                            state.triad_outcomes.push(is_correct);
+                            state.pending_rating =
+                                Some(Rating::from_triad_outcomes(&state.triad_outcomes));
                         },
                         TriadKind::Single => {
                             state.pending_rating = Some(Rating::from_outcome(is_correct));
@@ -159,7 +161,7 @@ mod tests {
         assert!(!state.showing_answer, "noop callback must not mutate state");
         assert_eq!(state.selected_quiz_option, None);
     }
-    fn triad_state(wrong_before: bool, at_last: bool) -> RwSignal<LessonState> {
+    fn triad_state(prior_outcomes: Vec<bool>, at_last: bool) -> RwSignal<LessonState> {
         use origa::domain::{KanjiMeaningCard, KanjiWordReadingCard};
         let shared = Ulid::new();
         let vocab: Card = serde_json::from_str(
@@ -199,29 +201,29 @@ mod tests {
             card_ids: vec![slot_meaning, slot_reading],
             cards,
             current_index: usize::from(at_last),
-            triad_wrong: wrong_before,
+            triad_outcomes: prior_outcomes,
             ..LessonState::default()
         })
     }
 
-    /// uwuwu #3447: a wrong middle step sets the group flag and no
-    /// rating; the last step folds the flag into one Again.
+    /// uwuwu #3447: a wrong middle step records its outcome and no
+    /// rating; the last step folds all outcomes into one Again.
     #[test]
-    fn triad_middle_wrong_sets_flag_last_step_rates_again() {
+    fn triad_middle_wrong_records_outcome_last_step_rates_again() {
         let middle = Owner::new().with(|| {
             provide_context(StoredValue::<()>::new(()));
-            let lesson_state = triad_state(false, false);
+            let lesson_state = triad_state(Vec::new(), false);
             let on_quiz_select = create_on_quiz_select(lesson_state);
 
             on_quiz_select.run(1);
             lesson_state.get()
         });
-        assert!(middle.triad_wrong);
+        assert_eq!(middle.triad_outcomes, vec![false]);
         assert_eq!(middle.pending_rating, None, "middle steps never rate");
 
         let last = Owner::new().with(|| {
             provide_context(StoredValue::<()>::new(()));
-            let lesson_state = triad_state(true, true);
+            let lesson_state = triad_state(vec![false], true);
             let on_quiz_select = create_on_quiz_select(lesson_state);
 
             on_quiz_select.run(0);
@@ -239,7 +241,7 @@ mod tests {
     fn triad_last_all_correct_rates_good() {
         let state = Owner::new().with(|| {
             provide_context(StoredValue::<()>::new(()));
-            let lesson_state = triad_state(false, true);
+            let lesson_state = triad_state(vec![true], true);
             let on_quiz_select = create_on_quiz_select(lesson_state);
 
             on_quiz_select.run(0);
