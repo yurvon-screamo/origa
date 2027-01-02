@@ -8,19 +8,24 @@ Same recipe as train_sft_ru.py but:
 - LoRA targets are collected from actual module types (text stack only:
   vision/audio towers excluded)
 - masked CE (262k vocab), AdamW + cosine, val every N steps
+
+Batcher/encoding stay in this file; setup, the loss, the lr schedule
+and the epoch loop are named phases below.
 """
 
+import argparse
 import json
-import os
 import math
+import os
 import random
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from peft import LoraConfig, get_peft_model
 
 try:
     from transformers import CompressedTensorsConfig
@@ -114,9 +119,7 @@ class Batcher:
         return self.epoch()
 
 
-def main():
-    import argparse
-
+def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=str(DATA / "sft_multi_c10k.jsonl"))
     ap.add_argument("--epochs", type=int, default=EPOCHS)
@@ -145,24 +148,49 @@ def main():
     )
     ap.add_argument("--pretokenize", action="store_true")
     ap.add_argument("--towers-cpu", action="store_true")
-    a = ap.parse_args()
-    ckpt = Path(os.environ.get("ORIGA_RUNS_DIR", "runs")) / a.out
-    ckpt.mkdir(parents=True, exist_ok=True)
-    torch.manual_seed(SEED)
-    train_rows = load_jsonl(Path(a.data))
-    if a.limit:
-        train_rows = train_rows[: a.limit]
-    val_rows = random.sample(load_jsonl(DATA / "sft_ru_val.jsonl"), VAL_N)
-    print(
-        f"train {len(train_rows)} | val-sample {len(val_rows)} | "
-        f"skip {a.skip_rows} | start-step {a.start_step}",
-        flush=True,
-    )
+    return ap.parse_args()
 
+
+def load_rows(args) -> tuple[list[dict], list[dict]]:
+    train_rows = load_jsonl(Path(args.data))
+    if args.limit:
+        train_rows = train_rows[: args.limit]
+    val_rows = random.sample(load_jsonl(DATA / "sft_ru_val.jsonl"), VAL_N)
+    return train_rows, val_rows
+
+
+def load_tokenizer():
     tok = AutoTokenizer.from_pretrained(QAT_PATH)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
+    return tok
 
+
+def move_towers_to_cpu(model) -> None:
+    moved = []
+    for name in ("vision_tower", "audio_tower"):
+        tower = getattr(model.model, name, None)
+        if tower is not None:
+            tower.to("cpu")
+            moved.append(name)
+    print(f"towers->cpu: {moved}", flush=True)
+
+
+def lora_targets(model) -> list[str]:
+    return [
+        n
+        for n, m in model.named_modules()
+        if n.split(".")[-1] in PROJ
+        and type(m).__name__ == "Linear"
+        and getattr(m, "weight", None) is not None
+        and "vision" not in n
+        and "audio" not in n
+        and "multimodal" not in n
+    ]
+
+
+def load_model(args):
+    """QAT base dequantized on load, towers optionally parked, LoRA or resumed."""
     print("loading QAT (dequantize-on-load, thick) ...", flush=True)
     t0 = time.perf_counter()
     model = AutoModelForCausalLM.from_pretrained(
@@ -175,32 +203,15 @@ def main():
     model = model.to("xpu")
     print(f"loaded in {time.perf_counter() - t0:.0f}s", flush=True)
 
-    if a.towers_cpu:
-        moved = []
-        for name in ("vision_tower", "audio_tower"):
-            tower = getattr(model.model, name, None)
-            if tower is not None:
-                tower.to("cpu")
-                moved.append(name)
-        print(f"towers->cpu: {moved}", flush=True)
+    if args.towers_cpu:
+        move_towers_to_cpu(model)
 
-    targets = [
-        n
-        for n, m in model.named_modules()
-        if n.split(".")[-1] in PROJ
-        and type(m).__name__ == "Linear"
-        and getattr(m, "weight", None) is not None
-        and "vision" not in n
-        and "audio" not in n
-        and "multimodal" not in n
-    ]
+    targets = lora_targets(model)
     print(f"lora targets: {len(targets)}", flush=True)
 
-    if a.resume:
-        from peft import PeftModel
-
-        model = PeftModel.from_pretrained(model, a.resume, is_trainable=True)
-        print(f"resumed from {a.resume}", flush=True)
+    if args.resume:
+        model = PeftModel.from_pretrained(model, args.resume, is_trainable=True)
+        print(f"resumed from {args.resume}", flush=True)
     else:
         model = get_peft_model(
             model,
@@ -215,75 +226,91 @@ def main():
         )
     model.train()
     model.enable_input_require_grads()
-    core = model.get_base_model()
-    backbone, lm_head = core.model, core.get_output_embeddings()
+    return model
 
-    def masked_ce(ids, labels, attn):
-        hidden = backbone(input_ids=ids, attention_mask=attn).last_hidden_state
-        sh, sl = hidden[:, :-1, :], labels[:, 1:]
-        m = sl != -100
-        logits = lm_head(sh[m]).float()
-        return F.cross_entropy(logits, sl[m])
 
-    train_loader = Batcher(
-        train_rows, tok, a.bs, pretokenize=a.pretokenize, skip_rows=a.skip_rows
-    )
-    val_loader = Batcher(val_rows, tok, a.bs, shuffle=False)
-    steps_per_epoch = math.ceil(len(train_loader) / a.accum)
-    total_steps = steps_per_epoch * a.epochs
-    warmup_steps = int((total_steps + a.start_step) * WARMUP)
+def masked_ce(backbone, lm_head, ids, labels, attn):
+    """Completion-only cross-entropy over the lm_head-projected hidden states."""
+    hidden = backbone(input_ids=ids, attention_mask=attn).last_hidden_state
+    sh, sl = hidden[:, :-1, :], labels[:, 1:]
+    m = sl != -100
+    logits = lm_head(sh[m]).float()
+    return F.cross_entropy(logits, sl[m])
 
+
+def lr_at(step: int, warmup_steps: int, total_steps: int) -> float:
+    """Warmup then cosine decay at optimizer step `step`."""
+    if step < warmup_steps:
+        return LR * step / max(1, warmup_steps)
+    p = (step - warmup_steps) / max(1, total_steps - warmup_steps)
+    return LR * 0.5 * (1 + math.cos(math.pi * min(p, 1.0)))
+
+
+def run_validation(model, val_loader: Batcher, loss_fn: Callable) -> float:
+    """Mean masked loss over the validation loader, in eval mode."""
+    model.eval()
+    tot, n = 0.0, 0
+    with torch.no_grad():
+        for ids, labels, attn in val_loader:
+            ids, labels, attn = ids.to("xpu"), labels.to("xpu"), attn.to("xpu")
+            loss = loss_fn(ids, labels, attn)
+            tot += loss.item() * len(ids)
+            n += len(ids)
+    model.train()
+    return tot / max(1, n)
+
+
+def save_progress(ckpt: Path, step: int, rows_done: int, adapter: Path) -> None:
+    with open(ckpt / "progress.json", "w") as pf:
+        json.dump({"step": step, "rows": rows_done, "adapter": str(adapter)}, pf)
+
+
+def train_epochs(
+    args,
+    model,
+    backbone,
+    lm_head,
+    opt,
+    train_loader,
+    val_loss: Callable[[], float],
+    ckpt: Path,
+):
+    """The accumulation loop over epochs; returns the final optimizer step."""
+    steps_per_epoch = math.ceil(len(train_loader) / args.accum)
+    total_steps = steps_per_epoch * args.epochs
+    warmup_steps = int((total_steps + args.start_step) * WARMUP)
     # checkpoint cadence in optimizer steps
     save_every_steps = (
-        math.ceil(a.save_every_rows / (a.bs * a.accum)) if a.save_every_rows else 0
+        math.ceil(args.save_every_rows / (args.bs * args.accum))
+        if args.save_every_rows
+        else 0
     )
-
-    opt = torch.optim.AdamW(
-        [p for p in model.parameters() if p.requires_grad], lr=LR, weight_decay=0.01
-    )
-
-    def lr_at(step):
-        if step < warmup_steps:
-            return LR * step / max(1, warmup_steps)
-        p = (step - warmup_steps) / max(1, total_steps - warmup_steps)
-        return LR * 0.5 * (1 + math.cos(math.pi * min(p, 1.0)))
-
-    def run_val():
-        model.eval()
-        tot, n = 0.0, 0
-        with torch.no_grad():
-            for ids, labels, attn in val_loader:
-                ids, labels, attn = ids.to("xpu"), labels.to("xpu"), attn.to("xpu")
-                loss = masked_ce(ids, labels, attn)
-                tot += loss.item() * len(ids)
-                n += len(ids)
-        model.train()
-        return tot / max(1, n)
-
     print(
         f"steps/epoch {steps_per_epoch} | total {total_steps} | "
-        f"start {a.start_step} | save_every_steps {save_every_steps}",
+        f"start {args.start_step} | save_every_steps {save_every_steps}",
         flush=True,
     )
-    step = a.start_step
-    base_step = a.start_step
-    lr_now = lr_at(max(step, 1))
-    rows_done_base = a.skip_rows
+
+    def rows_done_at(step: int) -> int:
+        return args.skip_rows + (step - args.start_step) * args.bs * args.accum
+
+    step = args.start_step
+    lr_now = lr_at(max(step, 1), warmup_steps, total_steps)
     t0 = time.perf_counter()
-    for ep in range(1, a.epochs + 1):
+    for ep in range(1, args.epochs + 1):
         run_loss, rn = 0.0, 0
         opt.zero_grad()
         micro = 0
         for ids, labels, attn in train_loader.epoch():
             ids, labels, attn = ids.to("xpu"), labels.to("xpu"), attn.to("xpu")
-            out_loss = masked_ce(ids, labels, attn)
-            (out_loss / a.accum).backward()
+            out_loss = masked_ce(backbone, lm_head, ids, labels, attn)
+            (out_loss / args.accum).backward()
             run_loss += out_loss.item() * len(ids)
             rn += len(ids)
             micro += 1
-            if micro % a.accum == 0:
+            if micro % args.accum == 0:
                 step += 1
-                lr_now = lr_at(step)
+                lr_now = lr_at(step, warmup_steps, total_steps)
                 for g in opt.param_groups:
                     g["lr"] = lr_now
                 torch.nn.utils.clip_grad_norm_(
@@ -294,19 +321,15 @@ def main():
                 if step % 20 == 0:
                     torch.xpu.empty_cache()  # every 20 steps: pool bloats to 28GB otherwise (iGPU swap)
                 if save_every_steps and step % save_every_steps == 0:
-                    rows_done = rows_done_base + (step - base_step) * a.bs * a.accum
+                    rows_done = rows_done_at(step)
                     ck_mid = ckpt / f"rows{rows_done}"
                     model.save_pretrained(ck_mid)
-                    with open(ckpt / "progress.json", "w") as pf:
-                        json.dump(
-                            {"step": step, "rows": rows_done, "adapter": str(ck_mid)},
-                            pf,
-                        )
+                    save_progress(ckpt, step, rows_done, ck_mid)
                     print(f"saved {ck_mid} (rows {rows_done})", flush=True)
             if step > 0 and step % 25 == 0:
                 mem = torch.xpu.memory_allocated() / 2**30
                 gf, gt = torch.xpu.mem_get_info()
-                rate = (step - base_step) / (time.perf_counter() - t0)
+                rate = (step - args.start_step) / (time.perf_counter() - t0)
                 eta = (total_steps - step) / max(rate, 0.1) / 60
                 print(
                     f"ep{ep} step {step}/{total_steps} "
@@ -316,23 +339,60 @@ def main():
                     flush=True,
                 )
             if step % VAL_EVERY == 0 and step > 0:
-                print(f"  val_loss={run_val():.4f}", flush=True)
-        vl = run_val()
+                print(f"  val_loss={val_loss():.4f}", flush=True)
+        vl = val_loss()
         print(f"== epoch {ep} done: val_loss={vl:.4f} ==", flush=True)
         ck = ckpt / f"ep{ep}"
         model.save_pretrained(ck)
-        with open(ckpt / "progress.json", "w") as pf:
-            json.dump(
-                {
-                    "step": step,
-                    "rows": rows_done_base + (step - base_step) * a.bs * a.accum,
-                    "adapter": str(ck),
-                },
-                pf,
-            )
+        save_progress(ckpt, step, rows_done_at(step), ck)
         print(f"saved {ck}", flush=True)
 
     print(f"DONE in {(time.perf_counter() - t0) / 60:.0f} min", flush=True)
+    return step
+
+
+def _backbone_and_head(model):
+    core = model.get_base_model()
+    return core.model, core.get_output_embeddings()
+
+
+def main():
+    args = parse_args()
+    ckpt = Path(os.environ.get("ORIGA_RUNS_DIR", "runs")) / args.out
+    ckpt.mkdir(parents=True, exist_ok=True)
+    torch.manual_seed(SEED)
+    train_rows, val_rows = load_rows(args)
+    print(
+        f"train {len(train_rows)} | val-sample {len(val_rows)} | "
+        f"skip {args.skip_rows} | start-step {args.start_step}",
+        flush=True,
+    )
+
+    tok = load_tokenizer()
+    model = load_model(args)
+    backbone, lm_head = _backbone_and_head(model)
+
+    def loss_fn(ids, labels, attn):
+        return masked_ce(backbone, lm_head, ids, labels, attn)
+
+    train_loader = Batcher(
+        train_rows, tok, args.bs, pretokenize=args.pretokenize, skip_rows=args.skip_rows
+    )
+    val_loader = Batcher(val_rows, tok, args.bs, shuffle=False)
+    opt = torch.optim.AdamW(
+        [p for p in model.parameters() if p.requires_grad], lr=LR, weight_decay=0.01
+    )
+
+    train_epochs(
+        args,
+        model,
+        backbone,
+        lm_head,
+        opt,
+        train_loader,
+        lambda: run_validation(model, val_loader, loss_fn),
+        ckpt,
+    )
 
 
 if __name__ == "__main__":
