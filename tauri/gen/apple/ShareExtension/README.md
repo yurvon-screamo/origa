@@ -18,7 +18,6 @@ Mac with Xcode:
 Delete the auto-generated `ShareViewController.swift` and
 `MainInterface.storyboard`, then add the files from this directory:
 - `ShareViewController.swift`
-- `ShareViewControllerJSON.swift`
 - `Base.lproj/MainInterface.storyboard`
 - `ShareExtension.entitlements`
 - `Info.plist` (replace the target's Info.plist with this one)

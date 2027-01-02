@@ -68,24 +68,34 @@ use ulid::Ulid;
 
 use chrono::Utc;
 
-#[allow(unused_imports)]
-use self::part_a::*;
-#[allow(unused_imports)]
-use self::part_b::*;
-#[allow(unused_imports)]
-pub use self::part_c::*;
 use crate::domain::{
     DailyBudget, JlptContent, NativeLanguage, OrigaError, RateMode, Rating, RatingContext,
     local_day, srs::rate_memory,
 };
-#[allow(unused_imports)]
-mod part_c;
 
-#[allow(unused_imports)]
-mod part_b;
-
-#[allow(unused_imports)]
-mod part_a;
+/// Collects the surface form of every vocabulary card whose memory state
+/// qualifies as known. `include_in_progress` widens the predicate to also
+/// accept in-progress cards (soft filter used by tail-phrase eligibility and
+/// phrase seeding); pass `false` for the strict known-only view.
+pub(crate) fn collect_known_vocabulary_words<'a, I>(
+    cards: I,
+    include_in_progress: bool,
+) -> HashSet<String>
+where
+    I: IntoIterator<Item = &'a StudyCard>,
+{
+    cards
+        .into_iter()
+        .filter_map(|sc| match sc.card() {
+            Card::Vocabulary(vocab) => {
+                let known = sc.memory().is_known_card()
+                    || (include_in_progress && sc.memory().is_in_progress());
+                known.then(|| vocab.word().text().to_string())
+            },
+            _ => None,
+        })
+        .collect()
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KnowledgeSet {
@@ -122,8 +132,605 @@ struct ImportDedupIndex {
     word_keys: HashSet<String>,
 }
 
+impl ImportDedupIndex {
+    fn from_cards<'a>(cards: impl Iterator<Item = &'a Card>) -> Self {
+        let mut index = Self::default();
+        for card in cards {
+            index.insert(card);
+        }
+        index
+    }
+
+    fn insert(&mut self, card: &Card) {
+        self.exact.insert(ImportDedupKey::new(card));
+        if let Card::Vocabulary(vocab) = card {
+            self.word_keys
+                .insert(word_key(vocab.word().text()).as_str().to_string());
+        }
+    }
+
+    fn remove(&mut self, card: &Card) {
+        self.exact.remove(&ImportDedupKey::new(card));
+        if let Card::Vocabulary(vocab) = card {
+            self.word_keys
+                .remove(word_key(vocab.word().text()).as_str());
+        }
+    }
+
+    /// One checked family is one card: a member is rejected when any card
+    /// of the same key is already indexed, whichever spelling it carries.
+    fn rejects(&self, card: &Card) -> bool {
+        if self.exact.contains(&ImportDedupKey::new(card)) {
+            return true;
+        }
+        if let Card::Vocabulary(vocab) = card {
+            let key = word_key(vocab.word().text());
+            if self.word_keys.contains(key.as_str()) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+fn deserialize_study_cards<'de, D>(deserializer: D) -> Result<HashMap<Ulid, StudyCard>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct StudyCardsVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for StudyCardsVisitor {
+        type Value = HashMap<Ulid, StudyCard>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            write!(f, "a map of study cards")
+        }
+
+        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        where
+            A: serde::de::MapAccess<'de>,
+        {
+            let mut result = HashMap::new();
+            while let Some(key) = map.next_key::<Ulid>()? {
+                match map.next_value::<StudyCard>() {
+                    Ok(value) => {
+                        result.insert(key, value);
+                    },
+                    Err(e) => {
+                        tracing::warn!("Skipping study card {}: {}", key, e);
+                    },
+                }
+            }
+            Ok(result)
+        }
+    }
+
+    deserializer.deserialize_map(StudyCardsVisitor)
+}
+
 impl Default for KnowledgeSet {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl KnowledgeSet {
+    pub fn new() -> Self {
+        Self {
+            study_cards: HashMap::new(),
+            deleted_cards: HashSet::new(),
+            deleted_companion_words: HashSet::new(),
+            stats: StatsTracker::new(),
+            insights: InsightsLog::default(),
+            import_dedup_index: None,
+        }
+    }
+
+    pub fn merge(&mut self, new_values: &KnowledgeSet) {
+        // Merge is a sync path, never a bulk import: drop any active dedup
+        // index so `create_card` falls back to the linear uniqueness scan.
+        self.import_dedup_index = None;
+        self.deleted_companion_words
+            .extend(new_values.deleted_companion_words.iter().cloned());
+        let mut tombstones = self.deleted_cards.clone();
+        tombstones.extend(new_values.deleted_cards.iter().copied());
+        word_identity_merge::merge_incoming(self, &new_values.study_cards, &tombstones);
+        word_identity_merge::merge_deleted(self, &new_values.deleted_cards);
+        self.stats.merge(&new_values.stats);
+        self.insights.merge(&new_values.insights);
+        self.cleanup_for_merge();
+    }
+
+    pub fn get_card(&self, card_id: Ulid) -> Option<&StudyCard> {
+        self.study_cards.get(&card_id)
+    }
+
+    pub fn study_cards(&self) -> &HashMap<Ulid, StudyCard> {
+        &self.study_cards
+    }
+
+    pub fn lesson_history(&self) -> &[DailyHistoryItem] {
+        self.stats.history()
+    }
+
+    /// Сырой лог ревью (бакеты по часам/просрочке). Пишется доменом при
+    /// каждом ревью слова независимо от UI; UI его сейчас не читает —
+    /// данные хранятся ради будущей аналитики.
+    pub fn insights(&self) -> &InsightsLog {
+        &self.insights
+    }
+
+    pub fn new_cards_studied_today(&self) -> usize {
+        self.stats.new_cards_studied_today()
+    }
+
+    pub fn phrase_cards_studied_today(&self) -> usize {
+        self.stats.phrase_cards_studied_today()
+    }
+
+    pub fn get_known_kanji(&self) -> HashSet<char> {
+        self.study_cards
+            .values()
+            .filter_map(|study_card| match study_card.card() {
+                Card::Kanji(kanji_card) if study_card.memory().is_known_card() => {
+                    kanji_card.kanji().text().chars().next()
+                },
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Известные счётные суффиксы (issue #415) — зеркало `get_known_kanji`
+    /// для пометок в дровере заведения.
+    pub fn get_known_counters(&self) -> HashSet<String> {
+        self.study_cards
+            .values()
+            .filter_map(|study_card| match study_card.card() {
+                Card::Counter(counter_card) if study_card.memory().is_known_card() => {
+                    Some(counter_card.suffix().to_string())
+                },
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn delete_card(&mut self, card_id: Ulid) -> Result<(), OrigaError> {
+        let removed = self
+            .study_cards
+            .remove(&card_id)
+            .ok_or(OrigaError::CardNotFound { card_id })?;
+        if let Card::Vocabulary(vocab) = removed.card() {
+            let key = word_key(vocab.word().text());
+            self.deleted_companion_words
+                .insert(vocab.word().text().to_string());
+            self.deleted_companion_words
+                .insert(key.as_str().to_string());
+        } else if let Card::Example(example) = removed.card() {
+            self.deleted_companion_words.insert(format!(
+                "{}:{}",
+                example.word(),
+                example.sentence_id()
+            ));
+        }
+        self.deleted_cards.insert(card_id);
+        if let Some(index) = &mut self.import_dedup_index {
+            index.remove(removed.card());
+        } else {
+            self.recalculate_daily_stats();
+        }
+        Ok(())
+    }
+
+    pub fn update_card_content(&mut self, card_id: Ulid, new_card: Card) -> Result<(), OrigaError> {
+        // Content replacement can break the bulk index invariant (one card ↔
+        // one key: a `new_card` whose key is already owned by another card
+        // would alias keys). Drop the index so subsequent `create_card` calls
+        // degrade to the linear uniqueness scan — semantics preserved, and
+        // the invariant cannot be violated. (Mirrors the `merge` policy.)
+        self.import_dedup_index = None;
+        let study_card = self
+            .study_cards
+            .get_mut(&card_id)
+            .ok_or(OrigaError::CardNotFound { card_id })?;
+        study_card.replace_card(new_card);
+        Ok(())
+    }
+
+    pub fn create_card(&mut self, card: Card) -> Result<StudyCard, OrigaError> {
+        let study_card = StudyCard::new(card);
+        let card_id = *study_card.card_id();
+
+        // Bulk-import mode checks uniqueness against the dedup index (O(1));
+        // outside it, the linear scan keeps the single-card path as-is.
+        if let Some(index) = &self.import_dedup_index {
+            if index.rejects(study_card.card()) {
+                return Err(OrigaError::DuplicateCard {
+                    question: study_card.card().content_key(),
+                });
+            }
+        } else {
+            self.validate_unique_card(study_card.card())?;
+        }
+
+        if self
+            .study_cards
+            .insert(card_id, study_card.clone())
+            .is_some()
+        {
+            return Err(OrigaError::DuplicateCard {
+                question: study_card.card().content_key(),
+            });
+        }
+
+        // A manually (re)created Vocabulary card clears the word from the
+        // dismissed-companion blocklist: the user explicitly reintroduced it,
+        // so a stale dismissal must not outlive the card.
+        if let Card::Vocabulary(vocab) = study_card.card() {
+            let key = word_key(vocab.word().text());
+            self.deleted_companion_words.remove(vocab.word().text());
+            self.deleted_companion_words.remove(key.as_str());
+        }
+
+        if let Some(index) = &mut self.import_dedup_index {
+            index.insert(study_card.card());
+        } else {
+            self.recalculate_daily_stats();
+        }
+        Ok(study_card)
+    }
+
+    /// Enters bulk-import mode: builds a dedup index over the current cards
+    /// (one [`ImportDedupKey`] per card) so `create_card` uniqueness checks
+    /// are O(1) instead of a full scan, and daily-stats recalculation is
+    /// deferred. Onboarding/Anki imports create thousands of cards; per-card
+    /// full scans made those imports quadratic (the "N2 onboarding import is
+    /// unusably slow" bug).
+    pub(crate) fn begin_bulk_import(&mut self) {
+        self.import_dedup_index = Some(ImportDedupIndex::from_cards(
+            self.study_cards.values().map(|sc| sc.card()),
+        ));
+    }
+
+    /// Leaves bulk-import mode: drops the dedup index and recalculates the
+    /// daily stats once for the whole batch. The recalc is a pure function
+    /// of the final card set plus the day's preserved counters, so it lands
+    /// on the same today-item the per-card recalcs would have (the only
+    /// divergence is a batch spanning local midnight, where the per-card
+    /// path would additionally snapshot the previous day).
+    pub(crate) fn end_bulk_import(&mut self) {
+        self.import_dedup_index = None;
+        self.recalculate_daily_stats();
+    }
+
+    pub fn deleted_cards(&self) -> &HashSet<Ulid> {
+        &self.deleted_cards
+    }
+
+    #[cfg(test)]
+    pub fn deleted_companion_words_for_test(&self) -> &HashSet<String> {
+        &self.deleted_companion_words
+    }
+
+    /// The cards of every type in a fixed order — by card id, never by
+    /// the iteration order of the map: quiz distractors are taken from
+    /// these vectors by index, and a seeded lesson build must pick the
+    /// same ones twice.
+    fn build_cards_by_type(&self) -> HashMap<CardType, Vec<Card>> {
+        let mut map: HashMap<CardType, Vec<(Ulid, Card)>> = HashMap::new();
+        for (id, study_card) in &self.study_cards {
+            let card_type = CardType::from(study_card.card());
+            map.entry(card_type)
+                .or_default()
+                .push((*id, study_card.card().clone()));
+        }
+        map.into_iter()
+            .map(|(card_type, mut cards)| {
+                cards.sort_by_key(|(id, _)| *id);
+                let ordered = cards.into_iter().map(|(_, card)| card).collect();
+                (card_type, ordered)
+            })
+            .collect()
+    }
+
+    /// One checked family is one card: a member of a family — the
+    /// canonical spelling or a variant — is rejected when any card with the
+    /// same key is already in the deck. The historical #1759 exemption (a
+    /// canonical spelling may stand next to a variant) is retired: with the
+    /// い-form families it was exactly the path that created a second card
+    /// (uwuwu#1865).
+    fn family_key_conflict(&self, card: &Card) -> bool {
+        let Card::Vocabulary(vocab) = card else {
+            return false;
+        };
+        let key = word_key(vocab.word().text());
+        self.study_cards.values().any(|existing| {
+            matches!(existing.card(), Card::Vocabulary(other) if word_key(other.word().text()) == key)
+        })
+    }
+
+    fn validate_unique_card(&self, card: &Card) -> Result<(), OrigaError> {
+        if self.study_cards.values().any(|c| match (card, c.card()) {
+            (Card::Vocabulary(vocabulary_card), Card::Vocabulary(existing_vocabulary_card)) => {
+                vocabulary_card.word() == existing_vocabulary_card.word()
+            },
+            (Card::Kanji(kanji_card), Card::Kanji(existing_kanji_card)) => {
+                kanji_card.kanji() == existing_kanji_card.kanji()
+            },
+            (Card::Grammar(grammar_rule_card), Card::Grammar(existing_grammar_rule_card)) => {
+                grammar_rule_card.rule_id() == existing_grammar_rule_card.rule_id()
+            },
+            (Card::Phrase(phrase_card), Card::Phrase(existing_phrase_card)) => {
+                phrase_card.phrase_id() == existing_phrase_card.phrase_id()
+            },
+            (Card::Counter(counter_card), Card::Counter(existing_counter_card)) => {
+                counter_card.suffix() == existing_counter_card.suffix()
+            },
+
+            _ => false,
+        }) || self.family_key_conflict(card)
+        {
+            return Err(OrigaError::DuplicateCard {
+                question: card.content_key(),
+            });
+        }
+
+        Ok(())
+    }
+
+    /// Вариант с явной политикой новых карт: `Exclude` держит незнакомые
+    /// карты вне урока независимо от пути попадания (впрыск/избранное/
+    /// padding); фразы освобождены.
+    pub fn cards_to_lesson_with_policy(
+        &self,
+        budget: DailyBudget,
+        jlpt_content: &JlptContent,
+        native_language: NativeLanguage,
+        new_card_policy: NewCardPolicy,
+        randomizer: &mut LessonRandomizer,
+    ) -> LessonData {
+        let core = lesson_builder::build_lesson_core(
+            self,
+            budget.new_cards_per_day(),
+            jlpt_content,
+            native_language,
+            new_card_policy,
+            randomizer,
+        );
+        // uwuwu #3447: kanji companion words are no longer mixed into the
+        // lesson — word reading is checked by the deck words themselves.
+        let with_core = core;
+        let with_core = match new_card_policy {
+            NewCardPolicy::Inject => with_core,
+            NewCardPolicy::Exclude => {
+                lesson_builder::drop_new_cards(with_core, self, new_card_policy)
+            },
+        };
+        let interleaved = lesson_builder::interleave_core_by_type(with_core);
+        // NEW anchored phrases are capped per LESSON (not per day): every
+        // lesson of the day receives the full allowance, so an evening
+        // lesson is no longer starved by a morning one (see DailyBudget).
+        let mut phrase_new_budget = budget.new_phrases_per_lesson();
+        let with_phrases = lesson_builder::add_phrases(
+            interleaved,
+            self,
+            native_language,
+            &mut phrase_new_budget,
+            randomizer,
+        );
+        let spaced = lesson_builder::redistribute_core_for_spacing(with_phrases);
+        // FINAL layout pass (#528): example companions attach to their
+        // words with a random gap. Must run after every reshuffling pass
+        // (interleave / redistribute) — those would carry the companion
+        // away from the word it belongs to.
+        let with_premieres =
+            example_companions::attach_example_companions(spaced, self, randomizer);
+        // #528 v3: due example SRS cards mix in last («like phrases»):
+        // own schedule, deduped against every slot the lesson has.
+        let with_due_examples = example_companions::mix_due_example_cards(
+            with_premieres,
+            self,
+            chrono::Utc::now(),
+            randomizer,
+        );
+        // uwuwu #3447: LAST pass — the kanji triad steps must stay
+        // consecutive; interleave/spacing above would separate them.
+        lesson_builder::expand_kanji_triads(with_due_examples, self, native_language, randomizer)
+    }
+
+    /// #528 v3: the PREMIERE first review of a freshly created example
+    /// card — memory only. Deliberately bypasses `rate_card`: a premiere
+    /// is not a review (no daily-history marks, no ghost ladder, not
+    /// counted in the lesson progress).
+    pub fn apply_example_premiere(
+        &mut self,
+        card_id: Ulid,
+        rating: Rating,
+    ) -> Result<(), OrigaError> {
+        let card = self
+            .study_cards
+            .get_mut(&card_id)
+            .ok_or(OrigaError::CardNotFound { card_id })?;
+        let memory_state = rate_memory(RateMode::PhraseReview, rating, card.memory())?;
+        card.apply_review(memory_state, rating);
+        Ok(())
+    }
+
+    pub(crate) fn rate_card(
+        &mut self,
+        card_id: Ulid,
+        rating: Rating,
+        mode: RateMode,
+        context: RatingContext,
+    ) -> Result<(), OrigaError> {
+        if let Some(card) = self.study_cards.get_mut(&card_id) {
+            let was_new = card.memory().is_new();
+            let is_phrase = matches!(card.card(), Card::Phrase(_));
+            let is_word_card = !matches!(card.card(), Card::Phrase(_) | Card::Example(_));
+            // Просрочка считается по расписанию ДО ревью: после apply_review
+            // next_review_date уже перезаписан.
+            let pre_review_due = card.memory().next_review_date().copied();
+            let effective_mode = match mode {
+                RateMode::ShortTerm | RateMode::OnboardingScoring => mode,
+                _ => match card.card() {
+                    Card::Phrase(_) | Card::Example(_) => RateMode::PhraseReview,
+                    Card::Grammar(_) => RateMode::GrammarReview,
+                    Card::Kanji(_) => RateMode::KanjiReview,
+                    Card::Vocabulary(_) | Card::Counter(_) => mode,
+                },
+            };
+
+            let memory_state = rate_memory(effective_mode, rating, card.memory())?;
+            card.apply_review(memory_state, rating);
+            card.handle_favorite_rating(rating);
+            if context == RatingContext::Explicit {
+                card.apply_ghost_transition(rating, was_new);
+            }
+            self.update_history(rating, was_new, is_phrase, mode);
+            if is_word_card {
+                self.insights.record(
+                    local_day::local_offset(),
+                    Utc::now(),
+                    pre_review_due,
+                    rating,
+                );
+            }
+            Ok(())
+        } else {
+            Err(OrigaError::CardNotFound { card_id })
+        }
+    }
+
+    pub(crate) fn toggle_favorite(&mut self, card_id: Ulid) -> Result<(), OrigaError> {
+        self.study_cards
+            .get_mut(&card_id)
+            .map(|card| card.toggle_favorite())
+            .ok_or(OrigaError::CardNotFound { card_id })
+    }
+
+    /// Мини-оценка связки счётного суффикса: переоценивает ТОЛЬКО память
+    /// этой ячейки в режиме `CounterReview`, мимо `rate_card` — семантика
+    /// карты, другие связки и дневная статистика не затрагиваются.
+    pub fn rate_counter_binding(
+        &mut self,
+        card_id: Ulid,
+        number: u8,
+        rating: Rating,
+    ) -> Result<(), OrigaError> {
+        let study_card = self
+            .study_cards
+            .get_mut(&card_id)
+            .ok_or(OrigaError::CardNotFound { card_id })?;
+        study_card.apply_counter_binding_review(number, rating)
+    }
+
+    fn update_history(&mut self, rating: Rating, was_new: bool, is_phrase: bool, mode: RateMode) {
+        self.stats
+            .update(&self.study_cards, rating, was_new, is_phrase, mode);
+    }
+
+    /// Idempotent cleanup of historical duplicates by the checked key.
+    ///
+    /// The winner is the card already stored under the canonical spelling,
+    /// otherwise the smallest Ulid. Memory from all losers is merged into
+    /// the winner; losers are removed with an id tombstone but without
+    /// touching the dismissed-companion blocklist. No vocabulary card
+    /// content is rewritten; example cards follow their word's key only
+    /// when the canonical vocabulary card exists. Sync
+    /// calls the same resolver so a remote variant cannot win by merge order.
+    pub fn cleanup_word_identity(&mut self) -> WordIdentityCleanupReport {
+        self.cleanup_impl(true)
+    }
+
+    /// Sync path: resolve collisions without building the `unresolved` list
+    /// (that report belongs to the startup scan, not to every merge).
+    fn cleanup_for_merge(&mut self) {
+        let _ = self.cleanup_impl(false);
+    }
+
+    fn cleanup_impl(&mut self, include_unresolved: bool) -> WordIdentityCleanupReport {
+        let mut report = WordIdentityCleanupReport::default();
+        word_identity::resolve_vocabulary_groups(self, &mut report);
+        word_identity::resolve_example_groups(self, &mut report);
+        if include_unresolved {
+            word_identity::collect_unresolved(self, &mut report);
+        }
+        self.recalculate_daily_stats();
+        report
+    }
+
+    fn recalculate_daily_stats(&mut self) {
+        self.stats.recalculate(&self.study_cards);
+    }
+
+    pub fn mark_card_as_known(&mut self, card_id: Ulid) -> Result<(), OrigaError> {
+        use crate::domain::memory::{
+            Difficulty, KNOWN_CARD_STABILITY_THRESHOLD, MemoryState, Rating, Stability,
+        };
+        use chrono::{Duration, Utc};
+
+        if let Some(card) = self.study_cards.get_mut(&card_id) {
+            // Известная карта: повторное «Знаю» обновляет только отметку —
+            // память не трогаем (без раздувания reps и сброса стабильности).
+            if card.memory().is_known_card() {
+                card.stamp_marked_known(Utc::now());
+                return Ok(());
+            }
+
+            let stability = KNOWN_CARD_STABILITY_THRESHOLD + 1.0;
+            let memory = MemoryState::new(
+                Stability::new(stability).unwrap_or_else(|error| {
+                    tracing::warn!(%error, stability, "known-card stability rejected, scheduling from zero");
+                    Stability::ZERO
+                }),
+                Difficulty::new(3.0).unwrap_or(Difficulty::INITIAL),
+                Utc::now() - Duration::days(1),
+            );
+            card.apply_review(memory, Rating::Easy);
+            // Счётный суффикс: «знаю» распространяется на все связки —
+            // иначе первый композитный показ дриллил бы полную таблицу.
+            card.mark_all_counter_bindings_known();
+            card.handle_favorite_rating(Rating::Easy);
+            card.stamp_marked_known(Utc::now());
+            Ok(())
+        } else {
+            Err(OrigaError::CardNotFound { card_id })
+        }
+    }
+
+    /// Закрытие руки знакомства: каждой ещё
+    /// новой карте руки сидируется состояние памяти с первым ревью в
+    /// `first_due`; уже незнакомость потерявшие карты пропускаются
+    /// (идемпотентность как у `mark_card_as_known`). Дневной лимит
+    /// списывается одной операцией за фактически сидированные карты.
+    pub fn complete_acquaintance_hand(
+        &mut self,
+        card_ids: &[Ulid],
+        first_due: chrono::DateTime<chrono::Utc>,
+    ) -> Result<(), OrigaError> {
+        use crate::domain::acquaintance::build_seeded_memory_state;
+
+        let mut seeded = 0usize;
+        for card_id in card_ids {
+            let Some(card) = self.study_cards.get_mut(card_id) else {
+                return Err(OrigaError::CardNotFound { card_id: *card_id });
+            };
+            if !card.memory().is_new() {
+                continue;
+            }
+            let memory_state = build_seeded_memory_state(first_due)?;
+            card.seed_first_review(memory_state);
+            seeded += 1;
+        }
+
+        if seeded > 0 {
+            self.stats
+                .register_acquaintance_completions(&self.study_cards, seeded);
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub fn study_cards_mut_for_test(&mut self) -> &mut HashMap<Ulid, StudyCard> {
+        &mut self.study_cards
     }
 }

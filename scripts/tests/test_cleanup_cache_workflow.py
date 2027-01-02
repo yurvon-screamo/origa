@@ -202,6 +202,9 @@ def test_ttl_never_touches_master():
         # old unsalted entry stays newest in its own family.
         ("Linux-gradle-v2-abc123", "Linux-gradle-v2"),
         ("cdn-data-v15-abc123", "cdn-data-v15"),
+        # swiftpm mirror: one constant family across version bumps so
+        # Rule 2 reaps the superseded pin (origa#3497).
+        ("swiftpm-mirror-macOS-swift-rs-v1.0.9-tauri-v2.12.7-v1", "swiftpm-mirror"),
         # Live codeql key shape (…-<dbhash>-<lang>-<version>): rsplit("-", 3).
         (
             "codeql-overlay-base-database-1-d953d79b74456ce0-python-2.27.4",
@@ -292,6 +295,32 @@ def test_master_apt_keys_are_not_deduped_against_each_other():
     assert "superseded" in deletions[3][1]
 
 
+def test_swiftpm_mirror_newest_wins_across_version_bumps():
+    # origa#3497: after a swift-rs/tauri bump the old-pin master entry
+    # must be reaped by Rule 2 (one constant family), even though its
+    # key still matches MASTER_SEEDS.
+    ns = _namespace()
+    caches = [
+        _cache(
+            1,
+            "swiftpm-mirror-macOS-swift-rs-v1.0.8-tauri-v2.12.6-v1",
+            MASTER,
+            1 * GB,
+            hours_old=50,
+        ),
+        _cache(
+            2,
+            "swiftpm-mirror-macOS-swift-rs-v1.0.9-tauri-v2.12.7-v1",
+            MASTER,
+            1 * GB,
+            hours_old=2,
+        ),
+    ]
+    deletions = ns["plan_rule_deletions"](caches, NOW)
+    assert set(deletions) == {1}, f"superseded swiftpm pin not reaped: {set(deletions)}"
+    assert "superseded" in deletions[1][1]
+
+
 # --- Contract 4: seed regex protects the un-suffixed trailbase keys -----------
 
 
@@ -305,6 +334,7 @@ def test_master_apt_keys_are_not_deduped_against_each_other():
         "trunk-tools-v2",
         "frontend-tools-Linux-X64-binstall-v1",
         "wasm-pack-Linux-X64-v0.15.0",
+        "swiftpm-mirror-macOS-swift-rs-v1.0.9-tauri-v2.12.7-v1",
     ],
 )
 def test_master_seeds_match_live_key_shapes(key):
@@ -318,6 +348,10 @@ def test_master_seeds_match_live_key_shapes(key):
         "trailbase-v0.35.10-x",  # suffixes must not widen the match
         "xwin-Linux-x86_64-pc-windows-msvc-v16-beta",
         "cache-apt-pkgs_abc123",
+        # Partial/truncated swiftpm-mirror keys must not widen the match.
+        "swiftpm-mirror-macOS-swift-rs-v1.0.9",
+        "swiftpm-mirror-macOS-swift-rs-v1.0.9-tauri-v2.12.7",
+        "swiftpm-mirror-macOS-swift-rs-v1.0.9-tauri-v2.12.7-v1-extra",
     ],
 )
 def test_master_seeds_do_not_overmatch(key):

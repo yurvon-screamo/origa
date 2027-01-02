@@ -21,18 +21,6 @@ import pytest
 
 import build_examples as gen
 
-
-def _patch_build_examples_cdn(monkeypatch, cdn):
-    """Point every split build_examples module's CDN at the fixture root."""
-    monkeypatch.setattr(gen, "CDN", cdn)
-    for mod in list(sys.modules.values()):
-        if mod is not None and getattr(mod, "__name__", "").startswith(
-            "_build_examples"
-        ):
-            if hasattr(mod, "CDN"):
-                monkeypatch.setattr(mod, "CDN", cdn)
-
-
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "build_examples.py"
 
@@ -104,7 +92,7 @@ def _snapshot(directory: Path) -> dict[str, bytes]:
 
 
 def _run_pipeline(monkeypatch, tmp_path: Path, cdn: Path, work: Path) -> int:
-    _patch_build_examples_cdn(monkeypatch, cdn)
+    monkeypatch.setattr(gen, "CDN", cdn)
     monkeypatch.setattr(sys, "argv", ["build_examples.py", "--work", str(work)])
     return gen.main()
 

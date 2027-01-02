@@ -25,37 +25,76 @@ from pathlib import Path
 import requests
 from _cdn_corpus import corpus_dir
 from build_examples import CHUNK_SIZE, index_self_hash
-import sys as _sys_3493
-from pathlib import Path as _Path_3493
-
-if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
-    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
-
-from _generate_missing_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    atomic_write,  # noqa: F401
-    word_offsets,  # noqa: F401
-    RE_HANGUL,  # noqa: F401
-    RE_CYR,  # noqa: F401
-    RE_KANA,  # noqa: F401
-    RE_CJK,  # noqa: F401
-    RE_LATIN,  # noqa: F401
-    RE_VI_MARK,  # noqa: F401
-    detect_language,  # noqa: F401
-)
-from _generate_missing_examples_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    write_corpus,  # noqa: F401
-)
-from _generate_missing_examples_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    TR_URL,  # noqa: F401
-    call_chat,  # noqa: F401
-    translate_one,  # noqa: F401
-)
-
 
 REPO = Path(__file__).resolve().parent.parent
 DATA = corpus_dir() / "examples" / "data"
 INDEX = corpus_dir() / "examples" / "index.json"
+TR_URL = "http://127.0.0.1:8091/v1/chat/completions"
 LOCALES = ("ru", "vi", "ko")
+
+
+def atomic_write(path: Path, payload: str) -> None:
+    """Write via tmp + os.replace so an interrupted run never leaves a
+    half-written chunk or index behind (chunks and index must never
+    desync: readers locate rows by sid → chunk)."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(payload, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def write_corpus(
+    data_dir: Path, index_path: Path, all_rows: list[dict], index: dict
+) -> None:
+    """Rewrite chunks + index after generation appended rows.
+
+    Chunks are grouped by sid range (``row["i"] // CHUNK_SIZE``), mirroring
+    build_examples.py: the client locates a row in file ``sid // 1000``, so
+    slicing the flat row list by position would strand rows in wrong files
+    whenever the sid space has gaps (dedup holes). Rows are sorted by ``i``
+    inside each chunk; chunk files no row maps to are removed (the builder
+    wipes stale chunks the same way). The index gets ``s`` = row count and
+    a recomputed self-hash via the shared build_examples recipe.
+    """
+    chunks_map: dict[int, list[dict]] = {}
+    for row in all_rows:
+        chunks_map.setdefault(row["i"] // CHUNK_SIZE, []).append(row)
+    for stale in data_dir.glob("s*.json"):
+        try:
+            cn = int(stale.stem[1:])
+        except ValueError:
+            continue
+        if cn not in chunks_map:
+            stale.unlink()
+    for cn in sorted(chunks_map):
+        chunk = sorted(chunks_map[cn], key=lambda r: r["i"])
+        atomic_write(
+            data_dir / f"s{cn:04d}.json",
+            json.dumps(chunk, ensure_ascii=False, separators=(",", ":")),
+        )
+    index["s"] = len(all_rows)
+    index["h"] = index_self_hash(index)
+    atomic_write(
+        index_path,
+        json.dumps(index, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+    )
+
+
+def word_offsets(ja: str, word: str) -> tuple[int, int]:
+    """Char offsets of the word (or its dictionary-stem form for
+    conjugated usages) inside the sentence; (-1, -1) when unlocated.
+    Python string indices are already code points, so `index` is the
+    char offset directly. Stem matching is restricted to stems of 2+
+    chars: a single-char stem (出, 買…) matches unrelated words (出る vs
+    出す) and would mislocate the highlight — such sentences are better
+    rejected by the gate."""
+    if word and word in ja:
+        start = ja.index(word)
+        return start, start + len(word)
+    stem = word[:-1] if len(word) > 2 else ""
+    if stem and stem in ja:
+        start = ja.index(stem)
+        return start, start + len(stem)
+    return -1, -1
 
 
 GEN_SYS = (
@@ -70,7 +109,66 @@ GEN_INSTR = (
     "word. Only the sentence, nothing else."
 )
 
+RE_HANGUL = re.compile(r"[가-힣]")
+RE_CYR = re.compile(r"[А-ЯЁа-яё]")
+RE_KANA = re.compile(r"[ひ-んア-ンー]")
+RE_CJK = re.compile(r"[一-龥]")
+RE_LATIN = re.compile(r"[A-Za-z]")
+RE_VI_MARK = re.compile(
+    r"[ăâêôơưđĂÂÊÔƠƯĐ]|[áàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]"
+)
 SENT_END = ("。", "？", "！")
+
+
+def detect_language(text: str) -> str:
+    t = (text or "").strip()
+    if not t:
+        return "empty"
+    n = max(len(t), 1)
+    c = {
+        "ko": len(RE_HANGUL.findall(t)),
+        "ru": len(RE_CYR.findall(t)),
+        "ja": len(RE_KANA.findall(t)) + len(RE_CJK.findall(t)),
+        "vi": len(RE_VI_MARK.findall(t)),
+        "en": len(RE_LATIN.findall(t)),
+    }
+    for k in ("ko", "ru", "ja", "vi"):
+        if c[k] / n >= 0.25:
+            return k
+    if c["vi"] >= 2:
+        return "vi"
+    return "en" if c["en"] / n >= 0.5 else "other"
+
+
+def call_chat(system: str, user: str, temperature: float = 0.0) -> str:
+    r = requests.post(
+        TR_URL,
+        json={
+            "model": "tr600k",
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": temperature,
+            "max_tokens": 160,
+        },
+        timeout=180,
+    )
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]["content"].strip()
+
+
+def translate_one(ja: str, lang: str) -> str:
+    sys_en = (
+        "You are a skilled Japanese translator. Translate the "
+        "sentence accurately and naturally."
+    )
+    instr = {
+        "ru": f"次の日本語の文をロシア語に翻訳してください:\n{ja}",
+        "vi": f"次の日本語の文をベトナム語に翻訳してください:\n{ja}",
+        "ko": f"次の日本語の文を韓国語に翻訳してください:\n{ja}",
+    }[lang]
+    return call_chat(sys_en, instr)
 
 
 def main() -> int:

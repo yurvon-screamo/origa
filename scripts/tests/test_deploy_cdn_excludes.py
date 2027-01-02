@@ -22,18 +22,6 @@ import pytest
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-
-def _patch_cdn_s3(monkeypatch, name, value):
-    """Patch a _cdn_s3 name wherever the split modules look it up."""
-    import _cdn_s3 as _root
-
-    monkeypatch.setattr(_root, name, value)
-    for mod in list(sys.modules.values()):
-        if mod is not None and getattr(mod, "__name__", "").startswith("_cdn_s3"):
-            if hasattr(mod, name):
-                monkeypatch.setattr(mod, name, value)
-
-
 from _cdn_s3 import sync_directory  # noqa: E402
 from deploy_cdn import _child_sync_dir_prefixes  # noqa: E402
 
@@ -89,7 +77,7 @@ def test_sync_directory_excludes_child_subtree(monkeypatch, examples_tree):
 
     import _cdn_s3
 
-    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload_file)
+    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload_file)
     sync_directory(
         examples_tree,
         "examples",
@@ -116,7 +104,7 @@ def test_sync_directory_without_excludes_walks_everything(monkeypatch, examples_
 
     import _cdn_s3
 
-    _patch_cdn_s3(monkeypatch, "upload_file", fake_upload_file)
+    monkeypatch.setattr(_cdn_s3, "upload_file", fake_upload_file)
     sync_directory(
         examples_tree,
         "examples",

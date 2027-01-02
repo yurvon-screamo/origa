@@ -61,22 +61,10 @@ fn build_script_read_vars(source: &str) -> std::collections::BTreeSet<String> {
 #[test]
 fn every_read_env_var_declares_a_rerun_watch() {
     // Arrange
-    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let mut source = std::fs::read_to_string(manifest_dir.join("build.rs"))
-        .expect("origa_landing/build.rs must be readable");
-    // The script is split into build/part_*.rs modules (uwuwu#3493); env
-    // reads may live there, so the scan covers them too.
-    let mut parts: Vec<_> = std::fs::read_dir(manifest_dir.join("build"))
-        .expect("origa_landing/build/ must be readable")
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "rs"))
-        .collect();
-    parts.sort();
-    for part in parts {
-        source
-            .push_str(&std::fs::read_to_string(&part).expect("build script part must be readable"));
-    }
+    let source = std::fs::read_to_string(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("build.rs"),
+    )
+    .expect("origa_landing/build.rs must be readable");
     let read_vars = build_script_read_vars(&source);
 
     // Assert: the anchor proves the scan saw the script's real inputs.

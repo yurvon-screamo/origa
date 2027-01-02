@@ -38,16 +38,13 @@ import { getAppBaseUrl } from "../config";
 import { setupTestUser, uiLogin } from "../helpers/auth";
 import { completeOnboardingToScoring } from "../helpers/onboarding";
 import { OnboardingPage } from "../pages";
-import { APP_BASE, tally, playCards } from "./measure-precache-storm-part-a.ts";
-import {
-  CDN_HOST,
-  PROFILE_DIR,
-  USER_FILE,
-  peakInFlight,
-  buildSample,
-} from "./measure-precache-storm-part-b.ts";
-export type { RequestRecord, Sample }; // used by split siblings (uwuwu#3493)
 
+const APP_BASE = getAppBaseUrl();
+const CDN_HOST = new URL(process.env.ORIGA_CDN_BASE_URL ?? "").host;
+const PROFILE_DIR =
+  process.env.MEASURE_PROFILE_DIR ?? "/tmp/opencode/measure-precache-profile";
+const USER_FILE =
+  process.env.MEASURE_USER_FILE ?? "/tmp/opencode/measure-precache-user.json";
 const PRECACHE_MARKER = "/__origa_card_cache_complete__";
 
 interface RequestRecord {
@@ -92,6 +89,28 @@ function isCdnRequest(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+function tally(records: RequestRecord[]): Sample["inWindow"] {
+  const sum = { svg: 0, opus: 0, other: 0, bytes: 0 };
+  for (const record of records) {
+    sum[record.cls] += 1;
+    sum.bytes += record.bytes;
+  }
+  return sum;
+}
+
+function peakInFlight(records: RequestRecord[]): number {
+  let peak = 0;
+  for (const record of records) {
+    const inFlight = records.filter(
+      (other) =>
+        other.startedAt <= record.startedAt &&
+        (other.finishedAt ?? Infinity) > record.startedAt,
+    ).length;
+    peak = Math.max(peak, inFlight);
+  }
+  return peak;
 }
 
 /** Every CDN request of the page, through CDP (protocol and wire bytes). */
@@ -189,6 +208,29 @@ async function openLessonAndPlay(
 }
 
 /** Five cards: reveal, rate, or pick the first quiz option and go on. */
+async function playCards(page: Page, cards: number): Promise<void> {
+  for (let i = 0; i < cards; i++) {
+    const reveal = page.getByTestId("lesson-show-answer-btn");
+    const option = page.getByTestId("quiz-option-0");
+    const good = page.getByTestId("lesson-rating-btn-good");
+    const next = page.getByTestId("lesson-card-next-btn");
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      if (await reveal.isVisible().catch(() => false)) {
+        await reveal.click({ timeout: 3000 }).catch(() => {});
+      } else if (await good.isVisible().catch(() => false)) {
+        await good.click({ timeout: 3000 }).catch(() => {});
+        break;
+      } else if (await option.isVisible().catch(() => false)) {
+        await option.click({ timeout: 3000 }).catch(() => {});
+      } else if (await next.isVisible().catch(() => false)) {
+        await next.click({ timeout: 3000 }).catch(() => {});
+        break;
+      }
+      await page.waitForTimeout(200);
+    }
+  }
+}
 
 type Credentials = { email: string; password: string };
 
@@ -343,6 +385,43 @@ async function repeatOpen(page: Page, label: string): Promise<Sample> {
     firstCardAt,
     markerSeen,
   });
+}
+
+function buildSample(
+  label: string,
+  throttled: boolean,
+  records: RequestRecord[],
+  events: {
+    homeAt: number;
+    lessonAt: number;
+    firstCardAt: number;
+    markerSeen: boolean;
+  },
+): Sample {
+  const since = (at: number) => at - events.homeAt;
+  const firstAudio = records
+    .filter((r) => r.cls === "opus" && r.startedAt >= events.lessonAt)
+    .map((r) => r.finishedAt)
+    .find((finishedAt): finishedAt is number => finishedAt !== null);
+  return {
+    label,
+    throttled,
+    peakInFlight: peakInFlight(records),
+    mediaPeakInFlight: peakInFlight(records.filter((r) => r.cls !== "other")),
+    protocols: [...new Set(records.map((r) => r.protocol).filter(Boolean))],
+    markerSeen: events.markerSeen,
+    homeAt: 0,
+    lessonAt: since(events.lessonAt),
+    firstCardAt: since(events.firstCardAt),
+    firstAudioAfterCardMs:
+      firstAudio !== undefined ? firstAudio - events.firstCardAt : null,
+    windowMs: Date.now() - events.homeAt,
+    beforeFirstCard: tally(
+      records.filter((r) => r.startedAt < events.firstCardAt),
+    ),
+    inWindow: tally(records),
+    requests: records.map((r) => ({ ...r })),
+  };
 }
 
 function render(sample: Sample): string {

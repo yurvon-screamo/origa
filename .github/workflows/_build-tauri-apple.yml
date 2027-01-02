@@ -215,6 +215,12 @@ jobs:
               with:
                   targets: aarch64-apple-ios
 
+            # Local swift-rs mirror: swift build must not fetch github.com (origa#3497).
+            - name: Setup SwiftPM mirror
+              uses: ./.github/actions/swiftpm-mirror
+              with:
+                  fetch-target: aarch64-apple-ios
+
             - name: Install llvm-tools for the Xcode 27 Swift bridge
               # swift-rs 1.0.9 externalizes @_cdecl exports with llvm-objcopy
               # on Xcode 27. Without the component the iOS link fails with
@@ -714,6 +720,12 @@ jobs:
               uses: ./.github/actions/setup-rust
               with:
                   targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+            # Local swift-rs mirror: swift build must not fetch github.com (origa#3497).
+            - name: Setup SwiftPM mirror
+              uses: ./.github/actions/swiftpm-mirror
+              with:
+                  fetch-target: aarch64-apple-darwin
 
             - name: Setup frontend tools
               uses: ./.github/actions/setup-frontend

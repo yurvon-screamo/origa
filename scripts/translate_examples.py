@@ -26,60 +26,152 @@ import requests
 import torch
 import torch.nn.functional as F
 from _cdn_corpus import corpus_dir
-import sys as _sys_3493
-from pathlib import Path as _Path_3493
-from _translate_examples_main_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_0,  # noqa: F401
-    WORK,  # noqa: F401
-    DATA,  # noqa: F401
-)
-from _translate_examples_main_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_10,  # noqa: F401
-    LOCALES,  # noqa: F401
-)
-from _translate_examples_main_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_1,  # noqa: F401
-    HEADS,  # noqa: F401
-)
-
-if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
-    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
-
-from _translate_examples_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    RE_HANGUL,  # noqa: F401
-    RE_CYR,  # noqa: F401
-    RE_KANA,  # noqa: F401
-    RE_CJK,  # noqa: F401
-    RE_LATIN,  # noqa: F401
-    RE_VI_MARK,  # noqa: F401
-    detect_language,  # noqa: F401
-    Heads,  # noqa: F401
-)
-from _translate_examples_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    TR_URL,  # noqa: F401
-    SYS_EN,  # noqa: F401
-    SYS_JA,  # noqa: F401
-    INSTR_EN,  # noqa: F401
-    INSTR_JA,  # noqa: F401
-    LNAME,  # noqa: F401
-    gen_one,  # noqa: F401
-)
-from _translate_examples_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    EMB_URL,  # noqa: F401
-    embed,  # noqa: F401
-)
-
 
 REPO = Path(__file__).resolve().parent.parent
+DATA = corpus_dir() / "examples" / "data"
+WORK = Path("/tmp/opencode/examples_tr")
+TR_URL = "http://127.0.0.1:8091/v1/chat/completions"
+EMB_URL = "http://127.0.0.1:8090/v1/embeddings"
+HEADS = Path("/home/yurvon/origa-translator/model/judge_heads_v3.pt")
+LOCALES = ("ru", "vi", "ko")
 BLOCK = 48
 CONC = 15
 
+SYS_EN = "You are a skilled Japanese translator. Translate the sentence accurately and naturally."
+SYS_JA = "あなたは熟練した日本語翻訳者です。文を正確かつ自然に翻訳してください。"
+INSTR_EN = "Translate the following Japanese sentence into {lname}:\n{x}"
+INSTR_JA = {
+    "vi": "次の日本語の文をベトナム語に翻訳してください:\n{x}",
+    "ru": "次の日本語の文をロシア語に翻訳してください:\n{x}",
+    "ko": "次の日本語の文を韓国語に翻訳してください:\n{x}",
+}
+LNAME = {"vi": "Vietnamese", "ru": "Russian", "ko": "Korean"}
+
+RE_HANGUL = re.compile(r"[가-힣]")
+RE_CYR = re.compile(r"[А-ЯЁа-яё]")
+RE_KANA = re.compile(r"[ひ-んア-ンー]")
+RE_CJK = re.compile(r"[一-龥]")
+RE_LATIN = re.compile(r"[A-Za-z]")
+RE_VI_MARK = re.compile(
+    r"[ăâêôơưđĂÂÊÔƠƯĐ]|[áàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]"
+)
+
+
+def detect_language(text: str) -> str:
+    t = (text or "").strip()
+    if not t:
+        return "empty"
+    n = max(len(t), 1)
+    c = {
+        "ko": len(RE_HANGUL.findall(t)),
+        "ru": len(RE_CYR.findall(t)),
+        "ja": len(RE_KANA.findall(t)) + len(RE_CJK.findall(t)),
+        "vi": len(RE_VI_MARK.findall(t)),
+        "en": len(RE_LATIN.findall(t)),
+    }
+    for k in ("ko", "ru", "ja", "vi"):
+        if c[k] / n >= 0.25:
+            return k
+    if c["vi"] >= 2:
+        return "vi"
+    return "en" if c["en"] / n >= 0.5 else "other"
+
+
+class Heads(torch.nn.Module):
+    """Judge v3 heads: query (ja state) x passage (translation) cosine."""
+
+    def __init__(self, dim):
+        super().__init__()
+        self.s = torch.nn.Sequential(
+            torch.nn.Linear(dim, 256), torch.nn.GELU(), torch.nn.Linear(256, 256)
+        )
+        self.a = torch.nn.Sequential(
+            torch.nn.Linear(dim, 256), torch.nn.GELU(), torch.nn.Linear(256, 256)
+        )
+
+    def forward(self, sv, av):
+        zq = F.normalize(self.s(sv), dim=-1)
+        zc = F.normalize(self.a(av), dim=-1)
+        return (zq * zc).sum(-1)
+
+
+def gen_one(x: str, lang: str) -> tuple[str, bool, int]:
+    """Generate + language check + JA-retry. Returns (text, lang_ok, retries)."""
+
+    def call(system: str, instr: str) -> str:
+        r = requests.post(
+            TR_URL,
+            json={
+                "model": "tr600k",
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": instr},
+                ],
+                "temperature": 0.0,
+                "max_tokens": 200,
+            },
+            timeout=180,
+        )
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"].strip()
+
+    out = call(SYS_EN, INSTR_EN.format(lname=LNAME[lang], x=x))
+    retries = 0
+    if detect_language(out) != lang:
+        out2 = call(SYS_JA, INSTR_JA[lang].format(x=x))
+        retries = 1
+        if detect_language(out2) == lang or len(out2) > len(out):
+            out = out2
+    return out, detect_language(out) == lang, retries
+
+
+def embed(texts: list[str], prefix: str) -> dict[str, np.ndarray]:
+    """e5b embeddings with the judge-v3 `query:`/`passage:` prefixes."""
+    out: dict[str, np.ndarray] = {}
+    for s in range(0, len(texts), 64):
+        chunk = texts[s : s + 64]
+        payload = [(prefix + t)[:1000] for t in chunk]
+        r = requests.post(EMB_URL, json={"model": "e5b", "input": payload}, timeout=600)
+        r.raise_for_status()
+        for t, item in zip(chunk, r.json()["data"]):
+            out[t] = np.asarray(item["embedding"], dtype=np.float32)
+    return out
+
 
 def main() -> int:
-    (done, done_f, f, files, judge_ok, judge_retry_at, rows) = _main_part_0()
-    (JUDGE_RETRY_BLOCKS, L, ck, heads, judge_ok, pending, r, t0) = _main_part_1(
-        done, rows
-    )
+    WORK.mkdir(parents=True, exist_ok=True)
+    files = sorted(DATA.glob("s*.json"))
+    rows: list[dict] = []
+    for f in files:
+        rows += json.loads(f.read_text(encoding="utf-8"))
+    print(f"sentences: {len(rows)}", flush=True)
+
+    done_f = WORK / "translations.jsonl"
+    done: dict[tuple[int, str], dict] = {}
+    if done_f.exists():
+        for line in done_f.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                d = json.loads(line)
+                done[(d["i"], d["lang"])] = d
+    print(f"resume: {len(done)} translations already present", flush=True)
+
+    judge_ok = False
+    judge_retry_at = 0
+    JUDGE_RETRY_BLOCKS = 20  # probe the embeddings server every N blocks
+    heads = None
+    try:
+        ck = torch.load(HEADS, map_location="cpu")
+        heads = Heads(ck["dim"])
+        heads.load_state_dict(ck["heads"])
+        heads.eval()
+        judge_ok = True
+        print("judge v3 heads loaded", flush=True)
+    except Exception as e:  # judge is optional: embeddings server may be down
+        print(f"judge unavailable ({e}); running generation-only", flush=True)
+
+    pending = [(r, L) for r in rows for L in LOCALES if (r["i"], L) not in done]
+    print(f"to translate: {len(pending)}", flush=True)
+    t0 = time.perf_counter()
     n_done = n_retry = n_langfail = n_flag = 0
 
     out_f = open(done_f, "a", encoding="utf-8")
@@ -180,7 +272,28 @@ def main() -> int:
         out_f.close()
 
     # merge into data files
-    (L, r, rec) = _main_part_10(L, done, f, files, r, rec, rows)
+    by_file: dict[Path, list[dict]] = {
+        f: json.loads(f.read_text(encoding="utf-8")) for f in files
+    }
+    for f, part in by_file.items():
+        changed = False
+        for r in part:
+            for L in LOCALES:
+                rec = done.get((r["i"], L))
+                if rec and rec["gen"] and not rec["flags"]:
+                    r[L] = rec["gen"]
+                    changed = True
+        if changed:
+            f.write_text(
+                json.dumps(part, ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
+    filled = sum(
+        1 for part in by_file.values() for r in part if all(r.get(L) for L in LOCALES)
+    )
+    print(
+        f"merged; sentences with all 3 translations: {filled}/{len(rows)}", flush=True
+    )
     print(
         f"stats: retried={n_retry} langfail={n_langfail} flagged={n_flag}", flush=True
     )

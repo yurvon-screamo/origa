@@ -7,67 +7,188 @@ import argparse
 from collections import defaultdict
 from pathlib import Path
 from _cdn_corpus import corpus_dir
-import sys as _sys_3493
-from pathlib import Path as _Path_3493
-
-if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
-    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
-
-from _audit_kanji_readings_main_f import (  # noqa: E402, F401 — extracted helpers (uwuwu#3493)
-    _add_best_covering_words,  # noqa: F401
-    _covered_reading_indices,  # noqa: F401
-    _drop_still_uncovered,  # noqa: F401
-    _filter_dead_on_kun,  # noqa: F401
-)
-from _audit_kanji_readings_main_a import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_26,  # noqa: F401
-)
-from _audit_kanji_readings_main_b import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_23,  # noqa: F401
-)
-from _audit_kanji_readings_main_c import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_15,  # noqa: F401
-)
-from _audit_kanji_readings_main_d import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_9,  # noqa: F401
-)
-from _audit_kanji_readings_main_e import (  # noqa: E402, F401 — extracted helper (uwuwu#3493)
-    _main_part_18,  # noqa: F401
-)
-
-
-from _audit_kanji_readings_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    KATAKANA_TO_HIRAGANA,  # noqa: F401
-    kata_to_hira,  # noqa: F401
-    is_kanji,  # noqa: F401
-    parse_furigana_spans,  # noqa: F401
-    word_covers_reading,  # noqa: F401
-)
-from _audit_kanji_readings_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    build_alive_readings,  # noqa: F401
-    reading_matches_on,  # noqa: F401
-    reading_matches_kun,  # noqa: F401
-    build_furigana_lookup,  # noqa: F401
-)
-from _audit_kanji_readings_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    JLPT_GLOB,  # noqa: F401
-    load_jlpt_lists,  # noqa: F401
-    load_jlpt_word_set,  # noqa: F401
-)
-from _audit_kanji_readings_d import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    CHUNK_GLOB,  # noqa: F401
-    load_chunks,  # noqa: F401
-)
-from _audit_kanji_readings_e import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    JLPT_ORDER,  # noqa: F401
-    jlpt_priority,  # noqa: F401
-)
-
 
 ROOT = Path(__file__).resolve().parent.parent
 KANJI_PATH = corpus_dir() / "dictionary" / "kanji.json"
 FURIGANA_PATH = corpus_dir() / "dictionaries" / "JmdictFurigana.txt"
+CHUNK_GLOB = str(corpus_dir() / "dictionary" / "chunk_*.json")
+JLPT_GLOB = str(corpus_dir() / "well_known_set" / "jlpt_n*.json")
 REPORT_PATH = ROOT / "scripts" / "kanji_audit_changes.json"
+
+KATAKANA_TO_HIRAGANA = str.maketrans(
+    "ァアイウエオカキクケコサシスセソタチツテトナニヌネノ"
+    "ハヒフヘホマミムメモヤユヨラリルレロワヲン"
+    "ッャュョヮ"
+    "ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポ"
+    "ヴ",
+    "ぁあいうえおかきくけこさしすせそたちつてとなにぬねの"
+    "はひふへほまみむめもやゆよらりるれろわをん"
+    "っゃゅょゎ"
+    "がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ"
+    "ゔ",
+)
+
+
+def kata_to_hira(s: str) -> str:
+    return s.translate(KATAKANA_TO_HIRAGANA)
+
+
+def is_kanji(ch: str) -> bool:
+    cp = ord(ch)
+    return 0x4E00 <= cp <= 0x9FFF or 0x3400 <= cp <= 0x4DBF or 0xF900 <= cp <= 0xFAFF
+
+
+def parse_furigana_spans(word: str, spans_str: str) -> list[tuple[int, str]]:
+    """Return list of (kanji_position_in_word, reading_in_hiragana)."""
+    results = []
+    for span in spans_str.split(";"):
+        span = span.strip()
+        if not span:
+            continue
+        pos_str, reading = span.split(":", 1)
+        if "-" in pos_str:
+            start_s, end_s = pos_str.split("-", 1)
+            start, end = int(start_s), int(end_s)
+        else:
+            start = end = int(pos_str)
+        reading_hira = kata_to_hira(reading)
+        for pos in range(start, end + 1):
+            if pos < len(word) and is_kanji(word[pos]):
+                results.append((pos, reading_hira))
+    return results
+
+
+def build_alive_readings(path: Path) -> dict[str, set[str]]:
+    """Phase 1: Parse JmdictFurigana.txt → { kanji_char: set of hiragana readings }."""
+    alive: dict[str, set[str]] = defaultdict(set)
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n\r")
+            if not line or "|" not in line:
+                continue
+            parts = line.split("|")
+            if len(parts) < 3:
+                continue
+            word = parts[0]
+            spans_str = parts[2]
+            if not spans_str:
+                continue
+            for _pos, reading in parse_furigana_spans(word, spans_str):
+                alive[word[_pos]].add(reading)
+    return alive
+
+
+def load_chunks() -> dict[str, dict]:
+    """Load all chunk files → { word: { english_translation, russian_translation } }."""
+    chunks: dict[str, dict] = {}
+    for f in sorted(glob.glob(CHUNK_GLOB)):
+        with open(f, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        for word, entry in data.items():
+            chunks[word] = entry
+    return chunks
+
+
+def load_jlpt_lists() -> dict[str, list[str]]:
+    """Load JLPT lists → { 'N5': [words...], ... }."""
+    jlpt: dict[str, list[str]] = {}
+    for f in sorted(glob.glob(JLPT_GLOB)):
+        with open(f, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        level = data.get("level", "")
+        words = data.get("words", [])
+        if level and words:
+            jlpt[level] = words
+    return jlpt
+
+
+def load_jlpt_word_set() -> set[str]:
+    """Load all JLPT words into a single set for fast membership testing."""
+    words: set[str] = set()
+    for f in sorted(glob.glob(JLPT_GLOB)):
+        with open(f, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        words.update(data.get("words", []))
+    return words
+
+
+JLPT_ORDER = ["N5", "N4", "N3", "N2", "N1"]
+
+
+def jlpt_priority(level: str) -> int:
+    return JLPT_ORDER.index(level) if level in JLPT_ORDER else 99
+
+
+def reading_matches_on(on_hira: str, alive_set: set[str]) -> bool:
+    """Check if an ON reading (converted to hiragana) matches any alive reading."""
+    for alive in alive_set:
+        if alive == on_hira:
+            return True
+        if alive.startswith(on_hira) or on_hira.startswith(alive):
+            return True
+    return False
+
+
+def reading_matches_kun(kun: str, alive_set: set[str]) -> bool:
+    """Check if a KUN reading matches any alive reading."""
+    prefix = kun.split(".")[0] if "." in kun else kun
+    for alive in alive_set:
+        if alive.startswith(prefix) or prefix.startswith(alive):
+            return True
+    return False
+
+
+def word_covers_reading(
+    word: str,
+    kanji: str,
+    reading_hira: str,
+    reading_type: str,
+    furigana_lookup: dict[str, list[tuple[str, str]]],
+) -> bool:
+    """Check if a word demonstrates the given reading for the kanji."""
+    if kanji not in word:
+        return False
+    entries = furigana_lookup.get(word, [])
+    if not entries:
+        return False
+    for _full_reading, spans_str in entries:
+        for pos, span_reading in parse_furigana_spans(word, spans_str):
+            if word[pos] == kanji:
+                span_hira = span_reading
+                if reading_type == "on":
+                    if (
+                        span_hira == reading_hira
+                        or span_hira.startswith(reading_hira)
+                        or reading_hira.startswith(span_hira)
+                    ):
+                        return True
+                else:
+                    prefix = (
+                        reading_hira.split(".")[0]
+                        if "." in reading_hira
+                        else reading_hira
+                    )
+                    if span_hira.startswith(prefix) or prefix.startswith(span_hira):
+                        return True
+    return False
+
+
+def build_furigana_lookup(path: Path) -> dict[str, list[tuple[str, str]]]:
+    """Build word → [(full_reading, spans_str), ...] from JmdictFurigana."""
+    lookup: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n\r")
+            if not line or "|" not in line:
+                continue
+            parts = line.split("|")
+            if len(parts) < 3:
+                continue
+            word = parts[0]
+            full_reading = parts[1]
+            spans_str = parts[2]
+            lookup[word].append((full_reading, spans_str))
+    return lookup
 
 
 def main():
@@ -133,21 +254,55 @@ def main():
 
         alive_set = alive_readings.get(kanji, set())
 
-        (new_on, new_kun, total_on_removed, total_kun_removed) = _filter_dead_on_kun(
-            entry,
-            kanji,
-            alive_set,
-            change,
-            removed_readings_detail,
-            total_on_removed,
-            total_kun_removed,
-        )
+        new_on = []
+        for r in entry["on_readings"]:
+            r_hira = kata_to_hira(r)
+            if alive_set and reading_matches_on(r_hira, alive_set):
+                new_on.append(r)
+            else:
+                change["readings_removed"].append({"reading": r, "type": "on"})
+                removed_readings_detail.append(
+                    {
+                        "kanji": kanji,
+                        "reading": r,
+                        "type": "on",
+                        "reason": "dead_in_jmdict",
+                    }
+                )
+                total_on_removed += 1
+
+        new_kun = []
+        for r in entry["kun_readings"]:
+            if alive_set and reading_matches_kun(r, alive_set):
+                new_kun.append(r)
+            else:
+                change["readings_removed"].append({"reading": r, "type": "kun"})
+                removed_readings_detail.append(
+                    {
+                        "kanji": kanji,
+                        "reading": r,
+                        "type": "kun",
+                        "reason": "dead_in_jmdict",
+                    }
+                )
+                total_kun_removed += 1
 
         # Backup alive readings for safety net (Phase 4b)
         alive_on_backup = list(new_on)
-        (alive_kun_backup, new_popular, total_words_removed, w) = _main_part_9(
-            change, chunks, entry, jlpt_word_set, new_kun, total_words_removed
-        )
+        alive_kun_backup = list(new_kun)
+
+        # Phase 3a: Remove broken popular_words and non-JLPT words
+        new_popular = []
+        for w in entry.get("popular_words", []):
+            if (
+                w in chunks
+                and chunks[w].get("russian_translation", "").strip()
+                and w in jlpt_word_set
+            ):
+                new_popular.append(w)
+            else:
+                change["words_removed"].append(w)
+                total_words_removed += 1
 
         # Phase 4: Smart word selection — JLPT-only, ensure every reading is covered
         all_remaining_readings = [(r, "on") for r in new_on] + [
@@ -155,14 +310,28 @@ def main():
         ]
 
         # Step 1: Check which readings are already covered by existing popular_words
-        covered_readings = _covered_reading_indices(
-            all_remaining_readings, new_popular, kanji, furigana_lookup
-        )
+        covered_readings: set[int] = set()
+        for i, (reading, rtype) in enumerate(all_remaining_readings):
+            r_hira = kata_to_hira(reading) if rtype == "on" else reading
+            if any(
+                word_covers_reading(w, kanji, r_hira, rtype, furigana_lookup)
+                for w in new_popular
+            ):
+                covered_readings.add(i)
 
         # Step 2: Build JLPT-only candidate pool
-        (candidates, w) = _main_part_15(
-            chunks, jlpt, jlpt_lists, kanji, lvl, new_popular, w
-        )
+        candidates: list[tuple[str, int]] = []
+        for lvl in JLPT_ORDER:
+            lvl_words = jlpt_lists.get(lvl, [])
+            for w in lvl_words:
+                if (
+                    w in chunks
+                    and kanji in w
+                    and chunks[w].get("russian_translation", "").strip()
+                ):
+                    if w not in new_popular and w not in [c[0] for c in candidates]:
+                        priority = abs(jlpt_priority(jlpt) - jlpt_priority(lvl))
+                        candidates.append((w, priority))
 
         # Step 3: For each uncovered reading, find the best JLPT covering word
         uncovered = [
@@ -170,16 +339,22 @@ def main():
             for i, (r, rt) in enumerate(all_remaining_readings)
             if i not in covered_readings
         ]
-        total_words_added = _add_best_covering_words(
-            uncovered,
-            candidates,
-            new_popular,
-            change,
-            kanji,
-            furigana_lookup,
-            covered_readings,
-            total_words_added,
-        )
+        for idx, reading, rtype in uncovered:
+            r_hira = kata_to_hira(reading) if rtype == "on" else reading
+            best_word = None
+            best_priority = 999
+            for w, p in candidates:
+                if w in new_popular:
+                    continue
+                if word_covers_reading(w, kanji, r_hira, rtype, furigana_lookup):
+                    if p < best_priority:
+                        best_word = w
+                        best_priority = p
+            if best_word:
+                new_popular.append(best_word)
+                change["words_added"].append(best_word)
+                total_words_added += 1
+                covered_readings.add(idx)
 
         # Step 4: Remove readings that STILL have no covering JLPT word
         still_uncovered = [
@@ -187,43 +362,74 @@ def main():
             for i, (r, rt) in enumerate(all_remaining_readings)
             if i not in covered_readings
         ]
-        (total_on_removed, total_kun_removed) = _drop_still_uncovered(
-            still_uncovered,
-            new_on,
-            new_kun,
-            change,
-            removed_readings_detail,
-            kanji,
-            total_on_removed,
-            total_kun_removed,
-        )
+        for idx, reading, rtype in still_uncovered:
+            if rtype == "on":
+                new_on.remove(reading)
+                total_on_removed += 1
+            else:
+                new_kun.remove(reading)
+                total_kun_removed += 1
+            change["readings_removed"].append({"reading": reading, "type": rtype})
+            removed_readings_detail.append(
+                {
+                    "kanji": kanji,
+                    "reading": reading,
+                    "type": rtype,
+                    "reason": "no_jlpt_covering_word",
+                }
+            )
 
         # Phase 4b: Safety net — never leave a kanji with 0 readings
-        (final_readings_count, new_kun, new_on) = _main_part_18(
-            alive_kun_backup, alive_on_backup, change, new_kun, new_on
-        )
-        (total_words_added, w) = _main_part_23(
-            candidates,
-            change,
-            chunks,
-            final_readings_count,
-            kanji,
-            new_popular,
-            total_words_added,
-            w,
-        )
+        if not new_on and not new_kun and (alive_on_backup or alive_kun_backup):
+            new_on = alive_on_backup
+            new_kun = alive_kun_backup
+            change["readings_restored"] = len(new_on) + len(new_kun)
 
-        kanji_modified = _main_part_26(
-            change,
-            changes_by_kanji,
-            entry,
-            kanji,
-            kanji_modified,
-            new_kanji_list,
-            new_kun,
-            new_on,
-            new_popular,
+        # Step 5: Fill remaining slots with JLPT words
+        final_readings_count = len(new_on) + len(new_kun)
+        words_needed = max(final_readings_count, 1)
+        if len(new_popular) < words_needed:
+            candidates.sort(key=lambda x: (x[1], x[0]))
+            for w, _p in candidates:
+                if len(new_popular) >= words_needed:
+                    break
+                if w not in new_popular:
+                    new_popular.append(w)
+                    change["words_added"].append(w)
+                    total_words_added += 1
+
+        # Phase 5 validation: ensure popular_words >= 1
+        if not new_popular:
+            fallback = [
+                w
+                for w in chunks
+                if kanji in w and chunks[w].get("russian_translation", "").strip()
+            ]
+            if fallback:
+                new_popular.append(fallback[0])
+                change["words_added"].append(fallback[0])
+                total_words_added += 1
+
+        change["final_on_readings"] = new_on
+        change["final_kun_readings"] = new_kun
+        change["final_popular_words"] = new_popular
+
+        modified = (
+            new_on != entry["on_readings"]
+            or new_kun != entry["kun_readings"]
+            or new_popular != entry.get("popular_words", [])
         )
+        if modified:
+            kanji_modified += 1
+
+        new_entry = dict(entry)
+        new_entry["on_readings"] = new_on
+        new_entry["kun_readings"] = new_kun
+        new_entry["popular_words"] = new_popular
+        new_kanji_list.append(new_entry)
+
+        if modified:
+            changes_by_kanji[kanji] = change
 
     # Final validation
     kanji_with_empty_pw = sum(1 for k in new_kanji_list if not k.get("popular_words"))

@@ -18,23 +18,6 @@ from __future__ import annotations
 
 import re
 from typing import TYPE_CHECKING, Final
-import sys as _sys_3493
-from pathlib import Path as _Path_3493
-
-if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
-    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
-
-from _format_map_check_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    FORMAT_ACTION_SIGNATURES,  # noqa: F401
-    _signature,  # noqa: F401
-    _chain_signatures,  # noqa: F401
-)
-from _format_map_check_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    _RUN_RE,  # noqa: F401
-    _OPTIONALITY_RE,  # noqa: F401
-    pattern_substrings,  # noqa: F401
-)
-
 
 if TYPE_CHECKING:
     # Runtime import would be circular (validate_grammar_v3 imports this
@@ -46,6 +29,61 @@ if TYPE_CHECKING:
 # a variant added in Rust without an entry here emits a WARN on the first
 # corpus rule that uses it. Stem operations (no fixed tail) and removals
 # map to "" — a legal empty contribution, never a WARN.
+FORMAT_ACTION_SIGNATURES: Final[dict[str, str]] = {
+    # I-adjective / な-adjective
+    "AdjectiveRemovePostfix": "",
+    "AdjectiveToKunai": "くない",
+    "AdjectiveToKatta": "かった",
+    "AdjectiveToKunakatta": "くなかった",
+    "AdjectiveToKute": "くて",
+    "AdjectiveToKu": "く",
+    "AdjectiveToKereba": "ければ",
+    "AdjectiveToSou": "そう",
+    "AdjectiveToSugiru": "すぎる",
+    "AdjectiveToNa": "な",
+    "AdjectiveToDe": "で",
+    "AdjectiveToNara": "なら",
+    "AdjectiveToSouNa": "そうな",
+    "AdjectiveToNasasou": "なさそう",
+    "AdjectiveToGaru": "がる",
+    # Verb conjugations
+    "VerbToTeForm": "て",
+    "VerbToMainView": "",
+    "VerbToMasu": "ます",
+    "VerbToMasen": "ません",
+    "VerbToMashita": "ました",
+    "VerbToMasenDeshita": "ませんでした",
+    "VerbToMashou": "ましょう",
+    "VerbToStem": "",
+    "VerbToMizenkei": "",
+    "VerbToTa": "た",
+    "VerbToNai": "ない",
+    "VerbToTara": "たら",
+    "VerbToBa": "ば",
+    "VerbToPotential": "れる",
+    "VerbToPassive": "れる",
+    "VerbToCausative": "せる",
+    "VerbToCausativePassive": "せられる",
+    "VerbToImperative": "ろ",
+    "VerbToVolitional": "う",
+    "VerbToSou": "そう",
+    "VerbToZu": "ず",
+    "VerbToTai": "たい",
+    "VerbToYasui": "やすい",
+    "VerbToNikui": "にくい",
+    "VerbToSugiru": "すぎる",
+    "VerbToChau": "ちゃう",
+    "VerbToToku": "とく",
+    "VerbToTeru": "てる",
+    "VerbToONinarimasu": "になります",
+    "VerbToOKudasai": "ください",
+    "VerbToOShimasu": "します",
+    "VerbToNasai": "なさい",
+    "VerbToKudasai": "ください",
+    "VerbToIrasshai": "いらっしゃい",
+    # Universal
+    "RemovePostfix": "",
+}
 
 # Chains the substring heuristic cannot prove but that are verified
 # correct. Keyed (rule_id, action_name, signature); drop an entry when the
@@ -72,6 +110,84 @@ KNOWN_GOOD: Final[frozenset[tuple[str, str, str]]] = frozenset(
 # Hiragana + katakana (incl. ー) + CJK ideographs: the runs that carry the
 # pattern's visible kana. Katakana is future-proofing (0 occurrences in the
 # current corpus; dropping it would only ever skip, never false-ERROR).
+_RUN_RE = re.compile(r"[\u3041-\u309F\u30A0-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]+")
+_OPTIONALITY_RE = re.compile(r"（[^）]*）|\[[^\]]*\]")
+
+
+def pattern_substrings(pattern: str) -> set[str]:
+    """All ≥2-char substrings of the pattern's kana/kanji runs.
+
+    Optionality markers （…）/[…] and the ～/＿ placeholders are stripped
+    first (～（よ）う legitimately yields no ≥2-char substrings — the
+    chain-skip rule handles that).
+    """
+    text = _OPTIONALITY_RE.sub("", pattern).replace("～", "").replace("＿", "")
+    out: set[str] = set()
+    # The ／ and / splits are defensive (neither occurs inside a kana/kanji
+    # run); the live separator is ・ (U+30FB, inside the katakana range).
+    for run in _RUN_RE.findall(text):
+        for alt in re.split(r"[／/・]", run):
+            for i in range(len(alt)):
+                for j in range(i + 2, len(alt) + 1):
+                    out.add(alt[i:j])
+    return out
+
+
+def _signature(name: str, payload: object) -> tuple[str | None, str | None]:
+    """(fixed kana, error) for one action. The kana is None when the payload
+    is malformed (error set) or the action is unknown to the table (error
+    None — the caller reports the table rot as a WARN)."""
+    if name in ("AddPostfix", "ReplacePostfix"):
+        key = "postfix" if name == "AddPostfix" else "new_postfix"
+        if not isinstance(payload, dict) or not isinstance(payload.get(key), str):
+            return None, f"format_map {name} missing string {key!r}: {payload!r}"
+        return payload[key], None
+    if name in FORMAT_ACTION_SIGNATURES:
+        return FORMAT_ACTION_SIGNATURES[name], None
+    return None, None
+
+
+def _chain_signatures(
+    actions: list[object], loc: str, report: Report
+) -> list[tuple[str, str]]:
+    """(action_name, signature) pairs of one POS chain. A conjugation whose
+    tail is rewritten by the *immediately following* ReplacePostfix (old
+    postfix == its signature) contributes nothing — that is the exact
+    overwrite semantics; later-but-not-adjacent replacements keep their
+    contribution. Unknown action names emit a WARN."""
+    signatures: list[tuple[str, str]] = []
+    for idx, action in enumerate(actions):
+        if not isinstance(action, dict) or len(action) != 1:
+            report.error(
+                loc, f"format_map action must be a single-key object: {action!r}"
+            )
+            continue
+        ((name, payload),) = action.items()
+        if not isinstance(name, str):
+            report.error(loc, f"format_map action name must be a string: {name!r}")
+            continue
+        signature, error = _signature(name, payload)
+        if error is not None:
+            report.error(loc, error)
+            continue
+        if signature is None:
+            report.warn(
+                loc,
+                f"format_map action {name!r} has no signature entry — "
+                f"keep _format_map_check.py in sync with FormatAction",
+            )
+            continue
+        following = actions[idx + 1] if idx + 1 < len(actions) else None
+        if (
+            isinstance(following, dict)
+            and len(following) == 1
+            and "ReplacePostfix" in following
+            and isinstance(following["ReplacePostfix"], dict)
+            and following["ReplacePostfix"].get("old_postfix") == signature
+        ):
+            continue
+        signatures.append((name, signature))
+    return signatures
 
 
 def check_rule_format_map(rule: dict, report: Report) -> None:

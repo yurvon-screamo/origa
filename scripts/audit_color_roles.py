@@ -42,44 +42,146 @@ import statistics
 import subprocess
 import sys
 from pathlib import Path
-import sys as _sys_3493
-from pathlib import Path as _Path_3493
-
-if str(_Path_3493(__file__).resolve().parent) not in _sys_3493.path:
-    _sys_3493.path.insert(0, str(_Path_3493(__file__).resolve().parent))
-
-from _audit_color_roles_a import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    aggregate,  # noqa: F401
-    _viewport_heights,  # noqa: F401
-    _scenario_routes,  # noqa: F401
-)
-from _audit_color_roles_b import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    LOW_CONFIDENCE_DELTA3_PCT,  # noqa: F401
-    pct,  # noqa: F401
-    compute_flags,  # noqa: F401
-    find_tool,  # noqa: F401
-    tool_version,  # noqa: F401
-    _row,  # noqa: F401
-    render_markdown,  # noqa: F401
-)
-from _audit_color_roles_c import (  # noqa: E402, F401 — re-exported after split (uwuwu#3493)
-    TOKENS,  # noqa: F401
-    ROLES,  # noqa: F401
-    ACCENT_TOKENS,  # noqa: F401
-    TOKEN_RGB,  # noqa: F401
-    TOKEN_ROLE,  # noqa: F401
-    DELTA_TOLERANCE,  # noqa: F401
-    nearest_token,  # noqa: F401
-    classify_histogram,  # noqa: F401
-)
-
 
 # Closed classifier set: 16 distinct hex values from the role table.
 # name, hex, role. border-dark duplicates fg-black #1a1915 and is not listed.
+TOKENS: tuple[tuple[str, str, str], ...] = (
+    ("bg-paper", "#fdfbf7", "dominant"),
+    ("bg-cream", "#f7f4ee", "secondary"),
+    ("bg-warm", "#f0ebe1", "secondary"),
+    ("bg-aged", "#ede8dd", "secondary"),
+    ("token-highlight", "#d2d5c3", "secondary"),
+    ("accent-olive", "#3d4535", "accent"),
+    ("accent-terracotta", "#a65d3f", "accent"),
+    ("accent-gold", "#8b7355", "accent"),
+    ("accent-sage", "#6b7b5e", "accent"),
+    ("success", "#4a6b4a", "state"),
+    ("warning", "#a67c3f", "state"),
+    ("error", "#8b4545", "state"),
+    ("fg-black", "#1a1915", "dark"),
+    ("fg-muted", "#6b665a", "dark"),
+    ("fg-light", "#9a9590", "dark"),
+    ("border-light", "#d4cfc3", "dark"),
+)
+ROLES = ("dominant", "secondary", "accent", "state", "dark")
+ACCENT_TOKENS = tuple(name for name, _, role in TOKENS if role == "accent")
+TOKEN_RGB = {
+    name: tuple(int(hexv[i : i + 2], 16) for i in (1, 3, 5)) for name, hexv, _ in TOKENS
+}
+TOKEN_ROLE = {name: role for name, _, role in TOKENS}
+DELTA_TOLERANCE = 3.0
+LOW_CONFIDENCE_DELTA3_PCT = 70.0
 
 _HIST_RE = re.compile(
     r"^\s*([\d,]+):\s*\((\d+),(\d+),(\d+)(?:,[^)]*)?\)\s*#([0-9A-Fa-f]{6,8})"
 )
+
+
+def nearest_token(rgb: tuple[int, int, int]) -> tuple[str, float]:
+    best_name = ""
+    best_dist = float("inf")
+    for name, trgb in TOKEN_RGB.items():
+        dist = sum((a - b) ** 2 for a, b in zip(rgb, trgb)) ** 0.5
+        if dist < best_dist:
+            best_name, best_dist = name, dist
+    return best_name, best_dist
+
+
+def pct(part: float, whole: float) -> float:
+    return round(100.0 * part / whole, 4) if whole else 0.0
+
+
+def classify_histogram(
+    entries: list[tuple[tuple[int, int, int], int]],
+) -> dict:
+    """Aggregate a [(rgb, count)] histogram into per-token and per-role shares."""
+    total = sum(count for _, count in entries)
+    if not total:
+        raise ValueError("empty histogram")
+    token_counts = {name: 0 for name in TOKEN_RGB}
+    exact_counts = {role: 0 for role in ROLES}
+    exact_total = 0
+    delta3_total = 0
+    for rgb, count in entries:
+        name, dist = nearest_token(rgb)
+        token_counts[name] += count
+        if dist == 0.0:
+            exact_total += count
+            exact_counts[TOKEN_ROLE[name]] += count
+        if dist <= DELTA_TOLERANCE:
+            delta3_total += count
+
+    role_counts = {role: 0 for role in ROLES}
+    for name, count in token_counts.items():
+        role_counts[TOKEN_ROLE[name]] += count
+    surfaces = role_counts["dominant"] + role_counts["secondary"]
+    accent = role_counts["accent"]
+
+    metrics = {
+        "total_pixels": total,
+        "token_pct": {name: pct(c, total) for name, c in token_counts.items()},
+        "role_pct": {role: pct(c, total) for role, c in role_counts.items()},
+        "surfaces_pct": pct(surfaces, total),
+        "paper_within_surfaces_pct": pct(role_counts["dominant"], surfaces),
+        "secondary_within_surfaces_pct": pct(role_counts["secondary"], surfaces),
+        "accent_by_token_pct": {
+            name: pct(token_counts[name], total) for name in ACCENT_TOKENS
+        },
+        "exact_role_pct": {role: pct(c, total) for role, c in exact_counts.items()},
+        "exact_pct": pct(exact_total, total),
+        "delta3_pct": pct(delta3_total, total),
+        "accent_exact_share_of_accent": pct(exact_counts["accent"], accent),
+    }
+    metrics["flags"] = compute_flags(metrics)
+    return metrics
+
+
+def compute_flags(m: dict) -> list[str]:
+    flags: list[str] = []
+    if m["role_pct"]["accent"] > 10.0:
+        flags.append("V1")
+    if m["surfaces_pct"] > 0:
+        if m["paper_within_surfaces_pct"] < 60.0:
+            flags.append("V2")
+        if m["secondary_within_surfaces_pct"] >= m["paper_within_surfaces_pct"]:
+            flags.append("V3")
+    accents = sorted(m["accent_by_token_pct"].values(), reverse=True)
+    if len(accents) >= 2 and accents[1] >= 2.0 and accents[0] < 2.0 * accents[1]:
+        flags.append("V4")
+    if m["delta3_pct"] < LOW_CONFIDENCE_DELTA3_PCT:
+        flags.append("LOW_CONFIDENCE")
+    return flags
+
+
+def aggregate(frames: list[dict]) -> dict:
+    """Aggregates over viewport frames with confident classification only."""
+    kept = [
+        f for f in frames if not f["fullPage"] and "LOW_CONFIDENCE" not in f["flags"]
+    ]
+    out: dict = {"frames_included": len(kept)}
+    for viewport in ("desktop", "mobile"):
+        subset = [f for f in kept if f["viewport"] == viewport]
+        out[viewport] = {
+            "frames": len(subset),
+            "median_accent_pct": (
+                round(statistics.median(f["role_pct"]["accent"] for f in subset), 4)
+                if subset
+                else None
+            ),
+            "median_paper_within_surfaces_pct": (
+                round(
+                    statistics.median(f["paper_within_surfaces_pct"] for f in subset),
+                    4,
+                )
+                if subset
+                else None
+            ),
+            "flag_counts": {
+                flag: sum(1 for f in subset if flag in f["flags"])
+                for flag in ("V1", "V2", "V3", "V4")
+            },
+        }
+    return out
 
 
 def parse_histogram_output(text: str) -> list[tuple[tuple[int, int, int], int]]:
@@ -94,6 +196,24 @@ def parse_histogram_output(text: str) -> list[tuple[tuple[int, int, int], int]]:
     return entries
 
 
+def find_tool() -> str:
+    for candidate in ("magick", "convert"):
+        path = shutil.which(candidate)
+        if path:
+            return path
+    raise SystemExit(
+        "ImageMagick not found: install `magick` (IM7) or `convert` (IM6); "
+        "the audit does not guess with silent zeroes"
+    )
+
+
+def tool_version(tool: str) -> str:
+    out = subprocess.run(
+        [tool, "-version"], capture_output=True, text=True, check=True
+    ).stdout
+    return out.splitlines()[0].strip() if out.splitlines() else "unknown"
+
+
 def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], int]]:
     proc = subprocess.run(
         [tool, str(png), "-format", "%c", "histogram:info:"],
@@ -103,6 +223,53 @@ def histogram_entries(png: Path, tool: str) -> list[tuple[tuple[int, int, int], 
     if proc.returncode != 0:
         raise SystemExit(f"{tool} failed on {png}: {proc.stderr.strip()[:300]}")
     return parse_histogram_output(proc.stdout)
+
+
+def _viewport_heights(doc_dir: Path) -> dict[str, int]:
+    """Viewport heights parsed from shots/viewports.ts — the single source.
+
+    A missing or unparseable declaration is a loud error, never a guessed
+    default: fullPage classification silently wrong is the failure this
+    audit exists to prevent.
+    """
+    import re
+
+    viewports_ts = doc_dir.parent / "shots" / "viewports.ts"
+    if not viewports_ts.is_file():
+        raise SystemExit(f"viewports.ts not found: {viewports_ts}")
+    text = viewports_ts.read_text(encoding="utf-8")
+    heights = {
+        (quoted or bare): int(height)
+        for quoted, bare, height in re.findall(
+            r'(?:"([\w-]+)"|(\w[\w-]*))\s*:\s*\{[^}]*height:\s*(\d+)', text
+        )
+    }
+    if not heights:
+        raise SystemExit(f"no viewport heights parsed from {viewports_ts}")
+    return heights
+
+
+def _scenario_routes(doc_dir: Path) -> dict[str, str]:
+    """Scenario id -> route from documentation/inventory.toml (loud if absent)."""
+    import re
+
+    inventory = doc_dir / "inventory.toml"
+    if not inventory.is_file():
+        raise SystemExit(f"inventory.toml not found: {inventory}")
+    text = inventory.read_text(encoding="utf-8")
+    # The last scenario block runs into [[states]]; bound it there so a
+    # routeless scenario cannot borrow a state's route line (review Low).
+    scenarios_text = text.split("[[states]]", 1)[0]
+    routes: dict[str, str] = {}
+    for block in re.split(r"\[\[scenarios\]\]", scenarios_text)[1:]:
+        sid = re.search(r'^id = "([^"]+)"', block, re.M)
+        if not sid:
+            raise SystemExit("inventory.toml: a [[scenarios]] block without id")
+        route = re.search(r'^route = "([^"]*)"', block, re.M)
+        routes[sid.group(1)] = route.group(1) if route else ""
+    if not routes:
+        raise SystemExit(f"no scenarios parsed from {inventory}")
+    return routes
 
 
 def build_report(doc_dir: Path, tool: str) -> dict:
@@ -166,6 +333,38 @@ def build_report(doc_dir: Path, tool: str) -> dict:
         "frames": records,
         "aggregates": aggregate(records),
     }
+
+
+def _row(frame: dict) -> str:
+    label = f"{frame['scenario']}/{frame['screen']}"
+    if frame["fullPage"]:
+        label += " [fullPage]"
+    role = frame["role_pct"]
+    flags = ",".join(frame["flags"]) or "—"
+    return (
+        f"| {label} | {frame['viewport']} | {frame['locale']} | {frame['route']} "
+        f"| {role['dominant']:.2f} | {role['secondary']:.2f} "
+        f"| {frame['paper_within_surfaces_pct']:.2f} | {role['accent']:.2f} "
+        f"| {frame['accent_exact_share_of_accent']:.2f} "
+        f"| {role['state']:.2f} | {role['dark']:.2f} | {frame['exact_pct']:.2f} "
+        f"| {frame['delta3_pct']:.2f} | {flags} |"
+    )
+
+
+def render_markdown(report: dict) -> str:
+    lines = [
+        "# Color role audit",
+        "",
+        f"Tool: {report['meta']['tool']} — {report['meta']['tool_version']}",
+        f"Frames: {report['meta']['frames']}",
+        "",
+        "| frame | viewport | locale | route | dominant % | secondary % "
+        "| paper within surfaces % | accent % | accent exact share of accent % "
+        "| state % | dark % | exact % | delta<=3 % | flags |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    lines += [_row(f) for f in report["frames"]]
+    return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
