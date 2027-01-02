@@ -2,7 +2,7 @@
   "id": "microsoft-store/desktop-kanji-ru",
   "store": "microsoft-store",
   "file": "microsoft-store/desktop-kanji--ru.png",
-  "sha256": "79a4ee0196de67483103ee630ba804c87fb7f36dcc0c32f844273044f0ab4c65",
+  "sha256": "f6966b39c187c2b75a982a1b4aaedfca432f639e48ffbbd45926598b9d91160f",
   "bytes": 627700,
   "width": 1280,
   "height": 800,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2027-01-02T19:59:39.443Z",
-  "commit": "bfef9255ec4b91e4b21e49020f9f9ee4c9a57e8e"
+  "capturedAt": "2027-01-02T20:33:29.145Z",
+  "commit": "059e1c5d5287f3dc6b57b1f3d0115aec8e137c9b"
 }

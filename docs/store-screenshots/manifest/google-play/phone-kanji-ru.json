@@ -2,7 +2,7 @@
   "id": "google-play/phone-kanji-ru",
   "store": "google-play",
   "file": "google-play/phone-kanji--ru.png",
-  "sha256": "05db152c6c81a8dbd1a41c197092a612fe907b457753c2d5f95a32e159143ee7",
+  "sha256": "5b311fca451f853b42d901a252a64c5d4b3e2b1feaf44d17c0c7ee2b4fea8e0d",
   "bytes": 240888,
   "width": 390,
   "height": 844,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "play",
   "proof": "stamped",
-  "capturedAt": "2027-01-02T19:59:44.713Z",
-  "commit": "bfef9255ec4b91e4b21e49020f9f9ee4c9a57e8e"
+  "capturedAt": "2027-01-02T20:33:35.179Z",
+  "commit": "059e1c5d5287f3dc6b57b1f3d0115aec8e137c9b"
 }

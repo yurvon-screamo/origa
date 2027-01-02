@@ -2,7 +2,7 @@
   "id": "google-play/feature-grammar-ru",
   "store": "google-play",
   "file": "google-play/feature-grammar--ru.png",
-  "sha256": "b9d597c980ab49606ca49dafa9877e776162f62384ff65206bf79cb4b4479627",
+  "sha256": "0d46e670ab743ddb1463e62f63ccd3f6a26e4dd189fa0f683ee987e5c91fa44d",
   "bytes": 544702,
   "width": 1280,
   "height": 800,
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": "play",
   "proof": "stamped",
-  "capturedAt": "2027-01-02T19:59:50.976Z",
-  "commit": "bfef9255ec4b91e4b21e49020f9f9ee4c9a57e8e"
+  "capturedAt": "2027-01-02T20:33:40.929Z",
+  "commit": "059e1c5d5287f3dc6b57b1f3d0115aec8e137c9b"
 }
