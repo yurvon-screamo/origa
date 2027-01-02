@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
+import tempfile
 import json
 import subprocess
 import sys
@@ -880,6 +882,83 @@ def upload_sync_manifest(
     _cdn_s3.upload_file(path, "sync-manifest.json", cache_control, dry_run)
 
 
+def _sync_family_for_key(key: str) -> str | None:
+    """The SYNC_DIR owning ``key`` (longest prefix wins), or None."""
+    best: str | None = None
+    for dir_name in SYNC_DIRS:
+        if key == dir_name or key.startswith(dir_name + "/"):
+            if best is None or len(dir_name) > len(best):
+                best = dir_name
+    return best
+
+
+def _read_remote_sync_entries() -> dict[str, object]:
+    """Entries of the target bucket's sync-manifest; {} when absent."""
+    from botocore.exceptions import ClientError
+
+    descriptor, name = tempfile.mkstemp(suffix=".json")
+    os.close(descriptor)
+    target_path = Path(name)
+    try:
+        try:
+            _cdn_s3.download_object("sync-manifest.json", target_path)
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code")
+            if code in ("NoSuchKey", "404"):
+                return {}
+            print(
+                f"ERROR: failed to download sync-manifest.json: {exc}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        payload = json.loads(target_path.read_text(encoding="utf-8"))
+    finally:
+        target_path.unlink(missing_ok=True)
+    files = payload.get("files") if isinstance(payload, dict) else None
+    if not isinstance(files, dict):
+        print("ERROR: remote sync-manifest.json has no 'files' map", file=sys.stderr)
+        sys.exit(1)
+    return dict(files)
+
+
+def update_sync_manifest(cdn_dir: Path, keys: list[str]) -> None:
+    """Merge targeted-upload keys into the bucket's sync-manifest.
+
+    Targeted ``--paths`` content must reach production through the same
+    promotion list as a full deploy (re-review Common 2): after the
+    uploads this rewrites only the entries of the keys just uploaded,
+    preserving every other family's records. The client ``manifest.json``
+    is still never touched by targeted mode.
+    """
+    if not keys:
+        return
+    entries = _read_remote_sync_entries()
+    for key in keys:
+        local_path = cdn_dir / key
+        entry: dict[str, object] = {"size": local_path.stat().st_size}
+        if _sync_family_for_key(key) in SYNC_MANIFEST_HASHED_DIRS:
+            entry["sha256"] = sha256_hex(local_path)
+        entries[key] = entry
+    payload = {
+        "version": SYNC_MANIFEST_VERSION,
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "files": dict(sorted(entries.items())),
+    }
+    descriptor, name = tempfile.mkstemp(suffix=".json")
+    os.close(descriptor)
+    temp_path = Path(name)
+    try:
+        temp_path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        cache_control = _cdn_cache.cache_control_for("sync-manifest.json")
+        _cdn_s3.upload_file(temp_path, "sync-manifest.json", cache_control, False)
+    finally:
+        temp_path.unlink(missing_ok=True)
+    print(f"sync-manifest.json обновлён: {len(entries)} записей (точечно: {len(keys)})")
+
+
 def upload_manifest(cdn_dir: Path, dry_run: bool) -> None:
     manifest_path = cdn_dir / "manifest.json"
     cache_control = _cdn_cache.cache_control_for("manifest.json")
@@ -1539,6 +1618,7 @@ def run_targeted_deploy(
             exclude_prefixes=_child_sync_dir_prefixes(dir_name),
             plan=planned.plan,
         )
+    update_sync_manifest(cdn_dir, selected_keys)
     print("\nTargeted deploy complete! (manifest.json не опубликован)")
 
 

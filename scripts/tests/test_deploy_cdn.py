@@ -1659,6 +1659,13 @@ def _targeted_rig(tmp_path, monkeypatch, remote_map):
     ):
         monkeypatch.setattr(deploy_cdn, name, exploding(name))
 
+    rig.sync_manifest_updates: list[list[str]] = []
+    monkeypatch.setattr(
+        deploy_cdn,
+        "update_sync_manifest",
+        lambda _cdn_dir, keys: rig.sync_manifest_updates.append(list(keys)),
+    )
+
     def fake_list(prefix):
         rig.list_calls.append(prefix)
         return remote_map.get(prefix, {})
@@ -1715,6 +1722,7 @@ def test_main_targeted_real_phase_syncs_exactly_selected(tmp_path, monkeypatch, 
 
     assert _synced_keys(rig) == ["fonts/f.woff2"]
     assert rig.uploads == []  # no versioned/manifest upload_file path at all
+    assert rig.sync_manifest_updates == [["fonts/f.woff2"]]
     assert "manifest.json не опубликован" in capsys.readouterr().out
     assert rig.list_calls == ["fonts"]
 
@@ -2363,3 +2371,37 @@ def test_upload_sync_manifest_dry_run_writes_nothing(tmp_path, monkeypatch):
 
     assert calls == []
     assert not (corpus / "sync-manifest.json").exists()
+
+
+def test_update_sync_manifest_merges_targeted_keys(tmp_path, monkeypatch):
+    """Targeted uploads land in the bucket sync-manifest without dropping
+    other families' entries (re-review Common 2)."""
+    import deploy_cdn
+
+    corpus = _sync_corpus(tmp_path)
+    existing = {
+        "pitch/audio/abc.opus": {"size": 5},
+        "fonts/f.woff2": {"size": 999},
+    }
+    uploaded: dict[str, object] = {}
+
+    def fake_download(key: str, target: Path) -> str:
+        assert key == "sync-manifest.json"
+        target.write_text(json.dumps({"version": 1, "files": existing}))
+        return "0" * 64
+
+    def fake_upload(local_path: Path, key: str, cache_control: str, dry_run: bool):
+        uploaded["payload"] = json.loads(Path(local_path).read_text())
+        uploaded["key"] = key
+        uploaded["cc"] = cache_control
+
+    monkeypatch.setattr(deploy_cdn._cdn_s3, "download_object", fake_download)
+    monkeypatch.setattr(deploy_cdn._cdn_s3, "upload_file", fake_upload)
+
+    deploy_cdn.update_sync_manifest(corpus, ["fonts/f.woff2"])
+
+    files = uploaded["payload"]["files"]
+    assert files["fonts/f.woff2"] == {"size": 4}  # refreshed from local corpus
+    assert files["pitch/audio/abc.opus"] == {"size": 5}  # preserved untouched
+    assert uploaded["key"] == "sync-manifest.json"
+    assert uploaded["cc"] == "no-cache"
