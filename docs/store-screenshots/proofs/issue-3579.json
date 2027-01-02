@@ -223,8 +223,8 @@
    "changed": false,
    "pixelDigest": "59e40189c27e477cc10681bfc96f8f5dc7816148a96fd63ed3d73661caba742b",
    "basePixelDigest": "59e40189c27e477cc10681bfc96f8f5dc7816148a96fd63ed3d73661caba742b",
-   "captureCommit": "fe56fdb62068f239e6ba5999e5fd3c5855d57c26",
-   "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
+   "captureCommit": "08d7cc3598e96456dd8bdc8c3f78ed931b38b16b",
+   "baseCommit": "953e3049677c523e195fa682c9ffe0bbc50f4b34",
    "capturedAt": "2027-01-02T18:25:54.892Z"
   },
   "onboarding-steps--step-load--desktop--ru-RU": {
@@ -319,8 +319,8 @@
    "changed": false,
    "pixelDigest": "a6f8058a707c85bfeee4b08b744e528b96921da233122ce1a38d1151c6df686a",
    "basePixelDigest": "a6f8058a707c85bfeee4b08b744e528b96921da233122ce1a38d1151c6df686a",
-   "captureCommit": "fe56fdb62068f239e6ba5999e5fd3c5855d57c26",
-   "baseCommit": "bbd5210a46236bd8e6862a56630575bf9ebe9e6c",
+   "captureCommit": "08d7cc3598e96456dd8bdc8c3f78ed931b38b16b",
+   "baseCommit": "953e3049677c523e195fa682c9ffe0bbc50f4b34",
    "capturedAt": "2027-01-02T18:25:54.892Z"
   },
   "words--words--desktop--en-US": {
