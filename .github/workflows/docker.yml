@@ -36,9 +36,30 @@ jobs:
               id: version
               uses: ./.github/actions/version
 
+    # Content before artifacts (uwuwu #3578): same promotion job as
+    # tauri.yml, serialized against it by the cdn-promote concurrency group.
+    promote-cdn:
+        name: Promote CDN
+        needs: [version]
+        if: >-
+            github.ref_type == 'tag' &&
+            (needs.version.outputs.version_type == 'stable' ||
+            needs.version.outputs.version_type == 'prerelease')
+        uses: ./.github/workflows/_promote-cdn.yml
+        with:
+            tag: ${{ github.ref_name }}
+            dev_base_url: ${{ vars.ORIGA_CDN_DEV_BASE_URL }}
+        secrets:
+            CDN_PROD_ACCESS_KEY_ID: ${{ secrets.CDN_PROD_ACCESS_KEY_ID }}
+            CDN_PROD_SECRET_ACCESS_KEY: ${{ secrets.CDN_PROD_SECRET_ACCESS_KEY }}
+
     build-and-push:
         name: Build and Push (${{ matrix.image }})
-        needs: [version]
+        needs: [version, promote-cdn]
+        if: >-
+            ${{ !cancelled() && needs.version.result == 'success' &&
+            (needs.promote-cdn.result == 'success' ||
+            needs.promote-cdn.result == 'skipped') }}
         runs-on: ubuntu-latest
         permissions:
             contents: read
