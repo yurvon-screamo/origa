@@ -83,7 +83,9 @@ pub fn PhraseCardItem(
                                 }
                                 .into_any()
                             } else {
-                                let sentences = crate::utils::text_format::split_japanese_sentences(&text);
+                                let sentences = crate::utils::text_format::glue_consecutive_sentence_terminators(
+                                    crate::utils::text_format::split_japanese_sentences(&text),
+                                );
                                 view! {
                                     <div class="flex flex-col gap-1">
                                         {sentences.into_iter().map(|s| view! {
