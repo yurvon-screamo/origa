@@ -124,6 +124,32 @@ test("a scoped source digest is stamped, a null digest leaves the stamp plain", 
   }
 });
 
+test("a webfont settle failure produces a negative entry without a frame", async () => {
+  // uwuwu#3589: a page whose fonts never settle must fail the frame
+  // with the fonts named, not ship a serif-fallback screenshot.
+  const page = fakePage({});
+  Object.assign(page, {
+    evaluate: async () => {
+      throw new Error("webfonts not ready (missing: IBM Plex Mono)");
+    },
+  });
+  const outDir = await mkdtemp(join(tmpdir(), "shots-capture-fonts-"));
+  const sink = createSink(page, {
+    outDir,
+    scenario: "home",
+    title: "home",
+    route: "/home",
+    viewport: "desktop",
+    locale: "ru-RU",
+    baseURL: "http://localhost:1420",
+    cdnBaseUrl: "http://localhost:8080",
+    commit: "abc123",
+    markerTimeout: 50,
+  });
+  const entry = await sink.shot("home", { marker: "home-page" });
+  assert.equal(entry.file, "");
+});
+
 test("a marker below the fold produces a negative entry", async () => {
   const result = await sinkShot({ top: 900, bottom: 1180 });
   assert.equal(result.file, "");
