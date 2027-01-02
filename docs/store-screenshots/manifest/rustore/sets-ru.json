@@ -2,8 +2,8 @@
   "id": "rustore/sets-ru",
   "store": "rustore",
   "file": "rustore/sets--ru.png",
-  "sha256": "520b86ad48f08e2c898d9730c3c42c9b707169fdd1f0067b5807039e16fc726c",
-  "bytes": 216573,
+  "sha256": "568dbb282a1f5df4d9c283cf6fd3c8e199553bf81b5f6bca7f16f30f9d5ee60b",
+  "bytes": 219669,
   "width": 390,
   "height": 844,
   "frame": "sets--sets-list--mobile--ru-RU",
@@ -11,6 +11,6 @@
   "locale": "ru-RU",
   "channel": null,
   "proof": "stamped",
-  "capturedAt": "2027-01-02T04:41:07.512Z",
-  "commit": "dc62acf53969a79bb1ac6bb50773deb8c5dc7d0b"
+  "capturedAt": "2027-01-02T06:45:26.639Z",
+  "commit": "af1ed5a2fa6c2977f491d16083e6bca423d8db45"
 }
