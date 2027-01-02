@@ -56,7 +56,6 @@
     "tauri/scripts/check_release_dex.py": 50,
     "translator/scripts/judge_calibration.py": 63,
     "translator/scripts/judge_quick.py": 50,
-    "translator/scripts/train_sft_qat.py": 51,
     "utils/src/commands/generate_grammar.rs": 51,
     "utils/src/commands/regenerate_invalid.rs": 90
   },
