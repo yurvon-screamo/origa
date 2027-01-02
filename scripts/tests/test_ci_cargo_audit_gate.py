@@ -35,11 +35,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from check_lightweight_delta import Case, classes_for, components_for, evaluate
+from ci_delta_model import Case, classes_for, components_for, evaluate
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_FILE = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
-LIGHTWEIGHT_FILE = _REPO_ROOT / ".github" / "scripts" / "check_lightweight_delta.py"
+FLAGS_FILE = _REPO_ROOT / ".github" / "scripts" / "ci_delta_model.py"
 
 JOB = "cargo-audit"
 FLAG = "run_cargo_audit"
@@ -184,9 +184,9 @@ def test_run_cargo_audit_is_classified_heavy():
     line for classified flags; dropping the classification would
     silently unpin both for this job.
     """
-    text = LIGHTWEIGHT_FILE.read_text(encoding="utf-8")
+    text = FLAGS_FILE.read_text(encoding="utf-8")
     block = re.search(r"^HEAVY_FLAGS = \((.*?)^\)", text, re.M | re.S)
-    assert block, "HEAVY_FLAGS tuple not found in check_lightweight_delta.py"
+    assert block, "HEAVY_FLAGS tuple not found in ci_delta_model.py"
     assert f'"{FLAG}"' in block.group(1), (
         f"{FLAG} must stay in HEAVY_FLAGS (task #2430 owner decision)"
     )
