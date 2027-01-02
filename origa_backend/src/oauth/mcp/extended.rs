@@ -531,6 +531,16 @@ fn set_title(set_id: &str, lang: &NativeLanguage) -> String {
     format!("{level}: {name}")
 }
 
+/// How a mock-test item asks its question, by card kind (task #3582
+/// slice 8).
+fn question_type(card: &Card) -> &'static str {
+    match card {
+        Card::Vocabulary(_) | Card::Phrase(_) | Card::Example(_) => "recall_translation",
+        Card::Kanji(_) | Card::Counter(_) => "recall_reading_form",
+        Card::Grammar(_) => "recall_rule",
+    }
+}
+
 fn weak_cards(user: &User) -> Vec<&StudyCard> {
     let mut cards: Vec<&StudyCard> = user
         .knowledge_set()
@@ -884,13 +894,21 @@ pub async fn create_mock_test(
     let mut to_load: Vec<&StudyCard> = weak_refs.clone();
     to_load.extend(level_refs.iter().copied());
     dictionary::ensure_chunks(&app.dictionary_source, &to_load).await;
+    // Every item names how the question is asked and where it came from
+    // (task #3582 slice 8); the full projection stays server-side in the
+    // audit detail, the response below strips the answer fields.
+    let tag = |mut value: Value, card: &StudyCard, source: &str| {
+        value["question_type"] = json!(question_type(card.card()));
+        value["source"] = json!(source);
+        value
+    };
     let mut items: Vec<Value> = weak_refs
         .into_iter()
-        .map(|card| card_json(card, &lang))
+        .map(|card| tag(card_json(card, &lang), card, "weak"))
         .collect();
     let mut level_cards: Vec<Value> = level_refs
         .into_iter()
-        .map(|card| card_json(card, &lang))
+        .map(|card| tag(card_json(card, &lang), card, "level_gap_card"))
         .collect();
     level_cards.truncate(size.saturating_sub(items.len()));
     items.extend(level_cards);
@@ -900,9 +918,10 @@ pub async fn create_mock_test(
                 break;
             }
             // A gap word is not a card yet: shown, never rated.
-            items.push(
-                json!({ "id": Value::Null, "kind": "vocabulary", "front": word, "status": "gap" }),
-            );
+            items.push(json!({
+                "id": Value::Null, "kind": "vocabulary", "front": word, "status": "gap",
+                "question_type": "recall_translation", "source": "gap_word",
+            }));
         }
     }
     items.truncate(size);
@@ -952,8 +971,31 @@ pub async fn create_mock_test(
                 true,
             )
         })?;
+    // The response carries questions only (task #3582 slice 8): every
+    // field that would reveal the answer is stripped here, while the
+    // audit detail above keeps the full items server-side.
+    let response_items: Vec<Value> = items
+        .iter()
+        .map(|item| {
+            let mut item = item.clone();
+            if let Some(object) = item.as_object_mut() {
+                for field in [
+                    "back",
+                    "answers",
+                    "description",
+                    "on_readings",
+                    "kun_readings",
+                    "readings",
+                    "examples",
+                ] {
+                    object.remove(field);
+                }
+            }
+            item
+        })
+        .collect();
     Ok(ok(
-        json!({ "test_id": test_id, "target": format!("{target:?}"), "items": items, "rated_ids": rated_ids }),
+        json!({ "test_id": test_id, "target": format!("{target:?}"), "items": response_items, "rated_ids": rated_ids }),
         &snapshot.snapshot_at,
     ))
 }

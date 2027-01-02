@@ -206,8 +206,8 @@ fn schemas() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         ),
         (
             "create_mock_test",
-            "read",
-            "A mock test from weak cards and the uncovered part of a JLPT level; returns a test_id to pass to submit_mock_test.",
+            "write",
+            "Write scope required. A mock test from weak cards and the uncovered part of a JLPT level; returns questions only (answers stay server-side) plus a test_id to pass to submit_mock_test.",
             json!({"type":"object","properties":{"target_jlpt":level,"size":{"type":"integer","minimum":1,"maximum":40,"default":20}},"required":["target_jlpt"]}),
         ),
         (

@@ -2134,3 +2134,122 @@ async fn situation_matches_by_exact_word() {
         "empty result says so: {custom}"
     );
 }
+/// Slice 8 (item 19): mock test answers stay server-side; the tool needs
+/// the write scope.
+#[tokio::test]
+async fn mock_test_hides_answers_and_needs_write_scope() {
+    let Some(url) = test_database_url() else {
+        eprintln!("[skip] ORIGA_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let Some(dir) = local_corpus_dir() else {
+        eprintln!("[skip] local corpus not found");
+        return;
+    };
+    ensure_dictionary(&dir).await;
+    let mock_state = Arc::new(Mutex::new(MockState {
+        row: Some(stored_row()),
+        fail_patches: Default::default(),
+    }));
+    let (router, host) = app(&url, mock_state).await;
+    let client_id = register_client(&router).await;
+    seed_token(
+        &host,
+        &client_id,
+        "rw-token",
+        "read review write",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+    seed_token(
+        &host,
+        &client_id,
+        "r-token",
+        "read",
+        &format!("{ISSUER}/mcp"),
+    )
+    .await;
+
+    let created = mcp_tool(
+        &router,
+        "rw-token",
+        "add_material",
+        json!({ "items": [{ "kind": "kanji", "surface": "日" }] }),
+    )
+    .await;
+    let card_id = created["data"]["created"][0]["id"]
+        .as_str()
+        .expect("card id")
+        .to_string();
+    for _ in 0..2 {
+        mcp_tool(
+            &router,
+            "rw-token",
+            "rate_card",
+            json!({ "id": card_id, "rating": "again" }),
+        )
+        .await;
+    }
+
+    let forbidden = mcp_tool(
+        &router,
+        "r-token",
+        "create_mock_test",
+        json!({ "target_jlpt": "N5", "size": 1 }),
+    )
+    .await;
+    assert_eq!(
+        forbidden["error"]["code"], "forbidden_scope",
+        "read token cannot create: {forbidden}"
+    );
+
+    let test = mcp_tool(
+        &router,
+        "rw-token",
+        "create_mock_test",
+        json!({ "target_jlpt": "N5", "size": 3 }),
+    )
+    .await;
+    assert_eq!(test["ok"], true, "{test}");
+    let items = test["data"]["items"].as_array().expect("items");
+    assert!(!items.is_empty(), "{test}");
+    for item in items {
+        assert!(item.get("back").is_none(), "answer not returned: {item}");
+        assert!(
+            item.get("answers").is_none(),
+            "answers not returned: {item}"
+        );
+        assert!(
+            item.get("description").is_none(),
+            "description not returned: {item}"
+        );
+        assert!(
+            item["question_type"]
+                .as_str()
+                .is_some_and(|q| !q.is_empty()),
+            "question type named: {item}"
+        );
+        assert!(
+            matches!(
+                item["source"].as_str(),
+                Some("weak" | "level_gap_card" | "gap_word")
+            ),
+            "source named: {item}"
+        );
+    }
+    let test_id = test["data"]["test_id"]
+        .as_str()
+        .expect("test id")
+        .to_string();
+    let submitted = mcp_tool(
+        &router,
+        "rw-token",
+        "submit_mock_test",
+        json!({ "test_id": test_id, "answers": [{ "id": card_id, "correct": true }] }),
+    )
+    .await;
+    assert_eq!(
+        submitted["ok"], true,
+        "submit still lands after hiding answers: {submitted}"
+    );
+}
