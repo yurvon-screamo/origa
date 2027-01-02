@@ -24,13 +24,14 @@ import _store_screenshots_base_movement as movement
 import _store_screenshots_import_closure as closure
 import _store_screenshots_proof_gate as gate
 import _store_screenshots_reproducibility as repro
+import _store_screenshots_prepare as prepare_mod
 import store_screenshots as ss
 
 
 @pytest.fixture(autouse=True)
 def _git_facts(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tmp fixture is not a git tree: pin the two tree-dependent facts."""
-    monkeypatch.setattr(ss, "head_commit", lambda root: "a" * 40)
+    monkeypatch.setattr(prepare_mod, "head_commit", lambda root: "a" * 40)
 
 
 def _png(width: int, height: int) -> bytes:
