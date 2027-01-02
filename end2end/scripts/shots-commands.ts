@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { repoRoot } from "../shots/config.ts";
 import { buildStaticInput } from "../shots/coverage-input.ts";
 import { inventory } from "../shots/inventory.generated.ts";
-import type { ProofContext } from "../shots/coverage-report.ts";
+import type { ProofContext } from "../shots/coverage-compare.ts";
 import {
   checkStatic,
   compareManifest,
