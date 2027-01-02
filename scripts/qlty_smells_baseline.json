@@ -34,7 +34,6 @@
     "origa_ui/src/pages/onboarding/onboarding_actions.rs": 52,
     "origa_ui/src/pages/onboarding/progress/parsers.rs": 61,
     "origa_ui/src/pages/words/anki_import_stage.rs": 63,
-    "origa_ui/src/routes.rs": 82,
     "origa_ui/src/ui_components/modal.rs": 59,
     "origa_ui/src/ui_components/multi_line_chart.rs": 64,
     "scripts/_format_map_check.py": 54,
