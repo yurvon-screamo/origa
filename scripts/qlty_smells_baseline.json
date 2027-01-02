@@ -10,7 +10,6 @@
     "end2end/scripts/measure-precache-storm.ts": 58,
     "end2end/shots/bundle.ts": 51,
     "end2end/shots/coverage-report.ts": 65,
-    "end2end/shots/examiner/model.ts": 82,
     "end2end/shots/examiner/static.ts": 67,
     "end2end/shots/inventory-toml-values.ts": 70,
     "end2end/shots/png-decode.ts": 51,
