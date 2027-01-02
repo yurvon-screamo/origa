@@ -13,7 +13,10 @@ const SEEDED_LESSONS = 1;
 
 interface SeedCard {
   card?: Record<string, unknown>;
-  memory_history?: { current_state?: Record<string, unknown> | null } | null;
+  memory_history?: {
+    current_state?: Record<string, unknown> | null;
+    last_review_date?: string | null;
+  } | null;
   card_id?: string;
   is_favorite?: boolean;
   perfect_streak_since_known?: number;
@@ -47,6 +50,28 @@ function seedNewCards(userJson: string): string {
       favorite_changed_at: null,
     };
   });
+  return JSON.stringify(user);
+}
+
+/**
+ * Parks every reviewed card's next review date 30 days out (and bumps
+ * `last_review_date` so the local seed wins the mount-sync LWW merge):
+ * the day-one state a fresh profile lands in drifts over time as the
+ * preset's reviewed cards come due, burying the new-card horizon
+ * under debt (master fail: «102 урока» instead of the next lesson).
+ */
+function clearDueDebt(userJson: string): string {
+  const user = JSON.parse(userJson) as {
+    knowledge_set?: { study_cards?: Record<string, SeedCard> };
+  };
+  const future = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  const nowStamp = new Date().toISOString();
+  for (const card of Object.values(user.knowledge_set?.study_cards ?? {})) {
+    const memory = card.memory_history;
+    if (!memory?.current_state) continue;
+    memory.current_state.next_review_date = future;
+    memory.last_review_date = nowStamp;
+  }
   return JSON.stringify(user);
 }
 
@@ -92,7 +117,11 @@ export const homeNewCardsScenario: ShotScenario = {
     );
 
     // State one: new cards and no debt — the hand opens next lesson.
-    await writeStoredUser(page, stored.key, seedNewCards(stored.value));
+    await writeStoredUser(
+      page,
+      stored.key,
+      clearDueDebt(seedNewCards(stored.value)),
+    );
     await page.reload({ waitUntil: "domcontentloaded" });
     const line = page.getByTestId("home-today-overview-new-cards");
     await expect(line).toHaveText("Новые карты в следующем уроке", {
