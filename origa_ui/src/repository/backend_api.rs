@@ -14,8 +14,16 @@ use crate::repository::session::TrailBaseSession;
 
 /// localStorage key of the stashed external `next` (web builds only —
 /// the bridge is a browser navigation concern).
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(dead_code, reason = "stash storage is web-only")
+)]
 pub const EXTERNAL_NEXT_KEY: &str = "origa_external_next";
 /// A stashed `next` older than this is dropped, never followed.
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(dead_code, reason = "stash storage is web-only")
+)]
 pub const EXTERNAL_NEXT_TTL_MS: i64 = 30 * 60 * 1000;
 
 /// A validated external return target carried across the login page.
@@ -98,6 +106,10 @@ pub fn login_redirect_decision(
     }
 }
 
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(dead_code, reason = "stash storage is web-only")
+)]
 #[derive(Clone, Serialize, Deserialize)]
 struct StashedNext {
     next: String,
@@ -206,6 +218,13 @@ pub fn percent_encode_component(value: &str) -> String {
 
 /// One query parameter of a `location.search` string, percent-decoded
 /// (the backend percent-encodes the absolute authorize `next`).
+#[cfg_attr(
+    all(not(target_arch = "wasm32"), not(test)),
+    expect(
+        dead_code,
+        reason = "only the web login/consent screens read the query"
+    )
+)]
 pub fn query_param(search: &str, name: &str) -> Option<String> {
     let query = search.strip_prefix('?').unwrap_or(search);
     for pair in query.split('&') {
@@ -216,6 +235,13 @@ pub fn query_param(search: &str, name: &str) -> Option<String> {
     None
 }
 
+#[cfg_attr(
+    all(not(target_arch = "wasm32"), not(test)),
+    expect(
+        dead_code,
+        reason = "only the web login/consent screens read the query"
+    )
+)]
 fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
