@@ -19,7 +19,6 @@
     "end2end/shots/png-decode.ts": 51,
     "end2end/shots/scenarios/review-body.ts": 58,
     "origa/src/domain/furigana.rs": 50,
-    "origa/src/domain/knowledge/lesson/view_generator/generation.rs": 178,
     "origa/src/domain/knowledge/lesson_builder/tests.rs": 145,
     "origa/src/domain/knowledge/mod.rs": 60,
     "origa/src/domain/knowledge/tests.rs": 92,
